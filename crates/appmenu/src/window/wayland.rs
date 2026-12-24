@@ -10,7 +10,7 @@ use wayland_protocols_plasma::appmenu::client::org_kde_kwin_appmenu_manager::Org
 
 use crate::Error;
 use crate::server::PATH;
-use crate::winit_wayland::{connect, surface};
+use crate::winit_wayland::connected;
 
 /// Neither appmenu object sends events.
 struct Events;
@@ -39,19 +39,12 @@ pub(super) fn bind(
 ) -> Result<bool, Error> {
     #[expect(
         unsafe_code,
-        reason = "winit hands its display over as a libwayland pointer"
+        reason = "winit hands over its display and surface as libwayland pointers"
     )]
-    // SAFETY: `start` borrows the window during this call, so the display
-    // stays live. An error drops the connection here, success forgets it, so
-    // the leaked backend is never reached after the return.
-    let connection = unsafe { connect(display) };
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its surface over as a libwayland pointer"
-    )]
-    // SAFETY: the surface is the borrowed window's, on the same display, and
-    // is used only during this call.
-    let surface = unsafe { surface(&connection, window) }?;
+    // SAFETY: `start` borrows the window during this call, so its display and
+    // surface stay live. An error drops the connection here, success forgets
+    // it, so nothing reaches the backend after the return.
+    let (connection, surface) = unsafe { connected(display, window) }?;
     let (globals, mut queue) = registry_queue_init::<Events>(&connection)?;
     let handle = queue.handle();
     let manager: OrgKdeKwinAppmenuManager = match globals.bind(&handle, 1..=2, ()) {

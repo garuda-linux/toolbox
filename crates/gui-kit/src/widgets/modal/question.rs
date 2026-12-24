@@ -3,7 +3,6 @@ use egui::{Context, Id, Label};
 use super::answers::confirm_buttons_iconed;
 use super::{Confirmation, DialogWidth, Modal};
 use crate::icons::Icon;
-use crate::widgets::ButtonKind;
 
 /// The texts and look of a [`question`]. Every text is already
 /// translated, gui-kit knows no languages.
@@ -14,10 +13,8 @@ pub struct Question<'a> {
     pub body: &'a str,
     pub cancel: &'a str,
     pub confirm: &'a str,
-    pub kind: ButtonKind,
-    /// The affirmative answer's own icon, or the standard one of `kind`.
+    /// The affirmative answer's own icon, or the standard one of a danger button.
     pub icon: Option<Icon>,
-    pub width: DialogWidth,
 }
 
 /// What a [`question`] got this frame.
@@ -56,9 +53,7 @@ impl<'a> Question<'a> {
             body,
             cancel,
             confirm,
-            kind: ButtonKind::Danger,
             icon: None,
-            width: DialogWidth::Small,
         }
     }
 }
@@ -66,16 +61,10 @@ impl<'a> Question<'a> {
 pub fn question(ctx: &Context, id: Id, question: Question<'_>) -> Asked {
     let outcome = Modal::new(id, question.title)
         .title_bar(question.close)
-        .width(question.width)
+        .width(DialogWidth::Small)
         .show(ctx, |ui| {
             ui.add(Label::new(question.body).wrap());
-            confirm_buttons_iconed(
-                ui,
-                question.cancel,
-                question.confirm,
-                question.kind,
-                question.icon,
-            )
+            confirm_buttons_iconed(ui, question.cancel, question.confirm, question.icon)
         });
 
     match outcome.inner {

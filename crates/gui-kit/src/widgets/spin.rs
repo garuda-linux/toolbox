@@ -10,10 +10,10 @@ use core::ops::RangeInclusive;
 use egui::accesskit::Role;
 use egui::{Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2};
 
-use super::field::{INSET, field_height, paint_field};
+use super::field::{field_height, paint_field};
 use super::focus::focus_from_keyboard;
 use super::number::{NumberField, ordered};
-use crate::theme::FIELD_RADIUS;
+use crate::theme::CONTROL_FRAME;
 use crate::tokens::{self, mix};
 
 /// Darkly's `SpinBox_ArrowButtonWidth`, the column of arrows.
@@ -63,7 +63,7 @@ pub fn spin_field(
     let slot = ui.painter().add(Shape::Noop);
     let id = ui.scope_id().with(("spin_field", texts.salt));
 
-    let inner = frame.shrink(INSET);
+    let inner = frame.shrink(CONTROL_FRAME);
     let column = Rect::from_min_max(
         pos2(inner.right() - ARROW_COLUMN, inner.top()),
         inner.right_bottom(),
@@ -84,17 +84,9 @@ pub fn spin_field(
         pos2(column.left(), frame.bottom()),
     );
 
+    // Tab follows the field as it is seen: the number, then the up arrow,
+    // then the down arrow below it.
     let (least, most) = (*range.start(), *range.end());
-    if stepper(
-        ui,
-        id.with("less"),
-        down,
-        Step::Less,
-        (texts.less, *value <= least),
-    ) {
-        *value = value.saturating_sub(1);
-    }
-
     let number = ui.put(text, |ui: &mut Ui| {
         NumberField::new(texts.name, value, range.clone())
             .width(text.width())
@@ -114,8 +106,18 @@ pub fn spin_field(
         *value = value.saturating_add(1);
     }
 
+    if stepper(
+        ui,
+        id.with("less"),
+        down,
+        Step::Less,
+        (texts.less, *value <= least),
+    ) {
+        *value = value.saturating_sub(1);
+    }
+
     *value = (*value).clamp(*range.start(), *range.end());
-    paint_field(ui, slot, frame, FIELD_RADIUS, number.has_focus());
+    paint_field(ui, slot, frame, number.has_focus());
 
     *value != before
 }

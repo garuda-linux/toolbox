@@ -36,10 +36,10 @@ const LIGHTNESS_REACH: f32 = 0.03;
 /// it the eight hues blur together, above it most hues leave sRGB at the
 /// tiles' lightness and would differ in strength.
 const CHROMA_SCALE: (f32, f32) = (0.5, 1.5);
-/// How far a tile stands from the card at least (WCAG 1.4.11).
+/// How far a tile stands from the card at least.
 const TILE_APART: f32 = 1.5;
 
-/// A tile's fill and the glyph's colour on it, at 3:1 (WCAG 1.4.11).
+/// A tile's fill and the glyph's colour on it, at 4.5:1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tile {
     pub fill: Color32,

@@ -3,9 +3,9 @@ use egui::{Context, Rangef, RawInput, Rect, Shape, Theme, Ui, pos2, vec2};
 
 use super::{
     GROOVE_WIDTH, HOVER_WIDTH, MIN_LENGTH, REST_WIDTH, STRIP, cross_span, show_scroll,
-    show_scroll_hidden, show_scroll_rows, thumb_span,
+    show_scroll_hidden, show_scroll_rows, shows_new_subject, thumb_span,
 };
-use crate::palette::Palette;
+use crate::palette::Palettes;
 use crate::theme::apply;
 
 #[test]
@@ -54,11 +54,7 @@ fn the_strip_is_darklys_21_pixels() {
 
 fn styled() -> Context {
     let ctx = Context::default();
-    apply(
-        &ctx,
-        &Palette::fallback(Theme::Dark),
-        &Palette::fallback(Theme::Light),
-    );
+    apply(&ctx, &Palettes::fallback());
     ctx
 }
 
@@ -80,6 +76,25 @@ fn bars_paint_a_rest_handle_only_where_content_overflows() {
     let handles = visible_handles(&ctx, 80);
     assert_eq!(handles.len(), 1, "one vertical handle");
     assert!((handles[0].width() - REST_WIDTH).abs() < 0.01);
+}
+
+#[test]
+fn content_wider_by_a_rounded_pixel_paints_no_sideways_handle() {
+    let ctx = styled();
+    let sideways = |wider: f32| {
+        shapes_of(&ctx, |ui| {
+            let width = ui.available_width() + wider;
+            show_scroll(ui, ScrollArea::vertical(), |ui| {
+                ui.allocate_space(vec2(width, 14.0));
+            });
+        })
+        .into_iter()
+        .filter(|rect| (rect.height() - REST_WIDTH).abs() < 0.01)
+        .count()
+    };
+
+    assert_eq!(sideways(0.6), 0);
+    assert_eq!(sideways(40.0), 1);
 }
 
 #[test]
@@ -129,6 +144,13 @@ fn allocate_rows(ui: &mut Ui, rows: usize) {
 }
 
 fn handles_of(ctx: &Context, show: impl FnMut(&mut Ui)) -> Vec<Rect> {
+    let mut handles = shapes_of(ctx, show);
+    handles.retain(|&rect| is_rest_handle(rect));
+    handles
+}
+
+/// The filled rectangles of a frame.
+fn shapes_of(ctx: &Context, show: impl FnMut(&mut Ui)) -> Vec<Rect> {
     let input = RawInput {
         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
         ..RawInput::default()
@@ -146,7 +168,7 @@ fn handles_of(ctx: &Context, show: impl FnMut(&mut Ui)) -> Vec<Rect> {
                 return None;
             };
 
-            (rect.fill.a() > 0 && is_rest_handle(rect.rect)).then_some(rect.rect)
+            (rect.fill.a() > 0).then_some(rect.rect)
         })
         .collect()
 }
@@ -162,35 +184,17 @@ fn is_rest_handle(rect: Rect) -> bool {
 fn a_shrunk_area_paints_its_sideways_handle_under_its_content() {
     let ctx = styled();
     let frame = || {
-        ctx.run_ui(
-            RawInput {
-                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
-                ..RawInput::default()
-            },
-            |ui| {
-                show_scroll(ui, ScrollArea::horizontal(), |ui| {
-                    ui.allocate_space(vec2(1000.0, 14.0));
-                });
-            },
-        )
+        shapes_of(&ctx, |ui| {
+            show_scroll(ui, ScrollArea::horizontal(), |ui| {
+                ui.allocate_space(vec2(1000.0, 14.0));
+            });
+        })
     };
 
     // The first frame learns that the row overflows, the second keeps the strip.
-    frame().textures_delta.clear();
-    let mut output = frame();
-
-    output.textures_delta.clear();
-    let handles: Vec<Rect> = output
-        .shapes
-        .iter()
-        .filter_map(|clipped| {
-            let Shape::Rect(rect) = &clipped.shape else {
-                return None;
-            };
-
-            ((rect.rect.height() - REST_WIDTH).abs() < 0.01).then_some(rect.rect)
-        })
-        .collect();
+    frame();
+    let mut handles = frame();
+    handles.retain(|rect| (rect.height() - REST_WIDTH).abs() < 0.01);
 
     // Under the row and its strip, not near the bottom of the 300 point screen.
     assert!(
@@ -199,4 +203,40 @@ fn a_shrunk_area_paints_its_sideways_handle_under_its_content() {
             .any(|handle| handle.top() > 14.0 && handle.bottom() < 2.0_f32.mul_add(STRIP, 14.0)),
         "no handle in the strip under the row: {handles:?}"
     );
+}
+
+/// An area under one id whatever it shows, with the place it scrolled to.
+fn subject_area() -> egui_kittest::Harness<'static, (u8, f32)> {
+    crate::testing::harness(300.0, 200.0).build_ui_state(
+        |ui, (subject, offset): &mut (u8, f32)| {
+            let mut area = ScrollArea::vertical().id_salt("lines").max_height(100.0);
+            if shows_new_subject(ui, "lines", *subject) {
+                area = area.vertical_scroll_offset(0.0);
+            }
+
+            *offset = show_scroll(ui, area, |ui| allocate_rows(ui, 50))
+                .state
+                .clamped_offset()
+                .y;
+        },
+        (0, 0.0),
+    )
+}
+
+#[test]
+fn an_area_starts_at_its_top_for_a_new_subject_and_keeps_its_place_for_the_same() {
+    let mut harness = subject_area();
+    harness.run();
+
+    crate::testing::wheel_at(&mut harness, pos2(100.0, 50.0), -200.0);
+    let scrolled = harness.state().1;
+    assert!(scrolled > 0.0);
+
+    harness.state_mut().0 = 0;
+    harness.run();
+    assert!((harness.state().1 - scrolled).abs() < f32::EPSILON);
+
+    harness.state_mut().0 = 1;
+    harness.run();
+    assert!(harness.state().1.abs() < f32::EPSILON);
 }

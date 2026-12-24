@@ -42,6 +42,9 @@ const TEXT_CONTRAST: f32 = 7.0;
 /// The line between the rows of a card, as Kirigami's separator at half
 /// opacity: the share of the text mixed into the card.
 pub(crate) const ROW_DIVIDER_SHARE: f32 = 0.085;
+/// Kirigami's `frameContrast`: how far the frame of a chip, a switch's knob
+/// or a dialog moves from its fill toward the text.
+pub(crate) const FRAME_CONTRAST: f32 = 0.2;
 /// WCAG AA for body text.
 const SECONDARY_CONTRAST: f32 = 4.5;
 const LIGHT_SECONDARY_CONTRAST: f32 = 6.0;
@@ -93,28 +96,21 @@ impl Tokens {
         let sidebar = surfaces.window.blend(header_scrim);
 
         let soft = mix(card, accent, 0.16);
-        let error = error_colour(palette.error, &surfaces, ends);
+        let status = |colour| fitted(colour, &surfaces.under_text(), ends);
 
-        let (tint_pressed, terminal, shadow) = shades(theme, accent, &surfaces, ends);
+        let (terminal, shadow) = shades(theme, &surfaces, ends);
 
         let (terminal_glass, terminal_ansi) =
-            surfaces.terminal_look(theme, palette, [text, terminal], sidebar, ends);
+            surfaces.terminal_look(theme, palette, text, terminal, sidebar, ends);
 
         let card_outline = mix(surfaces.window, text, 0.25);
         let control_shadow = darkly::alpha(shadow_shade, 40);
         let input = card::input_fill(surfaces.window, palette.view, ink);
         let button_hover = darkly::lighter(input, 1.05);
         let decoration_focus = palette.decoration_focus.unwrap_or(accent);
-        let highlighted_text = selection_text(palette.on_accent, accent, ends);
+        let on_tint = selection_text(palette.on_accent, accent, ends);
         let focus_fill = text_focus_fill(decoration_focus, text, ends);
-        let on_focus = fitted(
-            text,
-            &[focus_fill, focus_hovered(focus_fill)],
-            SECONDARY_CONTRAST,
-            ends,
-        );
-
-        let tooltip = palette.tooltip.unwrap_or(card);
+        let on_focus = fitted(text, &[focus_fill, focus_hovered(focus_fill)], ends);
 
         Self {
             window: surfaces.window,
@@ -122,7 +118,7 @@ impl Tokens {
             band: surfaces.window,
             chosen_tab: input,
             selection: accent,
-            selection_text: highlighted_text,
+            selection_text: on_tint,
             sidebar,
             sidebar_fade: sidebar,
             sidebar_text: text,
@@ -136,7 +132,6 @@ impl Tokens {
             field: surfaces.field,
             view: palette.view,
             input,
-            field_on_raised: surfaces.field_on_raised,
             button_hover,
             button_pressed: darkly::darker(decoration_focus, 1.1),
             default_button: mix(input, palette.view, 0.7),
@@ -157,49 +152,24 @@ impl Tokens {
             accent,
             accent_soft: soft,
             accent_tint: accent,
-            tint_pressed,
-            highlighted_text,
-            on_tint: highlighted_text,
-            on_accent: readable(palette.on_accent, accent, SECONDARY_CONTRAST, ends),
+            on_tint,
             decoration_hover: palette.decoration_hover.unwrap_or(accent),
             decoration_focus,
             focus_fill,
             on_focus,
-            tooltip,
-            tooltip_text: readable(
-                palette.tooltip_text.unwrap_or(text),
-                tooltip,
-                TEXT_CONTRAST,
-                ends,
-            ),
             accent_ring: accent,
-            accent_text: fitted(
-                accent,
-                &[surfaces.window, card, soft],
-                SECONDARY_CONTRAST,
-                ends,
-            ),
-            success: fitted(
-                palette.success,
-                &surfaces.under_text(),
-                SECONDARY_CONTRAST,
-                ends,
-            ),
-            warning: fitted(
-                palette.warning,
-                &surfaces.under_text(),
-                SECONDARY_CONTRAST,
-                ends,
-            ),
+            accent_text: fitted(accent, &[surfaces.window, card, soft], ends),
+            success: status(palette.success),
+            warning: status(palette.warning),
             roles: roles::derive(palette, &surfaces, accent, ink, ends),
-            error,
+            error: status(palette.error),
             top_light: top_light(theme, card, ends.light()),
             button_top_light: darkly::top_highlight(base, ends.light()),
             shimmer: shimmer(theme, button_hover, ends),
             terminal,
             terminal_glass,
             terminal_ansi,
-            code: CodeInks::derive(&terminal_ansi, palette, [text, surfaces.field], ends),
+            code: CodeInks::derive(&terminal_ansi, palette, text, surfaces.field, ends),
             frost: surfaces.frost(text, sidebar, accent),
             header_scrim,
             frost_raised: veil(card, secondary, [ends.light(), ends.shadow]),
@@ -219,7 +189,6 @@ struct Surfaces {
     pane: Color32,
     card: Color32,
     field: Color32,
-    field_on_raised: Color32,
     hover: Color32,
     pressed: Color32,
     outline: Color32,
@@ -237,7 +206,7 @@ impl Surfaces {
             ends,
         );
 
-        fitted(first, &self.under_text(), SECONDARY_CONTRAST, ends)
+        fitted(first, &self.under_text(), ends)
     }
 
     /// The fills that status words and descriptions sit on.
@@ -273,7 +242,6 @@ impl Surfaces {
             pane: base,
             card: card::card_fill(base, view, ink),
             field,
-            field_on_raised: field,
             hover: mix(field, ink, 0.06),
             pressed: mix(field, ink, 0.12),
             outline: form_border(view, ink),
@@ -281,7 +249,7 @@ impl Surfaces {
     }
 }
 
-pub fn store(ctx: &Context, dark: Tokens, light: Tokens) {
+pub(crate) fn store(ctx: &Context, dark: Tokens, light: Tokens) {
     ctx.data_mut(|data| data.insert_temp(tokens_id(), (Arc::new(dark), Arc::new(light))));
 }
 
@@ -307,7 +275,7 @@ pub(crate) fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {
 
 /// The fill a focused control with text takes under the pointer: lighter
 /// than its rest fill, as Darkly lightens a focused button.
-fn focus_hovered(fill: Color32) -> Color32 {
+pub(crate) fn focus_hovered(fill: Color32) -> Color32 {
     darkly::lighter(darkly::lighter(fill, 1.15), 1.02)
 }
 
@@ -326,7 +294,7 @@ fn text_focus_fill(decoration_focus: Color32, text: Color32, ends: Ends) -> Colo
     (0..=20_u8)
         .map(|step| mix(decoration_focus, ends.shadow, f32::from(step) / 20.0))
         .find(|fill| reads(*fill))
-        .unwrap_or_else(|| mix(decoration_focus, ends.shadow, 1.0))
+        .unwrap_or(ends.shadow)
 }
 
 /// The desktop's selection text where it reads on the accent, else whichever
@@ -364,11 +332,6 @@ const fn secondary_contrast(theme: Theme) -> f32 {
         Theme::Dark => SECONDARY_CONTRAST,
         Theme::Light => LIGHT_SECONDARY_CONTRAST,
     }
-}
-
-/// The error colour fitted to every surface text sits on.
-fn error_colour(error: Color32, surfaces: &Surfaces, ends: Ends) -> Color32 {
-    fitted(error, &surfaces.under_text(), SECONDARY_CONTRAST, ends)
 }
 
 fn tokens_id() -> Id {

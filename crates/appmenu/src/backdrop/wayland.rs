@@ -3,7 +3,7 @@
 //! the surface lives on, so the objects must come from that connection.
 
 use raw_window_handle::{WaylandDisplayHandle, WaylandWindowHandle};
-use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
+use wayland_client::globals::{BindError, GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_region::WlRegion;
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
@@ -18,7 +18,7 @@ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur_manager::OrgKdeKwi
 
 use super::Error;
 use super::choice::{Blur, decide, wayland_offers};
-use crate::winit_wayland::{connect, surface};
+use crate::winit_wayland::connected;
 
 const EXTENSION: &str = "ext_background_effect_manager_v1";
 
@@ -73,19 +73,12 @@ impl Dispatch<ExtBackgroundEffectManagerV1, ()> for Probe {
 pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Result<Blur, Error> {
     #[expect(
         unsafe_code,
-        reason = "winit hands its display over as a libwayland pointer"
+        reason = "winit hands over its display and surface as libwayland pointers"
     )]
-    // SAFETY: `install` borrows the window during this call, so the display
-    // stays live. An error drops the connection here, success forgets it, so
-    // the leaked backend is never reached after the return.
-    let connection = unsafe { connect(display) };
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its surface over as a libwayland pointer"
-    )]
-    // SAFETY: the surface is the borrowed window's, on the same display, and
-    // is used only during this call.
-    let surface = unsafe { surface(&connection, window) }?;
+    // SAFETY: `install` borrows the window during this call, so its display and
+    // surface stay live. An error drops the connection here, success forgets
+    // it, so nothing reaches the backend after the return.
+    let (connection, surface) = unsafe { connected(display, window) }?;
     let (globals, mut queue) = registry_queue_init::<Probe>(&connection)?;
     let handle = queue.handle();
     let mut probe = Probe::default();
@@ -128,13 +121,7 @@ fn take(
 ) -> Result<(), Error> {
     match path {
         Blur::Extension => {
-            // The bind is a fallback the probe never needs, since only a
-            // bound manager confirms the extension, and it fails loudly when
-            // the global is gone.
-            let manager = match extension {
-                Some(manager) => manager,
-                None => globals.bind(handle, 1..=1, ())?,
-            };
+            let manager = extension.ok_or(BindError::NotPresent)?;
 
             let compositor: WlCompositor = globals.bind(handle, 1..=6, ())?;
             let region = whole_region(&compositor, handle);

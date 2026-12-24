@@ -1,11 +1,9 @@
-use egui::epaint::RectShape;
-use egui::{Rect, Shape};
+use egui::Rect;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
 
 use super::super::{Kind, MAX_WIDTH, Toasts};
 use super::{TEXTS, shown, with};
-use crate::testing::{filled_rect, harness, painted_text};
+use crate::testing::{filled_rect, harness, painted_text, rects};
 use crate::tokens;
 
 const SHORT: &str = "A step failed. Open the Console to see what happened.";
@@ -21,13 +19,19 @@ fn note(harness: &Harness<'static, Toasts>) -> Rect {
         .expect("no note is shown")
 }
 
+/// Where the note painted `text`.
+fn text_rect(harness: &Harness<'static, Toasts>, text: &str) -> Rect {
+    let painted = painted_text(harness, text).expect("the text is painted");
+    Rect::from_min_size(painted.pos, painted.galley.size())
+}
+
 #[test]
 fn a_short_sentence_stays_on_one_line_and_the_note_grows_for_it() {
     let one_word = shown(with(Kind::Info, "Failed"));
-    let line = one_word.get_by_label("Failed").rect().height();
+    let line = text_rect(&one_word, "Failed").height();
 
     let harness = shown(with(Kind::Info, SHORT));
-    let text = harness.get_by_label(SHORT).rect();
+    let text = text_rect(&harness, SHORT);
 
     assert!(
         (text.height() - line).abs() < 0.5,
@@ -66,7 +70,7 @@ fn a_note_keeps_inside_a_narrow_window() {
 fn the_padding_is_kirigamis_large_spacing_all_round() {
     let harness = shown(with(Kind::Info, SHORT));
     let note = note(&harness);
-    let text = harness.get_by_label(SHORT).rect();
+    let text = text_rect(&harness, SHORT);
 
     let sides = [
         text.left() - note.left(),
@@ -92,19 +96,6 @@ fn a_note_is_the_complementary_set_at_ninety_percent_with_its_own_text() {
     assert_eq!(text.fallback_color, tokens.roles.complementary_text);
 }
 
-/// The rectangles of `shape`, looking inside the groups a shadow is painted in.
-fn rects_within(shape: &Shape) -> Vec<RectShape> {
-    if let Shape::Rect(rect) = shape {
-        return vec![rect.clone()];
-    }
-
-    if let Shape::Vec(shapes) = shape {
-        return shapes.iter().flat_map(rects_within).collect();
-    }
-
-    Vec::new()
-}
-
 /// Darkly's popup shadow, two layers: 5 px down and 20 px soft at 44 % of
 /// the shadow shade, and 3 px up and 10 px soft at 24 %.
 #[test]
@@ -115,12 +106,10 @@ fn a_note_casts_darklys_two_layer_popup_shadow() {
 
     for (blur, drop, share) in [(20.0, 5.0, 0.44), (10.0, -3.0, 0.24)] {
         let colour = tokens.shadow_shade.gamma_multiply(share);
-        let found = harness.output().shapes.iter().any(|clipped| {
-            rects_within(&clipped.shape).into_iter().any(|rect| {
-                rect.fill == colour
-                    && (rect.blur_width - blur).abs() < f32::EPSILON
-                    && (rect.rect.center().y - note.center().y - drop).abs() < 0.01
-            })
+        let found = rects(&harness).any(|rect| {
+            rect.fill == colour
+                && (rect.blur_width - blur).abs() < f32::EPSILON
+                && (rect.rect.center().y - note.center().y - drop).abs() < 0.01
         });
 
         assert!(found, "no popup shadow {blur} px soft, {drop} px down");

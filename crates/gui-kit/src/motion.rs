@@ -7,12 +7,15 @@
 
 #[cfg(test)]
 mod tests;
+mod waits;
 
 use core::time::Duration;
 
 use egui::emath::easing;
 use egui::{Context, Id};
 
+pub(crate) use self::waits::{drawn_by_cpu, read_shows};
+pub use self::waits::{read_asked, set_drawn_by_cpu};
 use crate::theme;
 use crate::widgets::list::memory;
 
@@ -26,7 +29,7 @@ pub const TOAST_ENTER: f32 = 0.16;
 pub(crate) const TOAST_EXIT: f32 = 0.15;
 /// How far a note drops while it appears, in points.
 pub(crate) const TOAST_DROP: f32 = 8.0;
-/// The notes below one that left moving up.
+/// The notes above one that left moving down.
 pub(crate) const RESTACK: f32 = 0.15;
 /// A page's content taking the place of its skeleton.
 pub(crate) const CONTENT_FADE: f32 = theme::ANIMATION_TIME;
@@ -56,9 +59,9 @@ pub(crate) const CHEVRON_TURN: f32 = theme::ANIMATION_TIME;
 pub(crate) const SHIMMER_PERIOD: f32 = 1.4;
 /// In points.
 pub(crate) const SHIMMER_BAND: f32 = 160.0;
-/// About thirty frames a second are enough for a soft band, the
-/// display's rate would only cost power.
-pub(crate) const SHIMMER_FRAME: Duration = Duration::from_millis(33);
+/// About thirty frames a second are enough for a skeleton's soft band, dots
+/// and a spinner, the display's rate would only cost power.
+pub(crate) const SLOW_FRAME: Duration = Duration::from_millis(33);
 
 /// How long it takes to show and to hide something.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,13 +75,13 @@ impl Timing {
         Self { enter, exit }
     }
 
-    pub const fn both(seconds: f32) -> Self {
+    pub(crate) const fn both(seconds: f32) -> Self {
         Self::new(seconds, seconds)
     }
 }
 
 /// `seconds`, or none when less motion is asked for.
-pub fn duration(ctx: &Context, seconds: f32) -> f32 {
+pub(crate) fn duration(ctx: &Context, seconds: f32) -> f32 {
     if theme::reduced_motion(ctx) {
         0.0
     } else {
@@ -109,6 +112,14 @@ pub fn slide(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
 fn animate(ctx: &Context, id: Id, shown: bool, timing: Timing, leave: fn(f32) -> f32) -> f32 {
     let seconds = if shown { timing.enter } else { timing.exit };
     let linear = ctx.animate_bool_with_time(id, shown, duration(ctx, seconds));
+
+    // egui asks for the next frame only between the two ends, so what was
+    // settled at the other end in this frame would never start.
+    let end = if shown { 1.0 } else { 0.0 };
+    if (linear - end).abs() > f32::EPSILON {
+        ctx.request_repaint();
+    }
+
     if shown {
         easing::cubic_out(linear)
     } else {

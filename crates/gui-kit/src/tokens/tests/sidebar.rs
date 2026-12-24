@@ -63,7 +63,6 @@ fn icons_and_dim_text_show_on_the_sidebar_at_three() {
 #[test]
 fn the_selected_entry_s_text_reads_at_four_and_a_half_to_one() {
     for (theme, tokens) in every_tokens() {
-        assert_eq!(tokens.on_tint, tokens.highlighted_text, "{theme:?}");
         let ratio = contrast(tokens.on_tint, tokens.accent_tint);
         assert!(ratio >= 4.5, "{theme:?}: {ratio:.2}:1");
     }

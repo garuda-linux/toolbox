@@ -5,6 +5,7 @@
 use egui::load::BytesPoll;
 use egui::{Color32, Context, Image};
 
+use super::mask::mask;
 use crate::palette::rgb_hex as hex;
 
 /// The class whose colour is the text ink.
@@ -18,6 +19,24 @@ pub(super) fn has_text_parts(text: &str) -> bool {
 /// the ink, so each colour gets its own texture. The file is rewritten only
 /// until egui holds the inked bytes, not in every frame.
 pub(super) fn inked_image(ctx: &Context, uri: &str, svg: &[u8], ink: Color32) -> Image<'static> {
+    recoloured(ctx, uri, ink, || inked(&String::from_utf8_lossy(svg), ink))
+}
+
+/// A file drawn as a glyph in `ink`: a white copy under the tint, so every
+/// ink shares its texture.
+pub(super) fn masked_image(ctx: &Context, uri: &str, svg: &[u8], ink: Color32) -> Image<'static> {
+    recoloured(ctx, uri, Color32::WHITE, || {
+        mask(&String::from_utf8_lossy(svg))
+    })
+    .tint(ink)
+}
+
+fn recoloured(
+    ctx: &Context,
+    uri: &str,
+    ink: Color32,
+    text: impl FnOnce() -> String,
+) -> Image<'static> {
     let stem = uri.strip_suffix(".svg").unwrap_or(uri);
     let inked_uri = format!("{stem}-{}.svg", hex(ink).trim_start_matches('#'));
     if matches!(
@@ -31,8 +50,7 @@ pub(super) fn inked_image(ctx: &Context, uri: &str, svg: &[u8], ink: Color32) ->
         return Image::new(inked_uri);
     }
 
-    let text = inked(&String::from_utf8_lossy(svg), ink);
-    Image::from_bytes(inked_uri, text.into_bytes())
+    Image::from_bytes(inked_uri, text().into_bytes())
 }
 
 /// The file's SVG with its text parts set to `ink`: the `ColorScheme-Text`

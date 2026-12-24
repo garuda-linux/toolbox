@@ -1,11 +1,10 @@
-use egui::epaint::RectShape;
-use egui::{Color32, CornerRadius, Id, Margin, Rect, Shape, Theme, Ui};
+use egui::{Color32, CornerRadius, Id, Margin, Rect, Theme, Ui};
 use egui_kittest::Harness;
 
 use super::super::{Modal, card, link_tile};
 use crate::frost::Glass;
 use crate::icons;
-use crate::testing::{harness, rims_in, top_lights};
+use crate::testing::{harness, rects, rims_in, top_lights};
 
 fn shown(theme: Theme, surface: fn(&mut Ui) -> Rect) -> Harness<'static, Rect> {
     let mut harness = harness(500.0, 300.0).with_theme(theme).build_ui_state(
@@ -47,27 +46,10 @@ fn a_light_card_keeps_its_rim_and_no_light() {
 
 /// The blur widths and rectangles of the shadows the last frame painted in `colour`.
 fn shadows_in(harness: &Harness<'_, Rect>, colour: Color32) -> Vec<(Rect, f32)> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .flat_map(|clipped| rects_within(&clipped.shape))
+    rects(harness)
         .filter(|rect| rect.fill == colour && rect.blur_width > 0.0)
         .map(|rect| (rect.rect, rect.blur_width))
         .collect()
-}
-
-/// The rectangles of `shape`, looking inside the groups a shadow is painted in.
-pub(super) fn rects_within(shape: &Shape) -> Vec<RectShape> {
-    if let Shape::Rect(rect) = shape {
-        return vec![rect.clone()];
-    }
-
-    if let Shape::Vec(shapes) = shape {
-        return shapes.iter().flat_map(rects_within).collect();
-    }
-
-    Vec::new()
 }
 
 /// Darkly's group box casts the control shadow, blur 4 px as Qt draws it

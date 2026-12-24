@@ -2,6 +2,7 @@
 //! answers a press alike. A disabled control fades once, egui's
 //! `disabled_alpha` over its own colours, so a Ghost button stays transparent.
 
+use egui::response::Flags;
 use egui::{Color32, CornerRadius, Rect, Response, Role, Ui, WidgetInfo};
 
 use super::focus::focus_from_keyboard;
@@ -54,44 +55,22 @@ impl Pointer {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ItemLook {
-    pub fill: Color32,
-    pub frame: Color32,
-}
-
-/// A list or sidebar item as Darkly's item view paints it: the selection
-/// fill when selected, `item_hover` under the pointer, `tint_hover` when
-/// both. Darkly draws no outline on an item, so the frame stays clear.
-pub(super) const fn item_look(tokens: &Tokens, selected: bool, pointer: Pointer) -> ItemLook {
-    let fill = match (selected, pointer) {
+/// The fill of a list or sidebar item as Darkly's item view paints it: the
+/// selection when selected, `item_hover` under the pointer, `tint_hover`
+/// when both. Darkly draws no outline on an item.
+pub(super) const fn item_fill(tokens: &Tokens, selected: bool, pointer: Pointer) -> Color32 {
+    match (selected, pointer) {
         (false, Pointer::Rest) => Color32::TRANSPARENT,
         (false, _) => tokens.item_hover,
         (true, Pointer::Rest) => tokens.selection,
         (true, _) => tokens.tint_hover,
-    };
-
-    ItemLook {
-        fill,
-        frame: Color32::TRANSPARENT,
     }
 }
 
-/// Paints `look` on `rect` with Darkly's item radius.
-pub(super) fn paint_item(ui: &Ui, rect: Rect, look: ItemLook) {
+/// Paints `fill` on `rect` with Darkly's item radius.
+pub(super) fn paint_item(ui: &Ui, rect: Rect, fill: Color32) {
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(RADIUS), look.fill);
-}
-
-/// `color` as a control in `ui` draws it. A disabled Ui already fades its
-/// painter, so only a control switched off on its own in an enabled Ui
-/// fades here, by the same `disabled_alpha`.
-pub(super) fn faded(ui: &Ui, color: Color32, enabled: bool) -> Color32 {
-    if enabled || !ui.is_enabled() {
-        color
-    } else {
-        ui.visuals().disable(color)
-    }
+        .rect_filled(rect, CornerRadius::same(RADIUS), fill);
 }
 
 /// How far the hover fill has faded in under `pointer`: 0 at rest, 1 under
@@ -124,4 +103,16 @@ pub(super) fn hover_fill(
 /// ui is.
 pub(super) fn describe_button(ui: &Ui, response: &Response, name: &str) {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+}
+
+/// Takes the later clicks of a double click from `response`. The first one
+/// may have changed what the button does, or moved another button under
+/// the pointer.
+#[must_use = "only the returned response lacks the click"]
+pub fn first_click(mut response: Response) -> Response {
+    if response.double_clicked() || response.triple_clicked() {
+        response.flags.remove(Flags::CLICKED);
+    }
+
+    response
 }

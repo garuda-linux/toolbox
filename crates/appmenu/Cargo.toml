@@ -27,7 +27,7 @@ zbus = { workspace = true, features = ["proxy", "service"] }
 futures-lite.workspace = true
 parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
-zbus = { workspace = true, features = ["p2p", "proxy"] }
+zbus = { workspace = true, features = ["p2p"] }
 
 [lints]
 workspace = true

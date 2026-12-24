@@ -3,7 +3,8 @@
 /// One icon of the table. A glyph asks the theme for its
 /// `-symbolic` file. An action is a monochrome icon Breeze draws in
 /// `currentColor`, so KDE shows its plain file in the text colour and the
-/// theme's plain file is tinted too. A colour icon keeps its colours.
+/// theme's plain file is tinted too. A colour icon keeps its colours. A
+/// mark is a colour icon that is always the bundled file.
 macro_rules! icon {
     (glyph $name:literal) => {
         $crate::icons::Icon {
@@ -45,6 +46,12 @@ macro_rules! icon {
             )),
             kind: $crate::icons::Kind::Colour,
             uri: concat!("bytes://icons/bundled/", $name, ".svg"),
+        }
+    };
+    (mark $name:literal) => {
+        $crate::icons::Icon {
+            kind: $crate::icons::Kind::Mark,
+            ..icon!(colour $name)
         }
     };
 }

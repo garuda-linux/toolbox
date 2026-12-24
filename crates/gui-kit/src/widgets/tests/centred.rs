@@ -5,9 +5,9 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::select::LIST_MAX_WIDTH;
 use super::super::{
-    ButtonKind, NumberField, Place, Select, Tone, Wrap, banner, card, card_row, chips, highlighted,
-    menu_action, menu_button, menu_item, pill_button, segmented, split_row, status_dot, switch,
-    tag, text_field, title_line, trailing,
+    ButtonKind, NumberField, Place, Select, Tone, Wrap, banner, card, card_row, highlighted,
+    menu_action, menu_button, menu_item, named_chips, pill_button, segmented, split_row,
+    status_dot, switch, tag, text_field, title_line, trailing,
 };
 use crate::fonts::FontFile;
 use crate::icons;
@@ -19,7 +19,8 @@ const CENTRED: f32 = 0.75;
 /// A dropdown entry is a Darkly item row, the 16 px text line plus 3 px each side.
 const ITEM_ROW: f32 = 30.0;
 
-const SHELL: &str = "/nix/store/rdxc7wg0r196bf6cicanfgcdkqhq9m9l-fish-4.9/bin/fish";
+const SHELL: &str =
+    "/nix/store/rdxc7wg0r196bf6cicanfgcdkqhq9m9l-fish-4.9/bin/fish-with-a-longer-name";
 
 type Control = fn(&mut Ui);
 
@@ -145,7 +146,7 @@ fn a_dropdown_caption_and_chevron_sit_on_the_pill_middle() {
 fn a_chip_label_is_centred() {
     for font in test_fonts() {
         let harness = drawn(font.as_ref(), false, |ui| {
-            chips(ui, "chips", &[(0_u8, "System"), (1_u8, "User")], 0_u8);
+            named_chips(ui, "chips", &[(0_u8, "System"), (1_u8, "User")], 0_u8);
         });
 
         let chip = node_rect(&harness, Role::Button, "System");

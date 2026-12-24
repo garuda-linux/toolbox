@@ -1,3 +1,7 @@
+mod beside;
+mod disabled;
+mod focus;
+
 use egui::Shape;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
@@ -86,8 +90,7 @@ fn a_menu_item_is_thirty_points_tall() {
     assert!((item.height() - 30.0).abs() < 0.5, "{item:?}");
 }
 
-/// A menu is as wide as its widest entry from its second frame on, not the
-/// fixed width of a dropdown.
+/// A menu is as wide as its widest entry from its second frame on.
 #[test]
 fn a_menu_is_as_wide_as_its_widest_entry() {
     let mut harness = copy_menu(600.0);
@@ -100,13 +103,13 @@ fn a_menu_is_as_wide_as_its_widest_entry() {
 /// Darkly's strong focus draws a selected item's text in the highlighted
 /// text colour over the fill (darklystyle.cpp `drawMenuItemControl`).
 #[test]
-fn a_hovered_menu_item_draws_its_text_in_the_highlighted_text_colour() {
+fn a_hovered_menu_item_draws_its_text_in_the_on_tint_colour() {
     let mut harness = copy_menu(300.0);
     harness.get_by_label("Copy").hover();
     harness.run();
 
     let text = crate::testing::painted_text(&harness, "Copy").expect("the item is painted");
-    let wanted = tokens::current(&harness.ctx).highlighted_text;
+    let wanted = tokens::current(&harness.ctx).on_tint;
 
     assert_eq!(text.fallback_color, wanted);
 }
@@ -167,4 +170,26 @@ fn a_menu_that_still_changes_its_width_is_not_painted() {
 
     harness.run();
     assert!(crate::testing::painted_text(&harness, long).is_some());
+}
+
+/// egui keeps the width an open menu had, so an entry that got longer
+/// needs the menu to take a new one.
+#[test]
+fn an_open_menu_grows_with_an_entry_that_got_longer() {
+    let long = "Copy the Name of This Unit";
+    let mut harness = harness(600.0, 300.0).build_ui_state(
+        |ui, text: &mut &str| {
+            menu_button(ui, "More actions", |ui| drop(menu_item(ui, text)));
+        },
+        "Copy",
+    );
+
+    harness.run();
+    harness.get_by_label("More actions").click_accesskit();
+    harness.run();
+    *harness.state_mut() = long;
+    harness.run();
+
+    let text = crate::testing::painted_text(&harness, long).expect("painted");
+    assert!(!text.galley.elided, "{:?}", text.galley.size());
 }

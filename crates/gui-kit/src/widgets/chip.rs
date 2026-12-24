@@ -1,19 +1,19 @@
 mod line;
 
-use egui::text::{LayoutJob, TextFormat};
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
     Align, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
     pos2, vec2,
 };
-pub use line::{Chip, chips, counted_chips, named_chips, toggle_chips};
+pub use line::{Chip, counted_chips, named_chips, toggle_chips};
 
 use super::focus::focus_from_keyboard;
-use super::mark_word::mark_and_word;
-use super::press::{ItemLook, Pointer};
-use super::text::spoken_with_count;
+use super::mark_word::{mark_and_state, mark_and_word};
+use super::press::Pointer;
+use super::text::{cut, spoken_with_count};
 use super::{line, rich, roving};
 use crate::fonts::{self, BODY, SMALL, Weight};
-use crate::tokens::{self, Tokens, mix};
+use crate::tokens::{self, FRAME_CONTRAST, Tokens, mix};
 
 /// Kirigami.Chip as the desktop style lays it out at a 10 pt font
 /// (measured from a render).
@@ -22,7 +22,6 @@ pub(super) const CHIP_RADIUS: u8 = 5;
 const CHIP_PADDING_X: f32 = 8.0;
 /// Kirigami's `smallSpacing` between the chip's parts.
 const CHIP_GAP: f32 = 4.0;
-const FRAME_CONTRAST: f32 = 0.2;
 const CHECKED_FILL: f32 = 0.2;
 const CHECKED_FRAME: f32 = 0.9;
 const PRESSED_FILL: f32 = 0.3;
@@ -33,6 +32,12 @@ const TAG_PADDING_X: f32 = CHIP_PADDING_X;
 pub(super) const TAG_SCALE: f32 = BODY;
 const DOT: f32 = 7.0;
 const DOT_GAP: f32 = 7.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ChipLook {
+    pub fill: Color32,
+    pub frame: Color32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
@@ -48,16 +53,16 @@ pub enum Tone {
 impl Tone {
     /// A neutral tag is a plain chip, a toned one a checked chip in its
     /// tone's colour.
-    pub(super) fn look(self, tokens: &Tokens, pointer: Pointer) -> ItemLook {
+    pub(super) fn look(self, tokens: &Tokens) -> ChipLook {
         let tint = match self {
-            Self::Neutral => return chip_look(tokens, tokens.accent, false, pointer),
+            Self::Neutral => return chip_look(tokens, tokens.accent, false, Pointer::Rest),
             Self::Accent => tokens.accent,
             Self::Warning => tokens.warning,
             Self::Success => tokens.success,
             Self::Error => tokens.error,
         };
 
-        chip_look(tokens, tint, true, pointer)
+        chip_look(tokens, tint, true, Pointer::Rest)
     }
 }
 
@@ -77,12 +82,7 @@ fn chip_in(
 ) -> Response {
     let tokens = tokens::current(ui.ctx());
 
-    // The painter of a chip does not take the fade of a disabled Ui, so the
-    // chip fades its own colours.
-    let disabled = (!ui.is_enabled()).then(|| ui.visuals().disabled_alpha());
-    let fade = move |colour: Color32| disabled.map_or(colour, |alpha| colour.gamma_multiply(alpha));
-
-    let ink = fade(tokens.text);
+    let ink = tokens.text;
     let name = line(ui, label, Weight::Regular, BODY, ink);
     let number = count.map(|count| line(ui, count, Weight::Regular, BODY, ink));
     let number_width = number
@@ -110,12 +110,12 @@ fn chip_in(
     if ui.is_rect_visible(rect) {
         let focused = focus_from_keyboard(ui, &response) && ui.is_enabled();
         let look = chip_look(&tokens, tokens.accent, selected, Pointer::of(&response));
-        paint_chip(ui, rect, focused_look(look, &tokens, focused), &fade);
+        paint_chip(ui, rect, focused_look(look, &tokens, focused));
 
         // The text on a focus fill is laid out again in the colour that
         // reads on it, as a galley keeps the colour it was laid out in.
         let (name, number, ink) = if focused {
-            let on_focus = fade(tokens.on_focus);
+            let on_focus = tokens.on_focus;
             (
                 line(ui, label, Weight::Regular, BODY, on_focus),
                 count.map(|count| line(ui, count, Weight::Regular, BODY, on_focus)),
@@ -149,37 +149,29 @@ pub fn queued_tag(ui: &mut Ui, label: &str, tone: Tone) -> Response {
 
 /// A state every row of a list shows, where a coloured pill would repeat down the page.
 pub fn status_dot(ui: &mut Ui, label: &str, tone: Tone) -> Response {
-    let tokens = tokens::current(ui.ctx());
-    let room = (ui.available_width() - DOT - DOT_GAP).max(0.0);
-    let full = line(ui, label, Weight::Medium, SMALL, tokens.secondary);
-    let cut = room < full.size().x;
-    let text = if cut {
-        let styled = rich(ui, label, Weight::Medium, SMALL, tokens.secondary);
-        super::text::cut(ui, styled, room)
-    } else {
-        full
-    };
+    let dot = tone.status_colour(&tokens::current(ui.ctx()));
+    dot_and_word(ui, label, dot, None)
+}
 
-    let dot = tone.status_colour(&tokens);
-    let response = mark_and_word(
-        ui,
-        (Vec2::splat(DOT), DOT_GAP),
-        text,
-        (Role::Label, label),
-        |ui, mark| {
-            ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
-        },
-    );
-
-    if cut {
-        response.on_hover_text(label)
-    } else {
-        response
+/// A [`status_dot`], or on a selected row, where the selection fill is behind
+/// it, both the dot and the word in the selection text.
+pub fn status_dot_on_row(ui: &mut Ui, label: &str, tone: Tone, selected: bool) -> Response {
+    if !selected {
+        return status_dot(ui, label, tone);
     }
+
+    let ink = tokens::current(ui.ctx()).selection_text;
+    dot_and_word(ui, label, ink, Some(ink))
+}
+
+fn dot_and_word(ui: &mut Ui, label: &str, dot: Color32, ink: Option<Color32>) -> Response {
+    mark_and_state(ui, (Vec2::splat(DOT), DOT_GAP), (label, ink), |ui, mark| {
+        ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
+    })
 }
 
 /// [`status_dot`] whose word goes on with `rest` in the regular weight,
-/// laid out as one text, so both parts share a baseline.
+/// laid out as one text, so both parts share a baseline and wrap together.
 pub fn status_dot_then(ui: &mut Ui, label: &str, rest: &str, tone: Tone) -> Response {
     let tokens = tokens::current(ui.ctx());
     let format = |weight| TextFormat {
@@ -187,7 +179,12 @@ pub fn status_dot_then(ui: &mut Ui, label: &str, rest: &str, tone: Tone) -> Resp
         ..TextFormat::simple(fonts::font(ui.style(), weight, SMALL), tokens.secondary)
     };
 
-    let mut job = LayoutJob::default();
+    let room = (ui.available_width() - DOT - DOT_GAP).max(0.0);
+    let mut job = LayoutJob {
+        wrap: TextWrapping::wrap_at_width(room),
+        ..LayoutJob::default()
+    };
+
     job.append(label, 0.0, format(Weight::Medium));
     job.append(&format!(" {rest}"), 0.0, format(Weight::Regular));
 
@@ -197,7 +194,7 @@ pub fn status_dot_then(ui: &mut Ui, label: &str, rest: &str, tone: Tone) -> Resp
     mark_and_word(
         ui,
         (Vec2::splat(DOT), DOT_GAP),
-        text,
+        (text, None),
         (Role::Label, &name),
         |ui, mark| {
             ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
@@ -211,25 +208,25 @@ pub(super) fn chip_look(
     tint: Color32,
     checked: bool,
     pointer: Pointer,
-) -> ItemLook {
+) -> ChipLook {
     let (fill, frame) = match (checked, pointer) {
         (_, Pointer::Pressed) => (PRESSED_FILL, PRESSED_FRAME),
         (true, _) => (CHECKED_FILL, CHECKED_FRAME),
         (false, Pointer::Hovered) => {
-            return ItemLook {
+            return ChipLook {
                 fill: Color32::TRANSPARENT,
                 frame: tokens.accent,
             };
         }
         (false, Pointer::Rest) => {
-            return ItemLook {
+            return ChipLook {
                 fill: Color32::TRANSPARENT,
                 frame: mix(tokens.window, tokens.text, FRAME_CONTRAST),
             };
         }
     };
 
-    ItemLook {
+    ChipLook {
         fill: tint.gamma_multiply(fill),
         frame: tint.gamma_multiply(frame),
     }
@@ -237,9 +234,9 @@ pub(super) fn chip_look(
 
 /// A chip with keyboard focus fills with the focus colour, as a focused
 /// button does, and keeps its frame.
-const fn focused_look(look: ItemLook, tokens: &Tokens, focused: bool) -> ItemLook {
+const fn focused_look(look: ChipLook, tokens: &Tokens, focused: bool) -> ChipLook {
     if focused {
-        ItemLook {
+        ChipLook {
             fill: tokens.focus_fill,
             frame: look.frame,
         }
@@ -248,39 +245,84 @@ const fn focused_look(look: ItemLook, tokens: &Tokens, focused: bool) -> ItemLoo
     }
 }
 
-pub(super) fn paint_chip(ui: &Ui, rect: Rect, look: ItemLook, fade: &impl Fn(Color32) -> Color32) {
+pub(super) fn paint_chip(ui: &Ui, rect: Rect, look: ChipLook) {
     ui.painter().rect(
         rect,
         CHIP_RADIUS,
-        fade(look.fill),
-        Stroke::new(1.0, fade(look.frame)),
+        look.fill,
+        Stroke::new(1.0, look.frame),
         StrokeKind::Inside,
     );
 }
 
 /// A Kirigami.Chip that takes no click. A tone other than Neutral marks
-/// the chip as a checked one marks it, in the tone's colour.
+/// the chip as a checked one marks it, in the tone's colour. One wider than
+/// a whole line is cut to it, with the text on hover.
 pub fn tag(ui: &mut Ui, text: &str, tone: Tone) -> Response {
     let tokens = tokens::current(ui.ctx());
-    painted_tag(ui, text, tokens.text, |_| tone.look(&tokens, Pointer::Rest))
+    let line = ui.max_rect().width();
+    let response = painted_tag(ui, (text, line), tokens.text, tone.look(&tokens));
+
+    whole_on_hover(ui, response, (text, line))
 }
 
-/// A [`tag`] of a neutral tone, or on a selected row, where the selection
-/// fill is behind it and the words and the frame take the selection text.
-pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
-    if !selected {
-        return tag(ui, text, Tone::Neutral);
-    }
+/// A neutral [`tag`] in the rest of its line, cut there with the whole text
+/// on hover, so it never pushes what stands beside the line.
+pub fn tag_in_line(ui: &mut Ui, text: &str) -> Response {
+    tag_on_row(ui, text, false)
+}
 
+/// A [`tag_in_line`], or on a selected row, where the selection fill is
+/// behind it, one whose words and frame take the selection text.
+pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
+    let room = ui.available_width();
+    let response = if selected {
+        let ink = tokens::current(ui.ctx()).selection_text;
+        painted_tag(
+            ui,
+            (text, room),
+            ink,
+            ChipLook {
+                fill: Color32::TRANSPARENT,
+                frame: ink,
+            },
+        )
+    } else {
+        cut_tag(ui, text, room)
+    };
+
+    whole_on_hover(ui, response, (text, room))
+}
+
+/// The whole `text` of a tag that `room` cut.
+fn whole_on_hover(ui: &Ui, tag: Response, (text, room): (&str, f32)) -> Response {
+    if tag_width(ui, text) > room {
+        tag.on_hover_text(text)
+    } else {
+        tag
+    }
+}
+
+/// A neutral [`tag`] at most `room` wide, cut there.
+pub(super) fn cut_tag(ui: &mut Ui, text: &str, room: f32) -> Response {
     let tokens = tokens::current(ui.ctx());
-    painted_tag(ui, text, tokens.on_tint, |_| ItemLook {
-        fill: Color32::TRANSPARENT,
-        frame: tokens.on_tint,
-    })
+    painted_tag(ui, (text, room), tokens.text, Tone::Neutral.look(&tokens))
+}
+
+/// How wide a [`status_dot`] of `label` is, uncut.
+pub fn status_dot_width(ui: &Ui, label: &str) -> f32 {
+    let word = line(ui, label, Weight::Medium, SMALL, Color32::PLACEHOLDER);
+    DOT + DOT_GAP + word.size().x
+}
+
+/// How wide a [`tag`] of `text` is, for what stands before it on the line.
+pub fn tag_width(ui: &Ui, text: &str) -> f32 {
+    let words = line(ui, text, Weight::Regular, TAG_SCALE, Color32::PLACEHOLDER);
+    TAG_PADDING_X.mul_add(2.0, words.size().x)
 }
 
 /// Where a tag's words start so they share the baseline of the small
-/// words a status dot centres on `middle`. The tag's smaller words
+/// words a status dot centres on `middle`. The tag's larger words
 /// centred alone would sit lower.
 fn words_top(ui: &Ui, middle: f32) -> f32 {
     let capital = |weight, size| {
@@ -293,17 +335,10 @@ fn words_top(ui: &Ui, middle: f32) -> f32 {
     middle - beside_height / 2.0 + beside_baseline - own_baseline
 }
 
-/// A tag drawn in `rest_ink` at rest.
-fn painted_tag(
-    ui: &mut Ui,
-    text: &str,
-    rest_ink: Color32,
-    look: impl FnOnce(Pointer) -> ItemLook,
-) -> Response {
-    // The ink waits for the pointer, so the line is measured before it
-    // is laid out in its colour. egui keeps both layouts cached.
-    let measured = line(ui, text, Weight::Regular, TAG_SCALE, Color32::PLACEHOLDER);
-    let width = TAG_PADDING_X.mul_add(2.0, measured.size().x);
+/// A tag with `text` in `ink`, at most `room` wide.
+fn painted_tag(ui: &mut Ui, (text, room): (&str, f32), ink: Color32, look: ChipLook) -> Response {
+    let whole = tag_width(ui, text);
+    let width = whole.min(room);
 
     // The pill sits on the line's middle, as a status dot's words do. On
     // a shorter line it takes only the line's height, since growing the
@@ -316,16 +351,17 @@ fn painted_tag(
     response.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), text));
 
     if ui.is_rect_visible(rect) {
-        let tokens = tokens::current(ui.ctx());
-        let focused = focus_from_keyboard(ui, &response) && ui.is_enabled();
-        let words_ink = if focused { tokens.on_focus } else { rest_ink };
+        let galley = if width < whole {
+            let words = rich(ui, text, Weight::Regular, TAG_SCALE, ink);
+            cut(ui, words, TAG_PADDING_X.mul_add(-2.0, width))
+        } else {
+            line(ui, text, Weight::Regular, TAG_SCALE, ink)
+        };
 
-        let galley = line(ui, text, Weight::Regular, TAG_SCALE, words_ink);
-        let look = focused_look(look(Pointer::of(&response)), &tokens, focused);
-        paint_chip(ui, rect, look, &|colour| colour);
+        paint_chip(ui, rect, look);
         let left = rect.center().x - galley.size().x / 2.0;
         let position = pos2(left, words_top(ui, rect.center().y));
-        ui.painter().galley(position, galley, words_ink);
+        ui.painter().galley(position, galley, ink);
     }
 
     response

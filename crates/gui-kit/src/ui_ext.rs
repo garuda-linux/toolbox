@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use egui::{Color32, Image, InnerResponse, Response, Role, TextStyle, Ui, WidgetInfo, vec2};
+use egui::{Color32, Image, InnerResponse, Role, TextStyle, Ui, WidgetInfo, vec2};
 
 use crate::icons::{self, Icon};
 use crate::tokens::{self, Tokens};
@@ -42,11 +42,6 @@ pub trait UiExt {
                 add(ui)
             })
             .inner
-    }
-
-    /// Pulsing dots with what is being waited for, one line tall.
-    fn loading(&mut self, text: &str) -> Response {
-        crate::widgets::loading_label(self.ui_mut(), text)
     }
 
     /// Names this ui a pane for screen readers, such as the sidebar. egui

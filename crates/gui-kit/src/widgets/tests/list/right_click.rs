@@ -1,4 +1,4 @@
-//! The menu a right click opens on a row, as the ⋯ button's menu: a frame
+//! The menu a right click opens on a row, as the ⋮ button's menu: a frame
 //! whose entries took another width than the menu was laid out for paints
 //! nothing of it.
 

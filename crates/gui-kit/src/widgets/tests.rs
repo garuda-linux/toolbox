@@ -54,7 +54,9 @@ mod row_controls;
 mod row_fill;
 mod search;
 mod select_look;
+mod select_pick;
 mod select_width;
+mod selected_focus;
 mod selected_tag;
 mod selection;
 mod sides;
@@ -74,8 +76,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::{
-    ButtonKind, NavDensity, NavLook, NavWidth, Place, SearchTexts, Select, Tone, card, card_row,
-    chip, group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
+    ButtonKind, NavDensity, NavLook, NavWidth, Place, SearchTexts, Tone, card, card_row, chip,
+    group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
     pill_button, search_field, section_heading, segmented, switch, tag,
 };
 use crate::testing::harness;
@@ -100,7 +102,7 @@ fn gallery(ui: &mut Ui, state: &mut Gallery) {
             ui.set_width(220.0);
             group_label(ui, "System", NavDensity::Normal);
             nav_row(ui, icons::GO_HOME, "Home", false, EXPANDED);
-            nav_row(ui, icons::PLUGINS, "Components", true, EXPANDED);
+            nav_row(ui, icons::PACKAGE, "Components", true, EXPANDED);
             nav_row(ui, icons::INPUT_GAMEPAD, "Gaming", false, EXPANDED);
         });
 
@@ -268,65 +270,6 @@ fn a_link_tile_is_a_named_link() {
     harness.run();
 
     assert_eq!(harness.state().followed, 1);
-}
-
-#[test]
-fn a_select_opens_its_options_and_reports_the_pick() {
-    let mut harness = harness(400.0, 300.0).build_ui_state(
-        |ui, picked: &mut Option<usize>| {
-            let options = [("Bash", None), ("Zsh", None), ("Fish", None)];
-            if let Some(index) = Select::new("Login shell", &options)
-                .selected(Some(0))
-                .placeholder("None")
-                .show(ui)
-                .value
-            {
-                *picked = Some(index);
-            }
-        },
-        None,
-    );
-
-    harness.run();
-    assert!(harness.query_by_label("Zsh").is_none());
-
-    harness
-        .get_by_role_and_label(Role::ComboBox, "Login shell")
-        .click();
-    harness.run();
-    harness.get_by_label("Zsh").click();
-    harness.run();
-
-    assert_eq!(*harness.state(), Some(1));
-    assert!(harness.query_by_label("Zsh").is_none(), "the list closed");
-}
-
-#[test]
-fn a_pick_without_the_pointer_closes_the_list_too() {
-    let mut harness = harness(400.0, 300.0).build_ui_state(
-        |ui, picked: &mut Option<usize>| {
-            let options = [("Bash", None), ("Zsh", None), ("Fish", None)];
-            if let Some(index) = Select::new("Login shell", &options)
-                .selected(Some(0))
-                .show(ui)
-                .value
-            {
-                *picked = Some(index);
-            }
-        },
-        None,
-    );
-
-    harness.run();
-    harness
-        .get_by_role_and_label(Role::ComboBox, "Login shell")
-        .click_accesskit();
-    harness.run();
-    harness.get_by_label("Fish").click_accesskit();
-    harness.run();
-
-    assert_eq!(*harness.state(), Some(2));
-    assert!(harness.query_by_label("Fish").is_none(), "the list closed");
 }
 
 #[test]

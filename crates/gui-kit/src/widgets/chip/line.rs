@@ -16,17 +16,8 @@ pub struct Chip<'a, T> {
     pub count: Option<&'a str>,
 }
 
-/// Returns the option clicked this frame. `salt` keeps the group's Tab stop
-/// its own when the page around it changes.
-pub fn chips<T>(ui: &mut Ui, salt: impl AsIdSalt, options: &[(T, &str)], current: T) -> Choice<T>
-where
-    T: PartialEq + Copy,
-{
-    counted_chips(ui, salt, &uncounted(options), current)
-}
-
-/// [`chips`] in a group that `name` names, for a page with more than one
-/// row of chips: each row's "All" then tells which row it belongs to.
+/// Chips in a group that `name` names, for a page with more than one row of
+/// them: each row's "All" then tells which row it belongs to.
 ///
 /// The name is also the id salt, so it must be unique among the rows.
 pub fn named_chips<T>(ui: &mut Ui, name: &str, options: &[(T, &str)], current: T) -> Choice<T>
@@ -44,6 +35,8 @@ where
     .inner
 }
 
+/// Returns the option clicked this frame. `salt` keeps the group's Tab stop
+/// its own when the page around it changes.
 pub fn counted_chips<T>(
     ui: &mut Ui,
     salt: impl AsIdSalt,

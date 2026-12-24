@@ -25,6 +25,15 @@ pub struct Place {
     pub slot: usize,
 }
 
+impl Place {
+    /// Whether the layer still holds the slot, not emptied since.
+    pub fn stands(self, layers: &GraphicLayers) -> bool {
+        layers
+            .get(self.layer)
+            .is_some_and(|list| self.slot < list.next_idx().0)
+    }
+}
+
 pub(super) struct Scene<'frame> {
     pub order: &'frame [LayerId],
     pub transforms: &'frame HashMap<LayerId, TSTransform>,
@@ -32,37 +41,11 @@ pub(super) struct Scene<'frame> {
 }
 
 /// The shapes that paint before `place` and touch `area`, moved so that
-/// `area`'s corner is the origin. Paint callbacks, text and the backdrops
-/// of other surfaces are left out: a callback cannot run twice in a frame,
-/// and what a backdrop shows is gathered anyway while its texture may
-/// change after this blur was kept.
+/// `area`'s corner is the origin.
+///
+/// With `bounds` only what lies within them, and no shadow: the header
+/// band shows neither the sidebar beside it nor a control below it.
 pub(super) fn gather(
-    layers: &GraphicLayers,
-    scene: &Scene<'_>,
-    place: Place,
-    area: Rect,
-) -> Vec<ClippedShape> {
-    collect(layers, scene, place, area, None)
-}
-
-/// [`gather`], but only what lies within `bounds`, and no shadow. The
-/// header band shows what scrolls under it alone: neither the sidebar
-/// beside it nor a control below it, nor a shadow smeared up from there.
-pub(super) fn gather_within(
-    layers: &GraphicLayers,
-    scene: &Scene<'_>,
-    place: Place,
-    area: Rect,
-    bounds: Rect,
-) -> Vec<ClippedShape> {
-    collect(layers, scene, place, area, Some(bounds))
-}
-
-fn is_shadow(shape: &Shape) -> bool {
-    matches!(shape, Shape::Rect(rect) if rect.blur_width > 0.0)
-}
-
-fn collect(
     layers: &GraphicLayers,
     scene: &Scene<'_>,
     place: Place,
@@ -94,9 +77,12 @@ fn collect(
         shapes.extend(
             entries
                 .take(count)
+                // A callback cannot run twice in a frame.
                 // Small text samples its neighbours in the font atlas, whose
                 // places change between runs. Blurred it is a smudge anyway.
                 .filter(|clipped| !matches!(clipped.shape, Shape::Callback(_) | Shape::Text(_)))
+                // What a backdrop shows is gathered anyway, and its texture
+                // may change after this blur was kept.
                 .filter(|clipped| !scene.blurred.contains(&clipped.shape.texture_id()))
                 .filter(|clipped| shadows || !is_shadow(&clipped.shape))
                 .filter(|clipped| {
@@ -121,6 +107,10 @@ fn collect(
     }
 
     shapes
+}
+
+fn is_shadow(shape: &Shape) -> bool {
+    matches!(shape, Shape::Rect(rect) if rect.blur_width > 0.0)
 }
 
 /// The layers in the order egui paints them: by order first, the listed

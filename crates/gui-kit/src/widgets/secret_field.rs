@@ -4,7 +4,8 @@
 use egui::{Align2, Id, Response, TextEdit, Ui};
 
 use super::SecretText;
-use super::field::{End, FieldButton, Parts, field};
+use super::field::{End, FieldButton, Parts, field, keep_line_breaks};
+use super::modal::focus as dialog_focus;
 use crate::icons;
 
 /// The words of a [`secret_field`]. `name` names the field for screen
@@ -34,6 +35,7 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
         }
     };
 
+    keep_line_breaks(ui, id);
     let edit = TextEdit::singleline(text)
         .id(id)
         .password(!revealed)
@@ -46,6 +48,7 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
     };
 
     let (response, toggled) = field(ui, edit, parts);
+    dialog_focus::field_shown(ui, response.id);
     let response = response.accessible_name(texts.name);
 
     if toggled {

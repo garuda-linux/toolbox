@@ -34,8 +34,6 @@ pub struct Colors {
     pub complementary_text: Option<Color32>,
     pub decoration_hover: Option<Color32>,
     pub decoration_focus: Option<Color32>,
-    pub tooltip: Option<Color32>,
-    pub tooltip_text: Option<Color32>,
     pub contrast: Option<i8>,
 }
 
@@ -77,8 +75,6 @@ impl Colors {
             complementary_text: self.complementary_text.or(base.complementary_text),
             decoration_hover: self.decoration_hover.or(base.decoration_hover),
             decoration_focus: self.decoration_focus.or(base.decoration_focus),
-            tooltip: self.tooltip.or(base.tooltip),
-            tooltip_text: self.tooltip_text.or(base.tooltip_text),
             contrast: self.contrast.or(base.contrast),
             ansi: base.ansi,
         }

@@ -76,7 +76,7 @@ impl Offsets {
 
     /// The rows to lay out while `visible` (from the list's top) shows,
     /// in order. `keep` is laid out wherever it is.
-    pub fn rows_to_draw(&self, visible: Rangef, keep: Option<usize>) -> Vec<usize> {
+    pub fn rows_to_draw(&self, visible: Rangef, keep: usize) -> Vec<usize> {
         let count = self.count();
         let first = self.index_at(visible.min).min(count).saturating_sub(1);
 
@@ -89,7 +89,7 @@ impl Offsets {
 
         let last = end.saturating_add(1).min(count);
         let mut rows: Vec<usize> = (first..last).collect();
-        if let Some(keep) = keep.filter(|keep| *keep < count && !(first..last).contains(keep)) {
+        if keep < count && !(first..last).contains(&keep) {
             let at = rows.partition_point(|row| *row < keep);
             rows.insert(at, keep);
         }
@@ -103,7 +103,7 @@ impl Offsets {
     clippy::as_conversions,
     reason = "no list is long enough for a float to misplace a row"
 )]
-const fn points(index: usize) -> f32 {
+pub const fn points(index: usize) -> f32 {
     index as f32
 }
 

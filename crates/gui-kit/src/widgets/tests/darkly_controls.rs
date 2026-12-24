@@ -2,10 +2,11 @@
 //! in both themes.
 
 use egui::{Color32, Rect, Theme, pos2, vec2};
+use toolbox_plan::Toggle;
 
-use super::super::check::{box_fill, partial};
+use super::super::check::{box_fill, mark};
 use super::super::press::Pointer;
-use super::super::segmented::{corners, segment_fill, tab_fill};
+use super::super::segmented::{Lit, corners, segment_fill, tab_fill};
 use super::super::switch::{knob_colours, track_colours};
 use super::darkly_buttons::tokens;
 use crate::theme::{RADIUS, TAB_RADIUS};
@@ -41,18 +42,16 @@ fn a_tab_has_no_fill_until_it_is_chosen_or_pointed_at() {
             segment_fill(&tokens, false, Pointer::Hovered),
             "{theme:?}: a press keeps the hover fill"
         );
+        for chosen in [true, false] {
+            assert_eq!(
+                tab_fill(&tokens, chosen, Lit::Focus),
+                tokens.focus_fill,
+                "{theme:?}: a focused tab fills with the focus colour, chosen or not"
+            );
+        }
+
         assert_eq!(
-            tab_fill(&tokens, true, Pointer::Rest, true),
-            tokens.focus_fill,
-            "{theme:?}: a focused tab fills with the focus colour, chosen or not"
-        );
-        assert_eq!(
-            tab_fill(&tokens, false, Pointer::Hovered, true),
-            tokens.focus_fill,
-            "{theme:?}: focus wins over the hover"
-        );
-        assert_eq!(
-            tab_fill(&tokens, false, Pointer::Rest, false),
+            tab_fill(&tokens, false, Lit::Pointer(Pointer::Rest)),
             Color32::TRANSPARENT
         );
     }
@@ -70,30 +69,25 @@ fn every_corner_of_a_tab_is_rounded_and_the_chosen_one_is_a_pill() {
 fn a_switch_track_and_knob_keep_their_shape_with_darkly_highlight() {
     for theme in [Theme::Dark, Theme::Light] {
         let tokens = tokens(theme);
-        let (text, accent) = (tokens.text, tokens.accent_tint);
         let frame = tokens.rim;
         let track = tokens.input;
 
         assert_eq!(
-            track_colours(&tokens, false, false),
+            track_colours(&tokens, Toggle::Off, false),
             (track, frame),
             "{theme:?}: off"
         );
         assert_eq!(
-            track_colours(&tokens, false, true),
+            track_colours(&tokens, Toggle::Off, true),
             (track, tokens.accent),
             "{theme:?}: off and hovered"
         );
         assert_eq!(
-            track_colours(&tokens, true, false),
+            track_colours(&tokens, Toggle::On, false),
             (track, tokens.accent),
             "{theme:?}: on, the track keeps its colour and the frame turns"
         );
-        assert_eq!(
-            tokens.accent_tint, accent,
-            "{theme:?}: the highlight is the selection colour (Highlight), over the part the knob has passed"
-        );
-        let (knob, knob_frame) = (tokens.field, mix(tokens.field, text, 0.2));
+        let (knob, knob_frame) = (tokens.field, mix(tokens.field, tokens.text, 0.2));
         assert_eq!(knob_colours(&tokens, false), (knob, knob_frame));
         assert_eq!(knob_colours(&tokens, true), (knob, tokens.accent));
     }
@@ -138,12 +132,7 @@ fn a_check_mark_is_darkly_path_in_the_box() {
     let square = Rect::from_min_size(pos2(0.0, 0.0), vec2(16.0, 16.0));
 
     assert_eq!(
-        partial(square, 1.0),
-        vec![pos2(5.0, 8.5), pos2(7.0, 11.0), pos2(12.0, 5.0)]
-    );
-    assert_eq!(
-        partial(square, 0.0).len(),
-        1,
-        "nothing drawn yet but the start"
+        mark(square),
+        [pos2(5.0, 8.5), pos2(7.0, 11.0), pos2(12.0, 5.0)]
     );
 }

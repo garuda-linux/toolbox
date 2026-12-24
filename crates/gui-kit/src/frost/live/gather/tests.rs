@@ -26,6 +26,18 @@ fn menu() -> LayerId {
     LayerId::new(Order::Foreground, Id::unique("menu"))
 }
 
+/// Where a surface above everything else paints.
+fn place() -> Place {
+    Place {
+        layer: menu(),
+        slot: 0,
+    }
+}
+
+fn area() -> Rect {
+    Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0))
+}
+
 fn everywhere() -> Rect {
     Rect::EVERYTHING
 }
@@ -47,27 +59,24 @@ fn colours(shapes: &[ClippedShape]) -> Vec<Color32> {
         .collect()
 }
 
+/// What lies under the menu in `area` and within `bounds`, with nothing
+/// moved or blurred.
+fn gathered(layers: &GraphicLayers, area: Rect, bounds: Option<Rect>) -> Vec<ClippedShape> {
+    let scene = Scene {
+        order: &[page(), menu()],
+        transforms: &HashMap::new(),
+        blurred: &[],
+    };
+
+    gather(layers, &scene, place(), area, bounds)
+}
+
 #[test]
 fn only_shapes_that_touch_the_area_are_kept() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
     add(&mut layers, page(), square(500.0, 500.0, Color32::BLUE));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
-    let shapes = gather(
-        &layers,
-        &Scene {
-            order: &[page(), menu()],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place,
-        area,
-    );
+    let shapes = gathered(&layers, area(), None);
 
     assert_eq!(colours(&shapes), vec![Color32::RED]);
 }
@@ -76,22 +85,8 @@ fn only_shapes_that_touch_the_area_are_kept() {
 fn shapes_move_to_the_areas_corner() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), square(110.0, 220.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
     let area = Rect::from_min_size(pos2(100.0, 200.0), vec2(50.0, 50.0));
-    let shapes = gather(
-        &layers,
-        &Scene {
-            order: &[page(), menu()],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place,
-        area,
-    );
+    let shapes = gathered(&layers, area, None);
 
     let Some(Shape::Rect(rect)) = shapes.first().map(|clipped| &clipped.shape) else {
         panic!("the square was not gathered");
@@ -107,22 +102,7 @@ fn a_shape_clipped_away_from_the_area_is_left_out() {
     layers
         .entry(page())
         .add(clip, square(0.0, 0.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
-    let shapes = gather(
-        &layers,
-        &Scene {
-            order: &[page(), menu()],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place,
-        area,
-    );
+    let shapes = gathered(&layers, area(), None);
 
     assert_eq!(shapes.len(), 0);
 }
@@ -139,7 +119,6 @@ fn layers_above_the_surface_and_its_own_later_shapes_are_left_out() {
         slot: 1,
     };
 
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
     let shapes = gather(
         &layers,
         &Scene {
@@ -148,7 +127,8 @@ fn layers_above_the_surface_and_its_own_later_shapes_are_left_out() {
             blurred: &[],
         },
         place,
-        area,
+        area(),
+        None,
     );
 
     assert_eq!(colours(&shapes), vec![Color32::RED]);
@@ -160,12 +140,6 @@ fn lower_layers_come_first_in_paint_order() {
     let middle = LayerId::new(Order::Middle, Id::unique("sheet"));
     add(&mut layers, middle, square(0.0, 0.0, Color32::GREEN));
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
     let shapes = gather(
         &layers,
         &Scene {
@@ -173,8 +147,9 @@ fn lower_layers_come_first_in_paint_order() {
             transforms: &HashMap::new(),
             blurred: &[],
         },
-        place,
-        area,
+        place(),
+        area(),
+        None,
     );
 
     assert_eq!(colours(&shapes), vec![Color32::RED, Color32::GREEN]);
@@ -185,11 +160,6 @@ fn a_layers_transform_applies_before_the_cut() {
     let mut layers = GraphicLayers::default();
     let moved = LayerId::new(Order::Middle, Id::unique("moved"));
     add(&mut layers, moved, square(0.0, 0.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
     let shift = TSTransform::from_translation(vec2(400.0, 0.0));
     let transforms = HashMap::from([(moved, shift)]);
     let area = Rect::from_min_size(pos2(400.0, 0.0), vec2(50.0, 50.0));
@@ -199,7 +169,7 @@ fn a_layers_transform_applies_before_the_cut() {
         blurred: &[],
     };
 
-    let shapes = gather(&layers, &scene, place, area);
+    let shapes = gather(&layers, &scene, place(), area, None);
 
     assert_eq!(colours(&shapes), vec![Color32::RED]);
 }
@@ -214,7 +184,6 @@ fn the_page_and_the_surfaces_own_layer_count_though_no_area_lists_them() {
         slot: 1,
     };
 
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
     let shapes = gather(
         &layers,
         &Scene {
@@ -223,7 +192,8 @@ fn the_page_and_the_surfaces_own_layer_count_though_no_area_lists_them() {
             blurred: &[],
         },
         place,
-        area,
+        area(),
+        None,
     );
 
     assert_eq!(colours(&shapes), vec![Color32::RED, Color32::BLUE]);
@@ -239,22 +209,7 @@ fn paint_callbacks_are_left_out() {
 
     add(&mut layers, page(), Shape::Callback(callback));
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
-    let shapes = gather(
-        &layers,
-        &Scene {
-            order: &[page(), menu()],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place,
-        area,
-    );
+    let shapes = gathered(&layers, area(), None);
 
     assert_eq!(shapes.len(), 1);
     assert_eq!(colours(&shapes), vec![Color32::RED]);
@@ -273,12 +228,6 @@ fn another_surfaces_backdrop_is_left_out() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
     add(&mut layers, page(), backdrop.into());
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
     let shapes = gather(
         &layers,
         &Scene {
@@ -286,8 +235,9 @@ fn another_surfaces_backdrop_is_left_out() {
             transforms: &HashMap::new(),
             blurred: &[blurred],
         },
-        place,
-        area,
+        place(),
+        area(),
+        None,
     );
 
     assert_eq!(colours(&shapes), vec![Color32::RED]);
@@ -311,19 +261,7 @@ fn text_is_left_out() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
     add(&mut layers, page(), text);
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
-    let scene = Scene {
-        order: &[page(), menu()],
-        transforms: &HashMap::new(),
-        blurred: &[],
-    };
-
-    let shapes = gather(&layers, &scene, place, area);
+    let shapes = gathered(&layers, area(), None);
 
     assert_eq!(shapes.len(), 1, "only the square is kept");
     assert_eq!(colours(&shapes), vec![Color32::RED]);
@@ -333,26 +271,8 @@ fn text_is_left_out() {
 fn a_shape_reaching_past_the_area_is_cut_to_it() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), square(45.0, 45.0, Color32::RED));
-    let place = Place {
-        layer: menu(),
-        slot: 0,
-    };
-
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
-    let shapes = gather(
-        &layers,
-        &Scene {
-            order: &[page(), menu()],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place,
-        area,
-    );
+    let shapes = gathered(&layers, area(), None);
 
     let clip = shapes.first().map(|clipped| clipped.clip_rect);
-    assert_eq!(
-        clip,
-        Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0)))
-    );
+    assert_eq!(clip, Some(area()));
 }

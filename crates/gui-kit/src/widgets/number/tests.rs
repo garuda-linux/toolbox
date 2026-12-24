@@ -1,9 +1,8 @@
 use egui::accesskit::Role;
 use egui::epaint::text::CharIndex;
-use egui::{Key, TextBuffer as _, TextEdit};
+use egui::{Key, TextBuffer as _};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::field::text_field_with_unit;
 use super::super::{NumberCommit, NumberField};
 use super::committed;
 use super::digits::Digits;
@@ -102,14 +101,22 @@ fn painted_at<State>(harness: &egui_kittest::Harness<'_, State>, text: &str) -> 
     shape.galley.rect.translate(shape.pos.to_vec2())
 }
 
-fn assert_centred_group<State>(
-    harness: &egui_kittest::Harness<'_, State>,
-    (role, name): (Role, &str),
-    (digits, unit): (&str, &str),
-) {
-    let field = harness.get_by_role_and_label(role, name).rect();
-    let digits = painted_at(harness, digits);
-    let unit = painted_at(harness, unit);
+#[test]
+fn a_number_and_its_unit_are_centred_as_one_group() {
+    let mut harness = harness(300.0, 80.0).build_ui(|ui| {
+        NumberField::new("Minutes", &mut 60, 1..=90)
+            .width(WIDTH)
+            .unit("min")
+            .show(ui);
+    });
+
+    harness.run();
+    let field = harness
+        .get_by_role_and_label(Role::SpinButton, "Minutes")
+        .rect();
+
+    let digits = painted_at(&harness, "60");
+    let unit = painted_at(&harness, "min");
     let gap = unit.left() - digits.right();
     let group = f32::midpoint(digits.left(), unit.right());
 
@@ -118,18 +125,6 @@ fn assert_centred_group<State>(
         (group - field.center().x).abs() < 1.0,
         "{digits:?} {unit:?} in {field:?}"
     );
-}
-
-#[test]
-fn a_text_field_with_a_unit_centres_the_two_as_well() {
-    let mut harness = harness(300.0, 80.0).build_ui(|ui| {
-        let mut text = "60".to_owned();
-        let edit = TextEdit::singleline(&mut text).desired_width(WIDTH);
-        text_field_with_unit(ui, edit, "min").accessible_name("Minutes");
-    });
-
-    harness.run();
-    assert_centred_group(&harness, (Role::TextInput, "Minutes"), ("60", "min"));
 }
 
 #[test]

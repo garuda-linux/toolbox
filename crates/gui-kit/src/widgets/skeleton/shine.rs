@@ -12,6 +12,7 @@ const COLUMN: f32 = 2.0;
 /// One phase for the whole list, so the band reads as one sweep.
 pub(super) fn band_middle(ui: &Ui, rect: Rect) -> Option<f32> {
     if theme::reduced_motion(ui.ctx())
+        || motion::drawn_by_cpu(ui.ctx())
         || frozen(ui.ctx())
         || !ui.is_rect_visible(rect)
         || !ui.input(motion::window_in_sight)
@@ -19,7 +20,7 @@ pub(super) fn band_middle(ui: &Ui, rect: Rect) -> Option<f32> {
         return None;
     }
 
-    ui.ctx().request_repaint_after(motion::SHIMMER_FRAME);
+    ui.ctx().request_repaint_after(motion::SLOW_FRAME);
     let period = f64::from(motion::SHIMMER_PERIOD);
 
     #[expect(

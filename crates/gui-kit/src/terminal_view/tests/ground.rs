@@ -2,14 +2,14 @@
 //! it, so the blur under the frame shows, and cells that ask for a
 //! colour of their own still get it solid.
 
-use egui::Color32;
+use egui::{Color32, Shape};
 use egui_kittest::Harness;
 use toolbox_terminal::{Color, Terminal, TerminalSize};
 
 use super::super::TerminalView;
 use crate::palette::{self, Palette};
 use crate::terminal_colors::resolve;
-use crate::testing::{filled_rects, harness};
+use crate::testing::{filled_rects, harness, painted};
 use crate::tokens;
 
 /// Red behind a word, then a block cursor on the prompt.
@@ -82,4 +82,22 @@ fn without_a_ground_the_grid_lies_on_the_solid_terminal() {
     let solid = tokens::current(&harness.ctx).terminal;
 
     assert_ne!(filled_rects(&harness, solid), Vec::new());
+}
+
+#[test]
+fn a_blank_cell_paints_no_text() {
+    let harness = shown(None);
+    let texts: String = painted(&harness)
+        .into_iter()
+        .filter_map(|shape| {
+            if let Shape::Text(text) = shape {
+                Some(text.galley.text())
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    // The one blank is the character under the block cursor.
+    assert_eq!(texts, "failed$ ");
 }

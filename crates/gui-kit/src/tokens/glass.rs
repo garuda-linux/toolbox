@@ -6,14 +6,13 @@
 use egui::Color32;
 
 use super::readability::{Ends, fitted, readable};
-use super::{SECONDARY_CONTRAST, Tokens, contrast, mix};
+use super::{Roles, SECONDARY_CONTRAST, Tokens, contrast, mix};
 
-/// The alpha of the one translucent layer, the window's background.
+/// The alpha of the window's background.
 ///
 /// Zed's Catppuccin Mocha (Blur) and Latte (Blur) paint their `background`
 /// at `#…d7`, 215 of 255 (84.3 %). 0.84 lands one level under it, at 214 of
-/// 255. It is the only layer the glass stacks, so the page, the bands and
-/// the sidebar all show this one composite.
+/// 255.
 pub const WINDOW_OPACITY: f32 = 0.84;
 /// The darkest and the lightest backdrop a desktop blur can leave behind a
 /// window.
@@ -30,35 +29,42 @@ const CRUST_CONTRAST: f32 = 1.14;
 const PILL_SHARE: f32 = 0.69;
 const HOVER_SHARE: f32 = 0.56;
 const SELECTION_SHARE: f32 = 0.31;
-/// No step over the selection: the selection text reads 4.5:1 on the solid
-/// fill in the light theme only up to the selection's own share, so a
-/// stronger hover fill would fall below it (32 % 4.42:1, 40 % 3.96:1).
-const SELECTED_HOVER_SHARE: f32 = SELECTION_SHARE;
 const SEPARATOR_SHARE: f32 = 0.08;
 /// The text mixed into a popup's fill under a dropdown entry, a step the
 /// popup's own text reads across at 4.5:1 or more.
 const POPUP_HOVER_SHARE: f32 = 0.20;
 
 impl Tokens {
-    /// The look while the desktop blurs behind the window: the window's
-    /// background is the one translucent layer, and the bars, sidebar and
-    /// cards draw no fill over it. Their edges are the faint border. Controls,
-    /// selections and popups take solid fills, so their text does not depend
-    /// on the desktop. `window` stays opaque for frames and footers.
+    /// The look while the desktop blurs behind the window: the bars,
+    /// sidebar and cards draw no fill over its background. Their edges are the
+    /// faint border. Controls, selections and popups take solid fills, so their
+    /// text does not depend on the desktop. `window` stays opaque for frames
+    /// and footers.
     #[must_use = "the glass tokens are the ones a frame paints with"]
     pub fn glass(self) -> Self {
         let crust = crust(self.window, self.shadow_shade);
         let separator = self.field.gamma_multiply(SEPARATOR_SHARE);
         let selection = mix(crust, self.accent, SELECTION_SHARE);
-        let tint_hover = mix(crust, self.accent, SELECTED_HOVER_SHARE);
         let window_glass = self.window.gamma_multiply(WINDOW_OPACITY);
+        let chosen_tab = crust.gamma_multiply(PILL_SHARE);
+        let item_hover = crust.gamma_multiply(HOVER_SHARE);
 
-        // The layer is seen over the darkest and the lightest backdrop, so
-        // secondary text is fitted against both, as it is on the opaque window.
-        let layers = BACKDROPS.map(|backdrop| backdrop.blend(window_glass));
+        // The layer is seen over the darkest and the lightest backdrop, and a
+        // chosen tab or a hover lies on it, so secondary and coloured text are
+        // fitted against all of them, as they are on the opaque window.
+        let layers = BACKDROPS.map(|backdrop| {
+            let layer = backdrop.blend(window_glass);
+            [layer, layer.blend(chosen_tab), layer.blend(item_hover)]
+        });
+
         let ends = Ends::of(&self);
+        let fit = |ink| fitted(ink, layers.as_flattened(), ends);
+        let roles = Roles {
+            active: fit(self.roles.active),
+            ..self.roles
+        };
 
-        let secondary = fitted(self.secondary, &layers, SECONDARY_CONTRAST, ends);
+        let secondary = fit(self.secondary);
 
         Self {
             window_glass,
@@ -72,11 +78,19 @@ impl Tokens {
             card_edge: separator,
             card_shadow: Color32::TRANSPARENT,
             row_divider: separator,
-            chosen_tab: crust.gamma_multiply(PILL_SHARE),
-            item_hover: crust.gamma_multiply(HOVER_SHARE),
+            chosen_tab,
+            item_hover,
+            warning: fit(self.warning),
+            error: fit(self.error),
+            success: fit(self.success),
+            accent_text: fit(self.accent_text),
+            roles,
             selection,
             selection_text: readable(self.text, selection, SECONDARY_CONTRAST, ends),
-            tint_hover,
+            // No step over the selection: its text reads 4.5:1 in the light
+            // theme only up to this share, and a stronger hover fill falls
+            // below it (32 % 4.42:1, 40 % 3.96:1).
+            tint_hover: selection,
             popup_hover: mix(self.raised, self.text, POPUP_HOVER_SHARE),
             frost_raised: self.raised,
             frost_raised_blurred: self.raised,

@@ -3,7 +3,7 @@
 //! card's row the line is raised until its capitals start the last line's
 //! descent below the row's top.
 
-use egui::{Align, Id, Layout, Ui, UiBuilder, vec2};
+use egui::{Align, Id, Label, Layout, Response, Ui, UiBuilder, WidgetText, vec2};
 
 use super::super::card::in_card_row;
 use super::{SETTLED, line_height};
@@ -66,6 +66,18 @@ pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) 
     inner
 }
 
+/// A name on a title line, cut so what follows it, `beside` wide with its
+/// gaps, stays on the line. It keeps at least a third of the line.
+pub fn title_beside(ui: &mut Ui, name: impl Into<WidgetText>, beside: f32) -> Response {
+    let line = ui.available_width();
+    let room = (line - beside).max(line / 3.0);
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        ui.add(Label::new(name).truncate())
+    })
+    .inner
+}
+
 /// egui lays a wrapped title's first row as tall as the line and every
 /// later row as tall as its text, so only a title on one row ends in the
 /// line's slack.
@@ -122,9 +134,7 @@ pub(in crate::widgets) fn capitals_in_line(
             .top();
     }
 
-    let capital = ui
-        .painter()
-        .layout_no_wrap("H".to_owned(), font, egui::Color32::PLACEHOLDER);
+    let capital = fonts::capital(ui, font);
 
     (line - capital.rect.height()) / 2.0 + capital.mesh_bounds.top()
 }
@@ -176,10 +186,7 @@ pub(in crate::widgets) fn slack_below(line: f32, text: f32) -> f32 {
 /// baseline. A card row keeps its capitals this much further from its
 /// top, so the room above them is the room under that baseline.
 pub(in crate::widgets) fn last_descent(ui: &Ui) -> f32 {
-    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
-    let capital = ui
-        .painter()
-        .layout_no_wrap("H".to_owned(), font, egui::Color32::PLACEHOLDER);
+    let capital = fonts::capital(ui, fonts::font(ui.style(), Weight::Regular, SMALL));
 
     (capital.rect.height() - capital.mesh_bounds.bottom()).max(0.0)
 }

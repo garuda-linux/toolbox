@@ -53,6 +53,25 @@ fn clear_empties_the_field_and_puts_the_focus_back() {
 }
 
 #[test]
+fn clear_reports_the_field_changed() {
+    let mut harness = harness(400.0, 100.0).build_ui_state(
+        |ui, (text, changed): &mut (String, bool)| {
+            *changed |= search_field(ui, "test-search", text, TEXTS, 300.0).changed();
+        },
+        ("ssh".to_owned(), false),
+    );
+
+    harness.run();
+
+    harness
+        .get_by_role_and_label(Role::Button, "Clear the search")
+        .click();
+    harness.run();
+
+    assert!(harness.state().1);
+}
+
+#[test]
 fn escape_empties_a_field_with_text_first_then_leaves_it() {
     let mut harness = field("ssh");
     let focused = |shown: &Harness<'_, String>| {
@@ -89,6 +108,18 @@ fn a_focus_request_focuses_the_field() {
             .get_by_role_and_label(Role::TextInput, "Search services")
             .is_focused()
     );
+}
+
+#[test]
+fn a_focus_request_selects_the_text_so_typing_replaces_it() {
+    let mut harness = field("cowsay");
+
+    request_search_focus(&harness.ctx);
+    harness.run();
+    harness.event(egui::Event::Text("putty".to_owned()));
+    harness.run();
+
+    assert_eq!(harness.state(), "putty");
 }
 
 #[test]

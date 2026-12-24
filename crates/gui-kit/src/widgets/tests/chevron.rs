@@ -37,7 +37,7 @@ fn turn(harness: &Harness<'_>) -> f32 {
     let rest = tokens::mix(tokens.text, tokens.view, 0.15);
 
     // A focused box shows its arrow in the colour that reads on the focus fill.
-    let inks = [rest, tokens.highlighted_text, tokens.on_focus];
+    let inks = [rest, tokens.on_tint, tokens.on_focus];
     let turned = painted(harness).into_iter().find_map(|shape| {
         let Shape::Mesh(mesh) = shape else {
             return None;

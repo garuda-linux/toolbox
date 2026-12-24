@@ -8,31 +8,33 @@ use egui::epaint::RectShape;
 use egui::layers::ShapeIdx;
 use egui::text_edit::TextEditState;
 use egui::{
-    Align2, Atom, Context, Frame, Id, IdSalt, Margin, Rect, Response, Sense, Shadow, Shape, Stroke,
-    StrokeKind, TextEdit, Ui, vec2,
+    Align2, Atom, Context, Event, Frame, Id, IdSalt, Margin, Rect, Response, Sense, Shadow, Shape,
+    Stroke, StrokeKind, TextEdit, Ui, vec2,
 };
 
 use super::buttons::look::BLUR_PER_RADIUS;
 use super::buttons::{SMALL_BUTTON, paint_small_button, push_height};
 use super::focus::field_halo;
+use super::modal::focus as dialog_focus;
 use super::press::describe_button;
 use super::rich;
 use super::secret_field::revealed_id;
 use crate::fonts::{BODY, Weight};
 use crate::icons::Icon;
-use crate::theme::FIELD_RADIUS;
+use crate::theme::{CONTROL_FRAME, FIELD_RADIUS};
 use crate::tokens::{self, Tokens};
 use crate::ui_ext::icon_image;
 
 /// The text's padding on each side: Darkly's `LineEdit_FrameWidth` (5 px)
 /// and the 2 px inset of the fill (darkly.h:56, darklystyle.cpp:3500-3509).
 pub(super) const FRAME_WIDTH: i8 = 7;
-/// Darkly's `Frame_FrameWidth`, the room between the widget and the fill
-/// it paints (darkly.h:47, darklyhelper.cpp:1036).
-pub(super) const INSET: f32 = 2.0;
 /// The blur of the shadow under a field at rest (darklyhelper.cpp:1059),
 /// doubled as egui's blur reads it.
 const REST_BLUR: u8 = 5 * BLUR_PER_RADIUS;
+
+const BREAKS: [char; 2] = ['\r', '\n'];
+/// The line break of one character that egui leaves in a single line.
+const NEXT_LINE: &str = "\u{85}";
 
 /// What a field holds around its text.
 #[derive(Clone, Copy, Debug, Default)]
@@ -49,7 +51,8 @@ pub(super) struct Parts<'a> {
 pub(super) enum End<'a> {
     #[default]
     None,
-    /// Such as "s", in the secondary colour.
+    /// Such as "s", in the secondary colour, centred with the text as one
+    /// group. It is only painted, so the field's accessible name has to say it.
     Unit(&'a str),
     Button(FieldButton<'a>),
 }
@@ -71,31 +74,42 @@ pub(super) fn field_height(ui: &Ui) -> f32 {
 /// [`FIELD_RADIUS`](crate::theme::FIELD_RADIUS) corners. The text sits on
 /// the field's middle and the caller keeps its width, hint and font.
 pub fn text_field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
-    field(ui, edit.align(Align2::LEFT_CENTER), Parts::default()).0
+    let (response, _) = field(ui, edit.align(Align2::LEFT_CENTER), Parts::default());
+    dialog_focus::field_shown(ui, response.id);
+    response
 }
 
-/// A [`text_field`] with `unit`, such as "s", right after its text in
-/// the secondary colour, the two centred in the field as one group. The
-/// unit is only painted, so the field's accessible name has to say it.
-pub(super) fn text_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
-    let parts = Parts {
-        end: End::Unit(unit),
-        ..Parts::default()
-    };
-
-    field(ui, edit, parts).0
+/// A [`text_field`] for a value that is refused with a line break, such as
+/// a name. `label` names it among its neighbours.
+///
+/// egui makes a blank of a pasted break, and a name would hold it without
+/// a word.
+pub fn value_field(ui: &mut Ui, edit: TextEdit<'_>, label: &str) -> Response {
+    let id = ui.make_persistent_id(("value_field", label));
+    keep_line_breaks(ui, id);
+    text_field(ui, edit.id(id))
 }
 
-/// A [`text_field_with_unit`] without its own fill or padding, for a
-/// control that paints the pill around it and more.
-pub(super) fn inset_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
-    let parts = Parts {
-        end: End::Unit(unit),
-        inset: true,
-        ..Parts::default()
-    };
+/// Turns the line breaks a paste brings into the focused field `id` into
+/// one a single line keeps, which every value refuses. Those around the
+/// text come with a copied line and go.
+pub(super) fn keep_line_breaks(ui: &Ui, id: Id) {
+    if !ui.memory(|memory| memory.has_focus(id)) {
+        return;
+    }
 
-    field(ui, edit, parts).0
+    ui.input_mut(|input| {
+        for event in &mut input.events {
+            if let Event::Paste(text) = event
+                && text.contains(BREAKS)
+            {
+                *text = text
+                    .trim_matches(BREAKS)
+                    .replace("\r\n", NEXT_LINE)
+                    .replace(BREAKS, NEXT_LINE);
+            }
+        }
+    });
 }
 
 /// Drops what egui keeps of the field `id` once it is gone.
@@ -188,7 +202,7 @@ pub(super) fn field(ui: &mut Ui, edit: TextEdit<'_>, parts: Parts<'_>) -> (Respo
     };
 
     if !parts.inset {
-        paint_field(ui, slot, response.rect, FIELD_RADIUS, response.has_focus());
+        paint_field(ui, slot, response.rect, response.has_focus());
     }
 
     (response, clicked)
@@ -218,23 +232,23 @@ fn whole_points(points: f32) -> i8 {
 }
 
 /// A field's shadow, fill and focus halo in `slot` on the widget `field`
-/// with `radius` corners, as Darkly's line edit paints them
+/// with [`FIELD_RADIUS`] corners, as Darkly's line edit paints them
 /// (darklyhelper.cpp:1032-1066). The fill is inset two pixels from the
 /// widget, and a focused one shrinks by one more under its halo.
-pub(super) fn paint_field(ui: &Ui, slot: ShapeIdx, field: Rect, radius: u8, focused: bool) {
+pub(super) fn paint_field(ui: &Ui, slot: ShapeIdx, field: Rect, focused: bool) {
     let tokens = tokens::current(ui.ctx());
-    let fill = field.shrink(INSET);
+    let fill = field.shrink(CONTROL_FRAME);
     let mut shapes = Vec::with_capacity(3);
 
     if focused && ui.is_enabled() {
-        shapes.extend(field_halo(&tokens, fill, radius));
-        shapes.push(filled(fill.shrink(1.0), radius.saturating_sub(1), &tokens));
+        shapes.extend(field_halo(&tokens, fill));
+        shapes.push(filled(fill.shrink(1.0), FIELD_RADIUS - 1, &tokens));
     } else {
         if ui.is_enabled() {
-            shapes.push(Shape::from(shadow(&tokens, fill, radius, REST_BLUR)));
+            shapes.push(Shape::from(shadow(&tokens, fill)));
         }
 
-        shapes.push(rest(fill, radius, &tokens));
+        shapes.push(rest(fill, &tokens));
     }
 
     ui.painter().set(slot, Shape::Vec(shapes));
@@ -247,10 +261,10 @@ fn filled(rect: Rect, radius: u8, tokens: &Tokens) -> Shape {
 
 /// The fill of a field at rest with the card outline around it, which
 /// keeps it apart from a flat window. The outline is inside the fill.
-fn rest(rect: Rect, radius: u8, tokens: &Tokens) -> Shape {
+fn rest(rect: Rect, tokens: &Tokens) -> Shape {
     Shape::from(RectShape::new(
         rect,
-        radius,
+        FIELD_RADIUS,
         tokens.input,
         Stroke::new(1.0, tokens.card_outline),
         StrokeKind::Inside,
@@ -259,12 +273,12 @@ fn rest(rect: Rect, radius: u8, tokens: &Tokens) -> Shape {
 
 /// Darkly's box shadow under a field, one pixel down in the shadow shade
 /// at 40 of 255 (darklyhelper.cpp:587-592).
-fn shadow(tokens: &Tokens, rect: Rect, radius: u8, blur: u8) -> RectShape {
+fn shadow(tokens: &Tokens, rect: Rect) -> RectShape {
     Shadow {
         offset: [0, 1],
-        blur,
+        blur: REST_BLUR,
         spread: 0,
         color: tokens.control_shadow,
     }
-    .as_shape(rect, radius)
+    .as_shape(rect, FIELD_RADIUS)
 }

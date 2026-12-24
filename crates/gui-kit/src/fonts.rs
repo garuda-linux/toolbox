@@ -23,7 +23,7 @@ pub(crate) const JETBRAINS_MONO: &str = "JetBrains Mono";
 pub const TITLE: f32 = 2.3;
 /// Kirigami's level 1 heading (`Heading.qml`), the page title in the toolbar.
 pub const PAGE_TITLE: f32 = 1.35;
-/// Kirigami's level 2 heading (`Heading.qml`), the section headings.
+/// Kirigami's level 2 heading (`Heading.qml`), an empty state's title.
 pub(crate) const SECTION_TITLE: f32 = 1.2;
 /// egui's Heading style.
 pub const SECTION: f32 = 1.4;
@@ -87,15 +87,6 @@ impl Weight {
             Self::SemiBold => 600,
             Self::Bold => 700,
         })
-    }
-
-    pub const fn nearest(css: CssWeight) -> Self {
-        match css.0 {
-            0..450 => Self::Regular,
-            450..550 => Self::Medium,
-            550..650 => Self::SemiBold,
-            _ => Self::Bold,
-        }
     }
 
     /// KDE and GNOME draw labels, buttons and body text in the desktop's
@@ -219,14 +210,14 @@ pub fn apply_sizes(ctx: &Context, ui_points: Option<f32>, fixed_points: Option<f
     });
 }
 
-/// The monospace family at `scale` of the desktop's monospace size.
-pub fn mono(style: &Style, scale: f32) -> FontId {
+/// The monospace family at [`SMALL`] of the desktop's monospace size.
+pub(crate) fn small_mono(style: &Style) -> FontId {
     let size = style
         .text_styles
         .get(&TextStyle::Monospace)
         .map_or(DEFAULT_POINTS * PIXELS_PER_POINT, |font| font.size);
 
-    FontId::new(size * scale, FontFamily::Monospace)
+    FontId::new(size * SMALL, FontFamily::Monospace)
 }
 
 pub fn font(style: &Style, weight: Weight, scale: f32) -> FontId {
@@ -236,6 +227,12 @@ pub fn font(style: &Style, weight: Weight, scale: f32) -> FontId {
         .map_or(DEFAULT_POINTS * PIXELS_PER_POINT, |font| font.size);
 
     FontId::new(body * scale, weight.family())
+}
+
+/// A capital "H" in `font`, laid out to measure where a line's capitals sit.
+pub fn capital(ui: &egui::Ui, font: FontId) -> Arc<egui::Galley> {
+    ui.painter()
+        .layout_no_wrap("H".to_owned(), font, egui::Color32::PLACEHOLDER)
 }
 
 /// Whether the font draws any weight through its weight axis, so one file

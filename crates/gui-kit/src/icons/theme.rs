@@ -8,7 +8,7 @@ use egui::{Context, Id};
 use super::Icon;
 use super::ink::has_text_parts;
 use super::loader::THEME_URI;
-use super::mask::{mask, paints_in_colours};
+use super::mask::{mask, paints_in_colours, paints_in_one_colour};
 
 /// The icon files a desktop theme has for the app's icons, read off the
 /// UI thread, keyed by theme name.
@@ -34,6 +34,8 @@ pub(super) enum Ink {
     Tint,
     /// A colour icon with no text part.
     Fixed,
+    /// A colour icon with no text part in one colour only.
+    OneColour,
     /// A colour icon whose text parts take the ink.
     Text,
 }
@@ -50,8 +52,12 @@ impl ThemeIcons {
     /// only shape and alpha (a symbolic shield would keep a green check). A
     /// colour icon keeps its colours, and a `currentColor` part of it takes
     /// the ink, as in the bundled copies. An action icon drops a colour
-    /// file, so its bundled glyph is drawn.
+    /// file, so its bundled glyph is drawn. A mark takes no file.
     pub fn insert(&mut self, icon: Icon, file: Arc<[u8]>) {
+        if icon.is_mark() {
+            return;
+        }
+
         let text = String::from_utf8_lossy(&file);
 
         // Tela circle has `help-about` only as a colour app icon, whose
@@ -64,6 +70,8 @@ impl ThemeIcons {
             (Arc::from(mask(&text).into_bytes()), Ink::Tint)
         } else if has_text_parts(&text) {
             (file, Ink::Text)
+        } else if paints_in_one_colour(&text) {
+            (file, Ink::OneColour)
         } else {
             (file, Ink::Fixed)
         };

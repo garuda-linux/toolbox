@@ -88,7 +88,11 @@ impl Live {
     }
 
     fn frame(&mut self, ctx: &Context) {
-        let requests = core::mem::take(&mut self.requests);
+        let mut requests = core::mem::take(&mut self.requests);
+
+        // A menu still being measured empties its layer after it asked.
+        ctx.graphics(|layers| requests.retain(|request| request.place.stands(layers)));
+
         if requests.is_empty() && self.targets.is_empty() {
             return;
         }
@@ -120,6 +124,12 @@ impl Live {
         };
 
         let mut used: Vec<(LayerId, usize)> = Vec::with_capacity(requests.len());
+        let mut blurred: Vec<TextureId> = self
+            .targets
+            .values()
+            .filter_map(gpu::Target::texture)
+            .collect();
+
         for request in requests {
             let nth = used
                 .iter()
@@ -128,12 +138,6 @@ impl Live {
 
             let key = (request.place.layer, nth);
             used.push(key);
-
-            let blurred: Vec<TextureId> = self
-                .targets
-                .values()
-                .filter_map(gpu::Target::texture)
-                .collect();
 
             let target = self
                 .targets
@@ -147,6 +151,13 @@ impl Live {
             };
 
             fill(&job, target, &scene, &request);
+
+            // A new target has its texture only once it drew.
+            if let Some(texture) = target.texture()
+                && !blurred.contains(&texture)
+            {
+                blurred.push(texture);
+            }
         }
 
         self.release_all_but(&used);
@@ -206,6 +217,11 @@ impl Backdrop {
             installed.lock().requests.push(request);
         }
     }
+}
+
+#[cfg(test)]
+pub(super) fn targets(ctx: &Context) -> usize {
+    shared(ctx).map_or(0, |installed| installed.lock().targets.len())
 }
 
 /// Without it, frosted surfaces keep their tint alone.
@@ -300,12 +316,9 @@ fn fill(
 
     let area = to_global(request.rect).expand(REACH);
     let bounds = request.bounds.map(to_global);
-    let shapes = job.ctx.graphics(|layers| {
-        bounds.map_or_else(
-            || gather::gather(layers, scene, request.place, area),
-            |bounds| gather::gather_within(layers, scene, request.place, area, bounds),
-        )
-    });
+    let shapes = job
+        .ctx
+        .graphics(|layers| gather::gather(layers, scene, request.place, area, bounds));
 
     let Some(texture) = target.blur(job, shapes, area.size()) else {
         return;

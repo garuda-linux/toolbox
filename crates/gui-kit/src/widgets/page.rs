@@ -7,6 +7,7 @@ use std::hash::DefaultHasher;
 
 pub use body::BodyShape;
 use body::Room;
+pub(super) use body::strip_to_come;
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{Color32, Rect, ScrollArea, Shape, Ui, UiBuilder, pos2, vec2};
 pub(super) use purpose::stash_purpose;
@@ -91,18 +92,18 @@ pub fn page_layout_shaped<P, H, B, F>(
 
     // The band's background spans the window, its controls keep the body's
     // sides (`header_band`).
+    body::expect_strip(ui, shape);
     let header_layer = blurred_header(ui, band, head, |ui| header(page, ui));
 
     let foot = Remembered::of(ui, "page footer");
     let footer_top = outer.bottom() - foot.height;
-    let bottom = shape.bottom(&sizes);
     let (view_bottom, floor) = body_reach(ui, outer, line, footer_top);
 
     let (area, changed) = body_area(ui, &salt);
     let room = Room {
         view: Rect::from_min_max(pos2(outer.left(), line), pos2(outer.right(), view_bottom)),
         top,
-        bottom,
+        bottom: shape.bottom(&sizes),
         page_top: outer.top(),
         floor,
         entered: entry(ui, changed),
@@ -112,11 +113,11 @@ pub fn page_layout_shaped<P, H, B, F>(
     let body = with_purpose(take_purpose(ui.ctx()), body);
 
     let hidden = match shape {
-        BodyShape::Panes { width: widest } => {
-            body::panes(ui, room, widest, |inner| body(page, inner));
+        BodyShape::Panes { width: _ } => {
+            body::panes(ui, room, |inner| body(page, inner));
             0.0
         }
-        BodyShape::Column | BodyShape::Filled | BodyShape::Wide => {
+        BodyShape::Column | BodyShape::Filled => {
             body::scrolled(ui, area, room, |inner| body(page, inner))
         }
     };
@@ -283,32 +284,14 @@ pub(super) fn column<R>(
     let outer = ui.available_rect_before_wrap();
     let rect = column_rect(ui, outer, top, widest);
 
-    // Cards in the body take the column's width, so a list's cards fill
-    // the window and a setting page's cards stay in its column.
-    let before = column_width(ui.ctx());
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(column_width_id(), widest));
     let inner = ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
         ui.set_width(rect.width());
         body(ui)
     });
 
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(column_width_id(), before));
-
     let end = inner.response.rect.bottom() + bottom;
     ui.advance_cursor_after_rect(Rect::from_min_max(outer.min, pos2(outer.right(), end)));
     inner.inner
-}
-
-/// The widest the page body's column gets, unlimited outside a page.
-fn column_width(ctx: &egui::Context) -> f32 {
-    ctx.data(|data| data.get_temp(column_width_id()))
-        .unwrap_or(f32::INFINITY)
-}
-
-fn column_width_id() -> egui::Id {
-    egui::Id::unique("toolbox_gui_kit::page::column_width")
 }
 
 fn column_rect(ui: &Ui, outer: Rect, top: f32, widest: f32) -> Rect {

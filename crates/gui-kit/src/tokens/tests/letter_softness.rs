@@ -29,8 +29,6 @@ fn nord() -> Palette {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
         ansi: None,
     }
@@ -54,8 +52,6 @@ fn dracula() -> Palette {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
         visited: Some(Color32::from_rgb(0xff, 0x79, 0xc6)),
         ansi: None,

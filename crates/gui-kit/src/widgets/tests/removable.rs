@@ -1,7 +1,7 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::removable_tag;
+use super::super::{locked_tag, removable_tag};
 use crate::testing::{fill_under, harness};
 
 fn shown() -> egui_kittest::Harness<'static, bool> {
@@ -61,4 +61,26 @@ fn the_cross_removes_the_tag() {
     harness.run();
 
     assert!(*harness.state());
+}
+
+#[test]
+fn a_parameter_longer_than_its_line_is_cut_there() {
+    const WIDTH: f32 = 400.0;
+    let long = "cryptdevice=UUID=".repeat(12);
+    let named = long.clone();
+    let mut harness = harness(WIDTH, 200.0).build_ui(move |ui| {
+        ui.horizontal_wrapped(|ui| {
+            locked_tag(ui, &long);
+            removable_tag(ui, &long, "Remove it");
+        });
+    });
+
+    harness.run();
+
+    for tag in harness.get_all_by_role_and_label(Role::Label, &named) {
+        assert!(tag.rect().right() <= WIDTH, "{:?}", tag.rect());
+    }
+
+    let cross = harness.get_by_role_and_label(Role::Button, "Remove it");
+    assert!(cross.rect().right() <= WIDTH, "{:?}", cross.rect());
 }

@@ -186,3 +186,35 @@ fn an_option_without_colours_lines_up_with_those_with_colours() {
 
     assert!((left("Breeze") - left("System")).abs() < 0.5);
 }
+
+#[test]
+fn a_closed_list_lays_out_none_of_its_options() {
+    let harness = long_list(35);
+
+    // egui forgets a text that a frame does not lay out.
+    let few = harness
+        .ctx
+        .fonts(|fonts| fonts.num_galleys_in_cache() < LOCALES.len());
+
+    assert!(few, "a text for every option is laid out");
+}
+
+#[test]
+fn an_open_list_wider_than_its_pill_shows_its_widest_option_whole() {
+    const WIDEST: &str = "The menu waits for a key";
+    let mut harness = harness(400.0, 300.0).build_ui(|ui| {
+        _ = Select::new("Menu timeout", &[("Seconds", None), (WIDEST, None)])
+            .selected(Some(0))
+            .width(100.0)
+            .show(ui);
+    });
+
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Menu timeout")
+        .click();
+    harness.run();
+
+    let text = painted_text(&harness, WIDEST).expect("the option is painted");
+    assert!(!text.galley.elided);
+}

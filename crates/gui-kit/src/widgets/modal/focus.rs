@@ -5,7 +5,11 @@ use std::sync::Arc;
 
 use egui::{Context, Id, Key, Modifiers, Rect, Role, Sense, Ui, Vec2, WidgetInfo};
 
-/// A dialog with nothing to focus stops trying after so many passes.
+use super::super::focus::{first_time, focus_as_keyboard};
+use super::super::held::wait_for_release;
+
+/// A dialog with nothing to focus stops trying after so many passes, and
+/// so does the way back to an opener that does not show again.
 const TRIES: u8 = 3;
 
 /// A dialog on screen: what had the focus when it opened, whether it
@@ -15,14 +19,30 @@ struct Entry {
     dialog: Id,
     opener: Option<Id>,
     shown: bool,
+    /// Whether a key that answers a dialog came in the last pass it showed
+    /// in, so the opener shows the focus it gets back.
+    keyed: bool,
     /// Passes left to bring the focus in, none once it is there.
     tries: u8,
     /// The frame it opened in, whose Enter may be the one that opened it.
     opened: u64,
 }
 
+/// The opener of a dialog that is gone, until it shows and can take the
+/// focus. A popover that stepped aside for the dialog comes back a pass or
+/// two later.
+#[derive(Clone, Copy)]
+struct Returning {
+    opener: Id,
+    keyed: bool,
+    tries: u8,
+}
+
 #[derive(Clone, Default)]
-struct Open(Vec<Entry>);
+struct Open {
+    dialogs: Vec<Entry>,
+    returning: Option<Returning>,
+}
 
 fn open_id() -> Id {
     Id::unique("toolbox_gui_kit::modal::focus")
@@ -37,10 +57,17 @@ pub(super) fn shown(ctx: &Context, dialog: Id) {
 
     let focused = ctx.memory(egui::Memory::focused);
     let frame = ctx.cumulative_frame_nr();
+    let keyed = ctx.input(|input| {
+        [Key::Escape, Key::Enter, Key::Space]
+            .into_iter()
+            .any(|key| input.key_pressed(key))
+    });
+
     let entry = ctx.data_mut(|data| {
         let open = data.get_temp_mut_or_default::<Open>(open_id());
-        if let Some(entry) = open.0.iter_mut().find(|entry| entry.dialog == dialog) {
+        if let Some(entry) = open.dialogs.iter_mut().find(|entry| entry.dialog == dialog) {
             entry.shown = true;
+            entry.keyed = keyed;
             if focused.is_some() && focused != entry.opener {
                 entry.tries = 0;
             }
@@ -54,13 +81,18 @@ pub(super) fn shown(ctx: &Context, dialog: Id) {
             dialog,
             opener: focused,
             shown: true,
+            keyed,
             tries: TRIES,
             opened: frame,
         };
 
-        open.0.push(entry.clone());
+        open.dialogs.push(entry.clone());
         entry
     });
+
+    if entry.opened == frame {
+        wait_for_release(ctx);
+    }
 
     if entry.tries == 0 {
         return;
@@ -78,7 +110,7 @@ pub(super) fn enter_answers(ui: &Ui) -> bool {
     let frame = ui.ctx().cumulative_frame_nr();
     let on_top_since = ui.data(|data| {
         data.get_temp::<Open>(open_id())
-            .and_then(|open| open.0.last().cloned())
+            .and_then(|open| open.dialogs.last().cloned())
             .filter(|entry| entry.dialog == dialog)
             .map(|entry| entry.opened)
     });
@@ -92,63 +124,114 @@ pub(super) fn enter_answers(ui: &Ui) -> bool {
         && ui.input(|input| input.modifiers == Modifiers::NONE && input.key_pressed(Key::Enter))
 }
 
+/// Moves the focus an opening dialog takes on from its [`holder`] to
+/// `field` if that is the dialog's first text field, so a form is ready to
+/// be filled in. A search over what a question shows is no field of a form
+/// and leaves the focus on the dialog.
+pub(in crate::widgets) fn field_shown(ui: &Ui, field: Id) {
+    let holder = holder_id(ui.layer_id().id);
+    if ui.is_enabled() && coming_in(ui) && ui.memory(|memory| memory.has_focus(holder)) {
+        ui.memory_mut(|memory| memory.request_focus(field));
+    }
+}
+
+/// Whether the dialog `ui` lies in still waits for the focus.
+fn coming_in(ui: &Ui) -> bool {
+    let dialog = ui.layer_id().id;
+    ui.data(|data| {
+        data.get_temp::<Open>(open_id())
+            .and_then(|open| {
+                open.dialogs
+                    .into_iter()
+                    .find(|entry| entry.dialog == dialog)
+            })
+            .is_some_and(|entry| entry.tries > 0)
+    })
+}
+
 fn holder_id(dialog: Id) -> Id {
     dialog.with("focus_holder")
 }
 
 /// Where an opened dialog keeps the focus: on the dialog, not on a
-/// control, so no focus ring shows on Close. It is a stop for Tab only
-/// while the focus comes in or stays on it, so Tab moves on to Close and
-/// never comes back to it.
+/// control, so no answer is a stray Enter away. It comes after the title
+/// bar and is a stop for Tab only while the focus comes in or stays on it,
+/// so Tab moves on to the first control of the content, a question's
+/// answer, and never comes back to it.
 pub(super) fn holder(ui: &Ui, dialog: Id, name: &str) {
     let id = holder_id(dialog);
-    let coming_in = ui.data(|data| {
-        data.get_temp::<Open>(open_id())
-            .and_then(|open| open.0.into_iter().find(|entry| entry.dialog == dialog))
-            .is_some_and(|entry| entry.tries > 0)
-    });
-
-    let sense = if coming_in || ui.memory(|memory| memory.has_focus(id)) {
+    let sense = if coming_in(ui) || ui.memory(|memory| memory.has_focus(id)) {
         Sense::focusable_noninteractive()
     } else {
         Sense::hover()
     };
 
-    let rect = Rect::from_min_size(ui.cursor().min, Vec2::ZERO);
+    // At the dialog's corner, as a scroll area it lay in would light its bar.
+    let rect = Rect::from_min_size(ui.min_rect().min, Vec2::ZERO);
     let response = ui.interact(rect, id, sense);
     response.widget_info(|| WidgetInfo::labeled(Role::GenericContainer, true, name));
 }
 
 fn install(ctx: &Context) {
-    let installed = Id::unique("toolbox_gui_kit::modal::focus::installed");
-    if ctx.data(|data| data.get_temp::<bool>(installed)).is_some() {
-        return;
+    if first_time(ctx, "toolbox_gui_kit::modal::focus::installed") {
+        ctx.on_end_pass("toolbox-dialog-focus", Arc::new(|ui| hand_back(ui.ctx())));
     }
-
-    ctx.data_mut(|data| data.insert_temp(installed, true));
-    ctx.on_end_pass("toolbox-dialog-focus", Arc::new(|ui| hand_back(ui.ctx())));
 }
 
 /// A dialog that did not show in this pass is gone: its opener gets the
 /// focus back.
 fn hand_back(ctx: &Context) {
-    let gone = ctx.data_mut(|data| {
+    let focused = ctx.memory(egui::Memory::focused);
+    let returning = ctx.data_mut(|data| {
         let open = data.get_temp_mut_or_default::<Open>(open_id());
-        let mut gone = Vec::new();
-        open.0.retain_mut(|entry| {
+        let waiting = open
+            .returning
+            .take()
+            .filter(|waiting| focused.is_none_or(|focused| focused == waiting.opener));
+
+        let mut gone = None;
+        open.dialogs.retain_mut(|entry| {
             if entry.shown {
                 entry.shown = false;
                 true
             } else {
-                gone.extend(entry.opener);
+                gone = entry.opener.map(|opener| (opener, entry.keyed)).or(gone);
                 false
             }
         });
 
-        gone
+        gone.map(|(opener, keyed)| Returning {
+            opener,
+            keyed,
+            tries: TRIES,
+        })
+        .or(waiting)
     });
 
-    for opener in gone {
-        ctx.memory_mut(|memory| memory.request_focus(opener));
+    let Some(returning) = returning else {
+        return;
+    };
+
+    if returning.keyed {
+        focus_as_keyboard(ctx, returning.opener);
+    } else {
+        ctx.memory_mut(|memory| memory.request_focus(returning.opener));
+    }
+
+    let shows = ctx.viewport(|viewport| {
+        let widget = viewport.this_pass.widgets.get(returning.opener);
+        widget.is_some_and(|widget| widget.enabled)
+    });
+
+    if !shows && returning.tries > 0 {
+        let again = Returning {
+            tries: returning.tries - 1,
+            ..returning
+        };
+
+        ctx.data_mut(|data| {
+            data.get_temp_mut_or_default::<Open>(open_id()).returning = Some(again);
+        });
+        ctx.request_repaint();
     }
 }

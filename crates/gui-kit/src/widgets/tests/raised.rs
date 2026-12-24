@@ -19,16 +19,27 @@ impl ListItem for Item {
     }
 }
 
-/// Breeze frames every push button, at rest in a mix of its fill and text
-/// and under the pointer in the accent, so the accent frame marks a hover.
+/// A list of two rows, each with a Soft button.
+fn accounts() -> egui_kittest::Harness<'static> {
+    let rows = [Item("ada"), Item("grace")];
+    let mut harness = harness(800.0, 300.0).build_ui(move |ui| {
+        RowList::new("rows", "Accounts", RowHeights::Fixed(56.0)).show(ui, &rows, |ui, item, _| {
+            _ = pill_button(ui, &format!("Edit {}", item.0), ButtonKind::Soft);
+        });
+    });
+
+    harness.run();
+    harness
+}
+
+/// Whether the button wears an accent frame, which Darkly never draws.
 fn accent_framed(harness: &egui_kittest::Harness<'_>, label: &str) -> bool {
     let button = harness.get_by_label(label).rect();
     let accent = tokens::current(&harness.ctx).accent;
     rim_colours_around(harness, button.center()).contains(&accent)
 }
 
-/// Darkly's push button has no outline: the pointer lightens its fill, and
-/// the accent frame stays off it.
+/// The pointer lightens the button's fill and draws no accent frame.
 fn hover_lightens_only_the_pointed_button(
     harness: &egui_kittest::Harness<'_>,
     hovered: &str,
@@ -52,14 +63,7 @@ fn hover_lightens_only_the_pointed_button(
 
 #[test]
 fn a_soft_button_on_a_hovered_row_takes_the_hover_fill_and_no_outline() {
-    let rows = [Item("ada"), Item("grace")];
-    let mut harness = harness(800.0, 300.0).build_ui(move |ui| {
-        RowList::new("rows", "Accounts", RowHeights::Fixed(56.0)).show(ui, &rows, |ui, item, _| {
-            _ = pill_button(ui, &format!("Edit {}", item.0), ButtonKind::Soft);
-        });
-    });
-
-    harness.run();
+    let mut harness = accounts();
     harness.get_by_label("Edit ada").hover();
     harness.run();
     harness.run();
@@ -91,14 +95,7 @@ fn a_soft_button_on_a_hovered_card_row_takes_the_hover_fill_and_no_outline() {
 /// own line, and the button keeps its frame at rest.
 #[test]
 fn a_focused_row_does_not_ring_its_soft_button() {
-    let rows = [Item("ada"), Item("grace")];
-    let mut harness = harness(800.0, 300.0).build_ui(move |ui| {
-        RowList::new("rows", "Accounts", RowHeights::Fixed(56.0)).show(ui, &rows, |ui, item, _| {
-            _ = pill_button(ui, &format!("Edit {}", item.0), ButtonKind::Soft);
-        });
-    });
-
-    harness.run();
+    let mut harness = accounts();
     harness.get_by_role_and_label(Role::ListItem, "ada").focus();
     harness.key_press(egui::Key::F13);
     harness.run();

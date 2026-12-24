@@ -3,11 +3,13 @@ use std::sync::Arc;
 use egui::{Color32, ImageSource};
 
 use super::super::ink::{has_text_parts, inked};
+use super::super::mask::paints_in_one_colour;
 use super::super::theme::Ink;
 use super::super::{ThemeIcons, colour};
 use super::{TWO_COLOURS, colours, fresh, uri_of};
 
-const PLAIN: &str = r##"<svg><path fill="#27ae60" d="M0 0h1v1H0z"/></svg>"##;
+const PLAIN: &str =
+    r##"<svg xmlns="http://www.w3.org/2000/svg"><path fill="#27ae60" d="M0 0h1v1H0z"/></svg>"##;
 
 #[test]
 fn the_ink_takes_the_text_class_and_current_colour_and_keeps_other_classes() {
@@ -35,7 +37,57 @@ fn a_colour_theme_file_without_a_text_part_keeps_its_colours() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
     theme.insert(colour::COMPUTER, Arc::from(PLAIN.as_bytes()));
 
-    assert_eq!(theme.files[colour::COMPUTER.theme_name()].ink, Ink::Fixed);
+    assert_eq!(
+        theme.files[colour::COMPUTER.theme_name()].ink,
+        Ink::OneColour
+    );
+
+    let image = colour::COMPUTER.image(&fresh(), Some(&theme), Color32::RED);
+    assert!(uri_of(&image).ends_with("/computer.svg"));
+}
+
+#[test]
+fn only_a_file_in_one_fixed_colour_becomes_a_symbol_on_a_marked_entry() {
+    for (shapes, one) in [
+        (r##"<path fill="#27ae60" d="M0 0h1v1H0z"/>"##, true),
+        (
+            r#"<path style="fill:#27ae60;stroke:none" d="M0 0h1v1H0z"/>"#,
+            true,
+        ),
+        (
+            r##"<path fill="#FFF" d="M0 0h1v1H0z"/><path fill="#ffffff" d="M1 1h1v1H1z"/>"##,
+            true,
+        ),
+        (
+            r##"<path fill="#27ae60" d="M0 0h1v1H0z"/><path fill="white" d="M1 1h1v1H1z"/>"##,
+            false,
+        ),
+        // The second shape names no colour and paints black.
+        (
+            r##"<path fill="#27ae60" d="M0 0h1v1H0z"/><path d="M1 1h1v1H1z"/>"##,
+            false,
+        ),
+        // A colour the mask cannot whiten.
+        (r#"<path fill="red" d="M0 0h1v1H0z"/>"#, false),
+        (r#"<path d="M0 0h1v1H0z"/>"#, false),
+        (
+            r#"<path style="fill:currentColor" d="M0 0h1v1H0z"/>"#,
+            false,
+        ),
+        (
+            r##"<linearGradient id="a"><stop stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><path style="fill:url(#a)" d="M0 0h1v1H0z"/>"##,
+            false,
+        ),
+    ] {
+        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{shapes}</svg>"#);
+        assert_eq!(paints_in_one_colour(&svg), one, "{svg}");
+    }
+
+    let mut theme = ThemeIcons::new("Tela-circle-dark");
+    theme.insert(colour::COMPUTER, Arc::from(PLAIN.as_bytes()));
+    let marked = colour::COMPUTER.marked_image(&fresh(), Some(&theme), Color32::RED);
+
+    assert!(uri_of(&marked).ends_with("/computer-ffffff.svg"));
 }
 
 #[test]

@@ -33,7 +33,7 @@ pub fn shift_hue(colour: Color32, degrees: f32) -> Color32 {
 }
 
 /// The OKLCH lightness of `colour`, 0 black to 1 white.
-pub fn lightness(colour: Color32) -> f32 {
+pub(crate) fn lightness(colour: Color32) -> f32 {
     to_oklab(colour)[0]
 }
 

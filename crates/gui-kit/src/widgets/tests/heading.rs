@@ -1,40 +1,18 @@
+mod toolbar;
+
 use egui::Ui;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::super::{
-    SectionHeading, icon_button, icon_button_width, page_header, page_toolbar, pill_button,
+    SEARCH_LEAST, SearchTexts, SectionHeading, icon_button, icon_button_width, page_header,
+    page_toolbar, pill_button, search_field,
 };
 use crate::testing::{harness, spoken_words};
 use crate::widgets::ButtonKind;
 use crate::{UiExt as _, icons};
 
-const TABS: [&str; 4] = ["Status", "Hardware", "Drivers", "Tools"];
-
-#[test]
-fn trailing_actions_sit_at_the_heading_and_take_clicks() {
-    let mut harness = harness(600.0, 200.0).build_ui_state(
-        |ui, clicked: &mut bool| {
-            SectionHeading::new("Installed")
-                .detail("3 kernels")
-                .trailing(80.0, |actions| {
-                    if pill_button(actions, "Refresh", ButtonKind::Soft).clicked() {
-                        *clicked = true;
-                    }
-                })
-                .show(ui);
-        },
-        false,
-    );
-
-    harness.run();
-    harness
-        .get_by_role_and_label(Role::Button, "Refresh")
-        .click();
-    harness.run();
-
-    assert!(*harness.state());
-}
+const TABS: [(usize, &str); 4] = [(0, "Status"), (1, "Hardware"), (2, "Drivers"), (3, "Tools")];
 
 /// A header with a search-sized button and a sort-sized one in its
 /// toolbar, `width` wide.
@@ -88,6 +66,58 @@ fn a_toolbar_without_room_beside_the_title_takes_its_own_row() {
 }
 
 #[test]
+fn a_toolbar_that_changes_its_row_keeps_the_focus_of_its_search() {
+    let mut harness = harness(600.0, 300.0).build_ui_state(
+        |ui, (text, tabs): &mut (String, f32)| {
+            page_header(ui, "Users", "Accounts.", *tabs, |_| {});
+            page_toolbar(
+                ui,
+                text,
+                |text, ui| {
+                    let texts = SearchTexts {
+                        name: "Search",
+                        hint: "Search",
+                        clear: "Clear",
+                    };
+
+                    _ = search_field(ui, "groups", text, texts, SEARCH_LEAST);
+                },
+                |_, ui| _ = pill_button(ui, "Sort", ButtonKind::Soft),
+            );
+        },
+        (String::new(), 400.0),
+    );
+
+    harness.run();
+    let field = |shown: &egui_kittest::Harness<'_, (String, f32)>| {
+        shown
+            .get_by_role_and_label(Role::TextInput, "Search")
+            .rect()
+    };
+
+    let below = field(&harness);
+
+    harness
+        .get_by_role_and_label(Role::TextInput, "Search")
+        .focus();
+    harness.run();
+    harness.event(egui::Event::Text("g".to_owned()));
+    harness.run();
+    harness.state_mut().1 = 0.0;
+    harness.run();
+
+    assert!(
+        field(&harness).top() < below.top(),
+        "the row did not change"
+    );
+
+    harness.event(egui::Event::Text("t".to_owned()));
+    harness.run();
+
+    assert_eq!(harness.state().0, "gt");
+}
+
+#[test]
 fn an_icon_button_is_as_wide_as_its_width_says() {
     let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
@@ -102,8 +132,7 @@ fn an_icon_button_is_as_wide_as_its_width_says() {
 }
 
 fn tab_row(ui: &mut Ui) {
-    let options: Vec<(usize, &str)> = TABS.iter().copied().enumerate().collect();
-    _ = super::super::segmented(ui, "Tabs", "Tabs", &options, 0);
+    _ = super::super::segmented(ui, "Tabs", "Tabs", &TABS, 0);
     ui.add_space(8.0);
 }
 

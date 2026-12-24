@@ -1,3 +1,5 @@
+use egui::text::CCursorRange;
+use egui::text_edit::TextEditState;
 use egui::{
     Align2, AsIdSalt, Atom, Context, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextEdit,
     TextStyle, Ui, vec2,
@@ -16,8 +18,9 @@ pub struct SearchTexts<'a> {
     pub clear: &'a str,
 }
 
-/// A page without one lets the wish lapse, so a later page does not grab
-/// the focus.
+/// The page's search field takes the focus with its text selected, so the
+/// next word replaces it. A page without one lets the wish lapse, so a later
+/// page does not grab the focus.
 pub fn request_search_focus(ctx: &Context) {
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|data| data.insert_temp(focus_request_id(), pass));
@@ -64,7 +67,7 @@ fn search_in(
     let tokens = tokens::current(ui.ctx());
     let id = ui.make_persistent_id(("search", salt));
     if takes_request && take_focus_request(ui) {
-        ui.memory_mut(|memory| memory.request_focus(id));
+        focus_selected(ui.ctx(), id, text);
     }
 
     // Taken before the text sees it, so the field keeps the focus. Once
@@ -117,16 +120,16 @@ fn search_in(
         .desired_width(width);
 
     let (mut response, cleared) = field(ui, edit, parts);
-    if escaped {
-        response.mark_changed();
-    }
-
-    response = response.accessible_name(texts.name);
-
     if cleared {
         text.clear();
         ui.memory_mut(|memory| memory.request_focus(id));
     }
+
+    if escaped || cleared {
+        response.mark_changed();
+    }
+
+    response = response.accessible_name(texts.name);
 
     // egui lets go of the focus on Escape before any widget sees it. A
     // field with text keeps Escape for itself, to empty it.
@@ -141,6 +144,16 @@ fn search_in(
     }
 
     response
+}
+
+fn focus_selected(ctx: &Context, id: Id, text: &str) {
+    ctx.memory_mut(|memory| memory.request_focus(id));
+
+    let mut edited = TextEditState::load(ctx, id).unwrap_or_default();
+    edited
+        .cursor
+        .set_char_range(Some(CCursorRange::select_all_str(text)));
+    edited.store(ctx, id);
 }
 
 fn take_focus_request(ui: &Ui) -> bool {

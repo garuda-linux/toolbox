@@ -79,13 +79,16 @@ fn paint_run(
     // Combining marks stay with the character before them.
     let mut x = rect.left();
     for (cluster, cells) in clusters(&run.text) {
-        painter.text(
-            pos2(x, rect.top()),
-            Align2::LEFT_TOP,
-            cluster,
-            look.font.clone(),
-            colour,
-        );
+        if !cluster.trim().is_empty() {
+            painter.text(
+                pos2(x, rect.top()),
+                Align2::LEFT_TOP,
+                cluster,
+                look.font.clone(),
+                colour,
+            );
+        }
+
         x = grid.cell.x.mul_add(float(cells), x);
     }
 

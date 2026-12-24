@@ -2,13 +2,18 @@
 //! in a list of dependencies, and the heading of a part that folds away,
 //! such as a package's file list.
 
-use egui::{CornerRadius, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
+use std::sync::Arc;
+
+use egui::{
+    CornerRadius, Galley, Rect, Response, Role, Sense, Stroke, TextStyle, TextWrapMode, Ui,
+    WidgetInfo, WidgetText, pos2, vec2,
+};
 
 use super::buttons::look::tool_fill;
 use super::focus::focus_from_keyboard;
-use super::line;
 use super::press::Pointer;
 use super::text::spoken_with_count;
+use super::{line, rich};
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::theme::RADIUS;
 use crate::ui_ext::icon_image;
@@ -24,7 +29,16 @@ const CHEVRON: f32 = 14.0;
 /// `text` in the accent text colour, underlined under the pointer and
 /// focusable. `name` is what screen readers say, such as "Open gegl".
 pub fn text_link(ui: &mut Ui, text: &str, name: &str) -> Response {
-    inline(ui, text, name, Role::Link)
+    wrapped_text_link(ui, text, name, f32::INFINITY)
+}
+
+/// [`text_link`] on as many lines as `text` needs at `width`, for words of
+/// any length, such as a post's title.
+pub fn wrapped_text_link(ui: &mut Ui, text: &str, name: &str, width: f32) -> Response {
+    let ink = tokens::current(ui.ctx()).accent_text;
+    let words = WidgetText::from(rich(ui, text, Weight::Medium, BODY, ink));
+    let galley = words.into_galley(ui, Some(TextWrapMode::Wrap), width, TextStyle::Body);
+    inline(ui, galley, name, Role::Link)
 }
 
 /// Text that acts here or leads to another place of the app, such as
@@ -33,38 +47,60 @@ pub fn text_link(ui: &mut Ui, text: &str, name: &str) -> Response {
 /// A flat button in the accent text colour, which takes a tool button's
 /// fill under the pointer. Links are for addresses outside the app.
 pub fn text_button(ui: &mut Ui, text: &str, name: &str) -> Response {
-    inline(ui, text, name, Role::Button)
+    let ink = tokens::current(ui.ctx()).accent_text;
+    let galley = line(ui, text, Weight::Medium, BODY, ink);
+    inline(ui, galley, name, Role::Button)
 }
 
-fn inline(ui: &mut Ui, text: &str, name: &str, role: Role) -> Response {
-    let tokens = tokens::current(ui.ctx());
-    let galley = line(ui, text, Weight::Medium, BODY, tokens.accent_text);
+fn inline(ui: &mut Ui, galley: Arc<Galley>, name: &str, role: Role) -> Response {
     let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(role, ui.is_enabled(), name));
-
     if !ui.is_rect_visible(rect) {
         return response;
     }
 
-    let painter = ui.painter();
-    let keyed = focus_from_keyboard(ui, &response);
     if role == Role::Button {
-        if let Some(fill) = tool_fill(&tokens, Pointer::of(&response), keyed) {
-            painter.rect_filled(rect.expand2(FLAT_BLEED), CornerRadius::same(RADIUS), fill);
+        paint_text_button(ui, &response, galley);
+    } else {
+        let ink = tokens::current(ui.ctx()).accent_text;
+
+        // The underline is the link's own sign of a pointer or a key on it, so
+        // a click alone leaves it off.
+        if response.hovered() || focus_from_keyboard(ui, &response) {
+            for row in &galley.rows {
+                let words = row.rect().translate(rect.min.to_vec2());
+                let stroke = Stroke::new(1.0, ink);
+                ui.painter()
+                    .hline(words.x_range(), words.bottom() - 1.0, stroke);
+            }
         }
 
-        painter.galley(rect.min, galley, tokens.accent_text);
-    } else {
-        // The underline is the link's own sign of a pointer or a key on
-        // it, so a click alone leaves it off.
-        painter.galley(rect.min, galley, tokens.accent_text);
-        if response.hovered() || keyed {
-            let base = rect.bottom() - 1.0;
-            painter.hline(rect.x_range(), base, Stroke::new(1.0, tokens.accent_text));
-        }
+        ui.painter()
+            .galley_with_override_text_color(rect.min, galley, ink);
     }
 
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The words `galley` of a [`text_button`] over the place of `response`.
+pub(super) fn paint_text_button(ui: &Ui, response: &Response, galley: Arc<Galley>) {
+    let tokens = tokens::current(ui.ctx());
+    let rect = response.rect;
+    let keyed = focus_from_keyboard(ui, response);
+    let press = Pointer::of(response);
+    if let Some(fill) = tool_fill(&tokens, press, keyed) {
+        ui.painter()
+            .rect_filled(rect.expand2(FLAT_BLEED), CornerRadius::same(RADIUS), fill);
+    }
+
+    let ink = if keyed && press == Pointer::Rest {
+        tokens.on_focus
+    } else {
+        tokens.accent_text
+    };
+
+    ui.painter()
+        .galley_with_override_text_color(rect.min, galley, ink);
 }
 
 /// A chevron and `title`, a button that folds the part under it.
@@ -107,9 +143,13 @@ fn folding(ui: &mut Ui, title: &str, count: Option<&str>, open: bool) -> Respons
     }
 
     let mid = rect.center().y;
-    if focus_from_keyboard(ui, &response) {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(RADIUS), tokens.decoration_focus);
+    let keyed = focus_from_keyboard(ui, &response);
+    if keyed {
+        ui.painter().rect_filled(
+            rect.expand2(FLAT_BLEED),
+            CornerRadius::same(RADIUS),
+            tokens.focus_fill,
+        );
     }
 
     let chevron = Rect::from_center_size(
@@ -117,11 +157,13 @@ fn folding(ui: &mut Ui, title: &str, count: Option<&str>, open: bool) -> Respons
         vec2(CHEVRON, CHEVRON),
     );
 
-    let ink = if response.hovered() {
-        tokens.text
+    let (words, minor) = if keyed {
+        (tokens.on_focus, tokens.on_focus)
     } else {
-        tokens.secondary
+        (tokens.text, tokens.secondary)
     };
+
+    let ink = if response.hovered() { words } else { minor };
 
     let glyph = if open { icons::GO_DOWN } else { icons::GO_NEXT };
 
@@ -129,10 +171,13 @@ fn folding(ui: &mut Ui, title: &str, count: Option<&str>, open: bool) -> Respons
 
     let at = pos2(chevron.right() + CHEVRON_GAP, mid - galley.size().y / 2.0);
     let title_right = at.x + galley.size().x;
-    ui.painter().galley(at, galley, tokens.text);
+    ui.painter()
+        .galley_with_override_text_color(at, galley, words);
+
     if let Some(number) = number {
         let count_at = pos2(title_right + gap, mid - number.size().y / 2.0);
-        ui.painter().galley(count_at, number, tokens.secondary);
+        ui.painter()
+            .galley_with_override_text_color(count_at, number, minor);
     }
 
     response

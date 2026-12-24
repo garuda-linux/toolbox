@@ -22,7 +22,7 @@ fn the_console_frost_is_as_thin_as_its_text_over_the_apps_own_surfaces_allows() 
 
         // Only the app's own page lies under the Console, no desktop. The
         // pressed fill is left out: on the fallback it is the accent darkened,
-        // which dark text does not reach 4.5:1 on (reported, not met).
+        // which dark text does not reach 4.5:1 on.
         let own = [
             plain.window,
             plain.sidebar,
@@ -53,7 +53,8 @@ fn every_text_reads_on_the_frosted_menus_over_any_backdrop() {
         let glass = plain.frost_raised;
         assert!(glass.a() < 255, "{theme:?}: the page shows through");
 
-        // Only the theme's own colours stand behind a menu: its shadow shade and window.
+        // Only the theme's own colours stand behind a menu: its shadow shade
+        // and window.
         for backdrop in [plain.shadow_shade, plain.window] {
             let laid = laid_on(glass, backdrop);
             let ratio = contrast(plain.secondary, laid);
@@ -78,8 +79,8 @@ fn over_the_live_blur_menus_thin_out_and_still_read_on_the_apps_own_surfaces() {
 
         let (blurred, veil) = (tokens.frost_raised_blurred, tokens.frost_raised);
 
-        // A dark menu reads 4.55:1 at its least alpha 191,
-        // so it thins 39, not 40, and the veil sits at 230.
+        // A dark menu reads 4.55:1 at its least alpha 191, so it thins 39,
+        // not 40, and the veil sits at 230.
         let thinner = if theme == Theme::Dark { 39 } else { 0 };
         assert!(
             u16::from(blurred.a()) + thinner <= u16::from(veil.a()),

@@ -7,17 +7,19 @@ use super::{
     DIALOG_SCRIPTS, DRIVE_HARDDISK, DRIVE_HARDDISK_ROOT, FOLDER_DOWNLOAD, GAMES_CONFIG_BOARD,
     GAMES_HINT, GLOBE, INPUT_GAMEPAD, INPUT_KEYBOARD, INPUT_TOUCHPAD, INTERNET_MAIL,
     INTERNET_WEB_BROWSER, Icon, LANGUAGES, NETWORK_SERVER, NETWORK_WIRED,
-    NETWORK_WIRELESS_SIGNAL_GOOD, OFFICE_REPORT, PACKAGE, PREFERENCES_SYSTEM_BLUETOOTH, PRINTER,
-    RUN_BUILD, RUN_INSTALL, SECURITY_HIGH, SPEEDOMETER, SYSTEM_RUN, SYSTEM_SOFTWARE_UPDATE,
-    TEXT_X_GENERIC, TOOLS, USER_OTHERS, UTILITIES_TERMINAL, VIEW_TASK, colour,
+    NETWORK_WIRELESS_SIGNAL_GOOD, PACKAGE, PREFERENCES_SYSTEM_BLUETOOTH, PRINTER, RUN_BUILD,
+    RUN_INSTALL, SECURITY_HIGH, SPEEDOMETER, SYSTEM_RUN, SYSTEM_SOFTWARE_UPDATE, TOOLS,
+    USER_OTHERS, UTILITIES_TERMINAL, VIEW_TASK, colour,
 };
 
 /// The Breeze colour file KDE apps use for the same thing as a glyph. A
 /// glyph with none keeps its symbol, as Breeze draws it in one colour only.
+/// So do the document glyphs, whose colour file is a near-white sheet in
+/// some themes.
 ///
 /// A table, not a `match`: a pattern of an icon would compare its embedded
 /// file byte by byte, which overflows the compiler's stack.
-const ROWS: [(&[Icon], Icon); 37] = [
+const ROWS: [(&[Icon], Icon); 36] = [
     (
         &[APPLICATIONS_DEVELOPMENT, RUN_BUILD],
         colour::APPLICATIONS_DEVELOPMENT,
@@ -45,7 +47,6 @@ const ROWS: [(&[Icon], Icon); 37] = [
     (&[DRIVE_HARDDISK], colour::DRIVE_HARDDISK),
     (&[GAMES_HINT, TOOLS], colour::APPLICATIONS_UTILITIES),
     (&[NETWORK_WIRELESS_SIGNAL_GOOD], colour::NETWORK_WIRELESS),
-    (&[OFFICE_REPORT, TEXT_X_GENERIC], colour::TEXT_X_GENERIC),
     (&[RUN_INSTALL], colour::SYSTEM_SOFTWARE_INSTALL),
     (&[SPEEDOMETER, VIEW_TASK], colour::UTILITIES_SYSTEM_MONITOR),
     (&[DRIVE_HARDDISK_ROOT], colour::DRIVE_HARDDISK_ROOT),

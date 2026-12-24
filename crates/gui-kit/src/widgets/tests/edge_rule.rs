@@ -56,7 +56,7 @@ fn a_primary_button_at_rest_is_its_grey_inside_the_card_outline() {
 fn an_unchecked_check_box_is_the_input_fill_inside_the_card_outline() {
     rests_in_outline(
         "unchecked box",
-        |ui| _ = check_row(ui, false, "Kitty", ""),
+        |ui| _ = check_row(ui, false, "Kitty"),
         |tokens| tokens.input,
     );
 }

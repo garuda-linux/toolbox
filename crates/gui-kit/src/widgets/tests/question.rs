@@ -1,9 +1,9 @@
 use egui::accesskit::Role;
 use egui::{Id, Key};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{Asked, ButtonKind, DialogWidth, Question, question};
+use super::super::{Asked, ButtonKind, Question, confirm_buttons_why, question};
 use crate::testing::harness;
 
 /// What the question under test answered, and whether it is still asked.
@@ -25,16 +25,13 @@ fn asking() -> Harness<'static, Asking> {
                 return;
             }
 
-            let texts = Question {
-                title: "Remove all changes",
-                close: "Close",
-                body: "Remove all 3 queued changes?",
-                cancel: "Keep",
-                confirm: "Remove all",
-                kind: ButtonKind::Danger,
-                icon: None,
-                width: DialogWidth::Small,
-            };
+            let texts = Question::danger(
+                "Remove all changes",
+                "Close",
+                "Remove all 3 queued changes?",
+                "Keep",
+                "Remove all",
+            );
 
             let answer = question(ui.ctx(), Id::unique("question"), texts);
             if answer.is_done() {
@@ -101,4 +98,27 @@ fn an_unanswered_question_stays() {
     harness.run();
 
     assert!(harness.state().open);
+}
+
+/// egui leaves a disabled button out of the Tab order, so its reason is
+/// in its description, where a screen reader finds it.
+#[test]
+fn a_waiting_answer_says_why_to_screen_readers() {
+    let mut harness = harness(800.0, 200.0).build_ui(|ui| {
+        _ = confirm_buttons_why(
+            ui,
+            "Cancel",
+            "Add",
+            ButtonKind::Primary,
+            Some("Type a name first."),
+        );
+    });
+
+    harness.run();
+    let answer = harness.get_by_role_and_label(Role::Button, "Add");
+    assert!(answer.accesskit_node().is_disabled());
+    assert_eq!(
+        answer.accesskit_node().description().as_deref(),
+        Some("Type a name first.")
+    );
 }

@@ -4,10 +4,7 @@
 use egui::{CornerRadius, Frame, Margin, Stroke, Style};
 
 use crate::theme::CARD_RADIUS;
-use crate::tokens::{Tokens, mix};
-
-/// Kirigami's frame contrast: how far the edge moves from the fill toward the text.
-const FRAME_CONTRAST: f32 = 0.2;
+use crate::tokens::{FRAME_CONTRAST, Tokens, mix};
 
 /// The frame around a dialog's content, `padding` from its edge on every side.
 pub(super) fn frame(style: &Style, tokens: &Tokens, padding: i8) -> Frame {

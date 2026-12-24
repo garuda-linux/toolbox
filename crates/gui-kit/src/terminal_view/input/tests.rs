@@ -1,4 +1,4 @@
-use egui::{Event, Key, Modifiers};
+use egui::{Event, FocusDirection, Key, Modifiers};
 use toolbox_terminal::KeyMode;
 
 use super::{Input, translate};
@@ -95,11 +95,11 @@ fn ctrl_shift_c_copies_and_ctrl_shift_v_asks_for_the_clipboard() {
 fn ctrl_tab_leaves_the_console() {
     assert_eq!(
         bytes(&key(Key::Tab, Modifiers::CTRL), Modifiers::CTRL),
-        Input::Leave { backward: false }
+        Input::Leave(FocusDirection::Next)
     );
     assert_eq!(
         bytes(&key(Key::Tab, CTRL_SHIFT), CTRL_SHIFT),
-        Input::Leave { backward: true }
+        Input::Leave(FocusDirection::Previous)
     );
 }
 

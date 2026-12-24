@@ -104,9 +104,10 @@ pub fn property_text_rise(ui: &Ui) -> f32 {
 }
 
 /// The rows `body` adds, their labels in one column as wide as the widest.
+/// Without `texts` no value is copied, so no row gets a copy button.
 pub fn property_list<'a>(
     ui: &mut Ui,
-    texts: PropertyTexts<'_>,
+    texts: Option<PropertyTexts<'_>>,
     body: impl FnOnce(&mut PropertyList<'a>),
 ) {
     let mut list = PropertyList { rows: Vec::new() };
@@ -172,10 +173,11 @@ fn show_row(
     index: usize,
     column: Column,
     row: Property<'_>,
-    texts: PropertyTexts<'_>,
+    texts: Option<PropertyTexts<'_>>,
 ) {
     let tokens = tokens::current(ui.ctx());
     let Property { label, copy, value } = row;
+    let copy = copy.zip(texts);
     let mut copy_button = None;
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -209,9 +211,9 @@ fn show_row(
         let line_middle = at.y + drop + column.galley.size().y / 2.0;
         paint_caption(ui, caption, label, column.galley, at + vec2(0.0, drop));
 
-        if let Some(text) = copy {
+        if let Some((text, words)) = copy {
             ui.add_space(tokens.sizes.text_to_control);
-            let alt = (texts.copy)(label);
+            let alt = (words.copy)(label);
             let (slot, _) =
                 ui.allocate_exact_size(vec2(SMALL_BUTTON, SMALL_BUTTON), Sense::hover());
 
@@ -224,7 +226,7 @@ fn show_row(
 
             describe_button(ui, &response, &alt);
 
-            copy_button = Some((rect, response.on_hover_text(alt), text));
+            copy_button = Some((rect, response.on_hover_text(alt), text, words.copied));
         } else {
             // A row without the button keeps its height, so every row
             // of the list is as tall.
@@ -232,7 +234,7 @@ fn show_row(
         }
     });
 
-    let Some((rect, response, text)) = copy_button else {
+    let Some((rect, response, text, copied)) = copy_button else {
         return;
     };
 
@@ -240,6 +242,6 @@ fn show_row(
 
     if response.clicked() {
         ui.ctx().copy_text(text.to_owned());
-        toasts::raise(ui.ctx(), toasts::Kind::Info, texts.copied);
+        toasts::raise(ui.ctx(), toasts::Kind::Info, copied);
     }
 }

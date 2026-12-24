@@ -13,12 +13,13 @@ pub(super) mod span;
 
 use egui::{AsIdSalt, Id, IdSalt, Rangef, Role, Ui, UiBuilder};
 pub(super) use metrics::text_line_height;
-pub use metrics::{row_height, text_block_height, text_block_height_with};
+pub use metrics::{row_height, split_row_height, text_block_height, text_block_height_with};
 use span::Offsets;
 
 use super::card;
 use super::layout::SETTLED;
 use super::roving::{Axes, Roving, Setup};
+use crate::theme::cover_top;
 
 pub trait ListItem {
     /// Unique within the list and the same from frame to frame, such as
@@ -117,7 +118,6 @@ pub enum RowHeights {
     reason = "a row keeps each key and state as a flag of its own"
 )]
 pub struct RowState {
-    pub index: usize,
     /// The row's id, which its [`ActionRow`](super::ActionRow) and
     /// [`split_row_in`](super::split_row_in) keep their sizes under.
     pub row: Id,
@@ -133,6 +133,13 @@ pub struct RowState {
     pub keyed: bool,
 }
 
+impl RowState {
+    /// `Space` presses the row's button, a click beside the button does not.
+    pub fn pressed(&self) -> bool {
+        self.toggle && !self.response.clicked()
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct RowList<'a> {
     salt: IdSalt,
@@ -140,6 +147,7 @@ pub struct RowList<'a> {
     heights: RowHeights,
     reveal: Option<&'a str>,
     selection: Selection<'a>,
+    covered_top: f32,
 }
 
 /// A list with a selection fills its rows' whole cell under the pointer
@@ -160,6 +168,7 @@ impl<'a> RowList<'a> {
             heights,
             reveal: None,
             selection: Selection::None,
+            covered_top: 0.0,
         }
     }
 
@@ -178,6 +187,14 @@ impl<'a> RowList<'a> {
         self
     }
 
+    /// How much of the scroll area's top edge something covers, such as a
+    /// heading that stays there. Focus that a key moves stops below it.
+    #[must_use = "the list does nothing until shown"]
+    pub const fn covered_top(mut self, height: f32) -> Self {
+        self.covered_top = height;
+        self
+    }
+
     /// Returns whether the row [`Self::reveal`] asked for holds the focus
     /// since the last frame. Until it does, ask again: a dialog that just
     /// closed keeps the focus from the page for one more frame.
@@ -192,6 +209,7 @@ impl<'a> RowList<'a> {
     {
         let list = ui.make_persistent_id(self.salt);
         memory::sweep(ui, list, items);
+        cover_top(ui, self.covered_top);
         let builder = UiBuilder::new()
             .accessibility_role(Role::List)
             .accessibility_label(self.name);
@@ -211,7 +229,7 @@ impl<'a> RowList<'a> {
                 let clip = ui.clip_rect();
                 let visible = Rangef::new(clip.top() - start, clip.bottom() - start);
                 let mut at = 0.0;
-                for index in offsets.rows_to_draw(visible, Some(stop)) {
+                for index in offsets.rows_to_draw(visible, stop) {
                     let Some(item) = items.get(index) else {
                         continue;
                     };

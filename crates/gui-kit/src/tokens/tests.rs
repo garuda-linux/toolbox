@@ -18,7 +18,6 @@ mod scrim;
 mod shade;
 mod sidebar;
 mod terminal_glass;
-mod tiles;
 mod toolbar;
 
 use egui::{Color32, Theme};
@@ -55,9 +54,7 @@ fn the_button_steps_are_darklys_lighter_hover_and_darker_press() {
 }
 
 #[test]
-fn light_sidebar_is_the_window_under_the_text_coloured_scrim() {
-    // The header's white scrim is the text colour,
-    // so the light sidebar sits below the window, not above it.
+fn light_sidebar_is_darker_than_the_window() {
     let tokens = Tokens::derive(&Palette::fallback(Theme::Light), Theme::Light);
 
     assert!(lightness(tokens.sidebar) < lightness(tokens.window));
@@ -119,27 +116,6 @@ fn the_selection_tint_stands_out_from_the_sidebar_in_both_themes() {
 
         assert!(ratio >= 3.0, "{theme:?}: {ratio}");
     }
-}
-
-#[test]
-fn a_soft_button_on_a_dark_dialog_keeps_the_field_fill() {
-    let tokens = Tokens::derive(&Palette::fallback(Theme::Dark), Theme::Dark);
-
-    // Breeze paints a button's Button fill on any window-coloured surface, so
-    // a dialog's Soft button keeps it.
-    assert_eq!(tokens.field_on_raised, tokens.field);
-
-    assert!(
-        lightness(tokens.field_on_raised) < lightness(tokens.button_hover),
-        "a hover still shows a step"
-    );
-}
-
-#[test]
-fn a_soft_button_on_a_white_dialog_keeps_the_field_fill() {
-    let tokens = Tokens::derive(&Palette::fallback(Theme::Light), Theme::Light);
-
-    assert_eq!(tokens.field_on_raised, tokens.field);
 }
 
 #[test]

@@ -59,7 +59,7 @@ impl Ansi {
     }
 
     #[must_use = "returns the changed colours, the old ones stay as they were"]
-    pub fn fitted(mut self, fit: impl Fn(Color32) -> Color32) -> Self {
+    pub(crate) fn fitted(mut self, fit: impl Fn(Color32) -> Color32) -> Self {
         for index in PRINTED {
             if let Some(slot) = self.0.get_mut(usize::from(index)) {
                 *slot = fit(*slot);

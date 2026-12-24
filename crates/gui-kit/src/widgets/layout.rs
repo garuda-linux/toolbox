@@ -6,7 +6,7 @@ mod title;
 use egui::{Align, Id, Layout, Ui, UiBuilder, Vec2, vec2};
 #[cfg(test)]
 pub use title::title_line_height;
-pub use title::{Wrap, title_capitals_top, title_line};
+pub use title::{Wrap, title_beside, title_capitals_top, title_line};
 pub(super) use title::{capitals_in_line, last_descent, raised_column, slack_below};
 use title::{tail_id, title_tail};
 
@@ -73,9 +73,9 @@ pub(super) fn remember_width(
     }
 }
 
-/// Keeps the size `now` for `id` unless it settled at `kept`, the one
-/// store of every size measured to lay out the next frame. Every change
-/// discards the pass, for a band whose old size would show for one frame.
+/// Keeps the size `now` for `id` in egui's temporary data unless it
+/// settled at `kept`. Every change discards the pass, for a band whose
+/// old size would show for one frame.
 pub(super) fn remember<T>(ui: &Ui, id: Id, kept: Option<T>, now: T, reason: &'static str)
 where
     T: Measure,
@@ -100,8 +100,8 @@ pub(super) fn remeasured(ui: &Ui, discard: bool, reason: &'static str) {
 /// whole row, however many lines `left` takes.
 ///
 /// Narrower than [`MIN_TEXT_WIDTH`] for the text, the controls go below
-/// it at its left. The width comes from the caller, so the layout never
-/// waits for a second frame.
+/// it at its left. `right_width` places the controls until their measured
+/// width is known.
 pub fn split_row<L, R>(
     ui: &mut Ui,
     right_width: f32,

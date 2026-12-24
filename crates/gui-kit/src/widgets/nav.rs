@@ -1,13 +1,15 @@
 //! The sidebar's entries and the labels of its groups.
 
-use egui::{Color32, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
+use egui::{Color32, Id, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
-use super::focus::item_focus_line;
-use super::press::{Pointer, item_look, paint_item};
+use super::focus::{item_focus_line, selected_focus_line};
+use super::press::{Pointer, item_fill, paint_item};
+use super::roving::{self, Axes, Roving, Setup};
 use super::text::cut;
 use super::{line, rich};
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::icons::{self, Icon};
+use crate::theme::RADIUS;
 use crate::tokens;
 use crate::ui_ext::UiExt as _;
 
@@ -130,7 +132,65 @@ impl EdgeFade {
     }
 }
 
+/// The entries of a sidebar as one Tab stop, the `current` page's entry until
+/// Up, Down, Home or End moves it. A click opens a page and leaves the focus.
+#[derive(Clone, Copy, Debug)]
+pub struct NavGroup {
+    id: Id,
+    roving: Roving,
+}
+
+impl NavGroup {
+    /// Reads this frame's keys, before the group's `count` entries draw.
+    pub fn read(ui: &Ui, id: Id, count: usize, current: Option<usize>) -> Self {
+        let setup = Setup {
+            rest: current,
+            axes: Axes::Vertical,
+        };
+
+        let roving = Roving::read(ui, id, count, |index| id.with(index), setup);
+        Self { id, roving }
+    }
+
+    /// Whether a key of this frame moved the focus to another entry.
+    pub const fn moved(&self) -> bool {
+        self.roving.moved()
+    }
+
+    /// The entry that holds the focus.
+    pub fn focused(&self) -> Option<usize> {
+        self.roving.focused()
+    }
+
+    /// The [`nav_row`] of entry `index`.
+    pub fn row(
+        &self,
+        ui: &mut Ui,
+        (index, icon, label): (usize, Icon, &str),
+        selected: bool,
+        look: NavLook,
+    ) -> Response {
+        let id = self.id.with(index);
+        let member = Some((id, self.roving.is_stop(index)));
+        let response = row_in(ui, (icon, label), selected, look, member);
+        self.roving.take(ui, index, id, &response);
+        response
+    }
+}
+
 pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLook) -> Response {
+    row_in(ui, (icon, label), selected, look, None)
+}
+
+/// `member` is the entry's id in its [`NavGroup`] and whether it is the
+/// group's Tab stop.
+fn row_in(
+    ui: &mut Ui,
+    (icon, label): (Icon, &str),
+    selected: bool,
+    look: NavLook,
+    member: Option<(Id, bool)>,
+) -> Response {
     let expanded = look.width == NavWidth::Expanded;
     let height = look.height;
     let tokens = tokens::current(ui.ctx());
@@ -143,7 +203,9 @@ pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLo
         height
     };
 
-    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    let (own, rect) = ui.allocate_space(vec2(width, height));
+    let (id, stop) = member.unwrap_or((own, true));
+    let response = ui.interact(rect, id, roving::sense(stop));
     response.widget_info(|| WidgetInfo::labeled(Role::Tab, ui.is_enabled(), label));
     mark_selected(ui, &response, selected);
 
@@ -156,17 +218,23 @@ pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLo
         // `HIGHLIGHT_TOP` below the row's top, not on the row.
         let middle = highlight.center().y;
 
-        paint_item(ui, highlight, item_look(&tokens, selected, pointer));
+        paint_item(ui, highlight, item_fill(&tokens, selected, pointer));
         item_focus_line(ui, &response, highlight, selected);
 
         let ink = if selected {
+            selected_focus_line(ui, &response, highlight, RADIUS, tokens.selection_text);
             tokens.selection_text
         } else {
             tokens.sidebar_text
         };
 
         let theme = icons::theme_in_use(ui.ctx());
-        let image = icon.image(ui.ctx(), theme.as_deref(), ink);
+        let image = if selected {
+            icon.marked_image(ui.ctx(), theme.as_deref(), ink)
+        } else {
+            icon.image(ui.ctx(), theme.as_deref(), ink)
+        };
+
         let glyph = vec2(ICON, ICON);
         let icon_left = if expanded {
             rect.left() + NAV_INSET

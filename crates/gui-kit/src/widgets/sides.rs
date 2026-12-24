@@ -257,7 +257,7 @@ fn paint_side(
 
     let first_line = ui
         .ctx()
-        .fonts_mut(|faces| faces.row_height(&fonts::mono(ui.style(), SMALL)));
+        .fonts_mut(|faces| faces.row_height(&fonts::small_mono(ui.style())));
 
     let mark = pos2(
         rect.left() + GUTTER / 2.0,

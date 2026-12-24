@@ -6,11 +6,13 @@ use egui::style::ScrollAnimation;
 use egui::{Frame, Id, Margin, Rect, Response, Role, Shape, Ui, UiBuilder, WidgetInfo, vec2};
 
 use super::super::card::{self, divider, mark_raised, paint_hover, row_frame, shows_hover};
-use super::super::focus::item_focus_line;
+use super::super::focus::{item_focus_line, selected_focus_line};
 use super::super::layout::{SETTLED, moved, remeasured};
+use super::super::nav::mark_selected;
 use super::super::press::{Pointer, hover_amount};
 use super::super::roving;
 use super::{ListItem, RowState, memory};
+use crate::theme::scroll_clear;
 use crate::{motion, tokens};
 
 /// Where a row goes and what the keys asked of it.
@@ -74,7 +76,6 @@ where
         // switch's target is its whole row.
         let whole = ui.response();
         let state = RowState {
-            index: place.index,
             row: place.id,
             toggle: place.toggle || whole.clicked(),
             response: whole,
@@ -83,9 +84,8 @@ where
             keyed: place.keyed,
         };
 
-        let dragging = ui.ctx().dragged_id().is_some();
         let response = &state.response;
-        let lit = shows_hover(response.hovered(), response.contains_pointer(), dragging);
+        let lit = shows_hover(response);
         mark_raised(ui, lit);
 
         match place.fixed {
@@ -96,6 +96,9 @@ where
 
     let response = inner.response;
     response.widget_info(|| WidgetInfo::labeled(Role::ListItem, ui.is_enabled(), &name));
+    if place.picks {
+        mark_selected(ui, &response, place.selected);
+    }
 
     focus(ui, &response, place.selected);
     paint_fill(ui, backdrop, &response, (place.selected, place.picks));
@@ -149,8 +152,7 @@ fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, (selected, picks
         return;
     }
 
-    let dragging = ui.ctx().dragged_id().is_some();
-    let lit = shows_hover(response.hovered(), response.contains_pointer(), dragging);
+    let lit = shows_hover(response);
     let tokens = tokens::current(ui.ctx());
     let fill = match (selected, lit) {
         (true, true) => tokens.tint_hover,
@@ -180,14 +182,20 @@ fn focus(ui: &Ui, response: &Response, selected: bool) {
         let from_pointer =
             ui.input(|input| input.pointer.any_down() || input.pointer.any_released());
 
-        if from_pointer {
-            response.scroll_to_me(None);
+        let animation = if from_pointer {
+            ui.style().scroll_animation
         } else {
-            response.scroll_to_me_animation(None, ScrollAnimation::none());
-        }
+            ScrollAnimation::none()
+        };
+
+        scroll_clear(ui, response.rect, animation);
     }
 
     item_focus_line(ui, response, response.rect, selected);
+    if selected {
+        let ink = tokens::current(ui.ctx()).selection_text;
+        selected_focus_line(ui, response, response.rect, 0, ink);
+    }
 }
 
 /// The height row `id` took when last laid out.

@@ -7,13 +7,16 @@
 //! variants are the only way to show a `ScrollArea`, the `scroll-bars` lint
 //! checks it.
 
+mod follow;
 #[cfg(test)]
 mod tests;
 
 use core::ops::Range;
 
 use egui::scroll_area::{ScrollArea, ScrollAreaOutput, ScrollBarVisibility};
-use egui::{Color32, Context, CornerRadius, Rangef, Rect, Ui, lerp, pos2};
+use egui::{AsIdSalt, Color32, Context, CornerRadius, Id, Rangef, Rect, Ui, lerp, pos2};
+use follow::following;
+pub use follow::{cover_top, scroll_clear};
 
 use crate::motion;
 use crate::tokens::{self, Tokens};
@@ -44,8 +47,19 @@ const HANDLE_ALPHA: f32 = 0.5;
 const REST_SHARE: f32 = 0.7;
 /// The groove's alpha over the text (darklystyle.cpp:8160).
 const GROOVE_ALPHA: f32 = 0.3;
+/// Less overflow than this is the rounding of text and controls to the pixel
+/// grid, which leaves nothing to scroll to.
+const LEAST_OVERFLOW: f32 = 1.0;
 /// The fade into the hover look, in seconds.
 const TIME: f32 = 0.25;
+
+/// What lights a handle. The pointer wins over the focus.
+#[derive(Clone, Copy)]
+enum Lit {
+    Rest,
+    Hover,
+    Focus,
+}
 
 /// Shows `area` and paints its bars. Every `ScrollArea` in the app goes
 /// through here, as a bar is only painted after its `show`.
@@ -54,7 +68,7 @@ pub fn show_scroll<R>(
     area: ScrollArea,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> ScrollAreaOutput<R> {
-    let shown = ui.scope(|ui| area.show(ui, add_contents));
+    let shown = ui.scope(|ui| area.show(ui, |content| following(content, add_contents)));
     paint_bars(ui, &shown.inner, shown.response.rect);
     shown.inner
 }
@@ -68,10 +82,11 @@ pub fn show_scroll_hidden<R>(
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> ScrollAreaOutput<R> {
     area.scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
-        .show(ui, add_contents)
+        .show(ui, |content| following(content, add_contents))
 }
 
-/// [`show_scroll`] for rows of one height, as `ScrollArea::show_rows`.
+/// [`show_scroll`] for rows of one height, as `ScrollArea::show_rows`,
+/// which counts the item spacing of `ui` between rows.
 pub fn show_scroll_rows<R>(
     ui: &mut Ui,
     area: ScrollArea,
@@ -79,31 +94,60 @@ pub fn show_scroll_rows<R>(
     total_rows: usize,
     add_contents: impl FnOnce(&mut Ui, Range<usize>) -> R,
 ) -> ScrollAreaOutput<R> {
-    let shown = ui.scope(|ui| area.show_rows(ui, row_height, total_rows, add_contents));
+    let shown = ui.scope(|ui| {
+        area.show_rows(ui, row_height, total_rows, |content, rows| {
+            following(content, |content| add_contents(content, rows))
+        })
+    });
+
     paint_bars(ui, &shown.inner, shown.response.rect);
     shown.inner
 }
 
+/// Whether `subject` is another than the one shown last under `salt`.
+///
+/// A view that shows one file or package after another starts at its top
+/// for each. egui saves a scroll place per id in `app.ron`, so one id per
+/// subject would keep one place for every subject ever shown.
+pub fn shows_new_subject(ui: &Ui, salt: impl AsIdSalt, subject: impl AsIdSalt) -> bool {
+    let key = ui.make_persistent_id(salt).with("shown subject");
+    let shown = key.with(subject);
+    let before = ui.data_mut(|data| data.get_temp::<Id>(key));
+    ui.data_mut(|data| data.insert_temp(key, shown));
+    before != Some(shown)
+}
+
 /// Paints the handle and, on hover, the groove of each bar the content
 /// overflows. Called by [`show_scroll`] and [`show_scroll_rows`] only.
-/// `taken` is the rect the area took with its strips. egui 0.37 reports
+/// `taken` is the rect the area took with its strips. egui reports
 /// `inner_rect` before an auto shrink, so the strips are measured from it.
-pub(super) fn paint_bars<R>(ui: &Ui, output: &ScrollAreaOutput<R>, taken: Rect) {
+fn paint_bars<R>(ui: &Ui, output: &ScrollAreaOutput<R>, taken: Rect) {
     let ctx = ui.ctx();
     let tokens = tokens::current(ctx);
     let focused = is_focused(ctx, output);
     let time = motion::duration(ctx, TIME);
 
-    let overflows = |along: usize| output.content_size[along] > output.inner_rect.size()[along];
+    let overflows = |along: usize| {
+        output.content_size[along] - output.inner_rect.size()[along] >= LEAST_OVERFLOW
+    };
+
     for along in [0, 1] {
         let viewport = output.inner_rect.size()[along];
         let content = output.content_size[along];
-        if content <= viewport {
+        if !overflows(along) {
             continue;
         }
 
         let strip = strip(taken, along, overflows(1 - along));
         let hovered = ui.rect_contains_pointer(strip);
+        let lit = if hovered {
+            Lit::Hover
+        } else if focused {
+            Lit::Focus
+        } else {
+            Lit::Rest
+        };
+
         let hover_id = output.id.with(("darkly_bar", along));
         let groove_t = ctx.animate_bool_with_time(hover_id, hovered, time);
         let width = lerp(REST_WIDTH..=HOVER_WIDTH, groove_t);
@@ -129,23 +173,27 @@ pub(super) fn paint_bars<R>(ui: &Ui, output: &ScrollAreaOutput<R>, taken: Rect) 
         painter.rect_filled(
             rect(along, handle, cross_span(across, width)),
             pill(width),
-            handle_colour(&tokens, hovered, focused, groove_t),
+            handle_colour(&tokens, lit, groove_t),
         );
     }
 }
 
 /// The colour of the handle: the hover colour over the strip, the focus
 /// colour while the scrolled content has focus, else the text at half alpha.
-fn handle_colour(tokens: &Tokens, hovered: bool, focused: bool, groove_t: f32) -> Color32 {
-    let base = if hovered {
-        tokens.decoration_hover
-    } else if focused {
-        tokens.decoration_focus
-    } else {
-        tokens.text.gamma_multiply(HANDLE_ALPHA)
+fn handle_colour(tokens: &Tokens, lit: Lit, groove_t: f32) -> Color32 {
+    let base = match lit {
+        Lit::Hover => tokens.decoration_hover,
+        Lit::Focus => tokens.decoration_focus,
+        Lit::Rest => tokens.text.gamma_multiply(HANDLE_ALPHA),
     };
 
     base.gamma_multiply((1.0 - REST_SHARE).mul_add(groove_t, REST_SHARE))
+}
+
+/// The colours of a handle no pointer is on, without and with the focus.
+#[cfg(any(test, feature = "testing"))]
+pub fn resting_handles(tokens: &Tokens) -> [Color32; 2] {
+    [Lit::Rest, Lit::Focus].map(|lit| handle_colour(tokens, lit, 0.0))
 }
 
 /// The strip beside the content for an axis, at the bottom for a horizontal

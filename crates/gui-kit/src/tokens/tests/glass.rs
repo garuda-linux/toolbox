@@ -179,14 +179,6 @@ fn the_rows_of_a_card_are_divided_by_the_faint_border_with_the_glass() {
 }
 
 #[test]
-fn the_opaque_tokens_are_untouched_by_the_glass() {
-    for (theme, tokens) in every_tokens() {
-        assert_eq!(tokens.window.a(), 255, "{theme:?}");
-        assert_eq!(tokens.sidebar.a(), 255, "{theme:?}");
-    }
-}
-
-#[test]
 fn the_bands_on_the_window_are_see_through_only_with_the_glass() {
     for (theme, tokens) in every_tokens() {
         assert_eq!(
@@ -331,7 +323,17 @@ fn text_reads_on_every_glass_surface_over_the_darkest_and_lightest_backdrop() {
         ];
 
         for (name, fill) in surfaces {
-            for (ink_name, ink) in [("text", tokens.text), ("secondary", tokens.secondary)] {
+            let inks = [
+                ("text", tokens.text),
+                ("secondary", tokens.secondary),
+                ("warning", tokens.warning),
+                ("error", tokens.error),
+                ("success", tokens.success),
+                ("accent text", tokens.accent_text),
+                ("active", tokens.roles.active),
+            ];
+
+            for (ink_name, ink) in inks {
                 for backdrop in BACKDROPS {
                     let ratio = contrast(ink, through_window(fill, backdrop, &tokens));
                     if ratio < 4.5 {

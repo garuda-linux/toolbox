@@ -22,17 +22,6 @@ fn an_icon_button_is_found_and_pressed_by_its_alt_text() {
 }
 
 #[test]
-fn a_loading_indicator_is_named_by_its_text() {
-    let mut harness = harness(300.0, 100.0).build_ui(|ui| {
-        ui.loading("Reading packages");
-    });
-
-    harness.run_ok();
-
-    assert!(harness.query_by_label("Reading packages").is_some());
-}
-
-#[test]
 fn a_named_pane_is_found_by_its_name() {
     let mut harness = harness(300.0, 200.0).build_ui(|ui| {
         egui::Panel::left("pages").show(ui, |ui| {

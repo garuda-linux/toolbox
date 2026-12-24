@@ -38,6 +38,8 @@ pub(super) enum PictureError {
     Format(#[source] std::io::Error),
     #[error("cannot decode the picture")]
     Decode(#[source] image::ImageError),
+    #[error("the picture's size does not fit in memory")]
+    Size(#[source] core::num::TryFromIntError),
 }
 
 /// The URI to draw the picture at `path` with, through the theme worker.
@@ -87,7 +89,8 @@ pub(super) fn decode(
     };
 
     let rgba = shrunk.to_rgba8();
-    let size = [rgba.width(), rgba.height()].map(|side| usize::try_from(side).unwrap_or(0));
+    let pixels = |side: u32| usize::try_from(side).map_err(PictureError::Size);
+    let size = [pixels(rgba.width())?, pixels(rgba.height())?];
     Ok(ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))
 }
 

@@ -1,4 +1,5 @@
 use super::Guide;
+use crate::SectionHeading;
 
 const SUMMARY: &str = "# Summary\n\n[Introduction](introduction.md)\n\n# System\n\n- [Kernels](kernels.md)\n- [Gone](gone.md)\n- [Network](network.md)\n";
 
@@ -87,8 +88,13 @@ fn search_finds_a_heading_and_points_at_it() {
     let hits = guide.search("LTS switch");
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].page.file, "kernels.md");
-    assert_eq!(hits[0].anchor, Some("install-a-kernel"));
-    assert_eq!(hits[0].heading, Some("Install a kernel"));
+    assert_eq!(
+        hits[0].section,
+        Some(SectionHeading {
+            text: "Install a kernel",
+            anchor: "install-a-kernel",
+        })
+    );
     assert!(hits[0].snippet.contains("linux-lts"));
 }
 
@@ -99,7 +105,12 @@ fn search_ranks_a_page_title_above_a_word_in_the_text() {
     let hits = guide.search("kernel");
     let places: Vec<_> = hits
         .iter()
-        .map(|hit| (hit.page.file.as_str(), hit.anchor))
+        .map(|hit| {
+            (
+                hit.page.file.as_str(),
+                hit.section.map(|section| section.anchor),
+            )
+        })
         .collect();
 
     assert_eq!(

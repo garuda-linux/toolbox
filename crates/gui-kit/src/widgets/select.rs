@@ -1,14 +1,14 @@
 mod options;
-pub(super) mod pill;
+mod pill;
 
 use egui::{
-    Align, Color32, Layout, Popup, PopupCloseBehavior, PopupKind, Rect, Response, Role, ScrollArea,
-    Sense, Ui, WidgetInfo, vec2,
+    Align, Color32, InnerResponse, Layout, Popup, PopupCloseBehavior, PopupKind, Rect, Response,
+    Role, ScrollArea, Sense, Ui, WidgetInfo, vec2,
 };
 use options::{options_in, swatch_room};
 use pill::{CHEVRON, CHEVRON_INSET, TEXT_INSET, paint_chevron, paint_pill};
 
-use super::menu::{ITEM_INSET, MENU_WIDTH, item_height, menu_glass};
+use super::menu::{ITEM_INSET, MENU_WIDTH, hand_back, item_height, menu_glass, note_open};
 use super::{Choice, line, push_height};
 use crate::fonts::{BODY, Weight};
 use crate::theme::show_scroll;
@@ -159,7 +159,8 @@ impl<'a> Select<'a> {
         // The value is whole for screen readers already, a tooltip shows
         // it whole to the eye when the pill cut it, or its detail.
         let swatch = chosen.and_then(|(_, swatch)| swatch);
-        let sunken = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response));
+        let key = Popup::default_response_id(&response);
+        let sunken = ui.is_enabled() && Popup::is_id_open(ui.ctx(), key);
         let text = shown.unwrap_or_default();
         let cut = paint_pill(ui, &response, rect, text, (swatch, sunken));
         let response = match (detail, cut) {
@@ -168,13 +169,20 @@ impl<'a> Select<'a> {
             (None, false) => response,
         };
 
-        let picked = list(ui, &response, options, selected);
+        let opened = list(ui, &response, options, selected);
 
         // Read after the list ran, which opens or closes it this frame.
-        let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response));
+        let open = ui.is_enabled() && Popup::is_id_open(ui.ctx(), key);
         paint_chevron(ui, &response, open);
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_expanded(open));
+
+        // After the chevron, which turns at once for the Escape spent here.
+        let picked = opened.and_then(|closing| {
+            hand_back(ui, &closing.response, closing.inner.is_some(), &response);
+            closing.inner
+        });
+
         Choice {
             response,
             value: picked,
@@ -195,7 +203,8 @@ fn list_width(ui: &Ui, pill: f32, options: &[(&str, Option<[Color32; 3]>)]) -> f
         .fold(0.0, f32::max);
 
     let padding = tokens::current(ui.ctx()).sizes.list_padding.sum().x;
-    let wanted = ITEM_INSET.mul_add(2.0, widest) + padding + swatch_room(options);
+    let chrome = (ITEM_INSET + LIST_STROKE).mul_add(2.0, padding);
+    let wanted = widest + chrome + swatch_room(options);
     wanted.clamp(pill, LIST_MAX_WIDTH.max(pill))
 }
 
@@ -215,19 +224,31 @@ fn list(
     pill: &Response,
     options: &[(&str, Option<[Color32; 3]>)],
     selected: Option<usize>,
-) -> Option<usize> {
+) -> Option<InnerResponse<Option<usize>>> {
+    let key = Popup::default_response_id(pill);
+    let scrolled_id = key.with("scrolled");
+    let open = Popup::is_id_open(ui.ctx(), key) || pill.clicked();
+
+    // A popup is an area of its own, so it stays usable over a disabled page.
+    // A closed list need not measure its options for its width.
+    if !ui.is_enabled() || !open {
+        ui.data_mut(|data| data.remove::<bool>(scrolled_id));
+        return None;
+    }
+
     let glass = menu_glass(ui);
-    let scrolled_id = Popup::default_response_id(pill).with("scrolled");
     let height = list_height(ui, pill.rect);
 
     // A menu, so egui walks its options with the arrow keys.
-    let shown = Popup::from_toggle_button_response(pill)
+    Popup::from_toggle_button_response(pill)
         .kind(PopupKind::Menu)
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .gap(PILL_GAP)
         .width(list_width(ui, pill.rect.width(), options))
         .frame(glass.frame())
         .show(|popup| {
+            note_open(popup.ctx(), key);
+
             // Once per opening, and not in the sizing pass, which lays the
             // list out unseen and scrolls nothing.
             let reveal = !popup.is_sizing_pass()
@@ -243,16 +264,9 @@ fn list(
                     ScrollArea::vertical()
                         .max_height(height)
                         .auto_shrink([false, true]),
-                    |list| options_in(list, options, selected, reveal),
+                    |list| options_in(list, pill.id, options, selected, reveal),
                 )
                 .inner
             })
-        });
-
-    let Some(open) = shown else {
-        ui.data_mut(|data| data.remove::<bool>(scrolled_id));
-        return None;
-    };
-
-    open.inner
+        })
 }

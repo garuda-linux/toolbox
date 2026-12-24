@@ -5,9 +5,10 @@
 //! the group can focus a neighbour it has not drawn yet.
 
 use egui::style::ScrollAnimation;
-use egui::{
-    EventFilter, FocusDirection, Id, InputState, Key, Modifiers, Popup, Response, Sense, Ui,
-};
+use egui::{Event, EventFilter, FocusDirection, Id, Key, Modifiers, Popup, Response, Sense, Ui};
+
+use super::focus::pass_focus;
+use crate::theme::scroll_clear;
 
 /// Which arrow keys move the stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +35,19 @@ struct State {
     /// The item to focus once it is drawn as the stop, since an item that
     /// was not focusable this frame cannot take the focus yet.
     pending: Option<usize>,
+    /// What held the focus when `pending` was set.
+    before: Option<Id>,
+}
+
+impl State {
+    /// The stop on `index`, which takes the focus once drawn.
+    fn moving_to(ui: &Ui, index: usize) -> Self {
+        Self {
+            stop: index,
+            pending: Some(index),
+            before: ui.memory(egui::Memory::focused),
+        }
+    }
 }
 
 /// One frame of a group, read before its items are drawn.
@@ -63,13 +77,24 @@ impl Roving {
             .map_or_else(|| setup.rest.unwrap_or(0), |kept| kept.stop)
             .min(count.saturating_sub(1));
 
-        let pending = kept
-            .and_then(|kept| kept.pending)
-            .filter(|&index| index < count);
-
         let focused = ui.memory(egui::Memory::focused);
+        let before = kept.and_then(|kept| kept.before);
+
+        // A widget that took the focus since the move was asked for keeps it.
+        let pending = kept.and_then(|kept| kept.pending).filter(|&index| {
+            index < count
+                && (focused.is_none()
+                    || focused == before
+                    || focus_index(ui, group, count, &item, focused).is_some())
+        });
+
         let on_stop = count > 0 && focused == Some(item(stop));
-        let mut state = State { stop, pending };
+        let mut state = State {
+            stop,
+            pending,
+            before,
+        };
+
         if pending.is_none() && !on_stop {
             let found = focus_index(ui, group, count, &item, focused);
             state.stop = found.or(setup.rest).unwrap_or(stop);
@@ -80,12 +105,12 @@ impl Roving {
         let active = on_stop && !Popup::is_any_open(ui.ctx());
         if active {
             held = Some(stop);
-            let target = keys(ui, setup.axes).map(|step| step.apply(stop, count));
-            if let Some(target) = target.filter(|&target| target != stop) {
-                state = State {
-                    stop: target,
-                    pending: Some(target),
-                };
+            let target = steps(ui, setup.axes)
+                .into_iter()
+                .fold(stop, |at, step| step.apply(at, count));
+
+            if target != stop {
+                state = State::moving_to(ui, target);
                 held = None;
                 moved = true;
             }
@@ -130,37 +155,44 @@ impl Roving {
         self.stop = index;
         self.pending = Some(index);
         self.held = None;
-        let state = State {
-            stop: index,
-            pending: Some(index),
-        };
-
+        let state = State::moving_to(ui, index);
         ui.data_mut(|data| data.insert_temp(self.group, state));
     }
 
-    /// Takes the focus for a pending move and the stop for a click on an
-    /// item that is not the stop. Call it once per item, after the item's
-    /// response exists.
+    /// The stop while it holds the focus or takes it this frame.
+    pub fn focused(&self) -> Option<usize> {
+        (self.held.is_some() || self.pending.is_some()).then_some(self.stop)
+    }
+
+    /// [`Self::take`], and the stop for a click on an item that is not the
+    /// stop. Call it once per item, after the item's response exists.
     pub fn apply(&self, ui: &Ui, index: usize, item: Id, response: &Response) {
-        // Items answer in turn, so each one reads the state the last one left.
-        let mut state = ui
-            .data(|data| data.get_temp::<State>(self.group))
+        self.take(ui, index, item, response);
+        if response.clicked() && self.kept(ui).stop != index {
+            let state = State::moving_to(ui, index);
+            ui.data_mut(|data| data.insert_temp(self.group, state));
+        }
+    }
+
+    /// Items answer in turn, so each one reads the state the last one left.
+    fn kept(&self, ui: &Ui) -> State {
+        ui.data(|data| data.get_temp::<State>(self.group))
             .unwrap_or(State {
                 stop: self.stop,
                 pending: self.pending,
-            });
+                before: None,
+            })
+    }
 
+    /// Takes the focus for a pending move. Call it once per item, after the
+    /// item's response exists.
+    pub fn take(&self, ui: &Ui, index: usize, item: Id, response: &Response) {
+        let mut state = self.kept(ui);
         if state.pending == Some(index) && state.stop == index {
-            ui.memory_mut(|memory| memory.request_focus(item));
-            response.scroll_to_me_animation(None, ScrollAnimation::none());
+            pass_focus(ui.ctx(), item);
+            scroll_clear(ui, response.rect, ScrollAnimation::none());
             state.pending = None;
-        }
-
-        if response.clicked() && state.stop != index {
-            state = State {
-                stop: index,
-                pending: Some(index),
-            };
+            ui.data_mut(|data| data.insert_temp(self.group, state));
         }
 
         if response.has_focus() {
@@ -174,13 +206,11 @@ impl Roving {
 
             ui.memory_mut(|memory| memory.set_focus_lock_filter(item, filter));
         }
-
-        ui.data_mut(|data| data.insert_temp(self.group, state));
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step {
+pub(super) enum Step {
     Previous,
     Next,
     First,
@@ -201,7 +231,8 @@ impl Step {
 /// The index of the item that holds the focus, if it is in the group. The
 /// stop is the one the focus is on in the usual case, so a search only
 /// runs when the items moved under the focus, and its answer is kept for
-/// this focus and item count.
+/// this focus and item count while the item it found still holds the
+/// focus, as the items may move again with their count kept.
 fn focus_index(
     ui: &Ui,
     group: Id,
@@ -215,6 +246,7 @@ fn focus_index(
     if let Some((was, was_count, index)) = kept
         && was == focus
         && was_count == count
+        && index.is_none_or(|index| item(index) == focus)
     {
         return index;
     }
@@ -224,58 +256,54 @@ fn focus_index(
     index
 }
 
-/// This frame's step, consumed so egui's own focus search does not act on
-/// the same keys.
-fn keys(ui: &Ui, axes: Axes) -> Option<Step> {
-    let (step, arrow) = ui.input_mut(|input| read_keys(input, axes));
-    if arrow {
+/// This frame's steps in the order their keys came, consumed so egui's own
+/// focus search does not act on the same keys. A frame that took long
+/// holds more than one press, and each counts.
+pub(super) fn steps(ui: &Ui, axes: Axes) -> Vec<Step> {
+    let mut steps = Vec::new();
+    ui.input_mut(|input| {
+        input.events.retain(|event| {
+            let step = step_of(event, axes);
+            steps.extend(step);
+            step.is_none()
+        });
+    });
+
+    if steps
+        .iter()
+        .any(|step| matches!(step, Step::Previous | Step::Next))
+    {
         // egui's search for the widget in the arrow's direction would land
         // beside the stop on the same press.
         ui.memory_mut(|memory| memory.move_focus(FocusDirection::None));
     }
 
-    step
+    steps
 }
 
-/// The step and whether an arrow was pressed. Every arrow of the frame is
-/// consumed, so a second one does not count as a step of its own.
-fn read_keys(input: &mut InputState, axes: Axes) -> (Option<Step>, bool) {
-    let plain = Modifiers::NONE;
-    if input.consume_key(plain, Key::Home) {
-        return (Some(Step::First), false);
-    }
-
-    if input.consume_key(plain, Key::End) {
-        return (Some(Step::Last), false);
-    }
-
-    let (before_keys, after_keys): (&[Key], &[Key]) = match axes {
-        Axes::Vertical => (&[Key::ArrowUp], &[Key::ArrowDown]),
-        Axes::Both => (
-            &[Key::ArrowUp, Key::ArrowLeft],
-            &[Key::ArrowDown, Key::ArrowRight],
-        ),
+fn step_of(event: &Event, axes: Axes) -> Option<Step> {
+    let Event::Key {
+        key,
+        pressed: true,
+        modifiers,
+        physical_key: _,
+        repeat: _,
+    } = event
+    else {
+        return None;
     };
 
-    let before = before_keys
-        .iter()
-        .filter(|&&key| input.consume_key(plain, key))
-        .count()
-        > 0;
+    if !modifiers.matches_logically(Modifiers::NONE) {
+        return None;
+    }
 
-    let after = after_keys
-        .iter()
-        .filter(|&&key| input.consume_key(plain, key))
-        .count()
-        > 0;
-
-    let step = match (before, after) {
-        (true, false) => Some(Step::Previous),
-        (false, true) => Some(Step::Next),
+    match (key, axes) {
+        (Key::Home, _) => Some(Step::First),
+        (Key::End, _) => Some(Step::Last),
+        (Key::ArrowUp, _) | (Key::ArrowLeft, Axes::Both) => Some(Step::Previous),
+        (Key::ArrowDown, _) | (Key::ArrowRight, Axes::Both) => Some(Step::Next),
         _ => None,
-    };
-
-    (step, before || after)
+    }
 }
 
 /// The Sense of an item: the stop takes the focus, the others only the

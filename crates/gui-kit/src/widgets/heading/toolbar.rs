@@ -3,9 +3,10 @@
 
 use egui::{Align, Layout, Rect, Ui, UiBuilder};
 
-use super::super::field::INSET;
-use super::super::select::pill::FRAME;
+use super::super::layout::remember;
+use super::super::page::strip_to_come;
 use super::SEARCH_LEAST;
+use crate::theme::CONTROL_FRAME;
 use crate::tokens;
 
 /// A page's search (`left`) and sort (`right`) in the toolbar row of the
@@ -26,73 +27,112 @@ pub fn page_toolbar<P>(
         room
     });
 
-    let width_id = ui.scope_id().with("page_toolbar_width");
-    let needed = ui
-        .ctx()
-        .data(|data| data.get_temp::<f32>(width_id))
-        .unwrap_or_else(|| tokens::current(ui.ctx()).sizes.search_width);
-
-    if let Some(room) = room.filter(|room| room.width() >= needed) {
-        let drawn = ui.scope_builder(
+    // The same in both rows, or a move to the other one would take the
+    // focus from the field while someone types in it.
+    let toolbar_id = toolbar_id(ui);
+    let width_id = toolbar_id.with("width");
+    let layout = Layout::right_to_left(Align::Center);
+    let sort = if let Some(room) = room.filter(|room| toolbar_fits(ui, *room)) {
+        ui.scope_builder(
             UiBuilder::new()
+                .scope_id(toolbar_id)
                 .max_rect(room)
-                .layout(Layout::right_to_left(Align::Center)),
-            |ui| _ = sort_then_search(ui, page, left, right),
-        );
-
-        let width = drawn.response.rect.width();
-        ui.ctx().data_mut(|data| data.insert_temp(width_id, width));
-        return;
-    }
-
-    ui.add_space(tokens::current(ui.ctx()).sizes.card_gap);
-
-    // The stored width is what the title must leave, not the drawn row, which
-    // is full width and would keep the toolbar on its own row.
-    let sort = ui
-        .horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                sort_then_search(ui, page, left, right)
-            })
-            .inner
+                .layout(layout),
+            |ui| search_and_sort(ui, page, left, right),
+        )
+        .inner
+    } else {
+        ui.add_space(tokens::current(ui.ctx()).sizes.card_gap);
+        ui.horizontal(|ui| {
+            let builder = UiBuilder::new().scope_id(toolbar_id).layout(layout);
+            ui.scope_builder(builder, |ui| search_and_sort(ui, page, left, right))
+                .inner
         })
-        .inner;
+        .inner
+    };
 
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(width_id, sort + SEARCH_LEAST));
+    // What the title must leave, not what was drawn: a row drawn into less
+    // room would fit there for good.
+    remember(
+        ui,
+        width_id,
+        ui.data(|data| data.get_temp(width_id)),
+        sort + SEARCH_LEAST,
+        "the toolbar's least width changed",
+    );
 }
 
-/// Draws the sort from the right, then the search left of it, and returns
-/// the room the sort took with its gap, zero without one.
+/// Draws the search, then the sort at its right, for Tab to take them in that
+/// order, and returns the sort's room with its gap, zero without one. The
+/// search leaves the room the sort took last frame.
 ///
-/// The field paints its outline `INSET` inside its rect and the sort's
-/// caption starts at its own edge, so the search moves that much closer for
-/// the group gap to show between what both paint.
-fn sort_then_search<P>(
+/// The field paints its outline [`CONTROL_FRAME`] inside its rect and the
+/// sort's caption starts at its own edge, so the search moves that much
+/// closer.
+fn search_and_sort<P>(
     ui: &mut Ui,
     page: &mut P,
     left: impl FnOnce(&mut P, &mut Ui),
     right: impl FnOnce(&mut P, &mut Ui),
 ) -> f32 {
-    let start = ui.cursor().max.x;
-    right(page, ui);
-    let mut sort = start - ui.cursor().max.x;
-    if sort > 0.0 {
-        ui.add_space(-INSET);
-        sort -= INSET;
-    }
+    let room = ui.available_rect_before_wrap();
+    let sort_id = ui.scope_id().with("sort");
+    let kept = ui.data(|data| data.get_temp::<f32>(sort_id.with("width")));
+    let part = |id, max_rect| {
+        UiBuilder::new()
+            .scope_id(id)
+            .max_rect(max_rect)
+            .layout(Layout::right_to_left(Align::Center))
+    };
 
-    left(page, ui);
+    let beside = room.with_max_x(room.right() - kept.unwrap_or(0.0));
+    ui.scope_builder(part(ui.scope_id().with("search"), beside), |ui| {
+        left(page, ui);
+    });
+
+    let sort = ui
+        .scope_builder(part(sort_id, room), |ui| {
+            let start = ui.cursor().max.x;
+            right(page, ui);
+            start - ui.cursor().max.x
+        })
+        .inner;
+
+    let sort = if sort > 0.0 {
+        sort - CONTROL_FRAME
+    } else {
+        0.0
+    };
+
+    remember(
+        ui,
+        sort_id.with("width"),
+        kept,
+        sort,
+        "the toolbar's sort changed its width",
+    );
     sort
+}
+
+/// Whether the toolbar, as wide as it was last frame, has its place in the
+/// `room` a title leaves.
+pub(super) fn toolbar_fits(ui: &Ui, room: Rect) -> bool {
+    let needed = ui
+        .data(|data| data.get_temp::<f32>(toolbar_id(ui).with("width")))
+        .unwrap_or_else(|| tokens::current(ui.ctx()).sizes.search_width);
+
+    room.width() - strip_to_come(ui.ctx()) >= needed
+}
+
+fn toolbar_id(ui: &Ui) -> egui::Id {
+    ui.scope_id().with("page_toolbar")
 }
 
 /// How far inside the toolbar's right end its last control paints.
 ///
-/// That is the sort's pill, or the search's outline where a page has no
-/// sort. The lesser of both, so the gap after it never shrinks below the
-/// group gap.
+/// That is the sort's pill, or the search's outline where a page has no sort.
 pub const fn toolbar_end_inset() -> f32 {
-    FRAME.min(INSET)
+    CONTROL_FRAME
 }
 
 /// The room between the toolbar's rects and the trailing controls' rects.

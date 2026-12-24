@@ -1,21 +1,11 @@
 //! A backdrop that shows only what lies within its own bounds, as the
 //! header band does.
 
-use std::collections::HashMap;
-
 use egui::epaint::{RectShape, Shadow};
 use egui::layers::GraphicLayers;
 use egui::{Color32, Rect, Shape, pos2, vec2};
 
-use super::{add, colours, menu, page, square};
-use crate::frost::live::gather::{Place, Scene, gather, gather_within};
-
-fn place() -> Place {
-    Place {
-        layer: menu(),
-        slot: 0,
-    }
-}
+use super::{add, area, colours, gathered, page, square};
 
 fn soft_shadow() -> Shape {
     let shadow = Shadow {
@@ -35,30 +25,9 @@ fn a_shadow_is_left_out_within_but_kept_around() {
     let mut layers = GraphicLayers::default();
     add(&mut layers, page(), soft_shadow());
     add(&mut layers, page(), square(0.0, 0.0, Color32::RED));
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(50.0, 50.0));
 
-    let within = gather_within(
-        &layers,
-        &Scene {
-            order: &[],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place(),
-        area,
-        area,
-    );
-
-    let around = gather(
-        &layers,
-        &Scene {
-            order: &[],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place(),
-        area,
-    );
+    let within = gathered(&layers, area(), Some(area()));
+    let around = gathered(&layers, area(), None);
 
     assert_eq!(colours(&within), vec![Color32::RED]);
     assert_eq!(around.len(), 2, "a floating surface still blurs the shadow");
@@ -74,17 +43,7 @@ fn what_lies_beside_the_bounds_is_left_out() {
     let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 60.0));
     let band = Rect::from_min_max(pos2(30.0, 0.0), pos2(100.0, 40.0));
 
-    let shapes = gather_within(
-        &layers,
-        &Scene {
-            order: &[],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place(),
-        area,
-        band,
-    );
+    let shapes = gathered(&layers, area, Some(band));
 
     assert_eq!(colours(&shapes), vec![Color32::RED]);
 }
@@ -103,17 +62,7 @@ fn a_shape_reaching_out_of_the_bounds_is_cut_to_them() {
     let area = Rect::from_min_size(pos2(10.0, 0.0), vec2(100.0, 100.0));
     let band = Rect::from_min_max(pos2(30.0, 0.0), pos2(110.0, 40.0));
 
-    let shapes = gather_within(
-        &layers,
-        &Scene {
-            order: &[],
-            transforms: &HashMap::new(),
-            blurred: &[],
-        },
-        place(),
-        area,
-        band,
-    );
+    let shapes = gathered(&layers, area, Some(band));
 
     // Moved to the area's corner like the shape itself.
     let clip = shapes.first().map(|clipped| clipped.clip_rect);

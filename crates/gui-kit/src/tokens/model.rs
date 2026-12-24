@@ -49,9 +49,6 @@ pub struct Tokens {
     /// The fill of a text field: the view colour, stepped toward the text
     /// as a card is where the view is the window colour.
     pub input: Color32,
-    /// A Soft button's fill on a dialog. The field fill all but melts into
-    /// a dark dialog, a white one already sets it apart.
-    pub field_on_raised: Color32,
     /// A button under the pointer: the text field fill [`Self::input`]
     /// lightened by 5 %.
     pub button_hover: Color32,
@@ -65,7 +62,8 @@ pub struct Tokens {
     /// A dropdown entry under the pointer. On a popup, which is opaque with
     /// the glass, it is a solid step over the popup's fill.
     pub popup_hover: Color32,
-    /// A selected item under the pointer: the selection lightened by 10 %.
+    /// A selected item under the pointer: the selection lightened by 10 %, or
+    /// with the glass the selection as it is.
     pub tint_hover: Color32,
     pub outline: Color32,
     /// The hairline of a bar or a band on the window: `outline`, or the
@@ -88,22 +86,18 @@ pub struct Tokens {
     pub secondary: Color32,
     pub dim: Color32,
     pub accent: Color32,
-    pub tint_pressed: Color32,
     pub accent_soft: Color32,
     /// The selection: the solid accent, as Qt's highlight.
     pub accent_tint: Color32,
-    /// A selected row or sidebar entry: the selection tint, or the accent
-    /// at a third over the glass.
+    /// A selected row or sidebar entry: the solid accent, or with the glass
+    /// the crust moved toward it, solid too.
     pub selection: Color32,
     /// The text on a selection: the selection text, or the theme's text over
     /// the glass.
     pub selection_text: Color32,
     /// The selection's text as the desktop names it, Darkly's `HighlightedText`,
-    /// or the theme's text or window where that misses 3:1 on the accent.
-    pub highlighted_text: Color32,
-    /// The selection's text, the same as [`Self::highlighted_text`].
+    /// or the theme's text or window where that misses 4.5:1 on the accent.
     pub on_tint: Color32,
-    pub on_accent: Color32,
     /// Darkly's view hover, a menu item under the pointer, the accent where
     /// the desktop names none.
     pub decoration_hover: Color32,
@@ -116,10 +110,6 @@ pub struct Tokens {
     /// The text on a focus fill, at 4.5:1 on the fill at rest and under the
     /// pointer.
     pub on_focus: Color32,
-    /// The tooltip's fill and text, the raised surface and the text where
-    /// the desktop names none.
-    pub tooltip: Color32,
-    pub tooltip_text: Color32,
     /// The accent as it is, with no move to a contrast target, for the
     /// focus line `widgets::edge_ring` draws.
     pub accent_ring: Color32,
@@ -136,14 +126,16 @@ pub struct Tokens {
     pub button_top_light: Color32,
     pub shimmer: Color32,
     pub terminal: Color32,
-    /// Thin neutral shadow shade or text, so the blur casts no tint and output stays readable.
+    /// The shadow shade in dark, the window's colour in light, so the blur
+    /// casts no tint and output stays readable.
     pub terminal_glass: Color32,
     /// Program colours, moved in lightness until they read on the terminal and its glass.
     pub terminal_ansi: Ansi,
     pub code: CodeInks,
     /// The pane colour, see-through only as far as text on it stays readable.
     pub frost: Color32,
-    /// Thin neutral shadow shade or text, so the blur shows and casts no tint.
+    /// The window's colour in dark, the lighter of window and text in light,
+    /// thin so the blur shows.
     pub header_scrim: Color32,
     /// No blur lies behind them, so what is under shows only as a faint ghost.
     pub frost_raised: Color32,

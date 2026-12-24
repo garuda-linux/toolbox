@@ -16,17 +16,18 @@ const LIGHTNESS_STEP: f32 = 0.005;
 const LIGHTNESS_STEPS: u16 = 200;
 
 impl Surfaces {
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the glass needs the theme, the palette, the text pair, the sidebar and the ends"
-    )]
     /// The printed colours move in lightness until they read on the solid
     /// `terminal` and on the thinnest glass.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the glass needs the theme, the palette, the text, the terminal, the sidebar and the ends"
+    )]
     pub(super) fn terminal_look(
         &self,
         theme: Theme,
         palette: &Palette,
-        [text, terminal]: [Color32; 2],
+        text: Color32,
+        terminal: Color32,
         sidebar: Color32,
         ends: Ends,
     ) -> (Color32, Ansi) {

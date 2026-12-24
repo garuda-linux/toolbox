@@ -40,10 +40,6 @@ pub struct Palette {
     /// and button presses with. Only KDE names them, `None` takes the accent.
     pub decoration_hover: Option<Color32>,
     pub decoration_focus: Option<Color32>,
-    /// The tooltip's fill and text. Only KDE names them, `None` takes the
-    /// raised surface and the text.
-    pub tooltip: Option<Color32>,
-    pub tooltip_text: Option<Color32>,
     /// KDE's `[KDE] contrast` on a 0 to 10 scale, which the Shadow shade
     /// reads. `None` takes KDE's default of 7.
     pub contrast: Option<i8>,
@@ -115,10 +111,23 @@ impl Palette {
             complementary_text: None,
             decoration_hover: None,
             decoration_focus: None,
-            tooltip: None,
-            tooltip_text: None,
             ansi: None,
             contrast: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Palettes {
+    pub dark: Palette,
+    pub light: Palette,
+}
+
+impl Palettes {
+    pub const fn fallback() -> Self {
+        Self {
+            dark: Palette::fallback(Theme::Dark),
+            light: Palette::fallback(Theme::Light),
         }
     }
 }
@@ -173,29 +182,24 @@ pub fn rgb_hex(colour: Color32) -> String {
 
 /// Keeps both themes' palettes for [`current`], as
 /// [`crate::theme::apply`] does.
-pub fn store(ctx: &Context, dark: Palette, light: Palette) {
-    ctx.data_mut(|data| data.insert_temp(palettes_id(), (dark, light)));
+pub fn store(ctx: &Context, palettes: Palettes) {
+    ctx.data_mut(|data| data.insert_temp(palettes_id(), palettes));
 }
 
 /// The desktop palette of the theme in use, for colours that follow the
 /// desktop exactly, such as the terminal's.
 pub fn current(ctx: &Context) -> Palette {
-    let (dark, light) = both(ctx);
+    let palettes = both(ctx);
     match ctx.theme() {
-        Theme::Dark => dark,
-        Theme::Light => light,
+        Theme::Dark => palettes.dark,
+        Theme::Light => palettes.light,
     }
 }
 
 /// Both themes' palettes as stored, the fallback ones before that.
-pub fn both(ctx: &Context) -> (Palette, Palette) {
-    ctx.data(|data| data.get_temp::<(Palette, Palette)>(palettes_id()))
-        .unwrap_or_else(|| {
-            (
-                Palette::fallback(Theme::Dark),
-                Palette::fallback(Theme::Light),
-            )
-        })
+pub(crate) fn both(ctx: &Context) -> Palettes {
+    ctx.data(|data| data.get_temp(palettes_id()))
+        .unwrap_or_else(Palettes::fallback)
 }
 
 fn palettes_id() -> Id {

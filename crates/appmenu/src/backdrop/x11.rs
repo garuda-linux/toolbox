@@ -28,14 +28,9 @@ pub fn apply(window: u32) -> Result<Blur, Error> {
 
     if path == Blur::X11Kwin {
         let property = atom(&connection, b"_KDE_NET_WM_BLUR_BEHIND_REGION")?;
-        connection.change_property32(
-            PropMode::REPLACE,
-            window,
-            property,
-            AtomEnum::CARDINAL,
-            &[],
-        )?;
-        connection.flush()?;
+        connection
+            .change_property32(PropMode::REPLACE, window, property, AtomEnum::CARDINAL, &[])?
+            .check()?;
     }
 
     Ok(path)

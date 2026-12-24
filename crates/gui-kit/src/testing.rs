@@ -6,6 +6,7 @@ mod caps;
 pub mod desktop;
 mod gpu;
 mod handles;
+mod keys;
 mod pointer;
 mod repaints;
 mod shimmer;
@@ -15,8 +16,9 @@ pub use caps::{
 };
 use egui_kittest::HarnessBuilder;
 use egui_kittest::kittest::Queryable as _;
-pub use handles::scroll_handles;
-pub use pointer::{click_at, scroll, wheel_at};
+pub use handles::{scroll_handles, sideways_handles};
+pub use keys::keys_in_one_frame;
+pub use pointer::{click_at, double_click_at, push_click, scroll, wheel_at};
 pub use repaints::{Cover, Repaints, cover, repaints_once_settled};
 pub use shimmer::{freeze_shimmer, shimmer_frozen};
 
@@ -313,7 +315,7 @@ pub(crate) fn painted<'frame, State>(
     found
 }
 
-fn rects<'frame, State>(
+pub(crate) fn rects<'frame, State>(
     harness: &'frame egui_kittest::Harness<'_, State>,
 ) -> impl Iterator<Item = &'frame egui::epaint::RectShape> {
     painted(harness).into_iter().filter_map(|shape| {

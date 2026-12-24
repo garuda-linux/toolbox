@@ -44,8 +44,6 @@ fn breeze_dark() -> Palette {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
         ansi: None,
     }
@@ -77,8 +75,6 @@ fn one_hue() -> Palette {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
         visited: Some(blue),
         ..Palette::fallback(Theme::Light)

@@ -90,14 +90,6 @@ fn a_desktop_face_of_a_bundled_name_and_weight_does_not_replace_it() {
 }
 
 #[test]
-fn css_weights_round_to_the_nearest_weight() {
-    assert_eq!(Weight::nearest(CssWeight::new(300)), Weight::Regular);
-    assert_eq!(Weight::nearest(CssWeight::new(500)), Weight::Medium);
-    assert_eq!(Weight::nearest(CssWeight::new(600)), Weight::SemiBold);
-    assert_eq!(Weight::nearest(CssWeight::new(800)), Weight::Bold);
-}
-
-#[test]
 fn a_css_weight_is_held_between_100_and_900() {
     assert_eq!(CssWeight::new(0).get(), 100);
     assert_eq!(CssWeight::new(950).get(), 900);

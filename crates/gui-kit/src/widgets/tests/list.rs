@@ -1,3 +1,5 @@
+mod covered;
+mod hover;
 mod memory;
 mod pick;
 mod right_click;
@@ -96,7 +98,7 @@ fn focused(harness: &Harness<'static, Lists>, name: &str) -> bool {
         .is_focused()
 }
 
-fn press(harness: &mut Harness<'static, Lists>, key: Key) {
+fn press<State>(harness: &mut Harness<'static, State>, key: Key) {
     harness.key_press(key);
     harness.run();
 }
@@ -280,10 +282,10 @@ fn spans_keep_one_row_beyond_each_side_and_the_kept_row() {
     };
 
     assert_eq!(
-        offsets.rows_to_draw(Rangef::new(25.0, 45.0), Some(90)),
+        offsets.rows_to_draw(Rangef::new(25.0, 45.0), 90),
         [1, 2, 3, 4, 5, 90]
     );
-    assert_eq!(offsets.rows_to_draw(Rangef::new(-50.0, 5.0), None), [0, 1]);
+    assert_eq!(offsets.rows_to_draw(Rangef::new(-50.0, 5.0), 0), [0, 1]);
 }
 
 #[test]
@@ -323,21 +325,8 @@ fn a_list_out_of_view_lays_out_only_the_row_next_to_the_view() {
         count: 100,
     };
 
-    assert_eq!(offsets.rows_to_draw(Rangef::new(-80.0, -20.0), None), [0]);
-    assert_eq!(
-        offsets.rows_to_draw(Rangef::new(1200.0, 1300.0), None),
-        [99]
-    );
-}
-
-#[test]
-fn a_row_keeps_its_hover_under_its_own_button_but_not_under_a_drag() {
-    use super::super::card::shows_hover;
-
-    assert!(shows_hover(true, true, false));
-    assert!(shows_hover(false, true, false), "its own button is pressed");
-    assert!(!shows_hover(false, true, true), "something else is dragged");
-    assert!(!shows_hover(false, false, false));
+    assert_eq!(offsets.rows_to_draw(Rangef::new(-80.0, -20.0), 0), [0]);
+    assert_eq!(offsets.rows_to_draw(Rangef::new(1200.0, 1300.0), 99), [99]);
 }
 
 #[test]

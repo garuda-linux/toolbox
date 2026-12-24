@@ -21,7 +21,7 @@ fn texts() -> PropertyTexts<'static> {
 fn properties() -> Harness<'static, Toasts> {
     let mut harness = harness(600.0, 300.0).build_ui_state(
         |ui, toasts: &mut Toasts| {
-            property_list(ui, texts(), |list| {
+            property_list(ui, Some(texts()), |list| {
                 list.row_copied("Kernel", "6.14.0-arch3-1");
                 list.row("Running since", "3 days");
                 list.row_with("Retries", None, |value| {
@@ -130,7 +130,7 @@ fn a_plain_fact_has_no_copy_button() {
 #[test]
 fn a_plain_fact_takes_the_same_room_as_one_with_a_copy_button() {
     let mut harness = harness(600.0, 200.0).build_ui(|ui| {
-        property_list(ui, texts(), |list| {
+        property_list(ui, Some(texts()), |list| {
             list.row_copied("Version", "0.1.0");
             list.row("Licence", "GPL");
             list.row_copied("Kernel", "6.14");
@@ -150,7 +150,7 @@ fn a_plain_fact_takes_the_same_room_as_one_with_a_copy_button() {
 fn a_plain_fact_wraps_only_at_the_right_of_the_list() {
     let words = "ab ".repeat(60);
     let mut harness = harness(400.0, 300.0).build_ui(move |ui| {
-        property_list(ui, texts(), |list| {
+        property_list(ui, Some(texts()), |list| {
             list.row_copied("Version", "0.1.0");
             list.row("Notes", words.trim_end());
         });

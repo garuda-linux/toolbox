@@ -27,7 +27,7 @@ pub use links::broken_links;
 pub use markdown::{
     Block, Callout, CalloutKind, Cell, Code, Heading, Image, Link, List, Span, Style, Table,
 };
-pub use search::{Hit, MAX_HITS};
+pub use search::{Hit, SectionHeading};
 pub use summary::{Entry, Part};
 
 static GUIDE: LazyLock<Guide> = LazyLock::new(|| Guide::new(built_in::SUMMARY, built_in::PAGES));
@@ -49,8 +49,7 @@ pub fn embedded() -> &'static Guide {
 }
 
 /// The bytes of a picture the pages show, by its path under `docs/src`.
-pub fn image(path: &str) -> Option<&'static [u8]> {
-    let path = path.strip_prefix("./").unwrap_or(path);
+fn image(path: &str) -> Option<&'static [u8]> {
     built_in::IMAGES
         .iter()
         .find(|(name, _)| *name == path)

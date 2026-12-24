@@ -4,22 +4,15 @@ use super::darkly::alpha;
 use super::readability::Ends;
 use super::{Surfaces, mix};
 
-/// The accent pressed, the terminal's fill and the shadow. Black is the
-/// theme's shadow shade and white its text, see [`Ends`].
-pub(super) fn shades(
-    theme: Theme,
-    accent: Color32,
-    surfaces: &Surfaces,
-    ends: Ends,
-) -> (Color32, Color32, Color32) {
+/// The terminal's fill and the shadow. Black is the theme's shadow shade
+/// and white its text, see [`Ends`].
+pub(super) fn shades(theme: Theme, surfaces: &Surfaces, ends: Ends) -> (Color32, Color32) {
     match theme {
         Theme::Dark => (
-            mix(accent, ends.light(), 0.28),
             mix(surfaces.window, ends.shadow, 0.25),
             alpha(ends.shadow, 115),
         ),
         Theme::Light => (
-            mix(accent, ends.shadow, 0.22),
             mix(surfaces.window, ends.text, 0.04),
             alpha(ends.shadow, 40),
         ),

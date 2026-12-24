@@ -1,7 +1,7 @@
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{Chip, chips, counted_chips, named_chips, segmented, toggle_chips};
+use super::super::{Chip, counted_chips, named_chips, segmented, toggle_chips};
 use crate::testing::harness;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +21,7 @@ fn chips_report_the_value_clicked() {
     let mut harness = harness(400.0, 120.0).build_ui_state(
         |ui, picked: &mut Option<Scope>| {
             let options = [(Scope::System, "System"), (Scope::User, "User")];
-            if let Some(value) = chips(ui, "chips", &options, Scope::System).value {
+            if let Some(value) = named_chips(ui, "chips", &options, Scope::System).value {
                 *picked = Some(value);
             }
         },
@@ -177,17 +177,24 @@ fn arrow_keys_move_the_choice_and_the_focus() {
 }
 
 #[test]
+fn two_arrows_in_a_slow_frame_move_the_choice_twice() {
+    let mut harness = scopes(Scope::System);
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+
+    let right = egui::Key::ArrowRight;
+    crate::testing::keys_in_one_frame(&mut harness, &[right, right]);
+
+    assert_eq!(*harness.state(), Scope::System, "once around the two");
+}
+
+#[test]
 fn the_measured_width_is_the_drawn_one() {
     let mut harness = harness(400.0, 120.0).build_ui_state(
         |ui, measured: &mut f32| {
-            *measured = super::super::segmented_width(ui, &["System", "User"]);
-            segmented(
-                ui,
-                "Units",
-                "Units",
-                &[(Scope::System, "System"), (Scope::User, "User")],
-                Scope::System,
-            );
+            let options = [(Scope::System, "System"), (Scope::User, "User")];
+            *measured = super::super::segmented_width(ui, &options);
+            segmented(ui, "Units", "Units", &options, Scope::System);
         },
         0.0,
     );

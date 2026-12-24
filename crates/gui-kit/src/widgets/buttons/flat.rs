@@ -1,21 +1,24 @@
 //! Flat icon buttons: the frameless glyph buttons of a header, a row and a
 //! field, drawn as Darkly's tool buttons.
 
-use egui::{Color32, CornerRadius, Rect, Response, Sense, Spinner, Ui, vec2};
+use egui::{Color32, CornerRadius, Rect, Response, Sense, Ui, vec2};
 
 use super::super::Choice;
 use super::super::focus::focus_from_keyboard;
+use super::super::loading::paint_spinner;
 use super::super::press::{Pointer, describe_button};
 use super::SMALL_GLYPH;
 use super::look::tool_fill;
 use crate::icons::Icon;
+use crate::motion;
 use crate::theme::TOOL_BUTTON_RADIUS;
 use crate::tokens::{self, Tokens};
 use crate::ui_ext::icon_image;
 
 /// Darkly's `ToolButton_MarginWidth`, all round a flat icon button, so a
-/// 16 px icon makes a 28 px square.
-const ICON_PADDING: f32 = 6.0;
+/// 16 px icon makes a 28 px square. A row that places an [`icon_button`]
+/// by what it paints finds its glyph this far inside.
+pub const ICON_PADDING: f32 = 6.0;
 /// A flat button's face sits this far inside its widget (darklyhelper.cpp:896).
 const FLAT_INSET: f32 = 1.0;
 
@@ -24,12 +27,6 @@ const FLAT_INSET: f32 = 1.0;
 enum Face {
     Icon(Icon),
     Spinner,
-}
-
-/// How far an [`icon_button`]'s glyph sits inside its rect, for a row that
-/// places it by what it paints.
-pub const fn icon_button_padding() -> f32 {
-    ICON_PADDING
 }
 
 /// How wide an [`icon_button`] is, for a row that makes room for one.
@@ -62,10 +59,7 @@ fn glyph_button(ui: &mut Ui, face: Face, name: &str, idle: Color32) -> Response 
             Face::Icon(icon) => icon_image(ui, icon, tint)
                 .fit_to_exact_size(glyph)
                 .paint_at(ui, glyph_rect),
-            Face::Spinner => Spinner::new()
-                .size(glyph.x)
-                .color(tint)
-                .paint_at(ui, glyph_rect),
+            Face::Spinner => paint_spinner(ui, glyph_rect, tint),
         }
     }
 
@@ -108,11 +102,11 @@ fn flat_tint(tokens: &Tokens, pointer: Pointer, focused: bool, idle: Color32) ->
 ///
 /// F5 presses it too, so a page is read again from the keyboard alone. F5
 /// is left to a dialog over the page and to the program in a focused
-/// terminal. While `busy` names the read in progress it spins, is named
-/// `busy` and takes neither a click nor F5, so no second read starts. It
-/// stays enabled, so it keeps the focus.
+/// terminal. While `busy` names the read in progress a press starts no
+/// second one. The button stays enabled, so it keeps the focus. It spins
+/// for a read the user asked for and for any other one that lasts.
 pub fn refresh_button_busy(ui: &mut Ui, name: &str, busy: Option<&str>) -> Choice<()> {
-    let spinning = busy.is_some();
+    let spinning = busy.is_some() && motion::read_shows(ui, ui.next_auto_id());
     let name = busy.unwrap_or(name);
     let idle = tokens::current(ui.ctx()).secondary;
     let face = if spinning {
@@ -123,19 +117,23 @@ pub fn refresh_button_busy(ui: &mut Ui, name: &str, busy: Option<&str>) -> Choic
 
     let button = glyph_button(ui, face, name, idle).on_hover_text(name);
 
-    let clicked = button.clicked() && !spinning;
     let ctx = ui.ctx().clone();
-    let free = !spinning
-        && ui.is_enabled()
+    let free = ui.is_enabled()
         && ctx.memory(egui::Memory::top_modal_layer).is_none()
         && !crate::terminal_view::owns_keys(&ctx);
 
     let pressed =
         free && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F5));
 
+    let asked = button.clicked() || pressed;
+    if asked {
+        motion::read_asked(&ctx);
+        ctx.request_repaint();
+    }
+
     Choice {
         response: button,
-        value: (clicked || pressed).then_some(()),
+        value: (asked && busy.is_none()).then_some(()),
     }
 }
 

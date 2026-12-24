@@ -5,7 +5,7 @@
 use egui::{Color32, Shadow};
 
 use super::super::press::Pointer;
-use crate::tokens::{Tokens, darkly};
+use crate::tokens::{Tokens, darkly, focus_hovered};
 
 /// Darkly's `Button_MarginWidth`, on each side of a push button's text.
 const BUTTON_MARGIN: f32 = 6.0;
@@ -27,7 +27,7 @@ pub(in crate::widgets) fn push_fill(
 ) -> Color32 {
     match (pointer, focused) {
         (Pointer::Pressed, _) => tokens.button_pressed,
-        (Pointer::Hovered, true) => darkly::lighter(darkly::lighter(tokens.focus_fill, 1.15), 1.02),
+        (Pointer::Hovered, true) => focus_hovered(tokens.focus_fill),
         (Pointer::Hovered, false) => darkly::lighter(base, 1.05),
         (Pointer::Rest, true) => tokens.focus_fill,
         (Pointer::Rest, false) => base,

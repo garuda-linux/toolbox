@@ -49,11 +49,23 @@ impl Tone {
 
 /// `text` with its status mark at the left and `actions` as Breeze buttons at
 /// the right, in their order. Returns the index of the one clicked.
+///
+/// It takes one automatic id. A page calls [`no_banner`] in its place while
+/// none shows, so the controls below keep their ids, and with them the focus.
 pub fn banner(ui: &mut Ui, tone: Tone, text: &str, actions: &[&str]) -> Choice<usize> {
+    ui.scope(|ui| framed(ui, tone, text, actions)).inner
+}
+
+/// Takes the id of a [`banner`] that does not show, and no room.
+pub fn no_banner(ui: &mut Ui) {
+    ui.skip_ahead_auto_ids(1);
+}
+
+fn framed(ui: &mut Ui, tone: Tone, text: &str, actions: &[&str]) -> Choice<usize> {
     let tokens = tokens::current(ui.ctx());
     let look = tone.banner_look(&tokens);
 
-    let framed = Frame::new()
+    let frame = Frame::new()
         .fill(look.fill)
         .stroke(Stroke::new(1.0, look.frame))
         .corner_radius(CornerRadius::same(CARD_RADIUS))
@@ -96,8 +108,8 @@ pub fn banner(ui: &mut Ui, tone: Tone, text: &str, actions: &[&str]) -> Choice<u
         });
 
     Choice {
-        response: framed.response,
-        value: framed.inner,
+        response: frame.response,
+        value: frame.inner,
     }
 }
 

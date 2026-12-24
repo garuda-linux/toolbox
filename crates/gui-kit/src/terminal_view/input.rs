@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use egui::{Event, Key as EguiKey, Modifiers};
+use egui::{Event, FocusDirection, Key as EguiKey, Modifiers};
 use toolbox_terminal::{Key, KeyMode, Modifiers as KeyModifiers, encode_key};
 
 /// What egui's clipboard shortcuts become: the control codes they are in
@@ -18,9 +18,7 @@ pub(super) enum Input {
     /// Ctrl+Shift+V: paste the clipboard.
     Paste,
     /// Ctrl+Tab and Ctrl+Shift+Tab: move focus out of the Console.
-    Leave {
-        backward: bool,
-    },
+    Leave(FocusDirection),
     Nothing,
 }
 
@@ -53,7 +51,8 @@ pub fn translate(event: &Event, held: Modifiers, mode: KeyMode) -> Input {
 
 fn key_input(key: EguiKey, modifiers: Modifiers, mode: KeyMode) -> Input {
     match (key, modifiers.ctrl, modifiers.shift) {
-        (EguiKey::Tab, true, backward) => return Input::Leave { backward },
+        (EguiKey::Tab, true, false) => return Input::Leave(FocusDirection::Next),
+        (EguiKey::Tab, true, true) => return Input::Leave(FocusDirection::Previous),
         (EguiKey::C, true, true) => return Input::Copy,
         (EguiKey::V, true, true) => return Input::Paste,
         _ => {}

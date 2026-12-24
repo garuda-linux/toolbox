@@ -197,8 +197,6 @@ fn unbracketed_paste_sends_returns_like_typed_lines() {
     );
 }
 
-/// Whoever filled the clipboard chose the text. A control character in
-/// it would act as a key: Ctrl+C, Ctrl+D, Ctrl+Z, an escape sequence.
 #[test]
 fn pasted_control_characters_are_dropped_in_both_modes() {
     let pasted = "a\x03b\x04c\x1a\x1b[2Jd\x00\x7f\u{9b}e\tf";

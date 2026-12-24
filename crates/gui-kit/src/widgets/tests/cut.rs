@@ -167,20 +167,17 @@ fn a_captioned_select_takes_no_more_than_its_full_width() {
 }
 
 /// A menu, a link row, a sidebar entry and a check row, each narrower
-/// than its German label, the menu open.
+/// than its German label, the menu as wide as the window, open.
 fn labels(theme: Theme) -> Harness<'static> {
-    let mut harness = harness(520.0, 360.0).with_theme(theme).build_ui(|ui| {
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(160.0);
-                nav_row(ui, icons::GO_HOME, GERMAN, false, NAV);
-                ui.add_space(12.0);
-                _ = link_row_at_least(ui, icons::TOOLS, GERMAN, Role::Link, 0.0);
-                ui.add_space(12.0);
-                _ = check_row(ui, true, GERMAN, "");
-            });
-
-            ui.add_space(24.0);
+    let mut harness = harness(360.0, 360.0).with_theme(theme).build_ui(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(160.0);
+            nav_row(ui, icons::GO_HOME, GERMAN, false, NAV);
+            ui.add_space(12.0);
+            _ = link_row_at_least(ui, icons::TOOLS, GERMAN, Role::Link, 0.0);
+            ui.add_space(12.0);
+            _ = check_row(ui, true, GERMAN);
+            ui.add_space(12.0);
             menu_button(ui, "Actions", |ui| {
                 _ = menu_item(ui, GERMAN);
             });
@@ -295,4 +292,20 @@ fn a_tile_wraps_its_subtitle_to_two_lines_before_it_cuts() {
         tile.contains_rect(text),
         "the subtitle at {text:?} leaves the tile at {tile:?}"
     );
+}
+
+#[test]
+fn a_tooltip_wraps_inside_a_window_narrower_than_it() {
+    let text = LONG.repeat(4);
+    let whole = text.clone();
+    let mut harness = harness(320.0, 300.0).build_ui(move |ui| {
+        _ = ui.label("short").on_hover_text(&whole);
+    });
+
+    harness.run();
+    hover(&mut harness, Role::Label, "short");
+
+    let shown = harness.get_by_role_and_label(Role::Label, &text);
+    let window = harness.ctx.content_rect();
+    assert!(window.contains_rect(shown.rect()), "{:?}", shown.rect());
 }

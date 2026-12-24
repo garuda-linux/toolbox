@@ -15,7 +15,7 @@ pub(super) struct PaintedRow {
 }
 
 impl PaintedRow {
-    /// The hover fill under the pointer or the keyboard's focus.
+    /// The hover fill under the pointer.
     pub(super) fn paint_fill(&self, ui: &Ui) {
         let tokens = tokens::current(ui.ctx());
         let pointer = Pointer::of(&self.response);

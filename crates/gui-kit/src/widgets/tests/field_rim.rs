@@ -1,13 +1,10 @@
 use egui::accesskit::Role;
-use egui::epaint::RectShape;
 use egui::{Color32, TextEdit, Theme, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::field::text_field_with_unit;
 use super::super::{NumberField, SearchTexts, search_field, text_box, text_field};
-use super::top_light::rects_within;
-use crate::testing::{filled_rect, harness, rim_colours_around};
+use crate::testing::{filled_rect, harness, rects, rim_colours_around};
 use crate::theme::FIELD_RADIUS;
 use crate::tokens::{self, Tokens};
 
@@ -21,9 +18,10 @@ const KINDS: [fn(&mut Ui); 5] = [
         named(ui, &response);
     },
     |ui| {
-        let mut text = "60".to_owned();
-        let response = text_field_with_unit(ui, TextEdit::singleline(&mut text), "min");
-        named(ui, &response);
+        NumberField::new(NAME, &mut 60, 0..=90)
+            .width(72.0)
+            .unit("min")
+            .show(ui);
     },
     |ui| {
         NumberField::new(NAME, &mut 5, 0..=10).width(72.0).show(ui);
@@ -74,8 +72,6 @@ fn shown(kind: fn(&mut Ui), theme: Theme, focused: bool) -> Harness<'static> {
     harness
 }
 
-/// A field at rest is its input fill inside the card outline, the outline
-/// the only frame a field draws.
 #[test]
 fn every_field_at_rest_is_the_input_fill_inside_the_card_outline() {
     for theme in [Theme::Dark, Theme::Light] {
@@ -183,21 +179,9 @@ fn halo_colour(tokens: &Tokens) -> Color32 {
     tokens.accent_tint.gamma_multiply(0.6)
 }
 
-/// Every rectangle the last frame painted, a field's shapes inside their
-/// group included.
-fn painted_rects(harness: &Harness<'_>) -> Vec<RectShape> {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .flat_map(|clipped| rects_within(&clipped.shape))
-        .collect()
-}
-
 /// The blur widths of the shadows the last frame painted in `fill`.
 fn blurs(harness: &Harness<'_>, fill: Color32) -> Vec<f32> {
-    painted_rects(harness)
-        .iter()
+    rects(harness)
         .filter(|rect| rect.fill == fill && rect.blur_width > 0.0)
         .map(|rect| rect.blur_width)
         .collect()
@@ -206,8 +190,7 @@ fn blurs(harness: &Harness<'_>, fill: Color32) -> Vec<f32> {
 /// The corner radius of the first sharp rectangle the last frame filled
 /// with `fill`.
 fn corners(harness: &Harness<'_>, fill: Color32) -> Option<u8> {
-    painted_rects(harness)
-        .iter()
+    rects(harness)
         .find(|rect| rect.fill == fill && rect.blur_width == 0.0)
         .map(|rect| rect.corner_radius.nw)
 }

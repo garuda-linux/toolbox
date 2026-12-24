@@ -3,14 +3,18 @@
 //! Escape to leave, and never larger than the window.
 
 mod answers;
-mod focus;
+pub(super) mod focus;
 mod look;
 mod pending;
 mod question;
 
-pub use answers::{confirm_buttons, confirm_buttons_when, confirm_buttons_why, run_now_buttons};
+pub use answers::{
+    confirm_buttons, confirm_buttons_iconed, confirm_buttons_when, confirm_buttons_why,
+    run_now_buttons,
+};
 use egui::{
-    Align, Align2, AreaState, Color32, Context, CornerRadius, Id, LayerId, Layout, Sense, Ui, vec2,
+    Align, Align2, AreaState, Color32, Context, CornerRadius, Id, LayerId, Layout, Sense,
+    TextStyle, TextWrapMode, Ui, WidgetText, vec2,
 };
 pub use pending::Pending;
 pub use question::{Asked, Question, question};
@@ -190,11 +194,11 @@ impl<'a> Modal<'a> {
                     ui.set_min_height(room.y);
                 }
 
-                focus::holder(ui, self.id, self.name);
-
                 if let Some(close) = self.close {
                     closed |= title_bar(ui, self.name, close);
                 }
+
+                focus::holder(ui, self.id, self.name);
 
                 content(ui)
             });
@@ -249,15 +253,35 @@ fn title_bar(ui: &mut Ui, title: &str, close: &str) -> bool {
 
     // As tall as the Close tool button, so Close and the title sit on the
     // dialog's margin. A horizontal row reads its height before it runs.
+    let button = icon_button_width();
     let clicked = ui
         .scope(|ui| {
-            ui.spacing_mut().interact_size.y = icon_button_width();
-            ui.horizontal(|ui| {
+            ui.spacing_mut().interact_size.y = button;
+            ui.horizontal_top(|ui| {
                 // Kirigami's dialog title is a level 1 heading in the DemiBold
                 // weight, which the desktop's own weight stands for here.
-                let heading = ui.label(rich(ui, title, Weight::SemiBold, PAGE_TITLE, tokens.text));
+                let text = rich(ui, title, Weight::SemiBold, PAGE_TITLE, tokens.text);
+                let room = (ui.available_width() - button - ui.spacing().item_spacing.x).max(0.0);
+                let galley = WidgetText::from(text).into_galley(
+                    ui,
+                    Some(TextWrapMode::Wrap),
+                    room,
+                    TextStyle::Body,
+                );
+
+                // The first line stands level with Close, whatever wraps
+                // below it.
+                let line = galley.rows.first().map_or(0.0, |row| row.height());
+                let heading = ui
+                    .vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.add_space(((button - line) / 2.0).max(0.0));
+                        ui.label(galley)
+                    })
+                    .inner;
+
                 super::mark_heading(ui, &heading, title, 1);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                     icon_button(ui, icons::WINDOW_CLOSE, close).clicked()
                 })
                 .inner

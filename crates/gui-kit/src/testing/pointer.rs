@@ -1,17 +1,10 @@
 //! Pointer input a test sends: clicks and the mouse wheel.
 
 pub fn click_at<State>(harness: &mut egui_kittest::Harness<'_, State>, at: egui::Pos2) {
-    let press = |pressed| egui::Event::PointerButton {
-        pos: at,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-
     harness.event(egui::Event::PointerMoved(at));
-    harness.event(press(true));
+    harness.event(primary_button(at, true));
     harness.step();
-    harness.event(press(false));
+    harness.event(primary_button(at, false));
     harness.run();
 }
 
@@ -40,4 +33,26 @@ pub fn scroll<State>(harness: &mut egui_kittest::Harness<'_, State>, points: f32
         source: egui::MouseWheelSource::Unknown,
     });
     harness.run();
+}
+
+/// Both clicks of a double click in one frame, as a slow frame gets them.
+pub fn double_click_at<State>(harness: &mut egui_kittest::Harness<'_, State>, at: egui::Pos2) {
+    push_click(harness, at);
+    push_click(harness, at);
+    harness.run();
+}
+
+/// A whole click in the next frame, which the test runs.
+pub fn push_click<State>(harness: &mut egui_kittest::Harness<'_, State>, at: egui::Pos2) {
+    let events = &mut harness.input_mut().events;
+    events.extend([true, false].map(|pressed| primary_button(at, pressed)));
+}
+
+const fn primary_button(at: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
 }

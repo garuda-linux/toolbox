@@ -4,8 +4,8 @@
 
 use egui::{Event, Id, Modifiers, MouseWheelUnit, PointerButton, Pos2, Response, Ui};
 use toolbox_terminal::{
-    CellPoint, Modifiers as KeyModifiers, MouseAction, MouseButton, MouseEvent, MouseReporting,
-    Terminal, encode_alternate_scroll, encode_mouse,
+    Modifiers as KeyModifiers, MouseAction, MouseButton, MouseEvent, MouseReporting, Terminal,
+    encode_alternate_scroll, encode_mouse,
 };
 
 use super::input::key_modifiers;
@@ -15,14 +15,8 @@ use super::{Grid, float, float_i32, whole_lines};
 /// state in egui's memory.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct State {
-    selection: Option<(CellPoint, CellPoint)>,
     /// Wheel movement not yet a whole line.
     wheel: f32,
-}
-
-/// The selected cells, anchor first.
-pub fn selection(ui: &Ui, id: Id) -> Option<(CellPoint, CellPoint)> {
-    load(ui, id).selection
 }
 
 /// Selects, reports and scrolls. Returns what goes to the program.
@@ -41,9 +35,12 @@ pub fn handle(
     let mut out = Vec::new();
 
     if report {
-        report_buttons(ui, grid, (events, held), mode, &mut out);
+        // The events are the window's, also those on a dialog above.
+        if response.contains_pointer() {
+            report_buttons(ui, grid, (events, held), mode, &mut out);
+        }
     } else {
-        select(response, grid, terminal, &mut state);
+        select(response, grid, terminal);
     }
 
     if response.hovered() {
@@ -61,7 +58,7 @@ fn load(ui: &Ui, id: Id) -> State {
     ui.data(|data| data.get_temp(id)).unwrap_or_default()
 }
 
-fn select(response: &Response, grid: &Grid, terminal: &Terminal, state: &mut State) {
+fn select(response: &Response, grid: &Grid, terminal: &mut Terminal) {
     let Some(cell) = response
         .interact_pointer_pos()
         .map(|pos| grid.cell_point(pos))
@@ -70,9 +67,9 @@ fn select(response: &Response, grid: &Grid, terminal: &Terminal, state: &mut Sta
     };
 
     if response.triple_clicked() {
-        state.selection = Some(terminal.line_bounds(cell));
+        terminal.select(Some(terminal.line_bounds(cell)));
     } else if response.double_clicked() {
-        state.selection = Some(terminal.word_bounds(cell));
+        terminal.select(Some(terminal.word_bounds(cell)));
     } else if response.drag_started_by(PointerButton::Primary) {
         // egui reports the start once the pointer moved, so the anchor is
         // where the button went down.
@@ -81,13 +78,13 @@ fn select(response: &Response, grid: &Grid, terminal: &Terminal, state: &mut Sta
             .input(|input| input.pointer.press_origin())
             .map_or(cell, |pos| grid.cell_point(pos));
 
-        state.selection = Some((origin, cell));
+        terminal.select(Some((origin, cell)));
     } else if response.dragged_by(PointerButton::Primary) {
-        if let Some((anchor, _)) = state.selection {
-            state.selection = Some((anchor, cell));
+        if let Some((anchor, _)) = terminal.selection() {
+            terminal.select(Some((anchor, cell)));
         }
     } else if response.clicked() {
-        state.selection = None;
+        terminal.select(None);
     } else {
         // Hovering keeps the selection.
     }

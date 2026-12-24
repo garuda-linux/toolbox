@@ -48,3 +48,36 @@ fn a_wrapped_line_is_selected_as_one() {
     assert_eq!(line.0, at(0, 0));
     assert_eq!(selected(&terminal, line).trim_end(), "0123456789abcdef");
 }
+
+#[test]
+fn new_text_under_the_mark_drops_it() {
+    let mut terminal = fed(20, 4, b"first\r\n");
+    terminal.select(Some((at(0, 1), at(2, 5))));
+
+    terminal.feed(b"typed");
+
+    assert_eq!(terminal.selection(), None);
+}
+
+#[test]
+fn text_elsewhere_keeps_the_mark_on_its_words() {
+    let mut terminal = fed(20, 3, b"first\r\nsecond\r\n");
+    let word = (at(0, 0), at(0, 4));
+    terminal.select(Some(word));
+
+    terminal.feed(b"third\r\nfourth\r\nfifth");
+
+    assert_eq!(terminal.selection(), Some(word));
+    assert_eq!(selected(&terminal, word), "first");
+}
+
+#[test]
+fn a_mark_goes_once_its_line_left_a_full_history() {
+    let mut terminal = fed(20, 2, b"first\r\nsecond\r\nthird");
+    terminal.keep_history(1);
+    terminal.select(Some((at(0, 0), at(0, 4))));
+
+    terminal.feed(b"\r\nfourth");
+
+    assert_eq!(terminal.selection(), None);
+}

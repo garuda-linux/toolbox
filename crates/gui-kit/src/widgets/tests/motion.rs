@@ -1,15 +1,15 @@
 use core::time::Duration;
+use std::collections::BTreeSet;
 
 use egui::accesskit::Role;
 use egui::style::ScrollAnimation;
-use egui::{Color32, Key, Rect, ScrollArea, Theme, Ui, ViewportId, pos2, vec2};
+use egui::{Color32, Key, ScrollArea, Theme, Ui, ViewportId};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::buttons::ButtonKind;
-use super::super::check::partial;
-use super::super::chip::chip_look;
-use super::super::press::{ItemLook, Pointer};
+use super::super::chip::{ChipLook, chip_look};
+use super::super::press::Pointer;
 use super::super::{
     ListItem, RowHeights, RowList, after_skeleton, dimmed, hold_content, pill_button,
     skeleton_rows, switch,
@@ -20,6 +20,12 @@ use crate::theme;
 use crate::tokens::{Tokens, mix};
 
 const FRAME: f32 = 1.0 / 60.0;
+
+#[derive(Clone, Copy)]
+enum Motion {
+    Full,
+    Less,
+}
 
 struct Item(String);
 
@@ -53,7 +59,7 @@ fn a_chip_looks_as_kirigami_draws_it() {
 
     assert_eq!(
         look(false, Pointer::Rest),
-        ItemLook {
+        ChipLook {
             fill: Color32::TRANSPARENT,
             frame: mix(tokens.window, tokens.text, 0.2),
         }
@@ -61,7 +67,7 @@ fn a_chip_looks_as_kirigami_draws_it() {
     assert_eq!(look(false, Pointer::Hovered).frame, accent);
     assert_eq!(
         look(true, Pointer::Rest),
-        ItemLook {
+        ChipLook {
             fill: accent.gamma_multiply(0.2),
             frame: accent.gamma_multiply(0.9),
         }
@@ -74,7 +80,7 @@ fn a_chip_looks_as_kirigami_draws_it() {
     for checked in [false, true] {
         assert_eq!(
             look(checked, Pointer::Pressed),
-            ItemLook {
+            ChipLook {
                 fill: accent.gamma_multiply(0.3),
                 frame: accent.gamma_multiply(0.7),
             }
@@ -119,22 +125,6 @@ fn with_less_motion_a_pill_hovers_at_once() {
 }
 
 #[test]
-fn the_check_mark_draws_from_its_start_to_its_end() {
-    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(16.0, 16.0));
-
-    assert_eq!(partial(rect, 0.0).len(), 1);
-    assert_eq!(partial(rect, 1.0).len(), 3);
-
-    let half = partial(rect, 0.5);
-    let whole = partial(rect, 1.0);
-    let (Some(end), Some(last)) = (half.last(), whole.last()) else {
-        panic!("points");
-    };
-
-    assert!(end.x < last.x, "{end:?} short of {last:?}");
-}
-
-#[test]
 fn a_row_fades_into_its_busy_dim_and_back() {
     let mut harness = harness(300.0, 100.0)
         .with_step_dt(FRAME)
@@ -162,22 +152,21 @@ fn a_row_fades_into_its_busy_dim_and_back() {
     assert_eq!(repaint_delay(&harness), Duration::MAX);
 }
 
-/// One list whose switches flip on a click or Space, the rows' state.
-fn switches(ui: &mut Ui, (items, on): &mut (Vec<Item>, Vec<bool>)) {
+/// One list whose switches flip on a click or Space, the names of the rows
+/// that are on.
+fn switches(ui: &mut Ui, (items, on): &mut (Vec<Item>, BTreeSet<String>)) {
     ScrollArea::vertical().show(ui, |ui| {
         RowList::new("rows", "Rows", RowHeights::Fixed(44.0)).show(ui, items, |ui, item, row| {
-            let Some(state) = on.get_mut(row.index) else {
-                return;
-            };
-
-            if switch(ui, *state, &format!("Switch {}", item.0)).clicked() || row.toggle {
-                *state = !*state;
+            let shown = on.contains(&item.0);
+            let pressed = switch(ui, shown, &format!("Switch {}", item.0)).clicked();
+            if (pressed || row.toggle) && !on.remove(&item.0) {
+                on.insert(item.0.clone());
             }
         });
     });
 }
 
-fn rows(count: usize, height: f32) -> Harness<'static, (Vec<Item>, Vec<bool>)> {
+fn rows(count: usize, height: f32) -> Harness<'static, (Vec<Item>, BTreeSet<String>)> {
     let items = (0..count)
         .map(|index| Item(format!("row {index:02}")))
         .collect();
@@ -185,7 +174,7 @@ fn rows(count: usize, height: f32) -> Harness<'static, (Vec<Item>, Vec<bool>)> {
     let mut harness = harness(300.0, height)
         .with_step_dt(FRAME)
         .with_max_steps(60)
-        .build_ui_state(switches, (items, vec![false; count]));
+        .build_ui_state(switches, (items, BTreeSet::new()));
 
     // The harness turns egui's own motion off, these tests watch it.
     harness.ctx.all_styles_mut(|style| {
@@ -207,7 +196,7 @@ fn space_flips_a_switch_without_a_slide_and_a_click_slides() {
     harness.key_press(Key::Space);
     harness.step();
     harness.step();
-    assert_eq!(harness.state().1.first(), Some(&true));
+    assert!(harness.state().1.contains("row 00"));
     harness.step();
     assert_eq!(repaint_delay(&harness), Duration::MAX, "no slide");
 
@@ -216,7 +205,7 @@ fn space_flips_a_switch_without_a_slide_and_a_click_slides() {
         .click();
     harness.step();
     harness.step();
-    assert_eq!(harness.state().1.get(1), Some(&true));
+    assert!(harness.state().1.contains("row 01"));
     harness.step();
     assert_eq!(repaint_delay(&harness), Duration::ZERO, "the slide runs");
 }
@@ -254,20 +243,20 @@ fn page(ui: &mut Ui, (loaded, seen): &mut (bool, f32)) {
     }
 }
 
-fn loading(loaded: bool, less_motion: bool) -> Harness<'static, (bool, f32)> {
+fn loading(loaded: bool, motion: Motion) -> Harness<'static, (bool, f32)> {
     let mut harness = harness(300.0, 200.0)
         .with_step_dt(FRAME)
         .with_max_steps(60)
         .build_ui_state(page, (loaded, 0.0));
 
-    theme::set_reduced_motion(&harness.ctx, less_motion);
+    theme::set_reduced_motion(&harness.ctx, matches!(motion, Motion::Less));
     harness.run();
     harness
 }
 
 #[test]
 fn content_fades_in_where_its_skeleton_was() {
-    let mut harness = loading(false, false);
+    let mut harness = loading(false, Motion::Full);
 
     harness.state_mut().0 = true;
     harness.step();
@@ -280,10 +269,10 @@ fn content_fades_in_where_its_skeleton_was() {
 
 #[test]
 fn content_there_from_the_start_and_with_less_motion_shows_at_once() {
-    let harness = loading(true, false);
+    let harness = loading(true, Motion::Full);
     assert!((harness.state().1 - 1.0).abs() < f32::EPSILON);
 
-    let mut still = loading(false, true);
+    let mut still = loading(false, Motion::Less);
     still.state_mut().0 = true;
     still.step();
     assert!((still.state().1 - 1.0).abs() < f32::EPSILON);

@@ -1,12 +1,19 @@
-use egui::{Rect, pos2, vec2};
+use egui::{Rect, Ui, pos2};
+use egui_kittest::Harness;
 
 use super::super::dim::{dim_opacity, dim_picture};
 use super::super::letter_tile::{hue_of, initial, paint_letter_tile};
 use crate::fonts::Weight;
 use crate::testing::{filled_rect, harness, painted_text};
-use crate::tokens::{
-    LETTER_HUES, {self},
-};
+use crate::tokens::{self, LETTER_HUES};
+
+const AT: Rect = Rect::from_min_max(pos2(20.0, 20.0), pos2(52.0, 52.0));
+
+fn painted(draw: impl Fn(&mut Ui) + 'static) -> Harness<'static> {
+    let mut harness = harness(200.0, 100.0).build_ui(draw);
+    harness.run();
+    harness
+}
 
 #[test]
 fn the_initial_is_the_first_letter_of_the_shown_name_upper_case() {
@@ -90,16 +97,13 @@ fn package_names_spread_over_every_hue() {
 
 #[test]
 fn the_tile_fills_the_slot_in_the_package_hue_with_the_initial_on_it() {
-    let at = Rect::from_min_size(pos2(20.0, 20.0), vec2(32.0, 32.0));
-    let mut harness = harness(200.0, 100.0).build_ui(move |ui| {
-        paint_letter_tile(ui, at, 6, "Strawberry Player", "strawberry");
+    let harness = painted(|ui| {
+        paint_letter_tile(ui, AT, 6, "Strawberry Player", "strawberry");
     });
-
-    harness.run();
 
     let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
-    assert_eq!(filled_rect(&harness, tile.fill), Some(at));
+    assert_eq!(filled_rect(&harness, tile.fill), Some(AT));
 
     let letter = painted_text(&harness, "S").expect("the tile paints no initial");
     let format = &letter
@@ -114,25 +118,22 @@ fn the_tile_fills_the_slot_in_the_package_hue_with_the_initial_on_it() {
     assert_eq!(format.font_id.family, Weight::SemiBold.family());
 
     let inked = letter.galley.mesh_bounds.translate(letter.pos.to_vec2());
-    assert!(at.contains_rect(inked), "the initial leaves its tile");
+    assert!(AT.contains_rect(inked), "the initial leaves its tile");
     assert!(
-        (inked.center() - at.center()).length() < 1.5,
-        "the initial sits off centre: {inked:?} in {at:?}"
+        (inked.center() - AT.center()).length() < 1.5,
+        "the initial sits off centre: {inked:?} in {AT:?}"
     );
     assert!(
-        inked.height() > at.height() * 0.3,
+        inked.height() > AT.height() * 0.3,
         "the initial is too small for its tile: {inked:?}"
     );
 }
 
 #[test]
 fn a_name_without_an_initial_takes_the_package_names() {
-    let at = Rect::from_min_size(pos2(20.0, 20.0), vec2(32.0, 32.0));
-    let mut harness = harness(200.0, 100.0).build_ui(move |ui| {
-        paint_letter_tile(ui, at, 6, "++", "gimp");
+    let harness = painted(|ui| {
+        paint_letter_tile(ui, AT, 6, "++", "gimp");
     });
-
-    harness.run();
 
     assert!(painted_text(&harness, "G").is_some());
 }
@@ -155,35 +156,29 @@ fn a_picture_beside_dim_text_fades_as_far_as_the_text() {
 
 #[test]
 fn the_tile_of_a_row_that_cannot_change_takes_the_dim_texts_fade() {
-    let at = Rect::from_min_size(pos2(20.0, 20.0), vec2(32.0, 32.0));
-    let mut harness = harness(200.0, 100.0).build_ui(move |ui| {
-        dim_picture(ui, at, true, |ui| {
-            paint_letter_tile(ui, at, 6, "Strawberry Player", "strawberry");
+    let harness = painted(|ui| {
+        dim_picture(ui, AT, true, |ui| {
+            paint_letter_tile(ui, AT, 6, "Strawberry Player", "strawberry");
         });
     });
-
-    harness.run();
 
     let tokens = tokens::current(&harness.ctx);
     let tile = tokens.tiles.of(hue_of("strawberry"));
     let faded = tile.fill.gamma_multiply(dim_opacity(&tokens));
 
-    assert_eq!(filled_rect(&harness, faded), Some(at));
+    assert_eq!(filled_rect(&harness, faded), Some(AT));
     assert_eq!(filled_rect(&harness, tile.fill), None);
 }
 
 #[test]
 fn the_tile_of_a_row_that_can_change_keeps_its_fill() {
-    let at = Rect::from_min_size(pos2(20.0, 20.0), vec2(32.0, 32.0));
-    let mut harness = harness(200.0, 100.0).build_ui(move |ui| {
-        dim_picture(ui, at, false, |ui| {
-            paint_letter_tile(ui, at, 6, "Strawberry Player", "strawberry");
+    let harness = painted(|ui| {
+        dim_picture(ui, AT, false, |ui| {
+            paint_letter_tile(ui, AT, 6, "Strawberry Player", "strawberry");
         });
     });
 
-    harness.run();
-
     let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
-    assert_eq!(filled_rect(&harness, tile.fill), Some(at));
+    assert_eq!(filled_rect(&harness, tile.fill), Some(AT));
 }

@@ -7,12 +7,12 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::loading::loading_dots;
 use super::super::{
-    ButtonKind, card, dimmed, empty_state, empty_state_action, loading_indicator, pill_button,
-    skeleton_rows,
+    ButtonKind, card, dimmed, empty_state, empty_state_action, loading_indicator, loading_label,
+    pill_button, refresh_button_busy, skeleton_rows,
 };
 use super::motion::repaint_delay;
 use crate::testing::{Cover, cover, freeze_shimmer, harness, repaints_once_settled};
-use crate::{UiExt as _, icons, motion, theme};
+use crate::{icons, motion, theme};
 
 #[test]
 fn skeleton_rows_are_one_named_node_paced_below_the_display() {
@@ -34,8 +34,8 @@ fn skeleton_rows_are_one_named_node_paced_below_the_display() {
     );
     assert_eq!(
         repaint_delay(&harness),
-        motion::SHIMMER_FRAME,
-        "the shimmer asks for a frame every SHIMMER_FRAME"
+        motion::SLOW_FRAME,
+        "the shimmer asks for a frame every SLOW_FRAME"
     );
 }
 
@@ -62,7 +62,7 @@ fn a_loading_indicator_is_a_progress_indicator_paced_below_the_display() {
 #[test]
 fn with_less_motion_the_loading_indicator_stands_still() {
     let mut harness = harness(400.0, 100.0).build_ui(|ui| {
-        ui.loading("Reading the system…");
+        loading_label(ui, "Reading the system…");
     });
 
     theme::set_reduced_motion(&harness.ctx, true);
@@ -210,4 +210,129 @@ fn loading_dots_in_a_shown_window_without_the_focus_still_move() {
     let repaints = repaints_once_settled(&mut harness);
 
     assert!(!repaints.is_empty());
+}
+
+#[test]
+fn a_busy_refresh_button_is_paced_below_the_display_and_keeps_its_busy_name() {
+    let mut harness = harness(400.0, 100.0).build_ui(|ui| {
+        motion::read_asked(ui.ctx());
+        _ = refresh_button_busy(ui, "Read again", Some("Reading the services…"));
+    });
+
+    harness.run_steps(2);
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Reading the services…")
+            .is_some()
+    );
+    let delay = repaint_delay(&harness);
+    assert!(
+        delay >= Duration::from_millis(30) && delay <= Duration::from_millis(33),
+        "{delay:?}"
+    );
+}
+
+#[test]
+fn a_busy_refresh_button_asks_for_no_frames_with_less_motion_or_covered() {
+    for how in [None, Some(Cover::Minimized), Some(Cover::Occluded)] {
+        let mut harness = harness(400.0, 100.0).build_ui(|ui| {
+            motion::read_asked(ui.ctx());
+            _ = refresh_button_busy(ui, "Read again", Some("Reading the services…"));
+        });
+
+        match how {
+            None => theme::set_reduced_motion(&harness.ctx, true),
+            Some(how) => cover(&mut harness, how),
+        }
+
+        let repaints = repaints_once_settled(&mut harness);
+
+        assert!(repaints.is_empty(), "{how:?}: {repaints:?}");
+    }
+}
+
+/// A button that reads while the state holds, and the presses it took.
+fn reading_button() -> egui_kittest::Harness<'static, (bool, u32)> {
+    harness(400.0, 100.0).with_step_dt(0.1).build_ui_state(
+        |ui, (reading, presses): &mut (bool, u32)| {
+            let busy = reading.then_some("Reading the services…");
+            if refresh_button_busy(ui, "Read again", busy).value.is_some() {
+                *presses += 1;
+            }
+        },
+        (false, 0),
+    )
+}
+
+/// Whether the button turns, which asks for a frame each 33 ms.
+fn turns<State>(harness: &egui_kittest::Harness<'_, State>) -> bool {
+    repaint_delay(harness) <= Duration::from_millis(33)
+}
+
+#[test]
+fn a_read_nobody_asked_for_turns_the_refresh_button_only_once_it_lasts() {
+    let mut harness = reading_button();
+    harness.run();
+
+    // One short read after another, as on a busy system.
+    for _ in 0_u8..4 {
+        harness.state_mut().0 = true;
+        for _ in 0_u8..4 {
+            harness.step();
+            assert!(!turns(&harness));
+        }
+
+        harness.state_mut().0 = false;
+        harness.step();
+    }
+
+    harness.state_mut().0 = true;
+    harness.step();
+    let wait = repaint_delay(&harness);
+    assert!(wait <= Duration::from_millis(500), "{wait:?}");
+    harness.run_steps(5);
+    assert!(turns(&harness));
+}
+
+#[test]
+fn a_press_during_a_quiet_read_turns_the_refresh_button_and_starts_no_second_read() {
+    let mut harness = reading_button();
+    harness.state_mut().0 = true;
+    harness.step();
+    assert!(!turns(&harness));
+
+    harness.key_press(egui::Key::F5);
+    harness.run_steps(2);
+
+    assert!(turns(&harness));
+    assert_eq!(harness.state().1, 0);
+}
+
+#[test]
+fn a_read_the_user_asked_for_turns_the_refresh_button_at_once() {
+    let mut harness = reading_button();
+    harness.run();
+    harness.get_by_label("Read again").click();
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().1, 1);
+
+    harness.state_mut().0 = true;
+    harness.step();
+    assert!(turns(&harness));
+}
+
+#[test]
+fn nothing_turns_in_a_window_the_processor_draws() {
+    let mut harness = harness(400.0, 100.0).build_ui(|ui| {
+        motion::read_asked(ui.ctx());
+        _ = refresh_button_busy(ui, "Read again", Some("Reading the services…"));
+        loading_dots(ui);
+    });
+
+    motion::set_drawn_by_cpu(&harness.ctx, true);
+
+    let repaints = repaints_once_settled(&mut harness);
+    assert!(repaints.is_empty(), "{repaints:?}");
 }

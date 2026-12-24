@@ -28,8 +28,9 @@ pub fn wait_at_exit(device: &wgpu::Device) {
         // SAFETY: `end` does not unwind and never reads its argument, so a
         // null one is fine. glibc runs it before the libraries' destructors,
         // which it registered earlier.
-        unsafe {
-            on_exit(end, core::ptr::null_mut());
+        let refused = unsafe { on_exit(end, core::ptr::null_mut()) };
+        if refused != 0_i32 {
+            tracing::warn!("cannot register the exit handler that waits for the GPU");
         }
     });
 }

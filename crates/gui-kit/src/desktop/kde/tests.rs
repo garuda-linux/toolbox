@@ -175,9 +175,8 @@ fn the_complementary_set_names_the_notes_background_and_text() {
 }
 
 #[test]
-fn darkly_hover_focus_and_tooltip_colours_are_read() {
-    // Darkly's hover and focus come from the View set, its tooltips from the
-    // Tooltip set, all as the scheme names them.
+fn darkly_hover_and_focus_colours_are_read() {
+    // Darkly's hover and focus come from the View set.
     let colors = parse(MOKKA).colors;
 
     assert_eq!(
@@ -188,28 +187,11 @@ fn darkly_hover_focus_and_tooltip_colours_are_read() {
         colors.decoration_focus,
         Some(Color32::from_rgb(203, 166, 247))
     );
-    assert_eq!(colors.tooltip, Some(Color32::from_rgb(30, 30, 46)));
-    assert_eq!(colors.tooltip_text, Some(Color32::from_rgb(205, 214, 244)));
 
     let breeze = parse(BREEZE_DARK).colors;
     assert_eq!(
         breeze.decoration_hover,
         Some(Color32::from_rgb(61, 174, 233))
-    );
-    assert_eq!(breeze.tooltip, Some(Color32::from_rgb(41, 44, 48)));
-    assert_eq!(parse(SKEL).colors.tooltip, None);
-}
-
-#[test]
-fn a_tooltip_colour_with_no_spaces_is_read_as_the_same_colour() {
-    // The Mokka capture's tooltip background, its spaces after the commas
-    // taken out. Qt writes both forms.
-    let edited = MOKKA.replace("BackgroundNormal=30, 30, 46", "BackgroundNormal=30,30,46");
-
-    assert_ne!(edited, MOKKA);
-    assert_eq!(
-        parse(&edited).colors.tooltip,
-        Some(Color32::from_rgb(30, 30, 46))
     );
 }
 

@@ -4,12 +4,12 @@
 //! card outline the app's push buttons add.
 
 use egui::accesskit::Role;
-use egui::{Color32, Key, Rect, Shape, Theme};
+use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::Select;
-use crate::testing::{harness, painted, rim_colours_around};
+use crate::testing::{fill_under, harness, painted, rim_colours_around, text_colour};
 use crate::theme::CONTROL_RADIUS;
 use crate::tokens::{self, darkly};
 
@@ -158,4 +158,37 @@ fn a_focused_combo_box_under_the_pointer_lightens_its_focus_fill() {
     let tokens = tokens::current(&harness.ctx);
     let lit = darkly::lighter(darkly::lighter(tokens.decoration_focus, 1.15), 1.02);
     assert_eq!(button(&harness).map(|(fill, _)| fill), Some(lit));
+}
+
+/// Only the chosen option lies on the selection's fill. A pressed one keeps
+/// the fill of a hover.
+#[test]
+fn a_pressed_option_keeps_the_text_colour_of_a_hovered_one() {
+    for theme in [Theme::Dark, Theme::Light] {
+        let mut harness = closed(theme);
+        harness.get_by_role_and_label(Role::ComboBox, LABEL).click();
+        harness.run();
+
+        let at = harness
+            .get_by_role_and_label(Role::ListBoxOption, "Size")
+            .rect()
+            .center();
+
+        harness.hover_at(at);
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+
+        let tokens = tokens::current(&harness.ctx);
+        assert_eq!(fill_under(&harness, at), Some(tokens.popup_hover));
+        assert_eq!(
+            text_colour(&harness, "Size"),
+            Some(tokens.text),
+            "{theme:?}"
+        );
+    }
 }

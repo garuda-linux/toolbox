@@ -5,21 +5,10 @@ use super::super::{
     ActionRow, ButtonKind, Place, Wrap, card, card_row, pill_button, rich, split_row, switch,
     title_line,
 };
-use super::action_row_tile::{ink, row_content};
+use super::action_row_tile::{SAME, SNAP, TEXT, TITLE, ink, row_content};
 use crate::fonts::{SMALL, Weight};
 use crate::testing::{harness, painted_text, textured_rects};
 use crate::{icons, tokens};
-
-/// A glyph snaps to whole pixels, so its centre can be half a point off.
-const SNAP: f32 = 1.0;
-
-const SAME: f32 = 0.5;
-
-/// Two centres of text count as one, as the ink of a line is not its box.
-const TEXT: f32 = 1.0;
-
-/// Letters without a descender, so the title's ink bottom is its baseline.
-const TITLE: &str = "Lutris";
 
 #[derive(Clone, Copy)]
 struct Placed {

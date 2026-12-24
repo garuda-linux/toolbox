@@ -1,6 +1,9 @@
 mod clusters;
+mod covered;
 mod cursor;
+mod focus;
 mod ground;
+mod idle;
 
 use egui::accesskit::{Live, Role};
 use egui::{Key, Modifiers};

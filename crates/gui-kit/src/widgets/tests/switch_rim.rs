@@ -2,6 +2,7 @@ use egui::accesskit::Role;
 use egui::{Color32, Key, Theme, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_plan::Toggle;
 
 use super::super::switch;
 use super::super::switch::track_colours;
@@ -52,7 +53,7 @@ fn a_switch_switched_off_on_its_own_fades_as_a_disabled_ui_does() {
 fn an_off_track_edge_reads_on_the_window_in_both_themes() {
     for theme in [Theme::Dark, Theme::Light] {
         let tokens = Tokens::derive(&Palette::fallback(theme), theme);
-        let (_, rim) = track_colours(&tokens, false, false);
+        let (_, rim) = track_colours(&tokens, Toggle::Off, false);
 
         let ratio = contrast(rim, tokens.window);
         assert!(ratio >= 3.0, "{theme:?}: {ratio}");

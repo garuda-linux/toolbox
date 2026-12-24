@@ -115,6 +115,21 @@ fn something_new_appears_rather_than_being_there() {
 }
 
 #[test]
+fn an_entry_started_over_asks_for_its_next_frame() {
+    let ctx = context();
+    let id = Id::unique("thing");
+    let _: (f32, Duration) = run(&ctx, 0.0, 0.0, true);
+
+    let (start, delay) = frame(&ctx, STEP, |ui| {
+        settle(ui.ctx(), id, false);
+        presence(ui.ctx(), id, true, TIMING)
+    });
+
+    assert!(start.abs() < f32::EPSILON, "{start}");
+    assert_eq!(delay, Duration::ZERO);
+}
+
+#[test]
 fn settle_puts_an_animation_at_its_end() {
     let ctx = context();
     let id = Id::unique("thing");

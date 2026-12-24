@@ -19,14 +19,15 @@ use super::cache::SizedCache;
 use super::picture;
 
 /// Where [`super::Icon::image`] puts a theme's file. The bundled glyphs
-/// have their own prefix and stay with `egui_extras`: they are small, ours,
-/// and must show in the first frame.
+/// have their own prefix and render inside the frame in
+/// [`super::svg::SvgLoader`]: they are small, ours, and must show in the
+/// first frame.
 pub(super) const THEME_URI: &str = "bytes://icons/theme/";
 
 enum Slot {
     Rendering,
-    /// The error is a `String` because egui's `LoadError::Loading` takes one.
     Done {
+        // toolbox-lint: allow(string-error) egui's `LoadError::Loading` takes a `String`.
         result: Result<Arc<ColorImage>, String>,
         used: u64,
     },
@@ -214,9 +215,10 @@ pub fn warm(ctx: &Context) {
     }
 }
 
-/// One thread for every file, so a theme change renders one icon after
-/// the other instead of all at once.
+/// One thread renders every file, so a theme change renders one icon
+/// after the other instead of all at once.
 fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
+    // toolbox-lint: allow(unbounded-channel) `load` sends inside the frame, one job for each URI and size as it marks the slot first.
     let (sender, jobs) = mpsc::channel::<Job>();
     let started = std::thread::Builder::new()
         .name("theme-icons".to_owned())
@@ -258,9 +260,9 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
     sender
 }
 
-/// The files are outside input, so a decoder that panics on one fails that
-/// file alone and the worker goes on with the next.
+// toolbox-lint: allow(string-error) egui_extras fails with a `String`, which `LoadError::Loading` takes.
 fn unless_panicked<T>(decode: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    // toolbox-lint: allow(catch-unwind) A decoder that panics on an outside file fails that file alone, and the worker goes on with the next.
     panic::catch_unwind(AssertUnwindSafe(decode))
         .unwrap_or_else(|_panic| Err("the decoder stopped unexpectedly".to_owned()))
 }

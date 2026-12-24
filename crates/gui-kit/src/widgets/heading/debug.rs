@@ -1,18 +1,9 @@
-//! What a heading shows when printed with `{:?}`. Its controls are closures,
+//! What a page header shows when printed with `{:?}`. Its controls are closures,
 //! so only the texts show.
 
 use std::fmt;
 
-use super::{PageHeader, SectionHeading};
-
-impl fmt::Debug for SectionHeading<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SectionHeading")
-            .field("title", &self.title)
-            .field("detail", &self.detail)
-            .finish_non_exhaustive()
-    }
-}
+use super::PageHeader;
 
 impl fmt::Debug for PageHeader<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

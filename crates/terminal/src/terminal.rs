@@ -4,6 +4,7 @@
 mod tests;
 
 mod osc;
+mod reflow;
 mod scroll;
 mod select;
 
@@ -101,6 +102,7 @@ pub struct Terminal {
     outbox: Outbox,
     size: TerminalSize,
     history: usize,
+    selection: Option<(CellPoint, CellPoint)>,
 }
 
 impl fmt::Debug for Terminal {
@@ -110,6 +112,7 @@ impl fmt::Debug for Terminal {
             .field("outbox", &self.outbox)
             .field("size", &self.size)
             .field("history", &self.history)
+            .field("selection", &self.selection)
             .finish_non_exhaustive()
     }
 }
@@ -128,6 +131,7 @@ impl Terminal {
             outbox,
             size,
             history: SCROLLBACK_LINES,
+            selection: None,
         }
     }
 
@@ -152,6 +156,7 @@ impl Terminal {
             return;
         }
 
+        let marked = self.marked_text();
         let mut kept_from = 0;
         for (index, &byte) in bytes.iter().enumerate() {
             if self.osc.step(byte) == osc::Step::Overlong {
@@ -164,6 +169,7 @@ impl Terminal {
 
         let rest = bytes.get(kept_from..).unwrap_or_default();
         self.parser.advance(&mut self.term, rest);
+        self.keep_mark_on(marked.as_deref());
     }
 
     /// [`Self::feed`] for output that arrived as text, such as the
@@ -172,14 +178,28 @@ impl Terminal {
         self.feed(text.as_bytes());
     }
 
+    /// Shows the main screen again after a program that ended on the
+    /// alternate one, which hides all that was printed before.
+    pub fn leave_alternate_screen(&mut self) {
+        if self.term.mode().contains(TermMode::ALT_SCREEN) {
+            self.feed(b"\x1b[?1049l");
+        }
+    }
+
     /// The program must be told too, with the pty's resize or `Answer::Resize`.
     pub fn resize(&mut self, size: TerminalSize) {
         if size == self.size {
             return;
         }
 
+        // Other columns wrap the lines anew, and the points would name
+        // other text.
+        if size.columns != self.size.columns {
+            self.selection = None;
+        }
+
         self.size = size;
-        self.term.resize(Dims::of(size));
+        self.reflow(size);
     }
 
     pub const fn size(&self) -> TerminalSize {

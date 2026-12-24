@@ -1,4 +1,7 @@
-use egui::{Align, Id, Label, Layout, Sense, Ui, Vec2, pos2, vec2};
+mod title;
+
+use egui::{Align, Id, Label, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
+use title::{capital_middle, title_line};
 
 use super::icon_tile::{ICON_EDGE, paint_icon};
 use super::layout::{self, raised_column, remember_width};
@@ -15,14 +18,15 @@ const HEIGHT_REASON: &str = "action_row height";
 const TALL_DETAIL: f32 = 2.5;
 
 /// The tile, the words and the actions are centred on the row. A row too
-/// narrow for both puts the actions on a line under the words.
+/// narrow for both puts the actions on a line under the words, and actions
+/// wider than the words under the tile too.
 #[derive(Clone, Copy, Debug)]
 #[must_use = "a row shows nothing until `show` is called"]
 pub struct ActionRow<'text> {
     icon: Icon,
     title: &'text str,
-    detail: &'text str,
-    queued: &'text str,
+    detail: Option<&'text str>,
+    queued: Option<&'text str>,
     status: Option<(&'text str, Tone)>,
     /// Beside `status`, when a row has two states such as Running and Default.
     second_status: Option<(&'text str, Tone)>,
@@ -34,8 +38,8 @@ impl<'text> ActionRow<'text> {
         Self {
             icon,
             title,
-            detail: "",
-            queued: "",
+            detail: None,
+            queued: None,
             status: None,
             second_status: None,
             row: None,
@@ -53,7 +57,11 @@ impl<'text> ActionRow<'text> {
 
     /// Empty shows none.
     pub const fn detail(mut self, detail: &'text str) -> Self {
-        self.detail = detail;
+        self.detail = if detail.is_empty() {
+            None
+        } else {
+            Some(detail)
+        };
         self
     }
 
@@ -72,7 +80,7 @@ impl<'text> ActionRow<'text> {
     /// The [`queued_tag`] beside the title of a row whose change waits for
     /// Apply. Empty shows none.
     pub const fn queued(mut self, label: &'text str) -> Self {
-        self.queued = label;
+        self.queued = if label.is_empty() { None } else { Some(label) };
         self
     }
 
@@ -197,7 +205,15 @@ impl<'text> ActionRow<'text> {
             if let Some(actions) = actions {
                 ui.add_space(tokens::current(ui.ctx()).sizes.caption_gap);
                 let room = ui.available_width();
-                let drawn = ui.horizontal_wrapped(|ui| {
+                let line = vec2(room, ui.spacing().interact_size.y);
+                let mut place = Rect::from_min_size(ui.cursor().min, line);
+                if known.is_some_and(|width| width > room) {
+                    place.min.x -= ICON_EDGE + tokens::current(ui.ctx()).sizes.picture_gap;
+                }
+
+                let wrapped = Layout::left_to_right(Align::Center).with_main_wrap(true);
+                let builder = UiBuilder::new().max_rect(place).layout(wrapped);
+                let drawn = ui.scope_builder(builder, |ui| {
                     ui.spacing_mut().item_spacing =
                         Vec2::splat(tokens::current(ui.ctx()).sizes.control_gap);
                     actions(ui);
@@ -226,7 +242,7 @@ impl<'text> ActionRow<'text> {
     }
 
     /// A status row passes its status icon itself.
-    fn badge(self, ui: &Ui, centre: egui::Pos2) {
+    fn badge(self, ui: &Ui, centre: Pos2) {
         paint_icon(ui, centre, self.icon.for_row());
     }
 
@@ -234,7 +250,7 @@ impl<'text> ActionRow<'text> {
         let tokens = tokens::current(ui.ctx());
         ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
         let title = rich(ui, self.title, Weight::SemiBold, BODY, tokens.text);
-        if self.queued.is_empty() && self.status.is_none() {
+        if self.queued.is_none() && self.status.is_none() {
             ui.label(title);
         } else {
             ui.scope(|ui| {
@@ -252,15 +268,15 @@ impl<'text> ActionRow<'text> {
                         status_dot(ui, label, tone);
                     }
 
-                    if !self.queued.is_empty() {
-                        queued_tag(ui, self.queued, Tone::Accent);
+                    if let Some(label) = self.queued {
+                        queued_tag(ui, label, Tone::Accent);
                     }
                 });
             });
         }
 
-        if !self.detail.is_empty() {
-            let detail = rich(ui, self.detail, Weight::Regular, SMALL, tokens.secondary);
+        if let Some(detail) = self.detail {
+            let detail = rich(ui, detail, Weight::Regular, SMALL, tokens.secondary);
             ui.add(Label::new(detail).wrap());
         }
 
@@ -359,27 +375,6 @@ fn set_stacked(ui: &Ui, row: Id, stacked: bool) {
 
 fn stacked_id(row: Id) -> Id {
     row.with("actions stacked")
-}
-
-fn title_capital(ui: &Ui) -> std::sync::Arc<egui::Galley> {
-    ui.painter().layout_no_wrap(
-        "H".to_owned(),
-        fonts::font(ui.style(), Weight::SemiBold, BODY),
-        egui::Color32::PLACEHOLDER,
-    )
-}
-
-/// The line height of the title, the text of a row's first line.
-fn title_line(ui: &Ui) -> f32 {
-    title_capital(ui).size().y
-}
-
-/// Where the middle of a title's capitals lies below the top of the title's
-/// line. The line box has room above the capitals, so half the capital's
-/// height is not the middle.
-fn capital_middle(ui: &Ui) -> f32 {
-    let capital = title_capital(ui);
-    f32::midpoint(capital.mesh_bounds.top(), capital.mesh_bounds.bottom())
 }
 
 /// `body` drawn `rise` points above the cursor, or below it for a negative

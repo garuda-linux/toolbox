@@ -5,7 +5,7 @@ use egui::epaint::text::CharIndex;
 use egui::text::TextWrapping;
 use egui::{Color32, Galley, RichText, TextBuffer, TextStyle, TextWrapMode, Ui, WidgetText};
 
-use crate::fonts::{self, SMALL, Weight};
+use crate::fonts::{self, Weight};
 
 #[must_use = "the text does nothing until added to a ui"]
 pub fn rich(ui: &Ui, text: &str, weight: Weight, scale: f32, color: Color32) -> RichText {
@@ -18,7 +18,7 @@ pub fn rich(ui: &Ui, text: &str, weight: Weight, scale: f32, color: Color32) -> 
 #[must_use = "the text does nothing until added to a ui"]
 pub fn mono_small(ui: &Ui, text: &str, color: Color32) -> RichText {
     RichText::new(text)
-        .font(fonts::mono(ui.style(), SMALL))
+        .font(fonts::small_mono(ui.style()))
         .color(color)
 }
 

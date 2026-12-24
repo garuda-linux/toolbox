@@ -1,12 +1,11 @@
-//! A box of several lines of text, filled as the one-line fields are but
-//! with rounded corners, since round ends on a tall box would cut its
-//! text.
+//! A box of several lines of text, filled and rounded as the
+//! one-line fields are.
 
 use egui::text::CCursor;
-use egui::{Align, AsIdSalt, Frame, Margin, Response, ScrollArea, Shape, TextEdit, Ui};
+use egui::{AsIdSalt, Frame, Margin, Response, ScrollArea, Shape, TextEdit, Ui};
 
 use super::field::{FRAME_WIDTH, paint_field};
-use crate::theme::{FIELD_RADIUS, show_scroll};
+use crate::theme::show_scroll;
 
 /// Room above and below the text, the line edit's 7 px frame, so its first
 /// line does not touch the box's top.
@@ -24,8 +23,8 @@ pub fn text_box(
     text_box_at(ui, (salt, name), edit, max_height, None)
 }
 
-/// [`text_box`] scrolled so the character at `shown`, counted in
-/// characters, sits in the middle of the box.
+/// [`text_box`] that scrolls no further than it takes to show the character
+/// at `shown`, counted in characters.
 pub fn text_box_at(
     ui: &mut Ui,
     (salt, name): (impl AsIdSalt, &str),
@@ -52,10 +51,7 @@ pub fn text_box_at(
 
                     if let Some(index) = shown {
                         let place = output.galley.pos_from_cursor(CCursor::new(index));
-                        ui.scroll_to_rect(
-                            place.translate(output.galley_pos.to_vec2()),
-                            Some(Align::Center),
-                        );
+                        ui.scroll_to_rect(place.translate(output.galley_pos.to_vec2()), None);
                     }
 
                     output.response.response
@@ -68,13 +64,7 @@ pub fn text_box_at(
 
     // The focus halo goes round the whole box, not the text that holds the
     // focus inside it.
-    paint_field(
-        ui,
-        fill_slot,
-        framed.response.rect,
-        FIELD_RADIUS,
-        response.has_focus(),
-    );
+    paint_field(ui, fill_slot, framed.response.rect, response.has_focus());
 
     response.accessible_name(name)
 }

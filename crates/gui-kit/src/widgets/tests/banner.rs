@@ -64,10 +64,7 @@ fn a_banner_action_keeps_an_outline_on_the_neutral_wash() {
 
 #[test]
 fn a_success_banner_shows_the_positive_glyph() {
-    let tokens = crate::tokens::current(&egui::Context::default());
-    let (_, icon) = Tone::Success.status_mark(&tokens);
-
-    assert_eq!(icon, crate::icons::colour::DIALOG_POSITIVE);
+    assert_eq!(Tone::Success.glyph(), crate::icons::colour::DIALOG_POSITIVE);
 }
 
 #[test]
@@ -162,8 +159,8 @@ fn a_one_line_banner_centres_its_icon_on_the_line() {
 
 #[test]
 fn a_banner_action_is_a_breeze_button_with_its_frame_on_the_status_wash() {
-    // The KDE reference (kde-chip.png) draws the action with its frame
-    // on the tinted banner, so the button keeps the rim it has anywhere.
+    // KDE draws the action with its frame on the tinted banner, so the
+    // button keeps the rim it has anywhere.
     let mut harness = harness(800.0, 200.0)
         .build_ui(|ui| _ = banner(ui, Tone::Warning, "3 checks failed.", &["Read again"]));
 

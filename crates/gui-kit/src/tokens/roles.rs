@@ -5,7 +5,7 @@
 use egui::Color32;
 
 use super::readability::Ends;
-use super::{SECONDARY_CONTRAST, Surfaces, TEXT_CONTRAST, fitted, readable};
+use super::{Surfaces, TEXT_CONTRAST, fitted, readable};
 use crate::palette::Palette;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +30,6 @@ pub(super) fn derive(
         active: fitted(
             palette.active.unwrap_or(accent),
             &surfaces.under_text(),
-            SECONDARY_CONTRAST,
             ends,
         ),
         complementary: note,

@@ -46,8 +46,6 @@ pub fn parse(text: &str) -> Colors {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
     }
 }

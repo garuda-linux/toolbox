@@ -6,7 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::columns::{Columns, MIN_COLUMN, Split, split};
-use crate::testing::harness;
+use crate::testing::{harness, wheel_at};
 use crate::theme::LARGE_SPACING;
 
 const GRID: f32 = 18.0;
@@ -183,4 +183,103 @@ fn at_the_narrowest_two_column_width_the_list_is_clipped_and_gapped_from_the_det
         details.left() >= drawn.details_clip.left() - 0.5,
         "{details:?} is clipped off"
     );
+}
+
+#[test]
+fn page_down_scrolls_the_column_with_the_focus() {
+    let rows = |ui: &mut egui::Ui, name: &str| {
+        let _button = ui.button(format!("{name} button"));
+        for row in 0_u8..80 {
+            ui.label(format!("{name} {row}"));
+        }
+    };
+
+    for (focused, moves) in [
+        (None, "List"),
+        (Some("Details button"), "Details"),
+        (Some("Chip above the details"), "List"),
+    ] {
+        let mut harness = harness(800.0, 300.0).build_ui(move |ui| {
+            ui.horizontal(|ui| {
+                ui.add_space(500.0);
+                let _button = ui.button("Chip above the details");
+            });
+            Columns::new("columns").open(true).show(
+                ui,
+                &mut (),
+                |list, ()| rows(list, "List"),
+                |details, ()| rows(details, "Details"),
+            );
+        });
+
+        harness.run();
+
+        if let Some(name) = focused {
+            harness.get_by_label(name).focus();
+            harness.run();
+        }
+
+        harness.key_press(egui::Key::PageDown);
+        harness.run_steps(60);
+
+        for name in ["List", "Details"] {
+            let top = harness.get_by_label(&format!("{name} 0")).rect().top();
+            assert_eq!(top < 0.0, name == moves, "{name} with {focused:?} focused");
+        }
+
+        // The focused button is scrolled out of its column by now.
+        harness.key_press(egui::Key::PageUp);
+        harness.run_steps(60);
+
+        let top = harness.get_by_label(&format!("{moves} 0")).rect().top();
+        assert!(
+            top > 0.0,
+            "{moves} did not come back with {focused:?} focused"
+        );
+    }
+}
+
+/// Whether the list and the details stand at their top.
+fn at_top(harness: &Harness<'static, (u8, u8)>) -> [bool; 2] {
+    ["List 0", "Details 0"].map(|name| harness.get_by_label(name).rect().top() > 0.0)
+}
+
+#[test]
+fn a_column_starts_at_its_top_once_its_subject_is_another() {
+    let mut harness = harness(800.0, 300.0).build_ui_state(
+        |ui, subjects: &mut (u8, u8)| {
+            let rows = |column: &mut egui::Ui, name: &str| {
+                for row in 0_u8..80 {
+                    column.label(format!("{name} {row}"));
+                }
+            };
+
+            Columns::new("columns")
+                .open(true)
+                .subjects(subjects.0, subjects.1)
+                .show(
+                    ui,
+                    &mut (),
+                    |list, ()| rows(list, "List"),
+                    |details, ()| rows(details, "Details"),
+                );
+        },
+        (0_u8, 0_u8),
+    );
+
+    harness.run();
+
+    for (subjects, expected) in [
+        ((0, 0), [false, false]),
+        ((0, 1), [false, true]),
+        ((1, 1), [true, false]),
+    ] {
+        for x in [100.0, 600.0] {
+            wheel_at(&mut harness, egui::pos2(x, 150.0), -200.0);
+        }
+
+        *harness.state_mut() = subjects;
+        harness.run();
+        assert_eq!(at_top(&harness), expected, "{subjects:?}");
+    }
 }

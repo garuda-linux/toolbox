@@ -14,11 +14,11 @@ icons! {
         AUDIO_VOLUME_HIGH: glyph "audio-volume-high",
         BATTERY_GOOD: glyph "battery-good",
         CAMERA_VIDEO: glyph "camera-video",
-        CHECKBOX: glyph "checkbox",
         CHECKMARK: glyph "checkmark",
         CHRONOMETER: glyph "chronometer",
         COMPUTER: glyph "computer",
         CONFIGURE: action "configure",
+        CPU: glyph "cpu",
         DESKTOP: glyph "desktop",
         DIALOG_CANCEL: glyph "dialog-cancel",
         DIALOG_MESSAGES: glyph "dialog-messages",
@@ -66,7 +66,6 @@ icons! {
         OFFICE_REPORT: glyph "office-report",
         OVERFLOW_MENU: glyph "overflow-menu",
         PACKAGE: glyph "package",
-        PLUGINS: glyph "plugins",
         PREFERENCES_SYSTEM_BLUETOOTH: glyph "preferences-system-bluetooth",
         PRINTER: glyph "printer",
         REPOSITORY: glyph "repository",
@@ -100,10 +99,9 @@ icons! {
     /// Colour icons, drawn in their own colours and never tinted.
     ///
     /// The names are the freedesktop names KDE apps use, looked up in the
-    /// desktop theme first. The bundled copies in `assets/icons/colour/`
+    /// desktop theme first, except for the marks. The bundled copies in `assets/icons/colour/`
     /// have the Breeze dark `currentColor` parts set to the ink `#fcfcfc`.
     colour {
-        APPLICATIONS_ALL: colour "applications-all",
         APPLICATIONS_DEVELOPMENT: colour "applications-development",
         APPLICATIONS_GAMES: colour "applications-games",
         APPLICATIONS_GRAPHICS: colour "applications-graphics",
@@ -117,10 +115,10 @@ icons! {
         CAMERA_VIDEO: colour "camera-video",
         COMPUTER: colour "computer",
         DESKTOP: colour "desktop",
-        DIALOG_ERROR: colour "dialog-error",
-        DIALOG_INFORMATION: colour "dialog-information",
-        DIALOG_POSITIVE: colour "dialog-positive",
-        DIALOG_WARNING: colour "dialog-warning",
+        DIALOG_ERROR: mark "dialog-error",
+        DIALOG_INFORMATION: mark "dialog-information",
+        DIALOG_POSITIVE: mark "dialog-positive",
+        DIALOG_WARNING: mark "dialog-warning",
         DRIVE_HARDDISK: colour "drive-harddisk",
         DRIVE_HARDDISK_ROOT: colour "drive-harddisk-root",
         FOLDER_DOWNLOAD: colour "folder-download",
@@ -138,7 +136,6 @@ icons! {
         PREFERENCES_DESKTOP_GAMING: colour "preferences-desktop-gaming",
         PREFERENCES_DESKTOP_LOCALE: colour "preferences-desktop-locale",
         PREFERENCES_DESKTOP_PERIPHERALS: colour "preferences-desktop-peripherals",
-        PREFERENCES_DESKTOP_THEME_GLOBAL: colour "preferences-desktop-theme-global",
         PREFERENCES_OTHER: colour "preferences-other",
         PREFERENCES_DESKTOP_SOUND: colour "preferences-desktop-sound",
         PREFERENCES_SYSTEM: colour "preferences-system",
@@ -154,7 +151,6 @@ icons! {
         SYSTEM_RUN: colour "system-run",
         SYSTEM_SOFTWARE_INSTALL: colour "system-software-install",
         SYSTEM_SOFTWARE_UPDATE: colour "system-software-update",
-        TEXT_X_GENERIC: colour "text-x-generic",
         UTILITIES_SYSTEM_MONITOR: colour "utilities-system-monitor",
         UTILITIES_TERMINAL: colour "utilities-terminal",
     }

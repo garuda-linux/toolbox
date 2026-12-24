@@ -13,6 +13,7 @@ use super::super::text::cut;
 use super::options::{SWATCH_GAP, SWATCH_WIDTH, paint_swatch};
 use crate::fonts::{BODY, Weight};
 use crate::motion::{self, Timing};
+use crate::theme::CONTROL_FRAME;
 use crate::tokens::mix;
 use crate::ui_ext::icon_image;
 use crate::{icons, tokens};
@@ -25,11 +26,10 @@ pub(super) const TEXT_INSET: f32 = 8.0;
 /// frame's inset, 3 px left of its own square (darklystyle.cpp:3145-3152).
 pub(super) const CHEVRON_INSET: f32 = 14.0;
 pub(super) const CHEVRON: f32 = 16.0;
-/// Darkly's `Frame_FrameWidth`, the room the button keeps for its shadow.
-pub const FRAME: f32 = 2.0;
 /// How far the arrow moves from the text toward the view colour, as Darkly's
 /// combo arrow mixes it (`mix(text, base, 0.15)`).
 const ARROW_SHADE: f32 = 0.15;
+
 /// Draws the pill as a Soft push button, as Darkly draws a combo box with
 /// `renderButtonFrame` (darklyhelper.cpp:811-885). `sunken` is whether
 /// the list is open, which Darkly draws as pressed. Returns whether
@@ -46,12 +46,10 @@ pub(super) fn paint_pill(
     }
 
     let tokens = tokens::current(ui.ctx());
-    let frame = rect.shrink(FRAME);
+    let frame = rect.shrink(CONTROL_FRAME);
     let pointer = Pointer::of(response);
-    let focused = focus_from_keyboard(ui, response) && ui.is_enabled();
-    let lit = focus_from_keyboard(ui, response) || sunken;
+    let keyed = focus_from_keyboard(ui, response);
 
-    // An open box draws as a pressed one, as Darkly draws it.
     let fill = if sunken {
         tokens.button_pressed
     } else {
@@ -61,7 +59,7 @@ pub(super) fn paint_pill(
     let state = FaceState {
         sunken: sunken || pointer == Pointer::Pressed,
         pointer,
-        focused,
+        focused: keyed && ui.is_enabled(),
     };
 
     paint_push_face(ui, frame, fill, state);
@@ -73,10 +71,10 @@ pub(super) fn paint_pill(
 
     // Darkly's label takes the highlighted text while the box holds the
     // focus or is open (darklystyle.cpp:5511-5527).
-    let ink = if focus_from_keyboard(ui, response) && !sunken && pointer != Pointer::Pressed {
+    let ink = if keyed && !sunken && pointer != Pointer::Pressed {
         tokens.on_focus
-    } else if lit {
-        tokens.highlighted_text
+    } else if keyed || sunken {
+        tokens.on_tint
     } else {
         tokens.text
     };
@@ -155,7 +153,7 @@ pub(super) fn paint_chevron(ui: &Ui, pill: &Response, open: bool) {
     let ink = if focus_from_keyboard(ui, pill) && !open {
         tokens.on_focus
     } else if open {
-        tokens.highlighted_text
+        tokens.on_tint
     } else {
         mix(tokens.text, tokens.view, ARROW_SHADE)
     };

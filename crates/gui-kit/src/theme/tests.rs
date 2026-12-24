@@ -2,27 +2,22 @@ use egui::Theme;
 use egui::style::ScrollAnimation;
 
 use super::{ANIMATION_TIME, apply, reduced_motion, set_reduced_motion, set_translucent};
-use crate::palette::Palette;
+use crate::palette::{Palette, Palettes};
 use crate::tokens::{self, Tokens};
 
 fn applied() -> egui::Context {
     let ctx = egui::Context::default();
-    apply(
-        &ctx,
-        &Palette::fallback(Theme::Dark),
-        &Palette::fallback(Theme::Light),
-    );
+    apply(&ctx, &Palettes::fallback());
     ctx
 }
 
 #[test]
 fn both_themes_take_their_tokens() {
     let ctx = egui::Context::default();
-    let dark = Palette::fallback(Theme::Dark);
-    let light = Palette::fallback(Theme::Light);
-    apply(&ctx, &dark, &light);
+    let palettes = Palettes::fallback();
+    apply(&ctx, &palettes);
 
-    let dark_tokens = Tokens::derive(&dark, Theme::Dark);
+    let dark_tokens = Tokens::derive(&palettes.dark, Theme::Dark);
     let dark_style = ctx.style_of(Theme::Dark);
     assert_eq!(dark_style.visuals.panel_fill, dark_tokens.window);
     assert_eq!(dark_style.visuals.window_fill, dark_tokens.card);
@@ -35,7 +30,7 @@ fn both_themes_take_their_tokens() {
         "it would hide the selected text colour"
     );
 
-    let light_tokens = Tokens::derive(&light, Theme::Light);
+    let light_tokens = Tokens::derive(&palettes.light, Theme::Light);
     assert_eq!(
         ctx.style_of(Theme::Light).visuals.panel_fill,
         light_tokens.window
@@ -86,11 +81,9 @@ fn reduced_motion_stops_every_animation_in_both_themes() {
 #[test]
 fn reduced_motion_outlasts_a_new_palette_and_can_be_taken_back() {
     let ctx = egui::Context::default();
-    let dark = Palette::fallback(Theme::Dark);
-    let light = Palette::fallback(Theme::Light);
     set_reduced_motion(&ctx, true);
 
-    apply(&ctx, &dark, &light);
+    apply(&ctx, &Palettes::fallback());
     assert_eq!(ctx.style_of(Theme::Dark).animation_time, 0.0);
 
     set_reduced_motion(&ctx, false);
@@ -112,9 +105,8 @@ fn tooltips_stay_up_while_the_pointer_moves_along_the_sidebar() {
 #[test]
 fn the_translucent_window_takes_its_panel_fill_and_gives_it_back() {
     let ctx = egui::Context::default();
-    let dark = Palette::fallback(Theme::Dark);
-    let light = Palette::fallback(Theme::Light);
-    apply(&ctx, &dark, &light);
+    let palettes = Palettes::fallback();
+    apply(&ctx, &palettes);
     let opaque = ctx.style_of(Theme::Dark).visuals.panel_fill;
     assert_eq!(opaque.a(), 255);
 
@@ -123,7 +115,9 @@ fn the_translucent_window_takes_its_panel_fill_and_gives_it_back() {
     assert_eq!(glass.a(), 214);
     assert_eq!(
         glass,
-        Tokens::derive(&dark, Theme::Dark).glass().window_glass
+        Tokens::derive(&palettes.dark, Theme::Dark)
+            .glass()
+            .window_glass
     );
 
     set_translucent(&ctx, false);

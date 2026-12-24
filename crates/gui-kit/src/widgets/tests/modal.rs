@@ -103,11 +103,11 @@ fn enter_gives_the_answer_and_cancels_a_dangerous_question() {
     assert_eq!(answer_to_enter(false, 0), Some(Confirmation::Cancelled));
 }
 
-/// Tab goes to Close, the answer, then Cancel.
+/// Tab goes to the answer, Cancel, then Close.
 #[test]
 fn enter_on_a_focused_button_presses_that_button() {
-    assert_eq!(answer_to_enter(true, 3), Some(Confirmation::Cancelled));
-    assert_eq!(answer_to_enter(false, 2), Some(Confirmation::Confirmed));
+    assert_eq!(answer_to_enter(true, 2), Some(Confirmation::Cancelled));
+    assert_eq!(answer_to_enter(false, 1), Some(Confirmation::Confirmed));
 }
 
 #[test]

@@ -74,8 +74,6 @@ fn color_slot<'colors>(
         ("Colors:Selection", "ForegroundNormal") => &mut colors.on_accent,
         ("Colors:View", "DecorationHover") => &mut colors.decoration_hover,
         ("Colors:View", "DecorationFocus") => &mut colors.decoration_focus,
-        ("Colors:Tooltip", "BackgroundNormal") => &mut colors.tooltip,
-        ("Colors:Tooltip", "ForegroundNormal") => &mut colors.tooltip_text,
         _ => return None,
     };
 

@@ -12,12 +12,13 @@ pub mod desktop;
 pub mod fonts;
 pub mod frost;
 pub mod icons;
-pub mod jxl;
+mod jxl;
 pub mod loadable;
 pub mod motion;
 pub mod oklch;
 pub mod palette;
 pub mod row_cache;
+mod slow_frames;
 pub mod terminal_colors;
 pub mod terminal_view;
 #[cfg(any(test, feature = "testing"))]
@@ -25,12 +26,13 @@ pub mod testing;
 pub mod theme;
 pub mod toasts;
 pub mod tokens;
+mod tooltip;
 pub mod ui_ext;
 pub mod widgets;
 
-use egui::{Context, Theme};
+use egui::Context;
 pub use loadable::Loadable;
-pub use palette::Palette;
+pub use palette::{Palette, Palettes};
 pub use ui_ext::UiExt;
 
 /// The fallback look: bundled fonts at the default size and the Catppuccin
@@ -42,14 +44,13 @@ pub fn install(ctx: &Context) {
         ctx.add_image_loader(std::sync::Arc::new(icons::ThemeLoader::default()));
     }
 
+    slow_frames::install(ctx);
+    tooltip::install(ctx);
+    widgets::install_menus(ctx);
     widgets::install_focus(ctx);
     ctx.set_fonts(fonts::definitions(&fonts::UiFaces::default(), None));
     fonts::apply_sizes(ctx, None, None);
-    theme::apply(
-        ctx,
-        &Palette::fallback(Theme::Dark),
-        &Palette::fallback(Theme::Light),
-    );
+    theme::apply(ctx, &Palettes::fallback());
 }
 
 /// The loaders of `egui_extras`, with [`icons::svg::SvgLoader`] in place of its

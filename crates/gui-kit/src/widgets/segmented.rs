@@ -4,19 +4,21 @@
 //! A radio group to a screen reader: one Tab stop, the arrow keys move the
 //! choice.
 
+mod fit;
+
 use std::sync::Arc;
 
 use egui::{
     AsIdSalt, Color32, CornerRadius, EventFilter, Galley, Id, Key, Modifiers, Rect, Response, Role,
     Sense, Shadow, Shape, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
+use fit::{fitted, label_galley};
 
 use super::buttons::look::BLUR_PER_RADIUS;
 use super::focus::focus_from_keyboard;
 use super::press::Pointer;
-use super::{Choice, line, push_height};
-use crate::fonts::{BODY, Weight};
-use crate::theme::{RADIUS, TAB_RADIUS};
+use super::{Choice, push_height};
+use crate::theme::{CONTROL_FRAME, RADIUS, TAB_RADIUS};
 use crate::tokens::{self, Tokens};
 
 /// Breeze's `TabBar_TabMinWidth` (breezemetrics.h:131).
@@ -33,24 +35,26 @@ const TAB_MARGIN_Y: f32 = 4.0;
 /// (breezemetrics.h:135, breezestyle.cpp:817).
 const TAB_OVERLAP: f32 = 1.0;
 /// Darkly's pill of the chosen tab sits this far inside the tab rect
-/// (darklystyle.cpp:7354-7355).
-pub(super) const PILL_INSET: f32 = 4.0;
+/// (darklystyle.cpp:7354-7355). A row that places the tabs by what they
+/// paint starts them here.
+pub const PILL_INSET: f32 = 4.0;
 /// Above and below, the pill keeps the inset of a field's or button's face,
 /// so a tab is as tall as the controls beside it in a toolbar.
-const PILL_INSET_Y: f32 = 2.0;
+const PILL_INSET_Y: f32 = CONTROL_FRAME;
 
-/// How far every tab's pill sits inside its rect, for a row that places
-/// the tabs by what they paint.
-pub const fn tab_pill_inset() -> f32 {
-    PILL_INSET
+/// What lights a tab. The keyboard focus wins over the pointer.
+#[derive(Clone, Copy)]
+pub(super) enum Lit {
+    Focus,
+    Pointer(Pointer),
 }
 
-/// How wide [`segmented`] draws `labels`, for a row that places it before
+/// How wide [`segmented`] draws `options`, for a row that places it before
 /// drawing.
-pub fn segmented_width(ui: &Ui, labels: &[&str]) -> f32 {
-    let widths: Vec<f32> = labels
+pub fn segmented_width<T>(ui: &Ui, options: &[(T, &str)]) -> f32 {
+    let widths: Vec<f32> = options
         .iter()
-        .map(|label| segment_width(&label_galley(ui, label)))
+        .map(|(_, label)| segment_width(&label_galley(ui, label)))
         .collect();
 
     total_width(&widths)
@@ -61,10 +65,6 @@ fn total_width(widths: &[f32]) -> f32 {
     let between = widths.len().saturating_sub(1);
     let overlap = f32::from(u16::try_from(between).unwrap_or(u16::MAX)) * TAB_OVERLAP;
     widths.iter().sum::<f32>() - overlap
-}
-
-fn label_galley(ui: &Ui, label: &str) -> Arc<Galley> {
-    line(ui, label, Weight::SemiBold, BODY, Color32::PLACEHOLDER)
 }
 
 fn segment_width(galley: &Galley) -> f32 {
@@ -94,12 +94,23 @@ pub fn segmented<T>(
 where
     T: PartialEq + Copy,
 {
-    let galleys: Vec<_> = options
-        .iter()
-        .map(|(_, label)| label_galley(ui, label))
-        .collect();
+    segmented_within(ui, salt, (name, f32::INFINITY), options, current)
+}
 
-    let widths: Vec<f32> = galleys.iter().map(|galley| segment_width(galley)).collect();
+/// [`segmented`] called `name` in up to `room`. The longest labels are cut
+/// where that is less than the tabs take.
+pub fn segmented_within<T>(
+    ui: &mut Ui,
+    salt: impl AsIdSalt,
+    (name, room): (&str, f32),
+    options: &[(T, &str)],
+    current: T,
+) -> Choice<T>
+where
+    T: PartialEq + Copy,
+{
+    let labels: Vec<&str> = options.iter().map(|(_, label)| *label).collect();
+    let (galleys, widths) = fitted(ui, &labels, room);
 
     // Taken here, so a wrapping row moves the whole group to the next line.
     let total = total_width(&widths);
@@ -165,7 +176,7 @@ where
         .chain(shown);
 
     for index in order {
-        let (Some(rect), Some(galley), Some(response), Some((value, _))) = (
+        let (Some(rect), Some(galley), Some(response), Some((value, label))) = (
             rects.get(index),
             galleys.get(index),
             responses.get(index),
@@ -177,13 +188,13 @@ where
         let chosen = Some(index) == shown;
         let corners = corners(chosen);
         let focused = focus_from_keyboard(ui, response) && ui.is_enabled();
-        paint_tab(
-            ui,
-            &tokens,
-            (*rect, corners),
-            (chosen, Pointer::of(response)),
-            focused,
-        );
+        let lit = if focused {
+            Lit::Focus
+        } else {
+            Lit::Pointer(Pointer::of(response))
+        };
+
+        paint_tab(ui, &tokens, (*rect, corners), (chosen, lit));
 
         // The label is laid out once in the text colour, so a focused tab
         // paints its own colour over it.
@@ -202,6 +213,10 @@ where
 
         if response.clicked() {
             picked = Some(*value);
+        }
+
+        if galley.elided {
+            response.clone().on_hover_text(*label);
         }
     }
 
@@ -257,8 +272,7 @@ fn paint_tab(
     ui: &Ui,
     tokens: &Tokens,
     (rect, corners): (Rect, CornerRadius),
-    (is_chosen, pointer): (bool, Pointer),
-    focused: bool,
+    (is_chosen, lit): (bool, Lit),
 ) {
     let body = rect.shrink2(vec2(PILL_INSET, PILL_INSET_Y));
 
@@ -267,7 +281,7 @@ fn paint_tab(
         shapes.add(pill_shadow(tokens, body, corners));
     }
 
-    shapes.rect_filled(body, corners, tab_fill(tokens, is_chosen, pointer, focused));
+    shapes.rect_filled(body, corners, tab_fill(tokens, is_chosen, lit));
     if is_chosen {
         // The fill alone sits near the window colour on flat palettes.
         shapes.rect_stroke(
@@ -314,21 +328,15 @@ pub(super) const fn segment_fill(tokens: &Tokens, chosen: bool, pointer: Pointer
 
 /// A tab with keyboard focus fills with the focus colour, as a focused
 /// button does. Otherwise it is [`segment_fill`].
-pub(super) const fn tab_fill(
-    tokens: &Tokens,
-    chosen: bool,
-    pointer: Pointer,
-    focused: bool,
-) -> Color32 {
-    if focused {
-        tokens.focus_fill
-    } else {
-        segment_fill(tokens, chosen, pointer)
+pub(super) const fn tab_fill(tokens: &Tokens, chosen: bool, lit: Lit) -> Color32 {
+    match lit {
+        Lit::Focus => tokens.focus_fill,
+        Lit::Pointer(pointer) => segment_fill(tokens, chosen, pointer),
     }
 }
 
-/// Keeps the arrow keys for the group while a segment has focus, instead
-/// of egui moving the focus with them.
+/// Keeps the arrow keys for a focused segment or number field, instead of
+/// egui moving the focus with them.
 pub(super) fn lock_arrows(ui: &Ui, response: &Response) {
     let filter = EventFilter {
         horizontal_arrows: true,
@@ -339,26 +347,28 @@ pub(super) fn lock_arrows(ui: &Ui, response: &Response) {
     ui.memory_mut(|memory| memory.set_focus_lock_filter(response.id, filter));
 }
 
-/// The segment an arrow key moves to from `index`, wrapping at the ends
-/// as radio groups do.
+/// The segment the arrow keys of this frame move to from `index`, wrapping
+/// at the ends as radio groups do.
 fn moved(ui: &Ui, index: usize, count: usize) -> Option<usize> {
     let (back, forward) = ui.input_mut(|input| {
-        let back = input.consume_key(Modifiers::NONE, Key::ArrowLeft)
-            | input.consume_key(Modifiers::NONE, Key::ArrowUp);
+        let mut presses = |keys: [Key; 2]| -> usize {
+            keys.into_iter()
+                .map(|key| input.count_and_consume_key(Modifiers::NONE, key))
+                .sum()
+        };
 
-        let forward = input.consume_key(Modifiers::NONE, Key::ArrowRight)
-            | input.consume_key(Modifiers::NONE, Key::ArrowDown);
-
-        (back, forward)
+        (
+            presses([Key::ArrowLeft, Key::ArrowUp]),
+            presses([Key::ArrowRight, Key::ArrowDown]),
+        )
     });
 
-    let next = if forward {
-        index.saturating_add(1).checked_rem(count)
-    } else if back {
-        index.checked_sub(1).or_else(|| count.checked_sub(1))
-    } else {
-        None
-    };
+    // A step back is as many forward as the others there are.
+    let others = count.checked_sub(1)?;
+    let next = index
+        .saturating_add(forward)
+        .saturating_add(back.saturating_mul(others))
+        .checked_rem(count);
 
     next.filter(|next| *next != index)
 }

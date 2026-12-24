@@ -18,19 +18,19 @@ struct Answers<'a> {
     icon: Option<Icon>,
 }
 
-/// [`confirm_buttons`] whose affirmative answer wears `icon` instead of the
-/// standard icon of its kind, for an action that has an icon of its own.
-pub(super) fn confirm_buttons_iconed(
+/// [`confirm_buttons`] of a destructive question whose affirmative answer
+/// wears `icon`, for an action that has an icon of its own, or the standard
+/// one.
+pub fn confirm_buttons_iconed(
     ui: &mut Ui,
     cancel: &str,
     confirm: &str,
-    kind: ButtonKind,
     icon: Option<Icon>,
 ) -> Option<Confirmation> {
     let answers = Answers {
         cancel,
         confirm,
-        kind,
+        kind: ButtonKind::Danger,
         icon,
     };
 
@@ -152,14 +152,21 @@ fn buttons(
 
         let enter = focus::enter_answers(ui);
         let dangerous = kind == ButtonKind::Danger;
-        let confirmed = ui
+        let answer = ui
             .enabled_ui(ready, |ui| match confirm_icon {
                 Some(shown) => pill_button_with_icon(ui, confirm, kind, shown),
                 None => pill_button(ui, confirm, kind),
             })
-            .inner
-            .clicked();
+            .inner;
 
+        // egui leaves a disabled button out of the Tab order, so a screen
+        // reader finds the reason only in its description.
+        if let Some(why) = why {
+            ui.ctx()
+                .accesskit_node_builder(answer.id, |node| node.set_description(why));
+        }
+
+        let confirmed = answer.clicked();
         if confirmed || (enter && ready && !dangerous) {
             return Some(Confirmation::Confirmed);
         }

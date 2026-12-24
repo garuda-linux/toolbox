@@ -8,7 +8,7 @@ use super::{Block, Callout, CalloutKind, Cell, Code, Heading, List, Table};
 
 type Events<'text> = Peekable<Parser<'text>>;
 
-pub(super) fn parse(markdown: &str) -> Vec<Block> {
+pub fn parse(markdown: &str) -> Vec<Block> {
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
     let mut events = Parser::new_ext(markdown, options).peekable();
     let mut anchors = Anchors::default();

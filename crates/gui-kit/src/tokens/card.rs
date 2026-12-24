@@ -1,5 +1,6 @@
-//! The border of a form card, which Darkly's cards do without, so it stays
-//! for the surfaces that still draw one.
+//! The fills of cards and inputs, and the border of a form card. Darkly's
+//! cards do without that border, so it stays for the surfaces that still
+//! draw one.
 
 use egui::Color32;
 

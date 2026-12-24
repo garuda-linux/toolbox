@@ -147,7 +147,7 @@ fn a_portal_accent_out_of_range_means_unset() {
 }
 
 #[test]
-fn fonts_and_icon_theme_come_from_the_desktop() {
+fn the_font_comes_from_the_desktop() {
     let look = Look::resolve(Sources {
         desktop: Some(light_desktop()),
         ..Sources::default()
@@ -157,7 +157,6 @@ fn fonts_and_icon_theme_come_from_the_desktop() {
         look.font.map(|font| font.family),
         Some("Noto Sans".to_owned())
     );
-    assert_eq!(look.icon_theme.as_deref(), Some("breeze"));
 }
 
 #[test]

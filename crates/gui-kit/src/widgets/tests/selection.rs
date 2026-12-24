@@ -1,5 +1,4 @@
-//! One selection language: the accent tint of the sidebar, and in light
-//! themes rims where a white surface sat on pale grey.
+//! How a chosen chip, a switch and a chosen tab look.
 
 use egui::{Pos2, Rect, Theme};
 use egui_kittest::Harness;
@@ -75,7 +74,7 @@ fn an_off_switch_has_a_rim_in_light() {
     assert!(rims.iter().any(|width| *width >= 1.0), "{rims:?}");
 }
 
-/// The chosen tab is a card-coloured pill inset in its rect, with a 1 px
+/// The chosen tab is an input-coloured pill inset in its rect, with a 1 px
 /// card outline and no strip (darklystyle.cpp:7354-7355).
 #[test]
 fn the_chosen_tab_is_an_inset_pill_with_the_card_outline() {
@@ -114,7 +113,6 @@ fn the_chosen_tab_is_an_inset_pill_with_the_card_outline() {
     );
 }
 
-/// The chosen tab's label keeps 8 points of margin on each side inside the pill.
 #[test]
 fn the_chosen_pill_keeps_the_text_margin_around_its_label() {
     let harness = shown(Theme::Light, |ui| {

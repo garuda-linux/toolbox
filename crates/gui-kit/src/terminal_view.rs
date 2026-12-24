@@ -1,34 +1,22 @@
 //! After `egui_term`, the caller owns the [`Terminal`] and the widget only draws it.
 
 mod input;
+mod keys;
 mod paint;
 mod pointer;
+mod scroll;
 #[cfg(test)]
 mod tests;
 
 use egui::accesskit::{Live, Role};
-use egui::{
-    Color32, Event, EventFilter, FocusDirection, Modifiers, Pos2, Rect, Response, Sense, TextStyle,
-    Ui, Vec2, ViewportCommand, WidgetInfo, pos2, vec2,
-};
-use toolbox_terminal::{CellPoint, Screen, Terminal, TerminalSize, encode_paste};
+use egui::{Color32, Pos2, Rect, Response, Sense, TextStyle, Ui, Vec2, WidgetInfo, pos2, vec2};
+use toolbox_terminal::{CellPoint, Screen, Terminal, TerminalSize};
 
-use self::input::{Input, translate};
+use self::keys::owner_id;
+pub use self::keys::owns_keys;
 use self::paint::{Look, paint};
 use crate::palette::{self, Palette};
 use crate::tokens;
-
-/// How long, in seconds, a Ctrl+Shift+V waits for eframe's paste.
-const PASTE_WAIT: f64 = 1.0;
-
-/// The keys that stay with the program while the Console has focus.
-/// Ctrl+Tab leaves instead (see [`input::Input::Leave`]).
-const LOCKED: EventFilter = EventFilter {
-    tab: true,
-    horizontal_arrows: true,
-    vertical_arrows: true,
-    escape: true,
-};
 
 #[derive(Debug)]
 pub struct TerminalView<'a> {
@@ -39,9 +27,12 @@ pub struct TerminalView<'a> {
     hint: Option<&'a str>,
     /// The grid's colour, the terminal's fill unless set.
     ground: Option<Color32>,
-    /// Whether a program runs in it. Without one the cursor hides, as
-    /// nothing reads what is typed.
+    /// Whether a program runs in it. Without one the cursor hides and the
+    /// keys stay the app's, as nothing reads what is typed.
     running: bool,
+    /// Nothing was printed, so without a program there is nothing to
+    /// select either.
+    empty: bool,
 }
 
 #[derive(Debug)]
@@ -72,6 +63,7 @@ impl<'a> TerminalView<'a> {
             hint: None,
             ground: None,
             running: true,
+            empty: false,
         }
     }
 
@@ -91,10 +83,19 @@ impl<'a> TerminalView<'a> {
     }
 
     /// Whether a program runs in the terminal, true unless set. While none
-    /// does, the cursor hides.
+    /// does, the cursor hides and the keys are the app's, but for the copy
+    /// of a selection and the keys that scroll the output.
     #[must_use = "the view does nothing until shown"]
     pub const fn running(mut self, running: bool) -> Self {
         self.running = running;
+        self
+    }
+
+    /// Whether nothing was printed yet, false unless set. An empty terminal
+    /// without a program takes neither the focus nor a drag.
+    #[must_use = "the view does nothing until shown"]
+    pub const fn empty(mut self, empty: bool) -> Self {
+        self.empty = empty;
         self
     }
 
@@ -104,21 +105,37 @@ impl<'a> TerminalView<'a> {
         let cell =
             ui.fonts_mut(|fonts| vec2(fonts.glyph_width(&font, 'M'), fonts.row_height(&font)));
 
-        let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let idle = self.empty && !self.running;
+        let sense = if idle {
+            Sense::hover()
+        } else {
+            Sense::click_and_drag()
+        };
+
+        let (events, held) = ui.input(|input| (input.events.clone(), input.modifiers));
+        let leaves = self.leave(ui, &events, held);
+        let (rect, response) = ui.allocate_exact_size(ui.available_size(), sense);
         let label = self.label;
         response.widget_info(|| WidgetInfo::labeled(Role::Terminal, true, label));
 
         let grid = Grid::of(rect, cell, self.terminal);
-        if response.clicked() || response.drag_started() {
+        if idle {
+            response.surrender_focus();
+        } else if (response.clicked() && !response.double_clicked()) || response.drag_started() {
+            // The second click of a double click on Apply lands in the
+            // terminal Apply just opened. One that began here gave the
+            // focus with its first click.
             response.request_focus();
+        } else {
+            // The focus stays where it is.
         }
 
+        let owner = self.running.then_some(response.id);
         ui.ctx()
-            .data_mut(|data| data.insert_temp(owner_id(), response.id));
+            .data_mut(|data| data.insert_temp(owner_id(), owner));
 
-        let (events, held) = ui.input(|input| (input.events.clone(), input.modifiers));
-        let mut bytes = Vec::new();
-        self.keys(ui, &response, (&events, held), &mut bytes);
+        let focused = leaves || response.has_focus();
+        let mut bytes = self.keys(ui, response.id, (&events, held), focused);
         bytes.extend(pointer::handle(
             ui,
             &response,
@@ -145,7 +162,7 @@ impl<'a> TerminalView<'a> {
             running: self.running,
         };
 
-        let selection = pointer::selection(ui, response.id);
+        let selection = self.terminal.selection();
         let view = self.terminal.view();
         paint(&ui.painter_at(rect), &grid, &view, &look, selection);
         self.speak(ui, &response, &view);
@@ -172,70 +189,6 @@ impl<'a> TerminalView<'a> {
                 node.set_description(hint);
             }
         });
-    }
-
-    /// Ctrl+Shift+V asks eframe for the clipboard, which comes back as a
-    /// paste event in a following frame. The first paste after the ask is
-    /// the clipboard's text. Any other is a plain Ctrl+V, which the
-    /// program gets as ^V. An empty clipboard sends no paste, so the ask
-    /// runs out after [`PASTE_WAIT`].
-    fn keys(
-        &mut self,
-        ui: &Ui,
-        response: &Response,
-        (events, held): (&[Event], Modifiers),
-        bytes: &mut Vec<u8>,
-    ) {
-        let asked_id = response.id.with("paste-asked");
-        let now = ui.input(|input| input.time);
-        let mut asked = ui
-            .ctx()
-            .data_mut(|data| data.remove_temp::<f64>(asked_id))
-            .filter(|at| now - at < PASTE_WAIT);
-
-        if !response.has_focus() {
-            return;
-        }
-
-        ui.memory_mut(|memory| memory.set_focus_lock_filter(response.id, LOCKED));
-
-        for event in events {
-            if let Event::Paste(text) = event
-                && asked.take().is_some()
-            {
-                self.terminal.scroll_to_bottom();
-                bytes.extend(encode_paste(text, self.terminal.key_mode()));
-                continue;
-            }
-
-            match translate(event, held, self.terminal.key_mode()) {
-                Input::Bytes(typed) => {
-                    self.terminal.scroll_to_bottom();
-                    bytes.extend(typed);
-                }
-                Input::Copy => {
-                    if let Some((start, end)) = pointer::selection(ui, response.id) {
-                        ui.ctx().copy_text(self.terminal.selection_text(start, end));
-                    }
-                }
-                Input::Paste => {
-                    ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste);
-                    asked = Some(now);
-                }
-                Input::Leave { backward } => ui.memory_mut(|memory| {
-                    memory.move_focus(if backward {
-                        FocusDirection::Previous
-                    } else {
-                        FocusDirection::Next
-                    });
-                }),
-                Input::Nothing => {}
-            }
-        }
-
-        if let Some(at) = asked {
-            ui.ctx().data_mut(|data| data.insert_temp(asked_id, at));
-        }
     }
 }
 
@@ -357,16 +310,4 @@ fn screen_text(view: &Screen) -> String {
     view.write_text(&mut text);
     text.truncate(text.trim_end().len());
     text
-}
-
-/// While a terminal has the focus, every key belongs to its program, so
-/// app shortcuts must leave them alone. egui drops the focus of a widget
-/// that is no longer drawn, so a closed terminal owns nothing.
-pub fn owns_keys(ctx: &egui::Context) -> bool {
-    ctx.data(|data| data.get_temp::<egui::Id>(owner_id()))
-        .is_some_and(|id| ctx.memory(|memory| memory.has_focus(id)))
-}
-
-fn owner_id() -> egui::Id {
-    egui::Id::unique("toolbox_gui_kit::terminal_view::owner")
 }

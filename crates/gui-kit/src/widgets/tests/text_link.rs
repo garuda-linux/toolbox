@@ -4,8 +4,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::super::{counted_disclosure, disclosure, minor_heading, text_button, text_link};
-use crate::palette::Palette;
-use crate::testing::{harness, text_colour};
+use crate::testing::{harness, tab_into, text_colour};
 use crate::tokens;
 
 fn link_shown() -> Harness<'static, bool> {
@@ -136,14 +135,23 @@ fn a_counted_disclosure_shows_its_count_as_a_minor_heading_does() {
     assert_eq!(text_colour(&harness, "4"), Some(tokens.secondary));
 }
 
+/// The fill's round ends cut into the words that touch them.
 #[test]
-fn the_tinted_text_reads_on_its_tints_in_both_themes() {
-    for theme in [egui::Theme::Dark, egui::Theme::Light] {
-        let tokens = tokens::Tokens::derive(&Palette::fallback(theme), theme);
+fn the_focus_fill_of_a_disclosure_reaches_past_its_chevron_and_count() {
+    let mut harness = harness(300.0, 120.0).build_ui(|ui| {
+        counted_disclosure(ui, "DKMS Modules", "1", false);
+    });
 
-        for fill in [tokens.accent_tint, tokens.tint_pressed] {
-            let ratio = tokens::contrast(tokens.on_tint, fill);
-            assert!(ratio >= 4.5, "{theme:?}: {ratio}");
-        }
-    }
+    assert!(tab_into(&mut harness, Role::Button));
+    let focus = tokens::current(&harness.ctx).focus_fill;
+    let filled = crate::testing::filled_rect(&harness, focus).expect("a focus fill");
+    let button = harness.get_by_role(Role::Button).rect();
+    assert!(
+        filled.left() <= button.left() - 3.0,
+        "{filled:?} {button:?}"
+    );
+    assert!(
+        filled.right() >= button.right() + 3.0,
+        "{filled:?} {button:?}"
+    );
 }

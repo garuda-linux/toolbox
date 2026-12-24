@@ -98,7 +98,7 @@ fn a_property_value_starts_the_gap_after_the_widest_label() {
             copied: "Copied",
         };
 
-        property_list(ui, texts, |list| {
+        property_list(ui, Some(texts), |list| {
             list.row("Running since", "3 days");
         });
     });

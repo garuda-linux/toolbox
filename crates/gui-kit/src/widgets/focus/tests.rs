@@ -1,19 +1,23 @@
+mod tile;
+
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, PointerButton, Sense, Shape, TextEdit, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::{focus_from_keyboard, from_keys, item_focus_line};
+use super::{focus_as_keyboard, focus_from_keyboard, from_keys, item_focus_line};
 use crate::testing::{click_at, focused, harness};
 use crate::tokens;
 
 /// Two buttons and a field. `ask` hands the focus to a button as the
-/// program does. `shown` is what each button's fill would show, `ring`
-/// what a ring around the focus would.
+/// program does, `hand` as a handoff after a key does. `shown` is what
+/// each button's fill would show, `ring` what a ring around the focus
+/// would.
 #[derive(Default)]
 struct Row {
     text: String,
     ask: Option<usize>,
+    hand: Option<usize>,
     shown: [bool; 2],
     ring: bool,
 }
@@ -25,19 +29,24 @@ fn visible(ui: &egui::Ui) -> bool {
         .is_some_and(|focused| from_keys(ui, focused))
 }
 
-/// A click focuses, but only the keyboard shows where the focus went, as a
-/// browser's `:focus-visible` does. A key while nothing holds the focus
-/// shows nothing, as the ring follows egui's focus.
-#[test]
-fn a_click_hides_the_ring_and_a_key_brings_it_back() {
-    let mut harness = harness(300.0, 200.0).build_ui_state(
+/// Two buttons, and whether the focus on one of them is [`visible`].
+fn two_buttons() -> Harness<'static, bool> {
+    harness(300.0, 200.0).build_ui_state(
         |ui, shown: &mut bool| {
             drop(ui.button("First"));
             drop(ui.button("Second"));
             *shown = visible(ui);
         },
         false,
-    );
+    )
+}
+
+/// A click focuses, but only the keyboard shows where the focus went, as a
+/// browser's `:focus-visible` does. A key while nothing holds the focus
+/// shows nothing, as the ring follows egui's focus.
+#[test]
+fn a_click_hides_the_ring_and_a_key_brings_it_back() {
+    let mut harness = two_buttons();
 
     harness.run();
     assert!(
@@ -67,6 +76,18 @@ fn a_click_hides_the_ring_and_a_key_brings_it_back() {
     harness.run();
     assert_eq!(focused(&harness).as_deref(), Some("Second"));
     assert!(*harness.state(), "an arrow key moved the focus");
+}
+
+#[test]
+fn tab_past_the_last_control_shows_the_focus_on_the_first() {
+    let mut harness = two_buttons();
+
+    for name in ["First", "Second", "First", "Second"] {
+        harness.key_press(Key::Tab);
+        harness.run();
+        assert_eq!(focused(&harness).as_deref(), Some(name));
+        assert!(*harness.state(), "{name}");
+    }
 }
 
 /// The flag follows the pointer from the start of every frame, not only
@@ -177,6 +198,10 @@ fn row() -> Harness<'static, Row> {
                 button.request_focus();
             }
 
+            if let Some(button) = row.hand.take().and_then(|at| buttons.get(at)) {
+                focus_as_keyboard(ui.ctx(), button.id);
+            }
+
             row.shown = buttons
                 .each_ref()
                 .map(|button| focus_from_keyboard(ui, button));
@@ -200,8 +225,6 @@ fn ask_focus(harness: &mut Harness<'static, Row>, at: usize) {
     harness.run();
 }
 
-/// The user's report: typing in a search field, then the program putting
-/// the focus on a button, lit the button as if a key had moved there.
 #[test]
 fn a_key_elsewhere_does_not_light_a_focus_the_program_gave() {
     let mut harness = row();
@@ -241,6 +264,20 @@ fn a_focus_the_program_moves_on_leaves_no_light_behind() {
         [false, false],
         "the Tab of before still lit the first button"
     );
+}
+
+#[test]
+fn a_handoff_as_the_keyboard_lights_its_button_until_a_click() {
+    let mut harness = row();
+    harness.state_mut().hand = Some(1);
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some("Second"));
+    assert_eq!(harness.state().shown, [false, true]);
+    assert!(harness.state().ring);
+
+    let second = harness.get_by_label("Second").rect().center();
+    click_at(&mut harness, second);
+    assert_eq!(harness.state().shown, [false, false]);
 }
 
 /// A press on nothing takes the focus with it. A press on the focused

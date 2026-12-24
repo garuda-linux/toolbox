@@ -1,3 +1,4 @@
+mod focus;
 mod layout;
 
 use core::time::Duration;
@@ -65,7 +66,7 @@ fn a_note_goes_after_seven_seconds_as_kirigami_times_it() {
     assert_eq!(harness.state().texts(), ["Copied"]);
 
     later(&mut harness, 1.5);
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn an_error_has_no_longer_timeout_than_a_note() {
     assert_eq!(harness.state().texts(), ["Firefox did not start."]);
 
     later(&mut harness, 1.5);
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -114,7 +115,7 @@ fn a_click_closes_a_note_and_it_has_no_close_button() {
     harness.step();
     later(&mut harness, 0.1);
     later(&mut harness, 0.1);
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -226,7 +227,7 @@ fn a_clicked_note_fades_before_it_goes() {
     assert_eq!(harness.state().texts(), ["First"], "still fading");
 
     harness.run();
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -278,7 +279,7 @@ fn with_less_motion_a_note_shows_and_goes_at_once() {
 
     harness.get_by_label("First").click();
     harness.step();
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 fn repaint_delay(harness: &Harness<'static, Toasts>) -> Duration {
@@ -299,7 +300,7 @@ fn a_note_waits_while_the_window_is_away() {
 
     harness.input_mut().focused = true;
     later(&mut harness, 7.5);
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -313,7 +314,7 @@ fn a_note_still_shows_on_the_frame_the_window_comes_back() {
     assert_eq!(harness.state().texts(), ["Copied"]);
 
     later(&mut harness, 7.5);
-    assert!(harness.state().is_empty());
+    assert_eq!(harness.state().texts(), [""; 0]);
 }
 
 #[test]
@@ -326,9 +327,35 @@ fn at_most_four_notes_stay_open_and_a_fifth_takes_the_place_of_the_oldest() {
     let open: Vec<&str> = toasts
         .shown
         .iter()
-        .filter(|toast| !toast.leaving())
+        .filter(|toast| !toast.leaving)
         .map(|toast| toast.text.as_str())
         .collect();
 
     assert_eq!(open, ["two", "three", "four", "five"]);
+}
+
+#[test]
+fn a_note_like_one_still_shown_takes_its_place_with_its_own_time() {
+    let mut harness = shown(with(Kind::Info, "The queue changed."));
+    harness.state_mut().add(Kind::Info, "Copied");
+    harness.step();
+    later(&mut harness, 5.5);
+
+    harness.state_mut().add(Kind::Info, "The queue changed.");
+    harness.step();
+    assert_eq!(harness.state().texts(), ["Copied", "The queue changed."]);
+
+    later(&mut harness, 1.5);
+    assert_eq!(harness.state().texts(), ["The queue changed."]);
+}
+
+#[test]
+fn a_repeated_note_closes_no_other_at_the_limit() {
+    let mut toasts = Toasts::default();
+    for text in ["one", "two", "three", "four", "two"] {
+        toasts.add(Kind::Info, text);
+    }
+
+    let harness = shown(toasts);
+    assert_eq!(harness.state().texts(), ["one", "three", "four", "two"]);
 }

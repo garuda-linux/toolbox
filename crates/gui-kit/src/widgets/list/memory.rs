@@ -92,6 +92,10 @@ where
 
     let (stay, gone): (IdSet, IdSet) = rows.into_iter().partition(|row| live.contains(row));
     ui.data_mut(|data| {
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "each row forgets its own memory alone"
+        )]
         for row in &gone {
             data.remove::<RowMemory>(memory_id(*row));
         }

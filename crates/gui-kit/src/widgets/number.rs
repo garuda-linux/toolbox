@@ -7,13 +7,11 @@ use core::ops::RangeInclusive;
 use std::fmt;
 
 use egui::accesskit::Role;
-use egui::{
-    Align2, AsIdSalt, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextBuffer as _, TextEdit,
-    Ui,
-};
+use egui::{Align2, AsIdSalt, Id, IdSalt, Key, Modifiers, Response, TextBuffer as _, TextEdit, Ui};
 
 pub use self::digits::Digits;
-use super::field::{Parts, field, inset_field_with_unit, text_field_with_unit};
+use super::field::{End, Parts, field};
+use super::segmented::lock_arrows;
 use super::spin::Step;
 
 #[derive(Clone, Copy)]
@@ -132,11 +130,19 @@ impl<'a> NumberField<'a> {
             None => edit,
         };
 
-        let response = match look {
-            Look::Plain => field(ui, edit, Parts::default()).0,
-            Look::Unit(unit) => text_field_with_unit(ui, edit, unit),
-            Look::Inset(unit) => inset_field_with_unit(ui, edit, unit),
+        let (end, inset) = match look {
+            Look::Plain => (End::None, false),
+            Look::Unit(unit) => (End::Unit(unit), false),
+            Look::Inset(unit) => (End::Unit(unit), true),
         };
+
+        let parts = Parts {
+            end,
+            inset,
+            ..Parts::default()
+        };
+
+        let (response, _) = field(ui, edit, parts);
 
         describe(ui, &response, name, (*value, &range));
 
@@ -144,13 +150,7 @@ impl<'a> NumberField<'a> {
         // screen reader or the headless self-test may focus the field without.
         if ui.memory(|memory| memory.has_focus(id)) {
             // Up and Down stay with the field rather than move the focus.
-            let filter = EventFilter {
-                horizontal_arrows: true,
-                vertical_arrows: true,
-                ..EventFilter::default()
-            };
-
-            ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
+            lock_arrows(ui, &response);
             ui.data_mut(|data| data.insert_temp(id, digits));
             return NumberResponse {
                 response,

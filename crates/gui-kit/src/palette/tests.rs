@@ -32,9 +32,8 @@ fn the_palette_in_use_is_the_fallback_before_any_was_stored() {
 
 #[test]
 fn the_fallbacks_name_none_for_darklys_roles_so_the_tokens_derive_them() {
-    // Darkly's hover, focus and tooltips take the accent, the raised surface
-    // and the text, which the built-in palettes already hold. No literal
-    // colour is added for them.
+    // Darkly's hover and focus take the accent, which the built-in palettes
+    // already hold. No literal colour is added for them.
     for palette in [
         Palette::fallback(Theme::Dark),
         Palette::fallback(Theme::Light),
@@ -43,8 +42,6 @@ fn the_fallbacks_name_none_for_darklys_roles_so_the_tokens_derive_them() {
     ] {
         assert_eq!(palette.decoration_hover, None);
         assert_eq!(palette.decoration_focus, None);
-        assert_eq!(palette.tooltip, None);
-        assert_eq!(palette.tooltip_text, None);
         assert_eq!(palette.contrast, None);
     }
 }

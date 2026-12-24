@@ -9,12 +9,11 @@ use super::buttons::pill_button;
 use super::{ButtonKind, rich};
 use crate::fonts::{BODY, SECTION_TITLE, Weight};
 use crate::icons::{self, Icon};
+use crate::theme::LARGE_SPACING;
 use crate::tokens;
 
 /// Kirigami's default placeholder icon, `iconSizes.huge` times 1.5.
 const ICON: f32 = 96.0;
-/// `largeSpacing` between the items of the column.
-const LARGE_SPACING: f32 = 8.0;
 /// The button's `topMargin` on top of the column's spacing, a `gridUnit`.
 const ACTION_GAP: f32 = 26.0;
 
@@ -66,23 +65,6 @@ pub fn empty_state_action(
     action: &str,
 ) -> Response {
     _ = empty_state(ui, icon, title, body);
-    action_button(ui, action)
-}
-
-/// An [`empty_state`] that shows `action` as a Soft button under `body`
-/// only when there is one. Returns the button's response.
-pub fn empty_state_with(
-    ui: &mut Ui,
-    icon: Icon,
-    title: &str,
-    body: &str,
-    action: Option<&str>,
-) -> Option<Response> {
-    _ = empty_state(ui, icon, title, body);
-    action.map(|action| action_button(ui, action))
-}
-
-fn action_button(ui: &mut Ui, action: &str) -> Response {
     ui.add_space(ACTION_GAP);
     ui.vertical_centered(|ui| pill_button(ui, action, ButtonKind::Soft))
         .inner

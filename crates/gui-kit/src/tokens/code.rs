@@ -28,7 +28,8 @@ impl CodeInks {
     pub(super) fn derive(
         ansi: &Ansi,
         palette: &Palette,
-        [text, field]: [Color32; 2],
+        text: Color32,
+        field: Color32,
         ends: Ends,
     ) -> Self {
         let ink = |index| {

@@ -150,7 +150,7 @@ fn less_pages_a_file_and_quits_on_q() -> TestResult {
 
     let (session, mut terminal) = start(
         PtyCommand::new("less")
-            .arg(&file)
+            .args([&file])
             .env("LESSHISTFILE", "-")
             .env("LESS", ""),
     )?;
@@ -191,9 +191,8 @@ fn micro_edits_saves_and_quits_through_encoded_keys() -> TestResult {
 
     let (session, mut terminal) = start(
         PtyCommand::new("micro")
-            .arg("-config-dir")
-            .arg(dir.path().join("config"))
-            .arg(&file),
+            .args(["-config-dir"])
+            .args([dir.path().join("config"), file.clone()]),
     )?;
 
     let opened = drive(&session, &mut terminal, |terminal| {

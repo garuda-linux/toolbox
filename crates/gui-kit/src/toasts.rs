@@ -16,8 +16,8 @@ use core::time::Duration;
 
 use egui::layers::ShapeIdx;
 use egui::{
-    Align2, Context, CornerRadius, Frame, Id, Label, LayerId, Margin, Order, Painter, Rect, Role,
-    Sense, Shadow, Shape, TextStyle, TextWrapMode, Ui, WidgetText, pos2, vec2,
+    Align2, Context, CornerRadius, Frame, Id, LayerId, Margin, Order, Painter, Rect, Role, Sense,
+    Shadow, Shape, TextStyle, TextWrapMode, Ui, WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use crate::fonts::{BODY, Weight};
@@ -65,19 +65,7 @@ struct Toast {
     /// The `input.time` of the first frame that saw the pointer on it or
     /// the window away, while that lasts.
     paused: Option<f64>,
-    leave: Option<Leave>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Leave {
-    Closed,
-    RunOut,
-}
-
-impl Toast {
-    const fn leaving(&self) -> bool {
-        self.leave.is_some()
-    }
+    leaving: bool,
 }
 
 #[derive(Debug, Default)]
@@ -93,27 +81,29 @@ pub struct Texts<'a> {
 }
 
 impl Toasts {
+    /// A note with the text of one still shown takes its place, so a
+    /// repeated message does not stack up.
     pub fn add(&mut self, kind: Kind, text: impl Into<String>) {
-        let open = self.shown.iter().filter(|toast| !toast.leaving()).count();
+        let text = text.into();
+        self.shown
+            .retain(|toast| toast.leaving || toast.text != text);
+
+        let open = self.shown.iter().filter(|toast| !toast.leaving).count();
         if open >= MAX_SHOWN
-            && let Some(oldest) = self.shown.iter_mut().find(|toast| !toast.leaving())
+            && let Some(oldest) = self.shown.iter_mut().find(|toast| !toast.leaving)
         {
-            oldest.leave = Some(Leave::Closed);
+            oldest.leaving = true;
         }
 
         self.shown.push(Toast {
             id: self.next,
             kind,
-            text: text.into(),
+            text,
             deadline: None,
             paused: None,
-            leave: None,
+            leaving: false,
         });
         self.next += 1;
-    }
-
-    pub const fn is_empty(&self) -> bool {
-        self.shown.is_empty()
     }
 
     /// The texts on screen, oldest first.
@@ -148,7 +138,7 @@ impl Toasts {
                 next_frame = Some(next_frame.map_or(wait, |other| other.min(wait)));
             }
 
-            let leaving = toast.leaving();
+            let leaving = toast.leaving;
             let shown = motion::fresh_presence(ctx, id.with("shown"), !leaving, TIMING);
             if leaving && shown <= 0.0 {
                 gone.push(toast.id);
@@ -182,7 +172,7 @@ impl Toasts {
                 });
 
             if area.inner {
-                toast.leave = Some(Leave::Closed);
+                toast.leaving = true;
                 if motion::duration(ctx, TIMING.exit) > 0.0 {
                     // The next frame starts it leaving.
                     ctx.request_repaint();
@@ -201,8 +191,9 @@ impl Toasts {
     }
 }
 
-/// Counts the note down while the pointer is off it and the window has
-/// focus. Returns how long until it leaves, while it still waits.
+/// Counts the note down while the pointer and the keyboard focus are off
+/// it and the window has focus. Returns how long until it leaves, while it
+/// still waits.
 ///
 /// egui draws no frame while the window is away, so a pause runs from the
 /// first frame that sees it to the frame it ends on.
@@ -214,14 +205,15 @@ fn count_down(ctx: &Context, toast: &mut Toast, id: Id, now: f64) -> Option<Dura
         .memory(|memory| memory.area_rect(id))
         .is_some_and(|rect| ctx.rect_contains_pointer(layer, rect));
 
+    let focused = ctx.memory(|memory| memory.has_focus(tap_id(id)));
     let away = !ctx.input(|input| input.focused);
-    if toast.leaving() {
+    if toast.leaving {
         return None;
     }
 
     let mut deadline = *toast.deadline.get_or_insert(now + TIME.as_secs_f64());
 
-    if hovered || away {
+    if hovered || focused || away {
         if toast.paused.is_none() {
             toast.paused = Some(now);
         }
@@ -239,7 +231,7 @@ fn count_down(ctx: &Context, toast: &mut Toast, id: Id, now: f64) -> Option<Dura
         .filter(|left| !left.is_zero());
 
     if wait.is_none() {
-        toast.leave = Some(Leave::RunOut);
+        toast.leaving = true;
     }
 
     wait
@@ -247,7 +239,7 @@ fn count_down(ctx: &Context, toast: &mut Toast, id: Id, now: f64) -> Option<Dura
 
 /// Darkly's popup shadow, two layers: one 5 px down and 20 px soft, one 3 px
 /// up and 10 px soft. Dialogs and notes both cast it.
-pub(crate) fn popup_shadows(tokens: &Tokens) -> [Shadow; 2] {
+fn popup_shadows(tokens: &Tokens) -> [Shadow; 2] {
     [
         Shadow {
             offset: [0, 5],
@@ -324,14 +316,24 @@ fn note(ui: &mut Ui, toast: &Toast, widest: f32) -> bool {
     let response = glass
         .show(ui, |ui| {
             let (row, _) = ui.allocate_exact_size(vec2(width, text.y), Sense::hover());
-            ui.put(Rect::from_min_size(row.min, text), Label::new(galley));
+
+            // Painted, as the click target below carries the words for
+            // screen readers.
+            ui.painter()
+                .galley(row.min, galley, tokens.roles.complementary_text);
         })
         .response;
 
     paint_popup_shadow(ui.painter(), slot, response.rect, corners, &tokens);
 
-    ui.interact(response.rect, response.id.with("tap"), Sense::click())
-        .clicked()
+    let tap = ui.interact(response.rect, tap_id(ui.layer_id().id), Sense::click());
+    tap.widget_info(|| WidgetInfo::labeled(Role::Button, true, &toast.text));
+    tap.clicked()
+}
+
+/// The click target of the note in the area `note`, which Tab reaches too.
+fn tap_id(note: Id) -> Id {
+    note.with("tap")
 }
 
 fn inbox_id() -> Id {

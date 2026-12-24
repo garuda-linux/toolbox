@@ -5,7 +5,6 @@ use egui::accesskit::Role;
 use egui::{Rect, TextEdit, Theme, Ui};
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::field::text_field_with_unit;
 use super::super::*;
 use crate::testing::{filled_rect, harness};
 use crate::tokens;
@@ -13,7 +12,7 @@ use crate::tokens;
 const NAME: &str = "The field";
 
 /// The fill of a field sits this far inside the widget on each side
-/// (`INSET` in `field.rs`).
+/// (`theme::CONTROL_FRAME`).
 const FILL_INSET: f32 = 2.0;
 
 /// Every single-line control kind, each named [`NAME`].
@@ -22,9 +21,11 @@ const KINDS: [(&str, Kind); 7] = [
         let mut text = "Hello".to_owned();
         text_field(ui, TextEdit::singleline(&mut text)).accessible_name(NAME);
     }),
-    ("text field with unit", |ui| {
-        let mut text = "60".to_owned();
-        text_field_with_unit(ui, TextEdit::singleline(&mut text), "min").accessible_name(NAME);
+    ("number field with unit", |ui| {
+        _ = NumberField::new(NAME, &mut 60, 0..=90)
+            .width(72.0)
+            .unit("min")
+            .show(ui);
     }),
     ("number field", |ui| {
         _ = NumberField::new(NAME, &mut 5, 0..=10)

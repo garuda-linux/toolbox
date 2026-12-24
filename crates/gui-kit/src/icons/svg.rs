@@ -21,6 +21,7 @@ use super::cache::SizedCache;
 
 struct Entry {
     used: u64,
+    // toolbox-lint: allow(string-error) egui_extras fails with a `String`, which `LoadError::Loading` takes.
     result: Result<Arc<ColorImage>, String>,
 }
 
@@ -45,7 +46,7 @@ impl fmt::Debug for SvgLoader {
 }
 
 impl SvgLoader {
-    pub const ID: &'static str = egui::generate_loader_id!(SvgLoader);
+    pub(crate) const ID: &'static str = egui::generate_loader_id!(SvgLoader);
 
     fn cached(&self, uri: &str, size_hint: SizeHint) -> Option<ImageLoadResult> {
         let mut state = self.state.lock();
@@ -143,7 +144,7 @@ impl ImageLoader for SvgLoader {
 
 /// No `<image>` of an SVG is read, neither from a file nor from a data
 /// URL, so parsing touches nothing but the SVG's own bytes.
-pub fn options() -> Options<'static> {
+pub(crate) fn options() -> Options<'static> {
     Options {
         image_href_resolver: ImageHrefResolver {
             resolve_data: Box::new(|_mime, _data, _options| None),

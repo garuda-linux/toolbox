@@ -1,7 +1,10 @@
 use egui::Color32;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{NavDensity, SectionHeading, group_label, menu_heading};
+use super::super::{
+    ButtonKind, NavDensity, SectionHeading, Tone, group_label, menu_heading, pill_button,
+};
+use crate::palette::Palette;
 use crate::testing::{fill_under, harness, painted_text, text_colour};
 use crate::{UiExt as _, tokens};
 
@@ -34,7 +37,8 @@ fn a_menu_heading_is_secondary_text() {
 
 #[test]
 fn a_sidebar_group_label_takes_the_full_sidebar_text() {
-    // The sidebar's text is the full text colour, as Darkly's sidebar entries take it.
+    // The sidebar's text is the full text colour, as Darkly's sidebar
+    // entries take it.
     let (colour, tokens) = painted("System", |ui| group_label(ui, "System", NavDensity::Normal));
 
     assert_eq!(colour, tokens.sidebar_text);
@@ -57,8 +61,6 @@ fn a_sidebar_group_label_is_a_heading_heard_as_written() {
 
 #[test]
 fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
-    use super::super::{ButtonKind, pill_button};
-
     for kind in [ButtonKind::Primary, ButtonKind::Danger, ButtonKind::Soft] {
         let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
             ui.enabled_ui(false, |ui| _ = pill_button(ui, "Add user…", kind));
@@ -67,8 +69,8 @@ fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
         harness.run();
         let tokens = tokens::current(&harness.ctx);
 
-        // Breeze draws every push button's text in the normal text colour, and
-        // a Primary button fills with the accent blended into the field.
+        // Every push button's text takes the text colour, and a Primary one
+        // fills with the default button's colour.
         let ink = tokens.text;
         let fill = if kind == ButtonKind::Primary {
             tokens.default_button
@@ -95,8 +97,6 @@ fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
 
 #[test]
 fn a_disabled_ghost_button_stays_without_a_fill() {
-    use super::super::{ButtonKind, pill_button};
-
     let mut harness = harness(400.0, 200.0).build_ui(|ui| {
         ui.enabled_ui(false, |ui| {
             _ = pill_button(ui, "Details", ButtonKind::Ghost);
@@ -117,18 +117,14 @@ fn a_disabled_ghost_button_stays_without_a_fill() {
 
 #[test]
 fn a_toned_tag_is_a_checked_chip_in_its_tone() {
-    use super::super::Tone;
-    use super::super::press::Pointer;
-    use crate::palette::Palette;
-
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
         let tokens = tokens::Tokens::derive(&Palette::fallback(theme), theme);
-        let look = Tone::Warning.look(&tokens, Pointer::Rest);
+        let look = Tone::Warning.look(&tokens);
 
         assert_eq!(look.fill, tokens.warning.gamma_multiply(0.2), "{theme:?}");
         assert_eq!(look.frame, tokens.warning.gamma_multiply(0.9), "{theme:?}");
         assert_eq!(
-            Tone::Neutral.look(&tokens, Pointer::Rest).fill,
+            Tone::Neutral.look(&tokens).fill,
             Color32::TRANSPARENT,
             "{theme:?}"
         );

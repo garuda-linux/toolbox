@@ -153,23 +153,37 @@ fn a_typed_number_counts_once_enter_commits_it() {
     assert_eq!(*harness.state(), 7);
 }
 
+fn tab_times(harness: &mut Harness<'static, u32>, times: usize) {
+    for _ in 0..times {
+        harness.key_press(Key::Tab);
+        harness.run();
+    }
+}
+
+/// Tab follows the field as it is seen: the number, then the up arrow,
+/// then the down arrow.
 #[test]
 fn the_steppers_are_reached_with_the_keyboard() {
     let mut harness = shown(5);
 
-    harness.key_press(Key::Tab);
+    tab_times(&mut harness, 1);
+    assert_eq!(focused(&harness).as_deref(), Some(NAME), "the number first");
+    harness.key_press(Key::ArrowUp);
     harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
-    harness.key_press(Key::Tab);
-    harness.run();
+    assert_eq!(*harness.state(), 6, "an arrow key steps the number");
+
+    tab_times(&mut harness, 1);
     harness.key_press(Key::Enter);
     harness.run();
+    assert_eq!(*harness.state(), 7, "then more");
 
-    assert_eq!(*harness.state(), 6, "Tab reaches less, the number, more");
+    tab_times(&mut harness, 1);
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(*harness.state(), 6, "then less");
 }
 
-/// The strokes of the arrows the last frame drew, less then more.
+/// The strokes of the arrows the last frame drew, more then less.
 fn arrow_inks(harness: &Harness<'_, u32>) -> Vec<Color32> {
     harness
         .output()
@@ -202,7 +216,7 @@ fn an_arrow_rests_shaded_and_takes_the_focus_colour_under_the_pointer() {
     harness.hover_at(more_at.center());
     harness.run();
 
-    assert_eq!(arrow_inks(&harness), vec![rest, tokens.decoration_focus]);
+    assert_eq!(arrow_inks(&harness), vec![tokens.decoration_focus, rest]);
 }
 
 /// An arrow that cannot step further is drawn in the disabled text
@@ -212,7 +226,7 @@ fn an_arrow_at_its_limit_draws_in_the_dim_text() {
     let harness = shown(10);
     let tokens = tokens::current(&harness.ctx);
 
-    assert_eq!(arrow_inks(&harness)[1], tokens.dim);
+    assert_eq!(arrow_inks(&harness)[0], tokens.dim);
 }
 
 /// Tab reaches the arrows, so a focused one shows it as the pointer does,
@@ -225,9 +239,8 @@ fn an_arrow_shows_the_focus_of_a_key_and_hides_it_after_a_click() {
     let tokens = tokens::current(&harness.ctx);
     let rest = tokens::mix(tokens.text, tokens.view, 0.15);
 
-    harness.key_press(Key::Tab);
-    harness.run();
-    assert_eq!(arrow_inks(&harness), vec![tokens.decoration_focus, rest]);
+    tab_times(&mut harness, 3);
+    assert_eq!(arrow_inks(&harness), vec![rest, tokens.decoration_focus]);
 
     let at = harness
         .get_by_role_and_label(Role::Button, LESS)

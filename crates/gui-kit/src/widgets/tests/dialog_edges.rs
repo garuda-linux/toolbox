@@ -1,8 +1,8 @@
 //! A dialog keeps one margin on every side, its Close button included, and
 //! the footer's hint sits level with the buttons.
 
-use egui::Id;
 use egui::accesskit::Role;
+use egui::{Id, Rect};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{ButtonKind, DialogWidth, Modal, confirm_buttons_why};
@@ -57,6 +57,49 @@ fn a_dialog_has_the_same_margin_on_every_side() {
         assert!(
             (margin - left).abs() < 1.0,
             "{side}: {margin} against {left} at the left"
+        );
+    }
+}
+
+/// Where the title, Close and the text under them went in a window
+/// `width` wide.
+fn titled(title: &'static str, width: f32) -> [Rect; 3] {
+    let mut harness = harness(width, 600.0).build_ui(move |ui| {
+        Modal::new(Id::unique("titled"), title)
+            .title_bar("Close")
+            .show(ui.ctx(), |ui| ui.label("Detail"));
+    });
+
+    harness.run();
+    [
+        harness.get_by_role_and_label(Role::Heading, title).rect(),
+        harness.get_by_role_and_label(Role::Button, "Close").rect(),
+        harness.get_by_label("Detail").rect(),
+    ]
+}
+
+#[test]
+fn a_long_title_wraps_before_close() {
+    let [short, beside, _] = titled("Beenden?", 1000.0);
+
+    for width in [1000.0, 640.0, 360.0] {
+        let [title, close, detail] = titled(
+            "Beenden, obwohl gerade Änderungen übernommen werden?",
+            width,
+        );
+
+        assert!(
+            title.right() <= close.left(),
+            "{title:?} runs under {close:?}"
+        );
+        assert!(
+            title.height() > short.height() * 1.5,
+            "{title:?} is one line"
+        );
+        assert!(title.bottom() < detail.top(), "{title:?} covers {detail:?}");
+        assert!(
+            (close.top() - title.top() - (beside.top() - short.top())).abs() < 1.0,
+            "{close:?} left the first line of {title:?}"
         );
     }
 }

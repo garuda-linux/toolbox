@@ -4,7 +4,7 @@
 
 use crate::guide::Page;
 
-pub const MAX_HITS: usize = 50;
+const MAX_HITS: usize = 50;
 
 /// How many characters of the text show before the first word found.
 const BEFORE: usize = 40;
@@ -14,10 +14,15 @@ const SNIPPET: usize = 140;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hit<'guide> {
     pub page: &'guide Page,
-    /// The section's heading, `None` for the top of the page.
-    pub heading: Option<&'guide str>,
-    pub anchor: Option<&'guide str>,
+    /// `None` for the top of the page.
+    pub section: Option<SectionHeading<'guide>>,
     pub snippet: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SectionHeading<'guide> {
+    pub text: &'guide str,
+    pub anchor: &'guide str,
 }
 
 /// Where every term of a search shows, best first.
@@ -29,7 +34,7 @@ enum Rank {
     Anywhere,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Index {
     sections: Vec<Section>,
 }
@@ -185,8 +190,10 @@ pub fn find<'guide>(index: &'guide Index, pages: &'guide [Page], query: &str) ->
             let page = pages.get(section.page)?;
             Some(Hit {
                 page,
-                heading: section.heading.as_ref().map(|(_, text)| text.as_str()),
-                anchor: section.heading.as_ref().map(|(anchor, _)| anchor.as_str()),
+                section: section
+                    .heading
+                    .as_ref()
+                    .map(|(anchor, text)| SectionHeading { text, anchor }),
                 snippet: section.snippet(&terms),
             })
         })

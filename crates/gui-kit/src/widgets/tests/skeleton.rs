@@ -124,7 +124,7 @@ fn one_band_sweeps_every_row_at_one_place() {
 
     let delay = repaint_delay(&harness);
     assert!(
-        delay > Duration::ZERO && delay <= motion::SHIMMER_FRAME,
+        delay > Duration::ZERO && delay <= motion::SLOW_FRAME,
         "{delay:?}"
     );
 }
@@ -181,4 +181,14 @@ fn a_skeleton_in_a_shown_window_without_the_focus_still_sweeps() {
     let repaints = repaints_once_settled(&mut harness);
 
     assert!(!repaints.is_empty());
+}
+
+#[test]
+fn a_skeleton_in_a_window_the_processor_draws_stands_still() {
+    let mut harness = shown(true);
+    motion::set_drawn_by_cpu(&harness.ctx, true);
+    let repaints = repaints_once_settled(&mut harness);
+
+    assert!(repaints.is_empty(), "{repaints:?}");
+    assert_eq!(bands(&harness).len(), 0);
 }

@@ -1,6 +1,7 @@
 use egui::{CornerRadius, Rect, Response, Role, Sense, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
 use super::card::light_rim;
+use super::focus::tile_line;
 use super::icon_tile::{ICON_EDGE, paint_icon};
 use super::list::text_line_height;
 use super::press::Pointer;
@@ -43,6 +44,7 @@ pub fn link_tile(ui: &mut Ui, icon: Icon, title: &str, subtitle: &str, width: f3
         rim,
         StrokeKind::Inside,
     );
+    tile_line(ui, &response, rect);
 
     // The same inset as a card's rows, so a tile's icon lines up with
     // theirs in one column.

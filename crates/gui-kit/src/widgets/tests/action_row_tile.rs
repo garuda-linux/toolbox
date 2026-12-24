@@ -6,15 +6,15 @@ use crate::testing::{harness_with_font, painted_text, test_fonts, textured_rects
 use crate::{icons, tokens};
 
 /// Two centres count as one, within the ink of a line rather than its box.
-const TEXT: f32 = 1.0;
+pub(super) const TEXT: f32 = 1.0;
 
-const SAME: f32 = 0.5;
+pub(super) const SAME: f32 = 0.5;
 
 /// A glyph snaps to whole pixels, so its centre can be half a point off.
-const SNAP: f32 = 1.0;
+pub(super) const SNAP: f32 = 1.0;
 
 /// Letters without a descender, so the title's ink bottom is its baseline.
-const TITLE: &str = "Lutris";
+pub(super) const TITLE: &str = "Lutris";
 
 /// An action row with `detail` in a card, and the row's content, inside
 /// its padding. Shared with `row_centre`.

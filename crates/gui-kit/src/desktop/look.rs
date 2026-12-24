@@ -34,7 +34,6 @@ pub struct Look {
     pub light: Palette,
     pub font: Option<FontSpec>,
     pub fixed_font: Option<FontSpec>,
-    pub icon_theme: Option<String>,
     pub reduced_motion: bool,
 }
 
@@ -96,7 +95,6 @@ impl Look {
             light,
             font: desktop.font,
             fixed_font: desktop.fixed_font,
-            icon_theme: desktop.icon_theme,
             reduced_motion,
         }
     }

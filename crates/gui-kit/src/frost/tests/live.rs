@@ -1,7 +1,9 @@
 use egui::epaint::{RectShape, Shape};
+use egui::layers::PaintList;
 use egui::{Color32, CornerRadius, Id, LayerId, Order, Rect, TextureId, pos2, vec2};
 use egui_kittest::{Harness, HarnessBuilder};
 
+use crate::frost::live::targets;
 use crate::frost::{backdrop, live, reserve};
 use crate::testing::harness;
 
@@ -18,8 +20,12 @@ fn red_block(ctx: &egui::Context) {
     );
 }
 
+fn surface() -> LayerId {
+    LayerId::new(Order::Foreground, Id::unique("surface"))
+}
+
 fn frosted_band(ctx: &egui::Context) {
-    let surface = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("surface")));
+    let surface = ctx.layer_painter(surface());
     backdrop(&surface, band(), CornerRadius::ZERO);
 }
 
@@ -72,6 +78,21 @@ fn a_backdrop_is_filled_with_a_texture_of_its_own() {
     let blurred = textured(&harness);
     assert_eq!(blurred.len(), 1, "{blurred:?}");
     assert_eq!(blurred.first().map(|rect| rect.rect), Some(band()));
+}
+
+/// A menu that opens empties its layer in the frame that still measures it.
+#[test]
+fn a_surface_whose_layer_was_emptied_is_not_blurred() {
+    let mut harness = harness(400.0, 200.0).build_ui(|ui| {
+        let ctx = ui.ctx();
+        red_block(ctx);
+        frosted_band(ctx);
+        ctx.graphics_mut(|layers| *layers.entry(surface()) = PaintList::default());
+    });
+
+    harness.run();
+
+    assert_eq!(targets(&harness.ctx), 0);
 }
 
 #[test]

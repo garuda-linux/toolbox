@@ -12,6 +12,7 @@ use crate::tokens;
 
 pub(super) const HOVER_INSET: f32 = 4.0;
 pub(super) const DIVIDER: f32 = 1.0;
+pub(super) const RIM: f32 = 1.0;
 
 /// Where a row stands in its card. The first draws no line above it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +83,7 @@ pub fn padded_card<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> InnerResp
 /// The 1 px outline of a card or tile, Darkly's frame outline, in both
 /// themes. Darkly draws no light along a frame's top.
 pub fn light_rim(colour: Color32) -> Stroke {
-    Stroke::new(1.0, colour)
+    Stroke::new(RIM, colour)
 }
 
 pub fn card_row<R>(ui: &mut Ui, place: Place, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
@@ -90,8 +91,7 @@ pub fn card_row<R>(ui: &mut Ui, place: Place, body: impl FnOnce(&mut Ui) -> R) -
     let backdrop = ui.painter().add(Shape::Noop);
     let inner = ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
         let response = ui.response();
-        let dragging = ui.ctx().dragged_id().is_some();
-        let lit = shows_hover(response.hovered(), response.contains_pointer(), dragging);
+        let lit = shows_hover(&response);
         mark_raised(ui, lit);
         row_frame(ui, body)
     });
@@ -133,8 +133,7 @@ pub(super) fn row_frame<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
 /// Painted once the row's size is known (Rerun's list items). Covered by its own
 /// button the row still counts as hovered, but not while something else is dragged across it.
 pub(super) fn paint_hover(ui: &Ui, backdrop: ShapeIdx, response: &Response) {
-    let dragging = ui.ctx().dragged_id().is_some();
-    let pointer = if shows_hover(response.hovered(), response.contains_pointer(), dragging) {
+    let pointer = if shows_hover(response) {
         Pointer::Hovered
     } else {
         Pointer::Rest
@@ -155,11 +154,11 @@ pub(super) fn paint_hover(ui: &Ui, backdrop: ShapeIdx, response: &Response) {
 /// A row under the pointer shows its fill, also while its own button is
 /// pressed, which takes the hover from the row. While something is
 /// dragged only the dragged widget counts as hovered.
-pub(super) const fn shows_hover(hovered: bool, contains_pointer: bool, dragging: bool) -> bool {
-    hovered || (contains_pointer && !dragging)
+pub(super) fn shows_hover(response: &Response) -> bool {
+    response.hovered() || (response.contains_pointer() && response.ctx.dragged_id().is_none())
 }
 
-/// Where the fill and focus ring of `row` go: [`HOVER_INSET`] inside the
+/// Where the fill and focus line of `row` go: [`HOVER_INSET`] inside the
 /// card's edges and as far from the divider above as from the next one
 /// below. The divider above ends where the row starts, the next one
 /// takes the pixel the next row starts on.

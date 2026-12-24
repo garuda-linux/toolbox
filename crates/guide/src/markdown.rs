@@ -9,6 +9,8 @@ mod anchor;
 mod blocks;
 mod inline;
 
+pub use blocks::parse;
+
 /// One block of a page, in reading order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
@@ -202,8 +204,4 @@ impl Block {
             Self::Rule => {}
         }
     }
-}
-
-pub fn parse(markdown: &str) -> Vec<Block> {
-    blocks::parse(markdown)
 }

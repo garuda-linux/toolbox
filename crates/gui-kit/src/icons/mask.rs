@@ -2,6 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use resvg::usvg::{Color, Fill, Node, Paint, Stroke, Tree};
+
+use super::ink::has_text_parts;
+use super::svg::options;
+
 /// `svg` with every colour white: `currentColor` and each `#rgb`,
 /// `#rgba`, `#rrggbb` or `#rrggbbaa`, whose alpha digits stay. A `#` that
 /// names an element, as in `url(#id)` or `href="#id"`, stays as it is.
@@ -29,6 +34,52 @@ pub(super) fn mask(svg: &str) -> String {
     }
 
     out
+}
+
+/// Whether `svg` paints in one fixed colour that [`mask`] can whiten, so
+/// it is a symbol like a glyph, only in a colour of its own. The drawing
+/// tells it, as a shape without a `fill` paints black and `#FFF` is `#fff`.
+pub(super) fn paints_in_one_colour(svg: &str) -> bool {
+    if has_text_parts(svg) {
+        return false;
+    }
+
+    let one = |drawing: &str| match painted(drawing).as_deref() {
+        Some([first, rest @ ..]) => rest.iter().all(|next| next == first).then_some(*first),
+        Some([]) | None => None,
+    };
+
+    one(svg).is_some() && one(&mask(svg)) == Some(Color::white())
+}
+
+/// The colour of every shape `svg` draws, or `None` where one of them has
+/// no plain colour.
+fn painted(svg: &str) -> Option<Vec<Color>> {
+    let tree = Tree::from_str(svg, &options()).ok()?;
+    let mut colours = Vec::new();
+    let mut groups = vec![tree.root()];
+    while let Some(group) = groups.pop() {
+        for node in group.children() {
+            match node {
+                Node::Group(inner) => groups.push(inner),
+                Node::Path(path) if path.is_visible() => {
+                    let fill = path.fill().map(Fill::paint);
+                    let stroke = path.stroke().map(Stroke::paint);
+                    for paint in fill.into_iter().chain(stroke) {
+                        let Paint::Color(colour) = paint else {
+                            return None;
+                        };
+
+                        colours.push(*colour);
+                    }
+                }
+                Node::Path(_) => {}
+                Node::Image(_) | Node::Text(_) => return None,
+            }
+        }
+    }
+
+    Some(colours)
 }
 
 /// The white of the colour `word`, with its alpha digits. Any other word

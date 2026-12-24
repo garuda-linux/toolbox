@@ -10,22 +10,14 @@ use crate::fonts::{BODY, SMALL, Weight};
 use crate::icons;
 use crate::testing::{harness, painted_text};
 use crate::theme::PILL_HEIGHT;
+
 /// Tabs are a push button high, so they share its 34 px at the test font.
 const SEGMENTED_HEIGHT: f32 = 34.0;
 
-/// The room a focus ring takes outside its control: its gap and stroke.
-const RING: f32 = 4.0;
 /// Darkly's push button at the test font, its text plus 18 px.
 const PUSH_HEIGHT: f32 = 34.0;
 
 type Control = fn(&mut Ui) -> Rect;
-
-/// What a control took and the row around it.
-#[derive(Clone, Copy)]
-struct Placed {
-    control: Rect,
-    row: Rect,
-}
 
 /// A group of the Groups list, and whether it has a Remove button.
 struct Group(&'static str, bool);
@@ -40,23 +32,18 @@ impl ListItem for Group {
     }
 }
 
-fn placed(in_row: bool, control: Control) -> Placed {
+fn height(in_row: bool, control: Control) -> f32 {
     let mut harness = harness(800.0, 300.0).build_ui_state(
-        move |ui, placed: &mut Placed| {
+        move |ui, height: &mut f32| {
             if in_row {
                 card(ui, |ui| {
-                    let drawn = card_row(ui, Place::First, control);
-                    placed.control = drawn.inner;
-                    placed.row = drawn.response.rect;
+                    *height = card_row(ui, Place::First, control).inner.height();
                 });
             } else {
-                placed.control = control(ui);
+                *height = control(ui).height();
             }
         },
-        Placed {
-            control: Rect::NOTHING,
-            row: Rect::NOTHING,
-        },
+        0.0,
     );
 
     harness.run();
@@ -111,8 +98,8 @@ fn a_control_in_a_row_is_as_tall_as_outside_one() {
     ];
 
     for (name, control) in controls {
-        let inside = placed(true, control).control.height();
-        let outside = placed(false, control).control.height();
+        let inside = height(true, control);
+        let outside = height(false, control);
         assert!(
             (inside - outside).abs() < 0.5,
             "{name}: {inside} tall in a row, {outside} outside"
@@ -130,10 +117,10 @@ fn a_pill_shaped_control_keeps_the_pill_height_everywhere() {
 
     for in_row in [false, true] {
         for (name, control, expected) in controls {
-            let height = placed(in_row, control).control.height();
+            let tall = height(in_row, control);
             assert!(
-                (height - expected).abs() < 0.5,
-                "{name}, in a row {in_row}: {height} tall"
+                (tall - expected).abs() < 0.5,
+                "{name}, in a row {in_row}: {tall} tall"
             );
         }
     }
@@ -195,17 +182,6 @@ fn a_title_line_in_a_row_is_as_tall_as_a_control_with_or_without_one() {
             "beside {name}: row at {row:?}, title at {title:?}"
         );
     }
-}
-
-#[test]
-fn a_focus_ring_in_a_row_stays_inside_the_row() {
-    let drawn = placed(true, button);
-    assert!(
-        drawn.row.contains_rect(drawn.control.expand(RING)),
-        "ring around {:?} reaches past {:?}",
-        drawn.control,
-        drawn.row
-    );
 }
 
 /// A row of the Groups list: a title, a detail, and a button for a

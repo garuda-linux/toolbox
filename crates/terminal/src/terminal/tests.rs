@@ -29,6 +29,18 @@ fn the_alternate_screen_comes_and_goes() {
 }
 
 #[test]
+fn a_program_that_ended_on_the_alternate_screen_leaves_the_main_one() {
+    let mut terminal = fed(20, 3, b"before\x1b[?1049hbody");
+
+    terminal.leave_alternate_screen();
+    terminal.leave_alternate_screen();
+    terminal.feed(b" after");
+
+    assert!(!on_alternate_screen(&terminal));
+    assert_eq!(terminal.to_plain_text(), "before after");
+}
+
+#[test]
 fn lines_scrolled_off_the_top_stay_in_the_scrollback() {
     let mut terminal = fed(10, 3, &numbered_lines(0..10));
     let mut scrolled = |lines: i32| {
@@ -270,4 +282,18 @@ fn an_osc_string_just_under_the_limit_ends_at_its_bell_across_feeds() {
     let plain = terminal.to_plain_text();
     assert!(plain.contains("done"), "{plain}");
     assert!(!plain.contains('x'), "{plain}");
+}
+
+#[test]
+fn a_selection_ends_with_other_columns_and_not_with_other_rows() {
+    let mut terminal = Terminal::new(size(40, 3));
+    terminal.feed(b"first line\r\nsecond line");
+    let line = Some(terminal.line_bounds(CellPoint { line: 1, column: 0 }));
+    terminal.select(line);
+
+    terminal.resize(size(40, 5));
+    assert_eq!(terminal.selection(), line);
+
+    terminal.resize(size(30, 5));
+    assert_eq!(terminal.selection(), None);
 }

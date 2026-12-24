@@ -3,7 +3,7 @@
 
 use egui::Color32;
 
-use super::{Tokens, mix};
+use super::{SECONDARY_CONTRAST, Tokens, mix};
 use crate::oklch::{lightness, with_lightness};
 
 /// The steps of the whole OKLCH lightness scale a relit colour moves by.
@@ -27,8 +27,8 @@ impl Ends {
         }
     }
 
-    /// Darkly's white: the lighter of the theme's text
-    /// and window, the text in a dark theme and the window in a light one.
+    /// Darkly's white: the lighter of the theme's text and window, the text
+    /// in a dark theme and the window in a light one.
     pub(super) fn light(self) -> Color32 {
         if luminance(self.text) >= luminance(self.window) {
             self.text
@@ -72,12 +72,12 @@ pub(super) fn description(
     )
 }
 
-/// `color` moved until it reaches `ratio` on each of `fills`, which share
-/// a side of the scale, so each move keeps the earlier ones.
-pub(super) fn fitted(color: Color32, fills: &[Color32], ratio: f32, ends: Ends) -> Color32 {
-    fills
-        .iter()
-        .fold(color, |moved, fill| readable(moved, *fill, ratio, ends))
+/// `color` moved until it reaches [`SECONDARY_CONTRAST`] on each of `fills`,
+/// which share a side of the scale, so each move keeps the earlier ones.
+pub(super) fn fitted(color: Color32, fills: &[Color32], ends: Ends) -> Color32 {
+    fills.iter().fold(color, |moved, fill| {
+        readable(moved, *fill, SECONDARY_CONTRAST, ends)
+    })
 }
 
 /// `color` moved toward whichever of the theme's text, window, shadow shade
@@ -90,7 +90,6 @@ pub(super) fn readable(color: Color32, background: Color32, ratio: f32, ends: En
         .unwrap_or_else(|| {
             ends.all()
                 .into_iter()
-                .map(|target| mix(color, target, 1.0))
                 .max_by(|one, other| {
                     contrast(*one, background).total_cmp(&contrast(*other, background))
                 })

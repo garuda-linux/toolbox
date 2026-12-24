@@ -1,5 +1,5 @@
 //! Turns the tokens into egui's style, so plain egui widgets already look
-//! like the app's own: no outlines, depth from the surface steps, round
+//! like the app's own: thin outlines, depth from the surface steps, round
 //! corners, quiet scroll bars and short animations.
 
 mod scrollbar;
@@ -8,12 +8,12 @@ mod tests;
 
 use egui::style::{ScrollAnimation, ScrollStyle};
 use egui::{Color32, Context, CornerRadius, Shadow, Stroke, Style, Theme, vec2};
+pub(crate) use scrollbar::{MIN_LENGTH, STRIP, cover_top, scroll_clear};
 #[cfg(any(test, feature = "testing"))]
-pub(crate) use scrollbar::REST_WIDTH;
-pub(crate) use scrollbar::{MIN_LENGTH, STRIP};
-pub use scrollbar::{show_scroll, show_scroll_hidden, show_scroll_rows};
+pub(crate) use scrollbar::{REST_WIDTH, resting_handles};
+pub use scrollbar::{show_scroll, show_scroll_hidden, show_scroll_rows, shows_new_subject};
 
-use crate::palette::{self, Palette};
+use crate::palette::{self, Palette, Palettes};
 use crate::tokens::{self, Tokens};
 
 /// Rows and item highlights, and the hover fill behind them: Darkly's
@@ -41,12 +41,15 @@ pub(crate) const CHECK_RADIUS: u8 = 5;
 /// Tool buttons at rest: 9 less half a frame pen, 8.5 rounded up to 9
 /// (darklyhelper.cpp:908). Sunken ones take 9.
 pub(crate) const TOOL_BUTTON_RADIUS: u8 = 9;
-/// The tile behind a row's icon.
+/// The picture of a skeleton's row.
 pub(crate) const TILE_RADIUS: u8 = 6;
-/// The tile behind a section's icon.
+/// The letter tile of a palette's row.
 pub const SMALL_TILE_RADIUS: u8 = 5;
 /// The least height of a card row's line and of a banner's action row.
 pub const PILL_HEIGHT: f32 = 32.0;
+/// Darkly's `Frame_FrameWidth` (darkly.h:47), the room a button, a dropdown
+/// or a field keeps around the face it paints.
+pub(crate) const CONTROL_FRAME: f32 = 2.0;
 pub const SIDEBAR_WIDTH: f32 = 248.0;
 /// Kirigami's `Units.gridUnit` at the default 10 pt font: the font's line
 /// height, rounded up to even.
@@ -64,15 +67,15 @@ const TOOLTIP_DELAY: f32 = 0.4;
 
 /// Sets both themes' styles from their desktop palettes, so a switch
 /// between dark and light needs no second call.
-pub fn apply(ctx: &Context, dark: &Palette, light: &Palette) {
+pub fn apply(ctx: &Context, palettes: &Palettes) {
     let glass = translucent(ctx);
     let tokens_of = |palette: &Palette, theme: Theme| {
         let tokens = Tokens::derive(palette, theme);
         if glass { tokens.glass() } else { tokens }
     };
 
-    let dark_tokens = tokens_of(dark, Theme::Dark);
-    let light_tokens = tokens_of(light, Theme::Light);
+    let dark_tokens = tokens_of(&palettes.dark, Theme::Dark);
+    let light_tokens = tokens_of(&palettes.light, Theme::Light);
     let still = reduced_motion(ctx);
 
     for (theme, tokens) in [(Theme::Dark, &dark_tokens), (Theme::Light, &light_tokens)] {
@@ -87,7 +90,7 @@ pub fn apply(ctx: &Context, dark: &Palette, light: &Palette) {
     }
 
     tokens::store(ctx, dark_tokens, light_tokens);
-    palette::store(ctx, *dark, *light);
+    palette::store(ctx, *palettes);
 }
 
 /// Follows the desktop's wish for less motion: hovers, switches and
@@ -119,8 +122,7 @@ fn set_switch(ctx: &Context, id: egui::Id, on: bool) {
     }
 
     ctx.data_mut(|data| data.insert_temp(id, on));
-    let (dark, light) = palette::both(ctx);
-    apply(ctx, &dark, &light);
+    apply(ctx, &palette::both(ctx));
 }
 
 fn switch(ctx: &Context, id: egui::Id) -> bool {

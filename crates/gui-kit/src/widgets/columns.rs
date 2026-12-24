@@ -2,10 +2,11 @@
 //! column scrolls on its own. Below the width that fits two columns, an open
 //! row shows only its details.
 
-use egui::{Id, Rect, ScrollArea, Stroke, Ui, UiBuilder, pos2, vec2};
+use egui::{AsIdSalt, Id, IdSalt, Rect, ScrollArea, Stroke, Ui, UiBuilder, pos2, vec2};
 
-use crate::theme::{self, LARGE_SPACING, show_scroll};
+use crate::theme::{self, LARGE_SPACING, show_scroll, shows_new_subject};
 use crate::tokens;
+use crate::widgets::page_keys::{focus_in, scroll_by_page_keys};
 
 /// Kirigami's `PageRow.defaultColumnWidth`, which is 20 grid units.
 const DEFAULT_GRID_UNITS: f32 = 20.0;
@@ -31,6 +32,22 @@ pub struct Split {
 pub struct Columns<'a> {
     salt: &'a str,
     open: bool,
+    subjects: Option<Subjects>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Subjects {
+    list: IdSalt,
+    details: IdSalt,
+}
+
+/// How one column scrolls.
+#[derive(Clone, Copy, Debug)]
+struct Scroll {
+    salt: Id,
+    subject: Option<IdSalt>,
+    /// Page Down and its like scroll the column.
+    keyed: bool,
 }
 
 impl<'a> Columns<'a> {
@@ -38,13 +55,28 @@ impl<'a> Columns<'a> {
     /// other places of the page.
     #[must_use = "the columns do nothing until shown"]
     pub const fn new(salt: &'a str) -> Self {
-        Self { salt, open: false }
+        Self {
+            salt,
+            open: false,
+            subjects: None,
+        }
     }
 
     /// Whether a row is open, so the details have something to show.
     #[must_use = "the columns do nothing until shown"]
     pub const fn open(mut self, open: bool) -> Self {
         self.open = open;
+        self
+    }
+
+    /// What the list and the details show, such as the search and the open
+    /// row. A column starts at its top once its subject is another one.
+    #[must_use = "the columns do nothing until shown"]
+    pub fn subjects(mut self, list: impl AsIdSalt, details: impl AsIdSalt) -> Self {
+        self.subjects = Some(Subjects {
+            list: IdSalt::new(list),
+            details: IdSalt::new(details),
+        });
         self
     }
 
@@ -59,6 +91,18 @@ impl<'a> Columns<'a> {
     ) {
         let area = ui.available_rect_before_wrap();
         let base = ui.scope_id().with(self.salt);
+        let list_scroll = |keyed| Scroll {
+            salt: base.with("list"),
+            subject: self.subjects.map(|subjects| subjects.list),
+            keyed,
+        };
+
+        let details_scroll = |keyed| Scroll {
+            salt: base.with("details"),
+            subject: self.subjects.map(|subjects| subjects.details),
+            keyed,
+        };
+
         let widths = if self.open {
             split(area.width(), theme::GRID_UNIT)
         } else {
@@ -73,17 +117,27 @@ impl<'a> Columns<'a> {
                     vec2(split.details, area.height()),
                 );
 
-                column(ui, base.with("list"), left, |ui| list(ui, state));
+                // The keys go to the column with the focus, else to the list.
+                let reading = focus_in(ui.ctx(), right);
+                column(ui, list_scroll(!reading), left, |ui| {
+                    list(ui, state);
+                });
                 let line = tokens::current(ui.ctx()).separator;
                 let x = left.right() + GAP + LINE / 2.0;
                 ui.painter()
                     .vline(x, area.y_range(), Stroke::new(LINE, line));
-                column(ui, base.with("details"), right, |ui| details(ui, state));
+                column(ui, details_scroll(reading), right, |ui| {
+                    details(ui, state);
+                });
             }
             None if self.open => {
-                column(ui, base.with("details"), area, |ui| details(ui, state));
+                column(ui, details_scroll(true), area, |ui| {
+                    details(ui, state);
+                });
             }
-            None => column(ui, base.with("list"), area, |ui| list(ui, state)),
+            None => column(ui, list_scroll(true), area, |ui| {
+                list(ui, state);
+            }),
         }
 
         ui.advance_cursor_after_rect(area);
@@ -92,16 +146,26 @@ impl<'a> Columns<'a> {
 
 /// One column in its own scroll area. The child's clip is its own rectangle,
 /// as the parent's clip spans both columns.
-fn column(ui: &mut Ui, salt: Id, rect: Rect, body: impl FnOnce(&mut Ui)) {
+fn column(ui: &mut Ui, scroll: Scroll, rect: Rect, body: impl FnOnce(&mut Ui)) {
     let mut child = ui.new_child(UiBuilder::new().max_rect(rect));
     child.set_clip_rect(rect.intersect(child.clip_rect()));
-    show_scroll(
-        &mut child,
-        ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .id_salt(salt),
-        body,
-    );
+    let mut area = ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .id_salt(scroll.salt);
+
+    if scroll
+        .subject
+        .is_some_and(|subject| shows_new_subject(&child, scroll.salt, subject))
+    {
+        area = area.vertical_scroll_offset(0.0);
+    }
+
+    show_scroll(&mut child, area, |content| {
+        body(content);
+        if scroll.keyed {
+            scroll_by_page_keys(content, rect);
+        }
+    });
 }
 
 /// Whether `width` points of content leave no room for two columns.
@@ -115,7 +179,7 @@ pub fn is_narrow(width: f32) -> bool {
 /// Kirigami's default column width. The details take the rest after the gap
 /// on each side of the line. `None` when the content cannot hold two minimum
 /// columns, the gaps and the line.
-pub fn split(width: f32, grid_unit: f32) -> Option<Split> {
+pub(super) fn split(width: f32, grid_unit: f32) -> Option<Split> {
     if width < 2.0_f32.mul_add(MIN_COLUMN, 2.0_f32.mul_add(GAP, LINE)) {
         return None;
     }

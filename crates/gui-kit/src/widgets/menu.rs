@@ -1,12 +1,18 @@
-//! A ⋯ button that opens a menu of actions on a row, and the items of
+//! A ⋮ button that opens a menu of actions on a row, and the items of
 //! such a menu.
 
+mod beside;
+mod ends;
+
+pub use beside::install;
+pub(super) use beside::note_open;
 use egui::layers::PaintList;
 use egui::{
-    Align, CornerRadius, Id, LayerId, Layout, Popup, Rect, Response, Role, Sense, TextStyle, Ui,
-    WidgetInfo, pos2, vec2,
+    Align, CornerRadius, Id, Key, LayerId, Layout, Modifiers, Popup, Rect, Response, Role, Sense,
+    TextStyle, Ui, WidgetInfo, pos2, vec2,
 };
 
+use super::focus::focus_as_keyboard;
 use super::press::Pointer;
 use super::text::cut;
 use super::{icon_button, line, rich, sidebar_button};
@@ -33,7 +39,7 @@ pub(super) const ITEM_INSET: f32 = 10.0;
 const HEADING_TOP: f32 = 6.0;
 const HEADING_PAD: f32 = 10.0;
 /// Between the items of a menu or a list.
-pub(super) const LIST_GAP: f32 = 2.0;
+const LIST_GAP: f32 = 2.0;
 
 /// The widest entry of a menu as the last frame that showed it laid it out,
 /// kept between frames under its key.
@@ -62,15 +68,18 @@ pub fn sidebar_menu_button(
     button
 }
 
-/// The menu of `button`. A picked entry hands the focus to `button`, as
-/// the entry goes with the menu: a dialog the entry opens then has an
-/// opener to give the focus back to.
+/// The menu of `button`, which gets the focus back once it closed.
 pub(super) fn menu_for(ui: &Ui, button: &Response, open: bool, items: impl FnOnce(&mut Ui)) {
-    if open {
-        Popup::open_id(ui.ctx(), Popup::default_response_id(button));
+    // A popup is an area of its own, so it stays usable over a disabled page.
+    if !ui.is_enabled() {
+        return;
     }
 
     let key = Popup::default_response_id(button);
+    if open {
+        Popup::open_id(ui.ctx(), key);
+    }
+
     let glass = menu_glass(ui);
 
     // Not justified: an entry stretched to the menu's room would keep the
@@ -81,13 +90,33 @@ pub(super) fn menu_for(ui: &Ui, button: &Response, open: bool, items: impl FnOnc
         .frame(glass.frame())
         .show(|popup| menu_items(glass, popup, key, items));
 
-    let picked = shown.is_some_and(|shown| {
+    if let Some(shown) = shown {
         hide_while_unsettled(ui.ctx(), key, shown.response.layer_id);
-        shown.inner
-    });
+        hand_back(ui, &shown.response, shown.inner, button);
+    }
+}
 
-    if picked {
-        button.request_focus();
+/// Gives the focus to `opener` in the pass its menu or list `shown` closes
+/// on Escape or on an entry `picked` in it. egui drops the focus on Escape,
+/// and an entry goes with its menu, so a dialog the entry opens would have
+/// no opener to give the focus back to.
+///
+/// The Escape is spent, so what lies under the menu does not close on it
+/// too. A click beside the menu leaves the focus alone.
+pub(super) fn hand_back(ui: &Ui, shown: &Response, picked: bool, opener: &Response) {
+    let escaped = shown.should_close()
+        && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+
+    let entered = ui.input(|input| input.key_pressed(Key::Enter) || input.key_pressed(Key::Space));
+
+    if !escaped && !picked {
+        return;
+    }
+
+    if escaped || entered {
+        focus_as_keyboard(ui.ctx(), opener.id);
+    } else {
+        opener.request_focus();
     }
 }
 
@@ -99,13 +128,32 @@ pub(super) fn menu_items(
     key: Id,
     items: impl FnOnce(&mut Ui),
 ) -> bool {
+    note_open(popup.ctx(), key);
     let ctx = popup.ctx().clone();
     let outer = ctx.data(|data| data.get_temp::<Id>(current_menu_id()));
     ctx.data_mut(|data| data.insert_temp(current_menu_id(), key));
 
+    let laid_out = ctx
+        .data(|data| data.get_temp::<Widest>(widest_id(key)))
+        .and_then(|widest| widest.laid_out);
+
+    let glass_margin = tokens::current(&ctx).sizes.list_padding.sum().x;
     let shown = glass.inside(popup, |list| {
         list.spacing_mut().item_spacing.y = LIST_GAP;
+
+        // egui gives an open menu the width it had before, so without this
+        // an entry that got longer would stay cut.
+        if let Some(width) = laid_out {
+            let room = list.ctx().content_rect().width() - glass_margin;
+            list.set_max_width(width.min(room));
+        }
+
+        let end = ends::asked(list, key);
         items(list);
+        if let Some(end) = end {
+            ends::focus(list, key, end);
+        }
+
         list.will_parent_close()
     });
 
@@ -236,6 +284,10 @@ fn item(ui: &mut Ui, icon: Option<Icon>, text: &str, room: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::MenuItem, ui.is_enabled(), text));
 
+    if ui.is_enabled() {
+        ends::note(ui, response.id);
+    }
+
     // Darkly's menus show the keyboard's entry as the pointer does, so a
     // key-focused item takes the hover fill and no ring.
     let pointer = Pointer::of_keyboard(ui, &response);
@@ -246,11 +298,7 @@ fn item(ui: &mut Ui, icon: Option<Icon>, text: &str, room: bool) -> Response {
 
     // A disabled ui fades it once, see `press.rs`. On the fill Darkly's
     // strong focus takes the highlighted text colour.
-    let ink = if filled {
-        tokens.highlighted_text
-    } else {
-        tokens.text
-    };
+    let ink = if filled { tokens.on_tint } else { tokens.text };
 
     let mut left = rect.left() + ITEM_INSET;
     if room {

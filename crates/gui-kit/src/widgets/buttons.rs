@@ -22,22 +22,18 @@ mod flat;
 pub(super) mod look;
 
 pub(super) use flat::paint_small_button;
-pub use flat::{
-    icon_button, icon_button_padding, icon_button_width, refresh_button_busy, sidebar_button,
-};
+pub use flat::{ICON_PADDING, icon_button, icon_button_width, refresh_button_busy, sidebar_button};
 use look::{press_overlay, push_fill, push_shadow, push_width, tool_fill};
 
 use super::focus::focus_from_keyboard;
 use super::line;
-use super::press::{Pointer, describe_button, faded, hover_amount};
+use super::press::{Pointer, describe_button, first_click, hover_amount};
 use super::top_light::paint_button_top_light;
 use crate::fonts::{BODY, Weight};
 use crate::icons::{self, Icon};
-use crate::theme::CONTROL_RADIUS;
+use crate::theme::{CONTROL_FRAME, CONTROL_RADIUS};
 use crate::tokens::{self, Tokens};
 
-/// Darkly's `Frame_FrameWidth`, the room round a push button's face.
-const FRAME: f32 = 2.0;
 /// Darkly's `ButtonHeight` (3), the margins above and below (12) and the
 /// frame on both sides (4) sum to 19. One less keeps the height even on the
 /// 16 px text.
@@ -93,7 +89,7 @@ impl ButtonKind {
     /// Whether the fill under the pointer is the keyboard focus fill, which
     /// the text reads on. A flat button under the pointer takes the text
     /// colour's tint instead, and a press keeps the pressed fill.
-    pub(super) fn shows_focus_fill(self, pointer: Pointer, focused: bool) -> bool {
+    fn shows_focus_fill(self, pointer: Pointer, focused: bool) -> bool {
         focused
             && match self {
                 Self::Ghost => pointer == Pointer::Rest,
@@ -134,9 +130,9 @@ pub fn run_now_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
     pill(ui, text, kind, 0.0, Some(icons::SYSTEM_RUN))
 }
 
-/// For a button whose text changes (Review and Hide), so what sits beside it stays put.
-pub fn pill_button_at_least(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32) -> Response {
-    pill(ui, text, kind, width, None)
+/// A soft button at least `width` wide, so the buttons of a list line up.
+pub fn pill_button_at_least(ui: &mut Ui, text: &str, width: f32) -> Response {
+    pill(ui, text, ButtonKind::Soft, width, None)
 }
 
 /// A button with its standard icon before the text, as KDE's dialog
@@ -186,12 +182,11 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
         let ink = if kind.shows_focus_fill(pointer, focused) {
             tokens.on_focus
         } else {
-            // Darkly draws every push button's text in the text colour,
-            // also on the accent and the danger fill.
+            // Darkly draws every push button's text in the text colour.
             tokens.text
         };
 
-        let face = rect.shrink(FRAME);
+        let face = rect.shrink(CONTROL_FRAME);
         let face = if pointer == Pointer::Pressed {
             face.translate(vec2(0.0, 1.0))
         } else {
@@ -230,7 +225,7 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
         ui.painter().galley(position, galley, ink);
     }
 
-    response
+    first_click(response)
 }
 
 /// The face of a raised push button or a closed dropdown, `face` being
@@ -258,7 +253,7 @@ pub(super) fn paint_push_face(ui: &Ui, face: Rect, fill: Color32, state: FaceSta
         painter.rect_stroke(
             face,
             CornerRadius::same(CONTROL_RADIUS),
-            Stroke::new(1.0, faded(ui, tokens.card_outline, enabled)),
+            Stroke::new(1.0, tokens.card_outline),
             StrokeKind::Inside,
         );
     }
@@ -283,6 +278,16 @@ pub fn push_height(ui: &Ui) -> f32 {
 pub fn pill_width(ui: &Ui, text: &str) -> f32 {
     let galley = line(ui, text, Weight::Regular, BODY, Color32::PLACEHOLDER);
     push_width(galley.size().x, 0.0)
+}
+
+/// Ends a wrapped line that has no room for a [`pill_button`] of `text`.
+///
+/// Call it before a button inside `Ui::enabled_ui`, as that child never
+/// wraps by itself.
+pub fn break_before_pill(ui: &mut Ui, text: &str) {
+    if ui.available_size_before_wrap().x < pill_width(ui, text) {
+        ui.end_row();
+    }
 }
 
 /// One row of pill buttons at the right end of the space. `widths` are the

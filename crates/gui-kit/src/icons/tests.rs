@@ -1,5 +1,6 @@
 mod action;
 mod ink;
+mod mask;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -49,7 +50,7 @@ fn every_icon_asks_the_theme_for_its_own_file() {
 
     assert_eq!(files.len(), ALL.len());
     for icon in ALL {
-        let text = core::str::from_utf8(icon.bundled()).unwrap();
+        let text = core::str::from_utf8(icon.bundled).unwrap();
         assert!(text.contains("<svg"), "{} is no SVG", icon.name());
     }
 }
@@ -61,7 +62,7 @@ fn every_bundled_icon_decodes_through_the_installed_loader() {
 
     for icon in ALL {
         let uri = uri_of(&icon.image(&fresh(), None, Color32::WHITE));
-        ctx.include_bytes(uri.clone(), icon.bundled());
+        ctx.include_bytes(uri.clone(), icon.bundled);
         let poll = ctx.try_load_image(&uri, egui::SizeHint::default());
 
         let error = poll.as_ref().err().map(ToString::to_string);
@@ -118,16 +119,13 @@ fn a_glyph_and_a_colour_icon_of_one_name_ask_for_different_files() {
     assert_eq!(super::NETWORK_WIRED.name(), colour::NETWORK_WIRED.name());
     assert_eq!(super::NETWORK_WIRED.theme_name(), "network-wired-symbolic");
     assert_eq!(colour::NETWORK_WIRED.theme_name(), "network-wired");
-    assert_ne!(
-        super::NETWORK_WIRED.bundled(),
-        colour::NETWORK_WIRED.bundled()
-    );
+    assert_ne!(super::NETWORK_WIRED.bundled, colour::NETWORK_WIRED.bundled);
 }
 
 #[test]
 fn tinted_glyphs_come_from_breeze_dark() {
     for icon in ALL.iter().filter(|icon| icon.is_glyph()) {
-        let text = core::str::from_utf8(icon.bundled()).unwrap();
+        let text = core::str::from_utf8(icon.bundled).unwrap();
 
         assert!(
             !text.contains("#232629"),
@@ -140,7 +138,6 @@ fn tinted_glyphs_come_from_breeze_dark() {
 #[test]
 fn a_row_draws_the_colour_icon_of_its_glyph() {
     assert_eq!(super::NETWORK_WIRED.for_row(), colour::NETWORK_WIRED);
-    assert_eq!(super::TEXT_X_GENERIC.for_row(), colour::TEXT_X_GENERIC);
     assert_eq!(super::GLOBE.for_row(), colour::INTERNET_WEB_BROWSER);
 }
 
@@ -163,6 +160,14 @@ fn a_row_takes_the_colour_icon_kde_settings_use_where_breeze_has_only_a_glyph() 
 fn a_row_keeps_a_glyph_breeze_has_no_colour_file_for() {
     assert_eq!(super::CHECKMARK.for_row(), super::CHECKMARK);
     assert_eq!(super::VCS_DIFF.for_row(), super::VCS_DIFF);
+}
+
+/// Themes draw a document as a near-white sheet, which a light card hides.
+#[test]
+fn a_document_row_keeps_the_glyph_its_text_colour_tints() {
+    for icon in [super::TEXT_X_GENERIC, super::OFFICE_REPORT] {
+        assert_eq!(icon.for_row(), icon);
+    }
 }
 
 /// "Reset Snapper" and "Remove database lock" revert something, so their
@@ -259,15 +264,36 @@ fn a_bundled_colour_icon_without_a_text_part_keeps_its_own_uri() {
 #[test]
 fn a_colour_icon_takes_the_theme_file_when_the_theme_has_one() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
-    theme.insert(colour::DIALOG_ERROR, Arc::from(b"<svg/>".as_slice()));
+    theme.insert(colour::COMPUTER, Arc::from(b"<svg/>".as_slice()));
 
-    let image = colour::DIALOG_ERROR.image(&fresh(), Some(&theme), Color32::BLACK);
+    let image = colour::COMPUTER.image(&fresh(), Some(&theme), Color32::BLACK);
 
     assert_eq!(
         uri_of(&image),
-        "bytes://icons/theme/Tela-circle-dark/dialog-error.svg"
+        "bytes://icons/theme/Tela-circle-dark/computer.svg"
     );
     assert_eq!(image.image_options().tint, Color32::WHITE);
+}
+
+/// Tela circle paints its error in the blue highlight and its warning in
+/// grey.
+#[test]
+fn a_status_mark_keeps_the_bundled_file_whatever_the_theme_has() {
+    let mut theme = ThemeIcons::new("Tela-circle-dark");
+
+    for mark in [
+        colour::DIALOG_ERROR,
+        colour::DIALOG_INFORMATION,
+        colour::DIALOG_POSITIVE,
+        colour::DIALOG_WARNING,
+    ] {
+        theme.insert(mark, Arc::from(b"<svg/>".as_slice()));
+
+        let image = mark.image(&fresh(), Some(&theme), Color32::BLACK);
+        let bundled = mark.image(&fresh(), None, Color32::BLACK);
+
+        assert_eq!(uri_of(&image), uri_of(&bundled));
+    }
 }
 
 #[test]
@@ -282,7 +308,7 @@ fn every_tinted_glyph_renders_in_its_ink_alone() {
 
     for icon in ALL.iter().filter(|icon| icon.is_glyph()) {
         let uri = uri_of(&icon.image(&fresh(), None, Color32::WHITE));
-        ctx.include_bytes(uri.clone(), icon.bundled());
+        ctx.include_bytes(uri.clone(), icon.bundled);
         let Ok(egui::load::ImagePoll::Ready { image }) = ctx.try_load_image(&uri, size) else {
             panic!("{} does not decode", icon.name());
         };
@@ -341,7 +367,7 @@ fn one_colour_glyphs_carry_no_colour_besides_their_ink() {
         .iter()
         .filter(|icon| icon.is_glyph())
         .filter_map(|icon| {
-            let text = core::str::from_utf8(icon.bundled()).unwrap();
+            let text = core::str::from_utf8(icon.bundled).unwrap();
             let fixed: Vec<String> = colours(text)
                 .into_iter()
                 .filter(|colour| colour != "fcfcfc")
@@ -356,7 +382,7 @@ fn one_colour_glyphs_carry_no_colour_besides_their_ink() {
 
 #[test]
 fn a_bundled_warning_is_drawn_in_its_class_colour() {
-    let warning = core::str::from_utf8(colour::DIALOG_WARNING.bundled()).unwrap();
+    let warning = core::str::from_utf8(colour::DIALOG_WARNING.bundled).unwrap();
 
     assert!(warning.contains(r##"fill="#f67400""##), "{warning}");
 }
