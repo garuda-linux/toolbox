@@ -5,7 +5,7 @@ mod wiki;
 use toolbox_catalog::{Check, ToggleCatalog};
 use toolbox_plan::{EntryId, PackageName};
 
-use super::tasks::{WikiOptions, finish, package_diff, shipped_packages};
+use super::tasks::{WikiArgs, finish, package_diff, shipped, shipped_packages};
 use super::writer::{entry_id, quoted, render};
 use super::{App, CATEGORIES, Lists, https_url, wiki_text};
 
@@ -161,6 +161,10 @@ fn wiki_markup_becomes_plain_text() {
         ("See {{man|1|ls}} now", "See ls now"),
         ("a{{=}}b &amp; c", "a=b & c"),
         (
+            "write &amp;lt;b&amp;gt; for &lt;b&gt;",
+            "write &lt;b&gt; for <b>",
+        ),
+        (
             "Home [https://example.org the site] here",
             "Home the site here",
         ),
@@ -246,15 +250,13 @@ fn shipped_packages_lists_checks_and_companions() {
     )
     .unwrap();
 
-    let packages = shipped_packages(dir.path()).unwrap();
+    let packages = shipped_packages(&shipped(dir.path()).unwrap());
 
     assert!(packages.contains("firefox"));
     assert!(packages.contains("firefox-i18n-de"));
     assert_eq!(packages.len(), 2);
 }
 
-/// A wiki page that broke would empty its catalog: the run shows the
-/// difference first and writes only when asked.
 #[test]
 fn a_sync_writes_nothing_without_write() {
     let folder = tempfile::tempdir().unwrap();
@@ -279,19 +281,19 @@ fn pages(dir: &std::path::Path) {
     }
 }
 
-fn options(words: &[&str]) -> WikiOptions {
+fn options(words: &[&str]) -> WikiArgs {
     parse_options(words).expect("the arguments parse")
 }
 
 /// The options `cargo xtask wiki-sync <words>` parses to, `None` for a
 /// usage error.
-fn parse_options(words: &[&str]) -> Option<WikiOptions> {
+fn parse_options(words: &[&str]) -> Option<WikiArgs> {
     let typed = ["xtask", "wiki-sync"]
         .into_iter()
         .chain(words.iter().copied());
 
     match <crate::Task as clap::Parser>::try_parse_from(typed) {
-        Ok(crate::Task::WikiSync(args)) => Some(args.into()),
+        Ok(crate::Task::WikiSync(args)) => Some(args),
         Ok(_) | Err(_) => None,
     }
 }
@@ -339,17 +341,15 @@ fn missing_pages_fail_the_sync() {
     }
 }
 
-/// A broken catalog would count as empty and the diff would call every
-/// package new, so the run stops on it instead.
 #[test]
 fn a_broken_shipped_catalog_stops_the_diff() {
     let dir = tempfile::tempdir().unwrap();
 
     std::fs::write(dir.path().join("internet.toml"), "[[section\n").unwrap();
 
-    let error = shipped_packages(dir.path()).unwrap_err();
+    let error = shipped(dir.path()).unwrap_err();
 
-    assert!(error.contains("internet.toml"), "{error}");
+    assert!(error.to_string().contains("internet.toml"), "{error:#}");
 }
 
 #[test]
@@ -358,9 +358,9 @@ fn an_unreadable_shipped_catalog_stops_the_diff() {
 
     std::fs::create_dir_all(dir.path().join("internet.toml")).unwrap();
 
-    let error = shipped_packages(dir.path()).unwrap_err();
+    let error = shipped(dir.path()).unwrap_err();
 
-    assert!(error.contains("internet.toml"), "{error}");
+    assert!(error.to_string().contains("internet.toml"), "{error:#}");
 }
 
 #[test]
@@ -375,7 +375,7 @@ fn missing_catalogs_and_non_package_checks_add_no_package() {
     )
     .unwrap();
 
-    assert!(shipped_packages(dir.path()).unwrap().is_empty());
+    assert!(shipped_packages(&shipped(dir.path()).unwrap()).is_empty());
 }
 
 /// su is a command of util-linux: its switch would remove the package
@@ -386,7 +386,7 @@ fn a_command_of_a_protected_package_is_left_out() {
         CATEGORIES[5],
         vec![app("su", &["util-linux"]), app("sudo", &["sudo"])],
     )])
-    .without_commands_of();
+    .without_protected_commands();
 
     assert_eq!(lists.packages().into_iter().collect::<Vec<_>>(), ["sudo"]);
     assert_eq!(

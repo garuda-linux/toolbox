@@ -6,9 +6,9 @@ use toolbox_state::parts::SyncPackages;
 use toolbox_system::{ProbeError, SyncSource};
 
 use super::super::App;
-use super::super::tasks::{WikiOptions, Writing, offered_packages};
+use super::super::tasks::{WikiArgs, Writing, offered_packages};
 use super::super::wiki::{WikiApp, keep, parse_app, split_fields};
-use super::parse_options;
+use super::{options, parse_options};
 
 const FIREFOX: &str = "* {{App|[[Firefox]]|Extensible browser from Mozilla based on Gecko with fast rendering.|https://www.firefox.com/en-US/|{{Pkg|firefox}}}}";
 const PKEXEC: &str = "* {{App|{{man|1|pkexec}}|A [[Polkit]] application that allows an authorized user to run commands or an interactive shell as another user. Configured using Polkit rules.|https://gitlab.freedesktop.org/polkit/polkit/|{{Pkg|polkit}}}}";
@@ -190,12 +190,14 @@ fn without_sync_databases_the_sync_fails_unless_unfiltered() {
     let mut missing = String::new();
     let reason = offered_packages(&NoDatabases, &mut missing, false).unwrap_err();
 
-    assert!(reason.contains("--unfiltered"), "{reason}");
+    assert!(reason.to_string().contains("--unfiltered"), "{reason:#}");
     assert!(missing.is_empty(), "{missing}");
 
     let mut report = String::new();
 
-    assert_eq!(offered_packages(&NoDatabases, &mut report, true), Ok(None));
+    let offered = offered_packages(&NoDatabases, &mut report, true).unwrap();
+
+    assert_eq!(offered, None);
     assert!(report.starts_with("warning: "), "{report}");
 }
 
@@ -246,42 +248,41 @@ fn apps_sort_by_title_with_case_last() {
 
 #[test]
 fn options_parse_every_flag() {
-    assert_eq!(parse_options(&[]), Some(WikiOptions::default()));
+    assert_eq!(parse_options(&[]), Some(WikiArgs::default()));
     assert_eq!(
         parse_options(&["--local", "src", "--include-aur", "--out", "o"]),
-        Some(WikiOptions {
+        Some(WikiArgs {
             local: Some("src".into()),
-            sources: None,
             out: Some("o".into()),
             include_aur: true,
-            unfiltered: false,
-            writing: Writing::DryRun,
+            ..WikiArgs::default()
         })
     );
     assert_eq!(
         parse_options(&["--unfiltered", "--write", "--accept-moves"]),
-        Some(WikiOptions {
+        Some(WikiArgs {
             unfiltered: true,
-            writing: Writing::WriteAcceptingMoves,
-            ..WikiOptions::default()
+            write: true,
+            accept_moves: true,
+            ..WikiArgs::default()
         })
     );
     assert_eq!(parse_options(&["--gaming"]), None);
     assert_eq!(parse_options(&["--local"]), None);
+    assert_eq!(parse_options(&["--sources"]), None);
     assert_eq!(parse_options(&["--accept-moves"]), None);
 }
 
 #[test]
 fn write_is_an_option_of_its_own() {
-    let options = parse_options(&["--write"]).unwrap();
+    let writing = |words: &[&str]| options(words).writing();
 
-    assert_eq!(options.writing, Writing::Write);
-    assert_eq!(parse_options(&[]).unwrap().writing, Writing::DryRun);
-}
-
-#[test]
-fn a_sources_flag_needs_its_folder() {
-    assert!(parse_options(&["--sources"]).is_none());
+    assert_eq!(writing(&[]), Writing::DryRun);
+    assert_eq!(writing(&["--write"]), Writing::Write);
+    assert_eq!(
+        writing(&["--write", "--accept-moves"]),
+        Writing::WriteAcceptingMoves
+    );
 }
 
 proptest! {

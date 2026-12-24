@@ -36,6 +36,13 @@ struct Span {
     mark: Option<usize>,
 }
 
+/// Which ends of the pattern a text reaches. Fluent drops the spaces there.
+#[derive(Clone, Copy)]
+struct Edges {
+    starts: bool,
+    ends: bool,
+}
+
 /// `id` with `value` as fluent-syntax's serializer lays it out, without
 /// a final line break.
 pub fn render(id: &str, value: &Value) -> String {
@@ -80,7 +87,12 @@ fn pattern(parts: &[Part]) -> Vec<Element> {
     for (at, part) in parts.iter().enumerate() {
         match part {
             Part::Text(text) => {
-                text_elements(text, at == 0, at + 1 == parts.len(), &mut elements);
+                let edges = Edges {
+                    starts: at == 0,
+                    ends: at + 1 == parts.len(),
+                };
+
+                text_elements(text, edges, &mut elements);
             }
             Part::Var(name) => elements.push(placeable(Expression::Inline(variable(name)))),
             Part::Plural(Plural { var, variants }) => {
@@ -123,17 +135,18 @@ fn variable(name: &str) -> InlineExpression<String> {
 }
 
 /// Text as pattern elements: braces, a line's leading `[`, `*` or `.`,
-/// and spaces Fluent would drop become string literals. `starts` and
-/// `ends`: whether the text starts and ends the pattern, where Fluent
-/// drops spaces.
-fn text_elements(text: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
+/// and spaces Fluent would drop become string literals.
+fn text_elements(text: &str, edges: Edges, out: &mut Vec<Element>) {
     let lines: Vec<&str> = text.split('\n').collect();
     let count = lines.len();
 
     for (number, line) in lines.iter().enumerate() {
-        let line_starts = number > 0 || starts;
-        let line_ends = number + 1 == count && ends;
-        escape_line(line, line_starts, line_ends, out);
+        let line_edges = Edges {
+            starts: number > 0 || edges.starts,
+            ends: number + 1 == count && edges.ends,
+        };
+
+        escape_line(line, line_edges, out);
 
         if number + 1 < count {
             push_text(out, "\n");
@@ -141,10 +154,10 @@ fn text_elements(text: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
     }
 }
 
-fn escape_line(line: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
+fn escape_line(line: &str, edges: Edges, out: &mut Vec<Element>) {
     let body = line.trim_start_matches(' ');
     let lead = line.strip_suffix(body).unwrap_or_default();
-    let core = if ends {
+    let core = if edges.ends {
         body.trim_end_matches(' ')
     } else {
         body
@@ -153,7 +166,7 @@ fn escape_line(line: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
     let tail = body.strip_prefix(core).unwrap_or_default();
 
     if !lead.is_empty() {
-        if starts {
+        if edges.starts {
             out.push(literal(lead));
         } else {
             push_text(out, lead);
@@ -161,7 +174,9 @@ fn escape_line(line: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
     }
 
     for (at, character) in core.chars().enumerate() {
-        let leading = at == 0 && starts && lead.is_empty() && matches!(character, '[' | '*' | '.');
+        let leading =
+            at == 0 && edges.starts && lead.is_empty() && matches!(character, '[' | '*' | '.');
+
         if leading || matches!(character, '{' | '}') {
             out.push(literal(&character.to_string()));
         } else {

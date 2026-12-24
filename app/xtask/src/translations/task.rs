@@ -1,13 +1,15 @@
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
+use anyhow::Context as _;
 use serde_json::Value as Json;
 
 use super::{
     Files, folder_for, import_locale, is_locale, locale_json, parse_english, pretty, read_files,
     source_json, tx_code,
 };
-use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, root, write_file};
+use crate::{ENGLISH, Failure, ImportMode, LOCALES_DIR, Mode, root, write_file, write_or_stale};
+
 const JSON_DIR: &str = "i18n";
 const JSON_PREFIX: &str = "garuda-toolbox_";
 pub(super) const SOURCE_CODE: &str = "en";
@@ -19,11 +21,12 @@ fn problem(line: String) -> Failure {
 /// The locale folders of the app, sorted. Other entries of the folder are
 /// skipped, one that cannot be read fails the task.
 pub fn folders() -> Result<Vec<String>, Failure> {
-    let unreadable = |error: io::Error| problem(format!("{LOCALES_DIR}: {error}"));
+    let unlisted = || format!("cannot list {LOCALES_DIR}");
+
     let mut found = Vec::new();
 
-    for entry in fs::read_dir(root().join(LOCALES_DIR)).map_err(unreadable)? {
-        let entry = entry.map_err(unreadable)?;
+    for entry in fs::read_dir(root().join(LOCALES_DIR)).with_context(unlisted)? {
+        let entry = entry.with_context(unlisted)?;
         if let Some(name) = entry.file_name().to_str()
             && is_locale(name)
             && entry.path().is_dir()
@@ -48,63 +51,58 @@ pub(super) fn json_path(code: &str) -> PathBuf {
 
 /// `cargo xtask i18n-export [--translations] [--check]`: writes the
 /// source JSON, with `--translations` also each locale's current
-/// translations (to seed Transifex). `--check` fails when the source
-/// JSON is out of date.
+/// translations (to seed Transifex). It fails when an English message
+/// cannot be exported, `--check` also when the source JSON is out of date.
 pub fn i18n_export(translations: bool, mode: Mode) -> Result<String, Failure> {
     let folders = folders()?;
     let english = parse_english(&locale_files(ENGLISH)?);
-    let (source, untranslatable) = source_json(&english).map_err(problem)?;
-    let mut outputs = vec![(json_path(SOURCE_CODE), pretty(&source))];
+    let (source, untranslatable) =
+        source_json(&english).map_err(|error| problem(error.to_string()))?;
+
+    let mut outputs = vec![(json_path(SOURCE_CODE), pretty(&source)?)];
 
     if translations {
         for folder in folders.iter().filter(|folder| *folder != ENGLISH) {
             let json = locale_json(&english, &locale_files(folder)?)?;
-            outputs.push((json_path(&tx_code(folder, &folders)), pretty(&json)));
+            outputs.push((json_path(&tx_code(folder, &folders)), pretty(&json)?));
         }
     }
 
     let mut stale = Vec::new();
     for (path, text) in &outputs {
-        if fs::read_to_string(path).ok().as_deref() == Some(text.as_str()) {
-            continue;
-        }
-
-        match mode {
-            Mode::Check => stale.push(format!(
-                "{} is out of date: run `cargo xtask i18n-export`",
-                path.display()
-            )),
-            Mode::Write => {
-                write_file(path, text)
-                    .map_err(|error| problem(format!("{}: {error}", path.display())))?;
-            }
-            Mode::DryRun => {}
-        }
+        stale.extend(write_or_stale(path, text, mode, "i18n-export")?);
     }
 
-    if !stale.is_empty() {
-        return Err(Failure::Problems(stale));
-    }
-
-    let mut report = format!("{} JSON files up to date", outputs.len());
-    for line in untranslatable {
-        report.push_str("\nnot for Transifex: ");
-        report.push_str(&line);
-    }
-
-    Ok(report)
+    export_outcome(outputs.len(), stale, untranslatable)
 }
 
-fn codes() -> Result<Vec<String>, Failure> {
-    codes_in(&root().join(JSON_DIR))
+/// A message left out of the JSON would never be translated, so it fails
+/// the task like a stale file.
+pub(super) fn export_outcome(
+    files: usize,
+    mut problems: Vec<String>,
+    untranslatable: Vec<String>,
+) -> Result<String, Failure> {
+    problems.extend(
+        untranslatable
+            .into_iter()
+            .map(|line| format!("not for Transifex: {line}")),
+    );
+
+    if problems.is_empty() {
+        Ok(format!("{files} JSON files up to date"))
+    } else {
+        Err(Failure::Problems(problems))
+    }
 }
 
 pub(super) fn codes_in(dir: &Path) -> Result<Vec<String>, Failure> {
-    let unreadable = |error: io::Error| problem(format!("{}: {error}", dir.display()));
+    let unlisted = || format!("cannot list {}", dir.display());
+
     let mut found = Vec::new();
 
-    for entry in fs::read_dir(dir).map_err(unreadable)? {
-        let name = entry.map_err(unreadable)?.file_name();
+    for entry in fs::read_dir(dir).with_context(unlisted)? {
+        let name = entry.with_context(unlisted)?.file_name();
         let code = name
             .to_str()
             .and_then(|name| name.strip_prefix(JSON_PREFIX)?.strip_suffix(".json"));
@@ -125,17 +123,17 @@ pub(super) fn codes_in(dir: &Path) -> Result<Vec<String>, Failure> {
 /// translations of every `i18n/garuda-toolbox_<code>.json` into its
 /// locale's Fluent files. English is never touched. Refused translations
 /// fail the task after the others are written.
-pub fn i18n_import(mode: Mode) -> Result<String, Failure> {
+pub fn i18n_import(mode: ImportMode) -> Result<String, Failure> {
     let folders = folders()?;
     let english = parse_english(&locale_files(ENGLISH)?);
     let mut changed_paths = Vec::new();
     let mut problems = Vec::new();
 
-    for code in codes()? {
+    for code in codes_in(&root().join(JSON_DIR))? {
         let folder = folder_for(&code, &folders);
         let path = json_path(&code);
-        let text = fs::read_to_string(&path)
-            .map_err(|error| problem(format!("{}: {error}", path.display())))?;
+        let text =
+            fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
 
         let json: Json = serde_json::from_str(&text)
             .map_err(|error| problem(format!("{}: {error}", path.display())))?;
@@ -147,15 +145,15 @@ pub fn i18n_import(mode: Mode) -> Result<String, Failure> {
             let shown = format!("{LOCALES_DIR}/{folder}/{stem}.ftl");
             let target = root().join(&shown);
 
-            if mode == Mode::Write {
-                write_file(&target, new).map_err(|error| problem(format!("{shown}: {error}")))?;
+            if mode == ImportMode::Write {
+                write_file(&target, new).with_context(|| format!("cannot write {shown}"))?;
             }
 
             changed_paths.push(shown);
         }
     }
 
-    if mode == Mode::Check {
+    if mode == ImportMode::Check {
         problems.extend(changed_paths.iter().map(|path| {
             format!("{path} is behind its translations: run `cargo xtask i18n-import`")
         }));
@@ -167,7 +165,7 @@ pub fn i18n_import(mode: Mode) -> Result<String, Failure> {
 
     let mut report = format!(
         "{} {} Fluent files",
-        if mode == Mode::Write {
+        if mode == ImportMode::Write {
             "changed"
         } else {
             "would change"

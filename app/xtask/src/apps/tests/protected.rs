@@ -9,7 +9,7 @@ fn a_protected_package_after_the_first_is_checked() {
         CATEGORIES[5],
         vec![app("Logins", &["doas", "util-linux"])],
     )])
-    .without_commands_of();
+    .without_protected_commands();
 
     let names: Vec<_> = lists.packages().into_iter().collect();
     assert!(names.is_empty(), "{names:?}");

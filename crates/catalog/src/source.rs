@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
 use serde::Deserialize;
+use toolbox_plan::EntryId;
 
-use crate::{CatalogError, RuleError};
+use crate::{CatalogError, RuleError, SectionId};
 
 /// A catalog file of titled sections, each with entries of the schema `E`.
 ///
@@ -31,7 +31,7 @@ pub struct RawSection<E> {
 pub fn read(dir: &Path, file: &str) -> Result<(String, String), CatalogError> {
     let path = dir.join(file);
 
-    match fs::read_to_string(&path) {
+    match toolbox_fs::read_regular(&path) {
         Ok(text) => Ok((text, path.display().to_string())),
         Err(error) => Err(CatalogError::Read {
             path,
@@ -64,11 +64,16 @@ pub fn is_valid_id(id: &str) -> bool {
 /// Claims `id` for one section or entry of a file. Sections and entries
 /// share one namespace per file, so an id names one thing in self-tests
 /// and translations.
-pub fn claim_id(id: &str, seen: &mut BTreeSet<String>) -> Result<(), RuleError> {
+pub fn claim_id(id: &str, seen: &mut BTreeSet<String>) -> Result<EntryId, RuleError> {
     if !is_valid_id(id) {
         return Err(RuleError::BadId);
     }
 
+    claim_unique(id, seen)?;
+    EntryId::new(id).map_err(|_overlong| RuleError::BadId)
+}
+
+fn claim_unique(id: &str, seen: &mut BTreeSet<String>) -> Result<(), RuleError> {
     if !seen.insert(id.to_owned()) {
         return Err(RuleError::DuplicateId);
     }
@@ -77,13 +82,13 @@ pub fn claim_id(id: &str, seen: &mut BTreeSet<String>) -> Result<(), RuleError> 
 }
 
 pub fn claim_section(
-    id: &str,
+    id: &SectionId,
     title: &str,
     icon: &str,
     entries: usize,
     seen: &mut BTreeSet<String>,
 ) -> Result<(), RuleError> {
-    claim_id(id, seen)?;
+    claim_unique(id.as_str(), seen)?;
 
     if is_blank(title) {
         return Err(RuleError::EmptyTitle);

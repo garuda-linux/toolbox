@@ -12,7 +12,9 @@
 
   <action id="org.garudalinux.toolbox.apply">
     <description>Apply system changes with Garuda Toolbox</description>
+    <description xml:lang="de">Systemänderungen mit Garuda Toolbox übernehmen</description>
     <message>Authentication is required to apply your changes to the system.</message>
+    <message xml:lang="de">Um die Änderungen am System zu übernehmen, ist eine Authentifizierung erforderlich.</message>
     <icon_name>garuda-toolbox</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -25,7 +27,9 @@
 
   <action id="org.garudalinux.toolbox.read">
     <description>Read system state for Garuda Toolbox</description>
+    <description xml:lang="de">Systemzustand für Garuda Toolbox lesen</description>
     <message>Authentication is required to read this part of the system.</message>
+    <message xml:lang="de">Um diesen Teil des Systems zu lesen, ist eine Authentifizierung erforderlich.</message>
     <icon_name>garuda-toolbox</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -38,7 +42,9 @@
 
   <action id="org.garudalinux.toolbox.logs">
     <description>Read system logs for Garuda Toolbox</description>
+    <description xml:lang="de">Systemprotokolle für Garuda Toolbox lesen</description>
     <message>Authentication is required to read the kernel log and the system journal.</message>
+    <message xml:lang="de">Um das Kernel-Protokoll und das Systemjournal zu lesen, ist eine Authentifizierung erforderlich.</message>
     <icon_name>garuda-toolbox</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -51,7 +57,9 @@
 
   <action id="org.garudalinux.toolbox.fetch">
     <description>Read a system config file for Garuda Toolbox</description>
+    <description xml:lang="de">Eine Konfigurationsdatei des Systems für Garuda Toolbox lesen</description>
     <message>Authentication is required to read this config file for editing.</message>
+    <message xml:lang="de">Um diese Konfigurationsdatei zum Bearbeiten zu öffnen, ist eine Authentifizierung erforderlich.</message>
     <icon_name>garuda-toolbox</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

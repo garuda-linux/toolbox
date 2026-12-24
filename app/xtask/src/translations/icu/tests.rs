@@ -1,4 +1,4 @@
-use super::{icu, parse};
+use super::{IcuError, icu, parse};
 use crate::translations::model::{Part, Plural};
 
 fn text(value: &str) -> Part {
@@ -82,18 +82,14 @@ fn a_hash_is_literal_outside_a_plural_and_the_number_inside() {
 #[test]
 fn what_fluent_cannot_hold_is_refused() {
     for (written, reason) in [
-        ("{s, select, a {x} other {y}}", "select"),
-        ("{n, plural, offset:1 one {x} other {y}}", "offset"),
-        ("{n, plural, =1 {x} other {y}}", "exact"),
-        ("{n, plural, one {x}}", "other"),
-        ("open {brace", "closed"),
-        ("close } brace", "unbalanced"),
-        ("{n, number}", "number"),
+        ("{s, select, a {x} other {y}}", IcuError::Select),
+        ("{n, plural, offset:1 one {x} other {y}}", IcuError::Offset),
+        ("{n, plural, =1 {x} other {y}}", IcuError::ExactKey),
+        ("{n, plural, one {x}}", IcuError::NoOther),
+        ("open {brace", IcuError::OpenBrace),
+        ("close } brace", IcuError::UnbalancedBrace),
+        ("{n, number}", IcuError::Argument("number".to_owned())),
     ] {
-        let found = parse(written).expect_err(written);
-        assert!(
-            found.contains(reason),
-            "`{written}` gave `{found}`, expected `{reason}`"
-        );
+        assert_eq!(parse(written), Err(reason), "`{written}`");
     }
 }

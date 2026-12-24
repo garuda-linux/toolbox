@@ -12,7 +12,6 @@ mod writer;
 
 use core::fmt::Write as _;
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 use anyhow::Context as _;
@@ -113,7 +112,7 @@ impl Lists {
 
     /// Drops apps that only name a command of a protected package, such as
     /// su in util-linux: their switch would remove the whole package.
-    pub fn without_commands_of(mut self) -> Self {
+    pub fn without_protected_commands(mut self) -> Self {
         for (category, apps) in &mut self.lists {
             apps.retain(|(_, app)| {
                 let protected = app.packages.iter().find(|&package| {
@@ -157,8 +156,6 @@ impl Lists {
     ///
     /// The first file that cannot be written.
     pub fn write(&self, dir: &Path) -> anyhow::Result<String> {
-        fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
-
         let mut summary = String::new();
 
         for (category, apps) in &self.lists {

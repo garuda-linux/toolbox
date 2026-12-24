@@ -10,18 +10,20 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use toolbox_catalog::{
-    ColourSchemeCatalog, ConfigEntry, ConfigFileCatalog, ToggleCatalog, ToggleEntry,
+    CatalogError, ColourSchemeCatalog, ConfigEntry, ConfigFileCatalog, SkelCatalog, ToggleCatalog,
+    ToggleEntry,
 };
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
 use crate::translations::{folders, plain_message, unmarked_values};
-use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, read_optional, root, write_file};
+use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, read_optional, root, write_or_stale};
 
 const FILE: &str = "catalog.ftl";
 pub const UNTRANSLATED: &str = "# untranslated";
 /// The id part of the Config Files catalog, its file name without `.toml`.
 const CONFIG_CODE: &str = "config-files";
 const SCHEMES_CODE: &str = "colour-schemes";
+const SKEL_CODE: &str = "skel";
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Message {
@@ -51,13 +53,8 @@ pub fn messages(code: &str, catalog: &ToggleCatalog) -> Vec<Message> {
         sections,
         |entry: &ToggleEntry| entry.id().as_str(),
         |id, entry| {
-            vec![
-                Message::new(format!("{id}-description"), entry.description()),
-                Message::new(id, entry.title()),
-            ]
-            .into_iter()
-            .rev()
-            .collect()
+            let description = Message::new(format!("{id}-description"), entry.description());
+            vec![Message::new(id, entry.title()), description]
         },
     )
 }
@@ -118,6 +115,14 @@ pub fn scheme_messages(code: &str, catalog: &ColourSchemeCatalog) -> Vec<Message
         .collect()
 }
 
+pub fn skel_messages(code: &str, catalog: &SkelCatalog) -> Vec<Message> {
+    catalog
+        .entries()
+        .iter()
+        .map(|entry| Message::new(format!("catalog-{code}-{}", entry.id()), entry.name()))
+        .collect()
+}
+
 /// The file for `locale`. `translate` gives a finished value (already
 /// escaped) or `None`, which keeps the English with a mark.
 pub fn render(
@@ -162,7 +167,7 @@ pub fn kept(file: &str) -> HashMap<String, String> {
 /// differs from what it would write.
 pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
     let all = all_messages(&root().join(SOURCE_DIR))
-        .map_err(|problem| Failure::Problems(vec![problem]))?;
+        .map_err(|error| Failure::Problems(vec![error.to_string()]))?;
 
     let locales = root().join(LOCALES_DIR);
     let mut stale = Vec::new();
@@ -171,21 +176,7 @@ pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
         let target = locales.join(&locale).join(FILE);
         let current = read_optional(&target)?;
         let text = locale_file(&locale, &all, &current);
-
-        if current == text {
-            continue;
-        }
-
-        match mode {
-            Mode::Check => stale.push(format!(
-                "{} is out of date: run `cargo xtask catalog-ftl`",
-                target.display()
-            )),
-            Mode::Write => write_file(&target, text).map_err(|error| {
-                Failure::Problems(vec![format!("cannot write {}: {error}", target.display())])
-            })?,
-            Mode::DryRun => {}
-        }
+        stale.extend(write_or_stale(&target, text, mode, "catalog-ftl")?);
     }
 
     if !stale.is_empty() {
@@ -198,20 +189,23 @@ pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
     ))
 }
 
-fn all_messages(dir: &Path) -> Result<Vec<Message>, String> {
+fn all_messages(dir: &Path) -> Result<Vec<Message>, CatalogError> {
     let mut all = Vec::new();
 
     for file in TOGGLE_FILES {
-        let catalog = ToggleCatalog::load(dir, file).map_err(|error| error.to_string())?;
+        let catalog = ToggleCatalog::load(dir, file)?;
         let code = file.strip_suffix(".toml").unwrap_or(file);
         all.extend(messages(code, &catalog));
     }
 
-    let configs = ConfigFileCatalog::load(dir).map_err(|error| error.to_string())?;
+    let configs = ConfigFileCatalog::load(dir)?;
     all.extend(config_messages(CONFIG_CODE, &configs));
 
-    let schemes = ColourSchemeCatalog::load(dir).map_err(|error| error.to_string())?;
+    let schemes = ColourSchemeCatalog::load(dir)?;
     all.extend(scheme_messages(SCHEMES_CODE, &schemes));
+
+    let skel = SkelCatalog::load(dir)?;
+    all.extend(skel_messages(SKEL_CODE, &skel));
 
     Ok(all)
 }

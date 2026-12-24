@@ -14,7 +14,7 @@ use crate::{CatalogError, EntryProblem, RuleError, source};
 
 pub const SKEL_ROOT: &str = "/etc/skel";
 
-const SKEL: &str = "skel.toml";
+pub const SKEL: &str = "skel.toml";
 
 /// The validated entries of `skel.toml`, in file order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -73,7 +73,7 @@ impl SkelCatalog {
             let invalid =
                 |problem| EntryProblem::new(entry.id.clone(), problem).in_file(source_name);
 
-            source::claim_id(&entry.id, &mut seen).map_err(invalid)?;
+            let id = source::claim_id(&entry.id, &mut seen).map_err(invalid)?;
 
             if source::is_blank(&entry.name) {
                 return Err(invalid(RuleError::EmptyName));
@@ -92,8 +92,6 @@ impl SkelCatalog {
                 .map(below_skel)
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(invalid)?;
-
-            let id = EntryId::new(entry.id.clone()).map_err(|_bad| invalid(RuleError::BadId))?;
 
             entries.push(SkelEntry {
                 id,

@@ -1,4 +1,3 @@
-use core::mem::discriminant;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -37,54 +36,16 @@ pub enum CatalogError {
     },
 }
 
-impl CatalogError {
-    /// The kind of failure, which the pages put in their own words.
-    pub const fn code(&self) -> LoadCode {
-        match self {
-            Self::Read { path: _, error: _ } => LoadCode::Unreadable,
-            Self::Syntax {
-                source_name: _,
-                error: _,
-            } => LoadCode::Syntax,
-            Self::Invalid {
-                source_name: _,
-                id: _,
-                problem: _,
-            } => LoadCode::Invalid,
-        }
-    }
-}
-
-/// The kind of a failed load, the pages' text is picked by it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LoadCode {
-    Unreadable,
-    Syntax,
-    Invalid,
-}
-
 /// The files that failed to load, each with the parts of its message.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct LoadProblem {
-    pub code: LoadCode,
     /// Every file that failed, in the order the catalogs were loaded.
     pub problems: Vec<CatalogError>,
 }
 
-/// An I/O error has no equality of its own, so two problems count as equal
-/// when they are of one kind and read the same.
-impl PartialEq for CatalogError {
-    fn eq(&self, other: &Self) -> bool {
-        discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
-    }
-}
-
-impl Eq for CatalogError {}
-
 impl From<&CatalogError> for LoadProblem {
     fn from(error: &CatalogError) -> Self {
         Self {
-            code: error.code(),
             problems: vec![error.clone()],
         }
     }
@@ -97,12 +58,11 @@ impl LoadProblem {
         lines.join("\n")
     }
 
-    /// The first one's code, every failed file kept, `None` when all loaded.
+    /// One problem with every failed file, `None` when all loaded.
     pub fn joined(loads: Vec<Self>) -> Option<Self> {
-        let code = loads.first()?.code;
-        let problems = loads.into_iter().flat_map(|load| load.problems).collect();
+        let problems: Vec<_> = loads.into_iter().flat_map(|load| load.problems).collect();
 
-        Some(Self { code, problems })
+        (!problems.is_empty()).then_some(Self { problems })
     }
 }
 

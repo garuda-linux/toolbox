@@ -3,41 +3,39 @@
 
 use serde_json::Value as Json;
 
+use super::icu::{self, IcuError};
 use super::model::{Choice, Part, Plural, Value};
-use super::{icu, screen};
+use super::screen::{self, HiddenCharError};
+
+/// Why a translation stays out of its Fluent file.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum RefusedError {
+    #[error(transparent)]
+    HiddenChar(#[from] HiddenCharError),
+    #[error(transparent)]
+    Icu(#[from] IcuError),
+    #[error("uses `{0}`, which the English text does not have")]
+    UnknownVariable(String),
+}
 
 /// The incoming translation in the source's shape, `None` when it has
 /// none.
 pub(super) fn translation(
     source: &Value,
     incoming: Option<&Json>,
-) -> Option<Result<Value, String>> {
+) -> Option<Result<Value, RefusedError>> {
     let incoming = incoming?;
 
     let value = match source {
-        Value::Plain(_) => {
-            let text = incoming.get("string")?.as_str()?;
-            screen::screened(text)
-                .map_err(|hidden| hidden.to_string())
-                .and_then(icu::parse)
-                .map(Value::Plain)
-        }
+        Value::Plain(_) => read(incoming)?.map(Value::Plain),
         Value::Choice(Choice {
             var,
             default,
             variants,
         }) => variants
             .iter()
-            .map(|(key, _)| {
-                let text = incoming.get(key)?.get("string")?.as_str()?;
-                Some(
-                    screen::screened(text)
-                        .map_err(|hidden| hidden.to_string())
-                        .and_then(icu::parse)
-                        .map(|parts| (key.clone(), parts)),
-                )
-            })
-            .collect::<Option<Result<Vec<_>, String>>>()?
+            .map(|(key, _)| Some(read(incoming.get(key)?)?.map(|parts| (key.clone(), parts))))
+            .collect::<Option<Result<Vec<_>, RefusedError>>>()?
             .map(|variants| {
                 Value::Choice(Choice {
                     var: var.clone(),
@@ -53,12 +51,19 @@ pub(super) fn translation(
             .into_iter()
             .find(|name| !allowed.contains(name));
 
-        foreign.map_or(Ok(value), |name| {
-            Err(format!(
-                "uses `{name}`, which the English text does not have"
-            ))
-        })
+        foreign.map_or(Ok(value), |name| Err(RefusedError::UnknownVariable(name)))
     }))
+}
+
+/// The parts of `entry`'s text, `None` when it has no text.
+fn read(entry: &Json) -> Option<Result<Vec<Part>, RefusedError>> {
+    let text = entry.get("string")?.as_str()?;
+
+    Some(
+        screen::screened(text)
+            .map_err(RefusedError::from)
+            .and_then(|text| Ok(icu::parse(text)?)),
+    )
 }
 
 fn variables(value: &Value) -> Vec<String> {

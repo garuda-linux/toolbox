@@ -472,7 +472,7 @@ url = "https://github.com/bvschaik/julius"
 [[section.entry]]
 id = "katawa-shoujo-reengineered-bin"
 title = "Katawa Shoujo"
-description = "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-AND."
+description = "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-ND."
 check = { package = "katawa-shoujo-reengineered-bin" }
 url = "https://katawa-shoujo.com/"
 

@@ -45,14 +45,28 @@ const ENVIRONMENT: &[(&[&str], &str)] = &[
         "The terminal's width, which long cells are cut to. \\fB\\-\\-width\\fR comes first.",
     ),
     (
+        &["GARUDA_TOOLBOX_GLYPHS"],
+        "The glyphs of plans, lists and the spinner: \\fBnerd\\fR, \\fBunicode\\fR or \
+         \\fBascii\\fR. Without it they follow the font and the locale.",
+    ),
+    (
         &["VISUAL", "EDITOR"],
         "The editor of \\fBconfigs edit\\fR, when it is one of micro, nano, vim, nvim, \
-         vi, hx, emacs, ne, joe or mcedit. Else the first installed of micro, nano and vi.",
+         vi, helix, hx, emacs, ne, joe or mcedit. Else the first installed of micro, nano and vi.",
     ),
     (
         &["XDG_CACHE_HOME"],
         "Where completion keeps the names of the system for ten seconds, \
          \\fI~/.cache\\fR without it.",
+    ),
+    (
+        &["HOME"],
+        "Your home folder. Without an absolute one every command and the window \
+         end with an error and exit code 1.",
+    ),
+    (
+        &["XDG_STATE_HOME"],
+        "The folder of the queue, \\fI~/.local/state\\fR without it.",
     ),
     (
         &["COMPLETE"],
@@ -62,7 +76,8 @@ const ENVIRONMENT: &[(&[&str], &str)] = &[
     (
         &["GARUDA_TOOLBOX_LOG"],
         "Replaces the log level of the settings, in the filter syntax of tracing, \
-         such as \\fBdebug\\fR.",
+         such as \\fBdebug\\fR. The window then writes all of its log to standard \
+         error, not only warnings and errors.",
     ),
 ];
 

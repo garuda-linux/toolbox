@@ -49,8 +49,8 @@ fn a_read_only_entry_in_the_write_table_is_refused() {
     }
 }
 
-/// Files of the user open in their own app, as the user, so nothing is
-/// there to refuse.
+/// A file of the user is written as the user, never by the helper, so there is
+/// nothing to refuse.
 #[test]
 fn a_file_of_the_user_is_never_read_only() {
     let (id, found) = problem(&changed(

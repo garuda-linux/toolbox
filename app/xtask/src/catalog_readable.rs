@@ -10,7 +10,7 @@ use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
 use toolbox_plan::ConfigEntryLocation;
 
 use crate::catalogs::SOURCE_DIR;
-use crate::{Failure, Mode, read_optional, root, write_file};
+use crate::{Failure, Mode, root, write_or_stale};
 
 /// The generated file, relative to the repository root.
 pub const TARGET: &str = "crates/plan/src/config_file/readable.rs";
@@ -109,22 +109,10 @@ pub fn catalog_readable(mode: Mode) -> Result<String, Failure> {
         .map_err(|error| Failure::Problems(vec![error.to_string()]))?;
 
     let table = readable(&catalog);
-    let text = render(&table);
     let target = root().join(TARGET);
-    let current = read_optional(&target)?;
 
-    if current != text {
-        match mode {
-            Mode::Check => {
-                return Err(Failure::Problems(vec![format!(
-                    "{TARGET} is out of date: run `cargo xtask catalog-readable`"
-                )]));
-            }
-            Mode::Write => write_file(&target, text).map_err(|error| {
-                Failure::Problems(vec![format!("cannot write {TARGET}: {error}")])
-            })?,
-            Mode::DryRun => {}
-        }
+    if let Some(stale) = write_or_stale(&target, render(&table), mode, "catalog-readable")? {
+        return Err(Failure::Problems(vec![stale]));
     }
 
     Ok(format!(

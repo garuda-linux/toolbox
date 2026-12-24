@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH garuda-toolbox-users-edit 1  "garuda-toolbox 7.0.0" 
 .SH NAME
-garuda\-toolbox\-users\-edit \- Change an account\*(Aqs full name, login shell or groups
+garuda\-toolbox\-users\-edit \- Change an account\*(Aqs full name, login shell, groups or home folder
 .SH SYNOPSIS
-\fBgaruda\-toolbox users edit\fR [\fB\-\-full\-name\fR \fINAME\fR] [\fB\-\-shell\fR \fIPATH\fR] [\fB\-\-add\-group\fR \fIGROUP\fR] [\fB\-\-remove\-group\fR \fIGROUP\fR] [\fB\-\-home\fR \fIPATH\fR] [\fB\-\-move\-files\fR] [\fB\-v\fR|\fB\-\-verbose\fR] [\fB\-\-no\-pager\fR] [\fB\-y\fR|\fB\-\-yes\fR] [\fB\-\-color\fR \fIWHEN\fR] [\fB\-\-dry\-run\fR] [\fB\-\-json\fR] [\fB\-\-width\fR \fICOLUMNS\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIUSER\fR> 
+\fBgaruda\-toolbox users edit\fR [\fB\-\-move\-files\fR] [\fB\-v\fR|\fB\-\-verbose\fR] [\fB\-\-no\-pager\fR] [\fB\-y\fR|\fB\-\-yes\fR] [\fB\-\-color\fR \fIWHEN\fR] [\fB\-\-dry\-run\fR] [\fB\-\-json\fR] [\fB\-\-width\fR \fICOLUMNS\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fB\-\-full\-name\fR|\fB\-\-shell\fR|\fB\-\-add\-group\fR|\fB\-\-remove\-group\fR|\fB\-\-home\fR \fIPATH\fR> <\fIUSER\fR> 
 .SH DESCRIPTION
-Change an account\*(Aqs full name, login shell or groups
+Change an account\*(Aqs full name, login shell, groups or home folder
 .SH OPTIONS
 .TP
 \fB\-\-full\-name\fR \fI<NAME>\fR
@@ -22,7 +22,7 @@ Join a group, as often as needed
 Leave a group, as often as needed
 .TP
 \fB\-\-home\fR \fI<PATH>\fR
-A new home folder: its full path below /home, /srv, /var/lib or /opt
+A new home folder: its full path below /home or /srv. It must exist already without \-\-move\-files
 .TP
 \fB\-\-move\-files\fR
 Move the old home folder\*(Aqs files to the new one

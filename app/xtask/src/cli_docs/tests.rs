@@ -1,3 +1,5 @@
+use toolbox_plan::VariantArray as _;
+
 use super::{files, write_or_check};
 use crate::{Failure, Mode};
 
@@ -207,15 +209,31 @@ fn the_man_page_lists_the_environment() {
         .unwrap();
 
     let environment = main.1.split(".SH ENVIRONMENT").nth(1).unwrap();
-    for variable in [
-        "GARUDA_TOOLBOX_PAGER",
-        "NO_COLOR",
-        "CLICOLOR",
-        "TERM",
-        "COMPLETE",
-    ] {
+    let guide = std::fs::read_to_string(crate::root().join(super::exits::GUIDE)).unwrap();
+    let table = guide.split("## Environment variables").nth(1).unwrap();
+    let listed: Vec<&str> = table
+        .lines()
+        .skip_while(|line| !line.starts_with('|'))
+        .take_while(|line| line.starts_with('|'))
+        .filter_map(|line| line.split('|').nth(1))
+        .flat_map(|cell| cell.split('`').skip(1).step_by(2))
+        .collect();
+
+    assert!(listed.contains(&"GARUDA_TOOLBOX_GLYPHS"), "{listed:?}");
+    for variable in listed {
         assert!(environment.contains(variable), "{variable} is missing");
     }
+
+    for editor in toolbox_plan::Editor::VARIANTS {
+        for name in editor.names() {
+            assert!(environment.contains(name), "the editor {name} is missing");
+        }
+    }
+
+    assert!(
+        environment.contains("standard error"),
+        "the log of the window is missing"
+    );
 
     for developer in ["GARUDA_TOOLBOX_CATALOG_DIR", "GARUDA_TOOLBOX_HELPER"] {
         assert!(!environment.contains(developer), "{developer} is listed");
@@ -300,4 +318,14 @@ fn write_deletes_a_file_that_no_command_makes_any_more() {
 
     assert!(!stale.exists());
     write_or_check(dir.path(), Mode::Check).unwrap();
+}
+
+#[test]
+fn the_guide_names_every_setting() {
+    let guide = std::fs::read_to_string(crate::root().join(super::exits::GUIDE)).unwrap();
+
+    for key in <toolbox_cli::args::SettingKey as clap::ValueEnum>::value_variants() {
+        let name: &str = key.into();
+        assert!(guide.contains(&format!("`{name}`")), "{name} is missing");
+    }
 }

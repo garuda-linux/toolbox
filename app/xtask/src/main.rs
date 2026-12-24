@@ -8,6 +8,7 @@ mod catalogs;
 mod cli_docs;
 mod guide_links;
 mod icons;
+mod manifests;
 #[cfg(test)]
 mod tests;
 mod translations;
@@ -20,7 +21,8 @@ use anyhow::Context as _;
 use clap::Parser as _;
 use regex::Regex;
 
-/// The catalogs besides the toggle catalogs: skel, config files and colour schemes.
+/// The catalogs besides the toggle catalogs: skel, config files and colour
+/// schemes.
 const FIXED_CATALOGS: usize = 3;
 /// The app's locale folders, relative to the repository root.
 const LOCALES_DIR: &str = "crates/services/i18n";
@@ -58,6 +60,8 @@ enum Task {
         /// The Breeze folder, the first in `XDG_DATA_DIRS` by default
         theme: Option<PathBuf>,
     },
+    /// Checks where the dependencies of every Cargo.toml come from
+    ManifestsCheck,
     /// Writes the Discover catalogs from the Arch wiki's lists
     WikiSync(apps::tasks::WikiArgs),
 }
@@ -83,6 +87,14 @@ struct ImportArgs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Write,
+    /// Fails when a file differs from what it would write.
+    Check,
+}
+
+/// What `i18n-import` does with the Fluent files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ImportMode {
+    Write,
     /// Reports what it would write.
     DryRun,
     /// Fails when a file differs from what it would write.
@@ -96,11 +108,11 @@ impl Check {
 }
 
 impl ImportArgs {
-    const fn mode(&self) -> Mode {
+    const fn mode(&self) -> ImportMode {
         match (self.check, self.dry_run) {
-            (true, _) => Mode::Check,
-            (false, true) => Mode::DryRun,
-            (false, false) => Mode::Write,
+            (true, _) => ImportMode::Check,
+            (false, true) => ImportMode::DryRun,
+            (false, false) => ImportMode::Write,
         }
     }
 }
@@ -133,7 +145,8 @@ impl Task {
             } => translations::i18n_export(translations, check.mode()),
             Self::I18nImport(import) => translations::i18n_import(import.mode()),
             Self::IconsCheck { theme } => icons::icons_check(theme),
-            Self::WikiSync(args) => apps::tasks::wiki_sync(args.into()),
+            Self::ManifestsCheck => manifests::manifests_check(),
+            Self::WikiSync(args) => apps::tasks::wiki_sync(args),
         }
     }
 }
@@ -195,6 +208,30 @@ pub(crate) fn write_file(path: &Path, bytes: impl AsRef<[u8]>) -> io::Result<()>
     }
 
     written
+}
+
+/// Writes `text` to `path` when the file differs, or with [`Mode::Check`]
+/// gives the line that names `task` as the one to run.
+fn write_or_stale(
+    path: &Path,
+    text: impl AsRef<[u8]>,
+    mode: Mode,
+    task: &str,
+) -> anyhow::Result<Option<String>> {
+    if read_optional(path)?.as_bytes() == text.as_ref() {
+        return Ok(None);
+    }
+
+    let shown = path.display();
+    match mode {
+        Mode::Check => Ok(Some(format!(
+            "{shown} is out of date: run `cargo xtask {task}`"
+        ))),
+        Mode::Write => {
+            write_file(path, text).with_context(|| format!("cannot write {shown}"))?;
+            Ok(None)
+        }
+    }
 }
 
 /// A pattern that fails to compile is a mistake in xtask. Skipping it would

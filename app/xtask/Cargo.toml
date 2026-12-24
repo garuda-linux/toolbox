@@ -20,7 +20,6 @@ clap_complete.workspace = true
 clap_mangen.workspace = true
 toolbox-plan.workspace = true
 toolbox-system.workspace = true
-toolbox-state.workspace = true
 toolbox-text.workspace = true
 regex.workspace = true
 fluent-syntax.workspace = true
@@ -29,6 +28,7 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+toolbox-state.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 

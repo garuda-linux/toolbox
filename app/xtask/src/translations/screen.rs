@@ -35,7 +35,7 @@ pub(super) fn matches_english(
 ) -> anyhow::Result<()> {
     let ids: HashSet<&str> = english.iter().map(|source| source.id.as_str()).collect();
 
-    for message in parsed(stem, written).map_err(anyhow::Error::msg)? {
+    for message in parsed(stem, written)? {
         if !ids.contains(message.id.as_str()) {
             anyhow::bail!("{stem}.ftl: {} is no English message", message.id);
         }

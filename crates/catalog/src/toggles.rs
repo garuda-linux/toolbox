@@ -1,8 +1,6 @@
-//! Toggle catalogs: on/off entries grouped in sections, each entry shown as
-//! on when its `check` holds. `components.toml`, `settings.toml`,
-//! `gaming.toml` and `setup.toml` share the schema. The checks of entries
-//! that edit a user config file are in `user_config`, the entry fields in
-//! `extras`, and `conflicts` in its own module.
+//! Toggle catalogs: on/off entries grouped in sections, each entry shown as on
+//! when its `check` holds. `components.toml`, `settings.toml`, `gaming.toml`,
+//! `setup.toml` and the files in `apps/` share the schema.
 
 mod conflicts;
 mod duplicates;
@@ -218,10 +216,11 @@ impl ToggleSection {
 
 impl RawSection<RawEntry> {
     fn validate(self, seen: &mut BTreeSet<String>) -> Result<ToggleSection, EntryProblem> {
-        source::claim_section(&self.id, &self.title, &self.icon, self.entry.len(), seen)
-            .map_err(|problem| EntryProblem::new(self.id.clone(), problem))?;
         let id = SectionId::new(self.id.clone())
             .map_err(|_invalid| EntryProblem::new(self.id, RuleError::BadId))?;
+
+        source::claim_section(&id, &self.title, &self.icon, self.entry.len(), seen)
+            .map_err(|problem| EntryProblem::new(id.as_str(), problem))?;
 
         let entries = self
             .entry

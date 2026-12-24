@@ -10,11 +10,13 @@ publish.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+toolbox-fs.workspace = true
 toolbox-plan.workspace = true
 toolbox-text.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+toolbox-fs = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

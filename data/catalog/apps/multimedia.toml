@@ -759,7 +759,7 @@ check = { package = "gigedit" }
 [[section.entry]]
 id = "gimp"
 title = "GIMP"
-description = "Image editing suite in the vein of proprietary editors such as Adobe Photoshop. GIMP (plugins and additional tools."
+description = "Image editing suite in the vein of proprietary editors such as Adobe Photoshop."
 check = { package = "gimp" }
 url = "https://www.gimp.org/"
 

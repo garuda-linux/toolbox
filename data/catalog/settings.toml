@@ -9,7 +9,7 @@ icon = "configure"
 [[section.entry]]
 id = "profile-sync-daemon"
 title = "Profile-sync-daemon"
-description = "Moves your web browser's profile (like Firefox or Brave) into fast temporary RAM (tmpfs). This significantly speeds up browser responsiveness and reduces wear on your SSD."
+description = "Keeps browser profiles (for example of Firefox or Brave) in RAM (tmpfs). The browser responds faster and writes less to the SSD."
 check = { package = "profile-sync-daemon" }
 
 [[section.entry]]
@@ -22,7 +22,7 @@ requires = { all = ["profile-sync-daemon"] }
 [[section.entry]]
 id = "systemd-oomd"
 title = "systemd-oomd"
-description = "systemd's Out-Of-Memory daemon. It actively monitors system memory and automatically terminates memory-hogging processes before your entire computer freezes up."
+description = "systemd's out-of-memory daemon. It ends processes that use too much memory before the whole computer freezes."
 check = { service = "systemd-oomd.service" }
 
 [[section.entry]]
@@ -45,27 +45,27 @@ check = { package = "performance-tweaks" }
 [[section.entry]]
 id = "ananicy-cpp"
 title = "Ananicy-C++"
-description = "Auto NICe daemon. Dynamically changes the CPU priority (niceness) of running processes, giving the active application you are currently using more CPU time so the system feels faster."
+description = "Auto NICe daemon. Sets the CPU priority (niceness) of each running process by rules for its program name, so background work gets in the way of games and other apps less."
 check = { package = "ananicy-cpp" }
 requires = { all = ["performance-tweaks"] }
 
 [[section.entry]]
 id = "enable-ananicy-cpp"
 title = "Ananicy service"
-description = "Runs the Ananicy daemon to continuously manage application CPU priorities."
+description = "Runs the Ananicy daemon, which manages the CPU priorities of applications."
 check = { service = "ananicy-cpp.service" }
 requires = { all = ["ananicy-cpp"] }
 
 [[section.entry]]
 id = "bpftune-git"
 title = "bpftune"
-description = "Uses eBPF to continuously monitor and automatically tune your Linux network parameters in real-time for optimal internet throughput and latency."
+description = "Tunes the network parameters for throughput and latency while the system runs. Uses eBPF."
 check = { package = "bpftune-git" }
 
 [[section.entry]]
 id = "enable-bpftune"
 title = "bpftune service"
-description = "Runs the bpftune daemon to continuously optimize your network performance."
+description = "Runs the bpftune daemon, which tunes the network parameters."
 check = { service = "bpftune.service" }
 requires = { all = ["bpftune-git"] }
 
@@ -97,7 +97,7 @@ check = { package = "powersave-tweaks" }
 [[section.entry]]
 id = "thermald"
 title = "thermald"
-description = "Intel's thermal management daemon. It prevents your system from overheating by proactively using cooling methods before forcing the CPU to throttle down."
+description = "Intel's thermal daemon. It slows a hot CPU down early, before the hardware throttles it harder."
 check = { package = "thermald" }
 
 [[section.entry]]
@@ -110,7 +110,7 @@ requires = { all = ["thermald"] }
 [[section.entry]]
 id = "power-profiles-daemon"
 title = "Power profiles"
-description = "Provides an API for the system to easily switch between 'Power Saver', 'Balanced', and 'Performance' operating modes."
+description = "Switches between the Power Saver, Balanced and Performance modes."
 check = { package = "power-profiles-daemon" }
 
 [[section.entry]]
@@ -152,7 +152,7 @@ icon = "desktop"
 [[section.entry]]
 id = "audio-no-suspend"
 title = "Audio no-suspend"
-description = "Disables PipeWire's node-suspend feature. This keeps audio devices constantly active, preventing the annoying popping or clicking noises that occur when sound cards wake up from sleep."
+description = "Turns off the idle suspend of PipeWire devices. Sound cards stay active and no longer pop or click when they wake up."
 check = { user-file = { path = ".config/wireplumber/wireplumber.conf.d/disable-suspension.conf", content = '''
 monitor.alsa.rules = [
   {
@@ -202,5 +202,5 @@ desktop = ["KDE"]
 [[section.entry]]
 id = "discord-disable-autoupdate"
 title = "Disable Discord auto-update"
-description = "Prevents Discord from prompting to download and installing updates, since this is totally useless on Archlinux - Pacman does it for us."
+description = "Stops Discord from asking for its own updates. On Arch, pacman updates it."
 check = { user-json = { path = ".config/discord/settings.json", key = "SKIP_HOST_UPDATE" } }

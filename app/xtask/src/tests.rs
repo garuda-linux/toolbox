@@ -1,8 +1,8 @@
 use clap::Parser as _;
 
-use super::{Mode, Task, write_file};
+use super::{ImportMode, Task, write_file};
 
-fn mode(args: &[&str]) -> Mode {
+fn mode(args: &[&str]) -> ImportMode {
     let Ok(Task::I18nImport(import)) = Task::try_parse_from(args) else {
         panic!("{args:?} is no import");
     };
@@ -12,9 +12,15 @@ fn mode(args: &[&str]) -> Mode {
 
 #[test]
 fn an_import_writes_lists_or_checks() {
-    assert_eq!(mode(&["xtask", "i18n-import"]), Mode::Write);
-    assert_eq!(mode(&["xtask", "i18n-import", "--dry-run"]), Mode::DryRun);
-    assert_eq!(mode(&["xtask", "i18n-import", "--check"]), Mode::Check);
+    assert_eq!(mode(&["xtask", "i18n-import"]), ImportMode::Write);
+    assert_eq!(
+        mode(&["xtask", "i18n-import", "--dry-run"]),
+        ImportMode::DryRun
+    );
+    assert_eq!(
+        mode(&["xtask", "i18n-import", "--check"]),
+        ImportMode::Check
+    );
 }
 
 #[test]

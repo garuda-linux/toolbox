@@ -30,8 +30,7 @@ impl RawEntry {
             url,
         } = self;
 
-        source::claim_id(&id, seen)?;
-        let id = EntryId::new(id).map_err(|_invalid| RuleError::BadId)?;
+        let id = source::claim_id(&id, seen)?;
         texts(&title, &description)?;
 
         let check = check.validate()?;
@@ -105,7 +104,8 @@ impl ToggleEntry {
         self.icon.as_deref()
     }
 
-    /// The freedesktop glyph the row shows in place of a picture, so system parts read as one set.
+    /// The freedesktop glyph the row shows in place of a picture, so system
+    /// parts read as one set.
     pub fn glyph(&self) -> Option<&str> {
         self.glyph.as_deref()
     }
@@ -146,7 +146,7 @@ impl ToggleEntry {
 }
 
 impl RawCheck {
-    pub(super) fn validate(self) -> Result<Check, RuleError> {
+    fn validate(self) -> Result<Check, RuleError> {
         Ok(match self {
             Self::Package(value) => Check::Package(PackageName::new(value)?),
             Self::Service(value) => Check::Service(UnitName::new(value)?),

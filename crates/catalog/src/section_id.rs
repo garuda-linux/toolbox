@@ -11,9 +11,8 @@ use crate::source::is_valid_id;
 #[error("`{0}` is no section id: lowercase words of letters and digits joined by dashes")]
 pub struct SectionIdError(String);
 
-/// A section of a catalog file, or one a page shows before them, as
-/// System Tweaks does. Lowercase words of ASCII letters and digits joined
-/// by single dashes, as the catalog files write them.
+/// A section of a catalog file. Lowercase words of ASCII letters and
+/// digits joined by single dashes, as the catalog files write them.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SectionId(String);
 

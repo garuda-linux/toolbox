@@ -2,6 +2,7 @@
 # `glyph` is the entry's symbolic icon, one of the glyphs gui-kit bundles: its
 # topic, `system-run` for a service and `user-others` for a group.
 # `requires = { all = [..] }` needs every listed entry on, `{ any = [..] }` at least one.
+# `conflicts` names the entries turned off when this one is turned on.
 
 [[section]]
 id = "audio"
@@ -11,8 +12,9 @@ icon = "audio-volume-high"
 [[section.entry]]
 id = "pipewire-support"
 title = "PipeWire"
-description = "The modern standard for handling audio and video streams on Linux. It seamlessly replaces PulseAudio and JACK with much lower latency and better security."
+description = "Handles audio and video streams with low latency. Replaces PulseAudio and JACK."
 check = { package = "pipewire-support" }
+conflicts = ["pulseaudio-support"]
 glyph = "audio-volume-high"
 
 [[section.entry]]
@@ -27,6 +29,7 @@ id = "pulseaudio-support"
 title = "PulseAudio"
 description = "The older, legacy sound server. Kept primarily for compatibility, but PipeWire has largely replaced it."
 check = { package = "pulseaudio-support" }
+conflicts = ["pipewire-support"]
 glyph = "audio-volume-high"
 
 [[section.entry]]
@@ -39,7 +42,7 @@ glyph = "user-others"
 [[section.entry]]
 id = "easyeffects"
 title = "EasyEffects"
-description = "A powerful tool to enhance your microphone quality and audio playback. Highly recommended to install 'Calf Plugins' and 'LSP Plugins' alongside this for a complete experience."
+description = "Effects for microphone and playback. Some of them need Calf Plugins or LSP Plugins."
 check = { package = "easyeffects" }
 glyph = "audio-volume-high"
 
@@ -73,7 +76,7 @@ icon = "computer"
 [[section.entry]]
 id = "virt-manager"
 title = "Virt Manager"
-description = "A powerful desktop application (GUI) for creating and managing KVM/QEMU virtual machines."
+description = "Graphical app to create and manage virtual machines with KVM and QEMU."
 check = { package = "virt-manager-meta" }
 glyph = "computer"
 
@@ -111,7 +114,7 @@ glyph = "computer"
 [[section.entry]]
 id = "virtualbox"
 title = "VirtualBox"
-description = "Oracle's popular cross-platform virtualization software. Very user-friendly, though generally slower than KVM/Virt-Manager."
+description = "Virtualization software from Oracle. Usually slower than KVM with Virt Manager."
 check = { package = "virtualbox-meta" }
 glyph = "computer"
 
@@ -126,7 +129,7 @@ requires = { all = ["virtualbox"] }
 [[section.entry]]
 id = "qemu-user-static"
 title = "QEMU User Static"
-description = "Can be used to Run foreign architecture binaries natively, i.e. via Podman"
+description = "Runs programs built for other architectures directly, for example through Podman."
 check = { package = "qemu-user-static" }
 glyph = "computer"
 
@@ -176,14 +179,14 @@ requires = { any = ["docker", "podman"] }
 [[section.entry]]
 id = "podman"
 title = "Podman"
-description = "A modern, daemonless alternative to Docker. It runs containers without needing root privileges, offering better security."
+description = "An alternative to Docker without a daemon. Containers can run without root privileges."
 check = { package = "podman" }
 glyph = "package"
 
 [[section.entry]]
 id = "podman-desktop"
 title = "Podman Desktop"
-description = "A graphical application to easily manage, create, and view your Podman containers."
+description = "Graphical app to manage, create and view Podman containers."
 check = { package = "podman-desktop" }
 glyph = "package"
 requires = { all = ["podman"] }
@@ -191,7 +194,7 @@ requires = { all = ["podman"] }
 [[section.entry]]
 id = "podman-docker"
 title = "Podman Docker"
-description = "A compatibility package that aliases the 'docker' command to 'podman', so existing Docker scripts work seamlessly with Podman."
+description = "Compatibility package that passes the docker command on to podman. Existing Docker scripts then run with Podman."
 check = { package = "podman-docker" }
 glyph = "package"
 requires = { all = ["podman"] }
@@ -207,7 +210,7 @@ requires = { any = ["podman", "docker"] }
 [[section.entry]]
 id = "kontainer"
 title = "Kontainer"
-description = "A native KDE application for managing Distrobox containers with ease."
+description = "KDE app to manage Distrobox containers."
 check = { package = "kontainer" }
 glyph = "package"
 requires = { all = ["distrobox"] }
@@ -215,7 +218,7 @@ requires = { all = ["distrobox"] }
 [[section.entry]]
 id = "boxbuddy"
 title = "BoxBuddy"
-description = "A graphical app to easily manage and use your Distrobox environments."
+description = "Graphical app to manage and use Distrobox containers."
 check = { package = "boxbuddy" }
 glyph = "package"
 requires = { all = ["distrobox"] }
@@ -223,7 +226,7 @@ requires = { all = ["distrobox"] }
 [[section.entry]]
 id = "winboat"
 title = "WinBoat"
-description = "Uses containerization to provide seamlessly integrated Windows apps on Linux."
+description = "Runs Windows in a container and shows its apps on the Linux desktop."
 check = { package = "winboat" }
 glyph = "package"
 requires = { any = ["podman", "docker"] }
@@ -287,7 +290,7 @@ requires = { all = ["bluetooth-support"] }
 [[section.entry]]
 id = "autoconnect-enabled"
 title = "Auto connect service"
-description = "Runs the background service that actively handles automatic Bluetooth reconnections."
+description = "Runs the background service that reconnects Bluetooth devices automatically."
 check = { service = "bluetooth-autoconnect.service" }
 glyph = "system-run"
 requires = { all = ["autoconnect"] }

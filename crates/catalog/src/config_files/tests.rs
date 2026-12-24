@@ -276,7 +276,7 @@ fn the_shipped_catalog_is_valid_and_complete() {
     let entries: Vec<_> = catalog.entries().collect();
 
     assert!(catalog.sections().len() >= 13);
-    assert!(entries.len() >= 111);
+    assert!(entries.len() >= 110);
     assert!(entries.iter().filter(|entry| entry.is_directory()).count() >= 16);
     assert!(entries.iter().all(|entry| entry.description().is_some()));
     assert!(entries.iter().all(|entry| entry.url().is_some()));
@@ -295,7 +295,7 @@ fn the_allowlist_is_exactly_what_the_shipped_catalog_needs() {
         })
         .collect();
 
-    assert!(roots.len() >= 67);
+    assert!(roots.len() >= 66);
 
     for root in CONFIG_ROOTS {
         assert!(

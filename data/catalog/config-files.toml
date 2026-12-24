@@ -77,13 +77,6 @@ title = "Bootloader"
 icon = "drive-harddisk-root"
 
 [[section.entry]]
-id = "grub-config"
-name = "GRUB config"
-path = "/boot/grub/grub.cfg"
-description = "GRUB bootloader configuration file"
-url = "https://wiki.archlinux.org/title/GRUB"
-
-[[section.entry]]
 id = "grub-default"
 name = "GRUB default"
 path = "/etc/default/grub"
@@ -514,13 +507,6 @@ description = "Configuration for creating an initial ramdisk environment"
 url = "https://wiki.archlinux.org/title/Mkinitcpio"
 
 [[section.entry]]
-id = "os-release"
-name = "OS release"
-path = "/etc/os-release"
-description = "Provides information about the OS, used by various programs"
-url = "https://wiki.archlinux.org/title/Os-release"
-
-[[section.entry]]
 id = "sysctl-config"
 name = "sysctl config"
 path = "/etc/sysctl.conf"
@@ -736,7 +722,7 @@ url = "https://wiki.archlinux.org/title/Git"
 id = "kitty"
 name = "Kitty"
 path = "~/.config/kitty/kitty.conf"
-description = "Feature-rich, GPU-accelerated terminal emulator configuration"
+description = "Configuration of the GPU-accelerated terminal emulator Kitty"
 url = "https://wiki.archlinux.org/title/Kitty"
 
 [[section.entry]]

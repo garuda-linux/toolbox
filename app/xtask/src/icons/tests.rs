@@ -1,19 +1,32 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use super::{catalog_names, check, theme_names};
+use toolbox_catalog::{ConfigFileCatalog, ToggleCatalog};
+
+use super::{check, config_names, theme_names, toggle_names};
 
 #[test]
-fn a_catalog_icon_without_a_file_ending_is_a_theme_name() {
-    assert_eq!(
-        catalog_names("icon = \"audio-volume-high\"\nicon = \"itch.svg\"\nname = \"x\"\n"),
-        ["audio-volume-high"]
-    );
+fn section_icons_and_entry_glyphs_are_theme_names_in_any_toml_form() {
+    let text = "[[section]]\nid = \"common\"\ntitle = \"Common\"\nicon = 'configure'\n\n\
+        [[section.entry]]\nid = \"a\"\ntitle = \"A\"\ndescription = \"An entry.\"\n\
+        check = { package = \"a\" }\nicon = \"itch.svg\"\n\n\
+        [[section.entry]]\nid = \"b\"\ntitle = \"B\"\ndescription = \"An entry.\"\n\
+        check = { package = \"b\" }\n  glyph = \"printer\"\n";
+
+    let catalog = ToggleCatalog::parse(text, "settings.toml").expect("valid catalog");
+
+    assert_eq!(toggle_names(&catalog), ["configure", "printer"]);
 }
 
 #[test]
-fn an_entry_glyph_is_a_theme_name_too() {
-    assert_eq!(catalog_names("glyph = \"printer\"\n"), ["printer"]);
+fn a_config_file_section_icon_is_a_theme_name() {
+    let text = "[[section]]\nid = \"audio\"\ntitle = \"Audio\"\nicon = \"audio-volume-high\"\n\n\
+        [[section.entry]]\nid = \"a\"\nname = \"A\"\npath = \"~/.config/a.conf\"\n\
+        description = \"A file.\"\n";
+
+    let catalog = ConfigFileCatalog::parse(text, "config-files.toml").expect("valid catalog");
+
+    assert_eq!(config_names(&catalog), ["audio-volume-high"]);
 }
 
 #[test]

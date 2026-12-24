@@ -150,6 +150,20 @@ fn colour_schemes_give_their_names() {
 }
 
 #[test]
+fn the_settings_to_reset_give_their_names() {
+    let source = crate::root().join(crate::catalogs::SOURCE_DIR);
+    let catalog = toolbox_catalog::SkelCatalog::load(&source).unwrap();
+
+    let messages = super::skel_messages("skel", &catalog);
+
+    assert_eq!(messages.len(), catalog.entries().len());
+    assert!(messages.contains(&super::Message {
+        id: "catalog-skel-kde".to_owned(),
+        english: "KDE settings".to_owned(),
+    }));
+}
+
+#[test]
 fn a_file_that_is_not_utf8_is_an_error_and_a_missing_one_is_empty() {
     let dir = std::env::temp_dir().join(format!("xtask-read-optional-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");

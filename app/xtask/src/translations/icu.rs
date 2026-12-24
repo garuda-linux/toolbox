@@ -7,6 +7,28 @@ mod tests;
 
 use crate::translations::model::{Part, Plural};
 
+/// What an ICU message holds that Fluent here cannot, or a brace that does
+/// not pair.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum IcuError {
+    #[error("has an unbalanced closing brace")]
+    UnbalancedBrace,
+    #[error("has a brace that is never closed")]
+    OpenBrace,
+    #[error("has an ICU select, which Fluent here cannot hold")]
+    Select,
+    #[error("has an ICU `{0}` argument (plain, number)")]
+    Argument(String),
+    #[error("has an exact plural key such as =1")]
+    ExactKey,
+    #[error("has a plural offset")]
+    Offset,
+    #[error("has a plural key `{0}` without a branch")]
+    NoBranch(String),
+    #[error("has a plural without `other`")]
+    NoOther,
+}
+
 struct Reader {
     chars: Vec<char>,
     at: usize,
@@ -19,7 +41,7 @@ impl Reader {
 
     /// Reads until the end, or until the `}` closing a plural branch,
     /// which it leaves for the caller. `plural` is the plural's variable.
-    fn message(&mut self, plural: Option<&str>) -> Result<Vec<Part>, String> {
+    fn message(&mut self, plural: Option<&str>) -> Result<Vec<Part>, IcuError> {
         let mut parts: Vec<Part> = Vec::new();
         let mut text = String::new();
 
@@ -31,7 +53,7 @@ impl Reader {
                     parts.push(self.argument()?);
                 }
                 '}' if plural.is_some() => break,
-                '}' => return Err("has an unbalanced closing brace".to_owned()),
+                '}' => return Err(IcuError::UnbalancedBrace),
                 '#' if plural.is_some() => {
                     push_text(&mut parts, &mut text);
                     parts.push(Part::Var(plural.unwrap_or_default().to_owned()));
@@ -74,7 +96,7 @@ impl Reader {
         }
     }
 
-    fn argument(&mut self) -> Result<Part, String> {
+    fn argument(&mut self) -> Result<Part, IcuError> {
         self.at += 1;
         let name = self.word();
         self.skip_space();
@@ -95,15 +117,15 @@ impl Reader {
                         self.at += 1;
                         self.plural(name)
                     }
-                    "select" => Err("has an ICU select, which Fluent here cannot hold".to_owned()),
-                    other => Err(format!("has an ICU `{other}` argument (plain, number)")),
+                    "select" => Err(IcuError::Select),
+                    _ => Err(IcuError::Argument(kind)),
                 }
             }
-            Some(_) | None => Err("has a brace that is never closed".to_owned()),
+            Some(_) | None => Err(IcuError::OpenBrace),
         }
     }
 
-    fn plural(&mut self, var: String) -> Result<Part, String> {
+    fn plural(&mut self, var: String) -> Result<Part, IcuError> {
         let mut variants = Vec::new();
 
         loop {
@@ -114,25 +136,25 @@ impl Reader {
                     self.at += 1;
                     break;
                 }
-                Some('=') => return Err("has an exact plural key such as =1".to_owned()),
-                None => return Err("has a brace that is never closed".to_owned()),
+                Some('=') => return Err(IcuError::ExactKey),
+                None => return Err(IcuError::OpenBrace),
                 Some(_) => {}
             }
 
             let key = self.word();
             if key.starts_with("offset") {
-                return Err("has a plural offset".to_owned());
+                return Err(IcuError::Offset);
             }
 
             self.skip_space();
             if self.peek() != Some('{') {
-                return Err(format!("has a plural key `{key}` without a branch"));
+                return Err(IcuError::NoBranch(key));
             }
 
             self.at += 1;
             let branch = self.message(Some(&var))?;
             if self.peek() != Some('}') {
-                return Err("has a brace that is never closed".to_owned());
+                return Err(IcuError::OpenBrace);
             }
 
             self.at += 1;
@@ -140,7 +162,7 @@ impl Reader {
         }
 
         if !variants.iter().any(|(key, _)| key == "other") {
-            return Err("has a plural without `other`".to_owned());
+            return Err(IcuError::NoOther);
         }
 
         Ok(Part::Plural(Plural { var, variants }))
@@ -171,20 +193,22 @@ impl Reader {
 
 pub fn icu(parts: &[Part]) -> String {
     let mut out = String::new();
-    write(&mut out, parts, false, false);
+    write(&mut out, parts, false);
     out
 }
 
-/// `plural` is whether `#` is special here, `then_syntax` whether ICU
-/// syntax follows these parts (a closing brace of a plural branch).
-fn write(out: &mut String, parts: &[Part], plural: bool, then_syntax: bool) {
+/// `branch` is whether these parts are a branch of a plural, where `#` is
+/// special and the closing brace follows.
+fn write(out: &mut String, parts: &[Part], branch: bool) {
     for (at, part) in parts.iter().enumerate() {
-        let syntax_next = parts.get(at + 1).map_or(then_syntax, |next| {
-            matches!(next, Part::Var(_) | Part::Plural(_))
-        });
+        let after = match parts.get(at + 1) {
+            Some(Part::Var(_) | Part::Plural(_)) => Some('{'),
+            Some(Part::Text(_)) => None,
+            None => branch.then_some('}'),
+        };
 
         match part {
-            Part::Text(text) => write_text(out, text, plural, syntax_next),
+            Part::Text(text) => write_text(out, text, branch, after),
             Part::Var(name) => {
                 out.push('{');
                 out.push_str(name);
@@ -195,11 +219,11 @@ fn write(out: &mut String, parts: &[Part], plural: bool, then_syntax: bool) {
                 out.push_str(var);
                 out.push_str(", plural,");
 
-                for (key, branch) in variants {
+                for (key, variant) in variants {
                     out.push(' ');
                     out.push_str(key);
                     out.push_str(" {");
-                    write(out, branch, true, true);
+                    write(out, variant, true);
                     out.push('}');
                 }
 
@@ -209,12 +233,14 @@ fn write(out: &mut String, parts: &[Part], plural: bool, then_syntax: bool) {
     }
 }
 
-fn write_text(out: &mut String, text: &str, plural: bool, syntax_next: bool) {
+/// `after` is the ICU syntax that follows `text`.
+fn write_text(out: &mut String, text: &str, plural: bool, after: Option<char>) {
     let chars: Vec<char> = text.chars().collect();
 
     for (at, &character) in chars.iter().enumerate() {
-        let next = chars.get(at + 1).copied();
-        let special = |after: char| matches!(after, '{' | '}' | '\'') || (plural && after == '#');
+        let next = chars.get(at + 1).copied().or(after);
+        let special =
+            |letter: char| matches!(letter, '{' | '}' | '\'') || (plural && letter == '#');
 
         match character {
             '{' | '}' => {
@@ -223,7 +249,7 @@ fn write_text(out: &mut String, text: &str, plural: bool, syntax_next: bool) {
                 out.push('\'');
             }
             '#' if plural => out.push_str("'#'"),
-            '\'' if next.map_or(syntax_next, special) => out.push_str("''"),
+            '\'' if next.is_some_and(special) => out.push_str("''"),
             _ => out.push(character),
         }
     }
@@ -231,13 +257,13 @@ fn write_text(out: &mut String, text: &str, plural: bool, syntax_next: bool) {
 
 /// Reads an ICU message back. Refuses what Fluent here cannot hold:
 /// select, offsets, exact plural keys and other argument types.
-pub fn parse(written: &str) -> Result<Vec<Part>, String> {
+pub fn parse(written: &str) -> Result<Vec<Part>, IcuError> {
     let chars: Vec<char> = written.chars().collect();
     let mut reader = Reader { chars, at: 0 };
     let parts = reader.message(None)?;
 
     if reader.at < reader.chars.len() {
-        return Err("has an unbalanced closing brace".to_owned());
+        return Err(IcuError::UnbalancedBrace);
     }
 
     Ok(parts)

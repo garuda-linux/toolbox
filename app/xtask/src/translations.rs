@@ -20,19 +20,34 @@ use anyhow::Context as _;
 use ftl::Edit;
 pub use ftl::{plain_message, unmarked_values};
 use incoming::translation;
-use model::{Choice, Message, Value, messages};
+use model::{Choice, InvalidFluentError, Message, Value, messages};
 use serde_json::{Map, Value as Json};
 pub use task::{folders, i18n_export, i18n_import};
+
+/// The texts of the command line. Its output is English, so they have no
+/// translation and never go to Transifex.
+const ENGLISH_ONLY: &str = "cli";
 
 /// A locale's Fluent files by name without `.ftl`.
 type Files = BTreeMap<String, String>;
 
 /// The English files' messages by name, or why a file is no valid Fluent.
-type English = BTreeMap<String, Result<Vec<Message>, String>>;
+type English = BTreeMap<String, Result<Vec<Message>, FileError>>;
+
+/// The file that is no valid Fluent.
+#[derive(Clone, Debug, thiserror::Error)]
+#[error("{stem}.ftl: {error}")]
+struct FileError {
+    stem: String,
+    error: InvalidFluentError,
+}
 
 /// The messages of `stem.ftl`, or why the file is no valid Fluent.
-fn parsed(stem: &str, text: &str) -> Result<Vec<Message>, String> {
-    messages(text).map_err(|error| format!("{stem}.ftl: {error}"))
+fn parsed(stem: &str, text: &str) -> Result<Vec<Message>, FileError> {
+    messages(text).map_err(|error| FileError {
+        stem: stem.to_owned(),
+        error,
+    })
 }
 
 /// Each English file parsed once, for every locale to read.
@@ -43,6 +58,7 @@ fn parse_english(files: &Files) -> English {
         .collect()
 }
 
+/// The Fluent files of `dir` that have a translation.
 fn read_files(dir: &Path) -> anyhow::Result<Files> {
     let mut files = Files::new();
     let entries = fs::read_dir(dir).with_context(|| dir.display().to_string())?;
@@ -51,6 +67,7 @@ fn read_files(dir: &Path) -> anyhow::Result<Files> {
         let path = entry.with_context(|| dir.display().to_string())?.path();
         if path.extension().is_some_and(|ext| ext == "ftl")
             && let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
+            && stem != ENGLISH_ONLY
         {
             let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
 
@@ -149,14 +166,14 @@ fn to_json(value: &Value, note: Option<&str>) -> Json {
 /// # Errors
 ///
 /// The first English file that is no valid Fluent.
-fn source_json(english: &English) -> Result<(Json, Vec<String>), String> {
+fn source_json(english: &English) -> Result<(Json, Vec<String>), FileError> {
     let mut root = Map::new();
     let mut untranslatable = Vec::new();
 
     for (stem, messages) in english {
         let mut file = Map::new();
 
-        for message in messages.as_ref().map_err(String::clone)? {
+        for message in messages.as_ref().map_err(FileError::clone)? {
             match &message.value {
                 Ok(value) => {
                     file.insert(message.id.clone(), to_json(value, message.note.as_deref()));
@@ -188,14 +205,14 @@ fn locale_json(english: &English, locale: &Files) -> anyhow::Result<Json> {
         let marked = ftl::marked(text);
         let shapes: BTreeMap<&str, &Value> = messages
             .as_ref()
-            .map_err(|error| anyhow::Error::msg(error.clone()))?
+            .map_err(FileError::clone)?
             .iter()
             .filter_map(|message| Some((message.id.as_str(), message.value.as_ref().ok()?)))
             .collect();
 
         let mut file = Map::new();
 
-        for message in parsed(stem, text).map_err(anyhow::Error::msg)? {
+        for message in parsed(stem, text)? {
             let (Some(source), Ok(value)) = (shapes.get(message.id.as_str()), &message.value)
             else {
                 continue;
@@ -237,13 +254,13 @@ fn import_locale(english: &English, locale: &Files, json: &Json) -> (Files, Vec<
         let current = locale.get(stem).cloned().unwrap_or_default();
         let imported = source
             .as_ref()
-            .map_err(String::clone)
+            .map_err(FileError::clone)
             .and_then(|messages| Ok((messages, import_file(stem, messages, &current, incoming)?)));
 
         let (messages, (text, refused)) = match imported {
             Ok(imported) => imported,
             Err(error) => {
-                problems.push(error);
+                problems.push(error.to_string());
                 continue;
             }
         };
@@ -278,7 +295,7 @@ fn import_file(
     english: &[Message],
     current: &str,
     incoming: &Json,
-) -> Result<(String, Vec<String>), String> {
+) -> Result<(String, Vec<String>), FileError> {
     let existing: BTreeSet<String> = parsed(stem, current)?
         .into_iter()
         .map(|message| message.id)
@@ -325,8 +342,8 @@ fn import_file(
     Ok((ftl::apply(current, &edits), refused))
 }
 
-fn pretty(json: &Json) -> String {
-    let mut text = serde_json::to_string_pretty(json).unwrap_or_else(|_| "{}".to_owned());
+fn pretty(json: &Json) -> anyhow::Result<String> {
+    let mut text = serde_json::to_string_pretty(json).context("cannot write the JSON")?;
     text.push('\n');
-    text
+    Ok(text)
 }

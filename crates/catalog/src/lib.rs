@@ -19,15 +19,16 @@ pub use colour_schemes::{
     COLOUR_SCHEMES, ColourScheme, ColourSchemeCatalog, SchemeColours, SchemeMode,
 };
 pub use config_files::{CONFIG_FILES, ConfigEntry, ConfigFileCatalog, ConfigSection};
-pub use error::{CatalogError, EntryProblem, LoadCode, LoadProblem, RuleError};
+pub use error::{CatalogError, EntryProblem, LoadProblem, RuleError};
 pub use section_id::{SectionId, SectionIdError};
-pub use skel::{SKEL_ROOT, SkelCatalog, SkelEntry};
+pub use skel::{SKEL, SKEL_ROOT, SkelCatalog, SkelEntry};
 pub use toggles::{
     COMPONENTS, Check, GAMING, Requires, SETTINGS, SETUP, ToggleCatalog, ToggleEntry,
     ToggleSection, is_web_url,
 };
 
-/// The catalog folder of an installed copy, below the prefix `build.rs` compiled in.
+/// The catalog folder of an installed copy, below the prefix `build.rs`
+/// compiled in.
 pub const INSTALLED_DIR: &str = env!("GARUDA_TOOLBOX_INSTALLED_DIR");
 
 /// The catalogs as the repository ships them, which the tests load.

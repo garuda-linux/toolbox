@@ -5,27 +5,42 @@
 #[cfg(test)]
 mod tests;
 
+use core::iter;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::{fs, io};
 
+use anyhow::Context as _;
 use regex::Regex;
+use toolbox_catalog::{APPS, CONFIG_FILES, ConfigFileCatalog, ConfigSection, ToggleCatalog};
 
 use crate::{Failure, catalogs, regex, root};
 
 /// What a theme name looks like. Files, addresses and sentences do not.
 static THEME_NAME: LazyLock<Regex> = LazyLock::new(|| regex("^[a-z][a-z0-9-]*[a-z0-9]$"));
 
-static CATALOG_ICON: LazyLock<Regex> =
-    LazyLock::new(|| regex(r#"^\s*(?:icon|glyph)\s*=\s*"([^"]*)""#));
+/// The theme names of a toggle catalog: section icons, entry glyphs and
+/// entry icons. An entry icon with a file ending names a file of the app
+/// instead.
+pub fn toggle_names(catalog: &ToggleCatalog) -> Vec<String> {
+    theme_only(catalog.sections().iter().flat_map(|section| {
+        iter::once(section.icon()).chain(
+            section
+                .entries()
+                .iter()
+                .flat_map(|entry| entry.icon().into_iter().chain(entry.glyph())),
+        )
+    }))
+}
 
-/// The theme names of a catalog file, its `icon` and `glyph` lines: an
-/// `icon` with a file ending names a file of the app instead.
-pub fn catalog_names(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| CATALOG_ICON.captures(line)?.get(1))
-        .map(|name| name.as_str())
+/// The theme names of the config file catalog: its section icons.
+pub fn config_names(catalog: &ConfigFileCatalog) -> Vec<String> {
+    theme_only(catalog.sections().iter().map(ConfigSection::icon))
+}
+
+fn theme_only<'n>(names: impl Iterator<Item = &'n str>) -> Vec<String> {
+    names
         .filter(|name| THEME_NAME.is_match(name))
         .map(ToOwned::to_owned)
         .collect()
@@ -102,30 +117,27 @@ fn theme_dir(theme: Option<PathBuf>) -> Result<PathBuf, Failure> {
 
 pub fn icons_check(theme: Option<PathBuf>) -> Result<String, Failure> {
     let theme_dir = theme_dir(theme)?;
-    let names = theme_names(&theme_dir).map_err(|error| unreadable(&theme_dir, &error))?;
-    let catalog = root().join(catalogs::SOURCE_DIR);
-    let mut used = Vec::new();
+    let names =
+        theme_names(&theme_dir).with_context(|| format!("cannot read {}", theme_dir.display()))?;
 
-    for file in files_below(&catalog).map_err(|error| unreadable(&catalog, &error))? {
-        if file.extension().is_none_or(|ending| ending != "toml") {
-            continue;
-        }
+    let loaded = catalogs::load(&root().join(catalogs::SOURCE_DIR))
+        .map_err(|errors| Failure::Problems(errors.iter().map(ToString::to_string).collect()))?;
 
-        let shown = file
-            .strip_prefix(&catalog)
-            .unwrap_or(&file)
-            .display()
-            .to_string();
-
-        let text = fs::read_to_string(&file)
-            .map_err(|error| Failure::Problems(vec![format!("{shown}: {error}")]))?;
-
-        used.extend(
-            catalog_names(&text)
+    let files = catalogs::TOGGLE_FILES.into_iter().chain(APPS);
+    let mut used: Vec<(String, String)> = files
+        .zip(&loaded.toggles)
+        .flat_map(|(file, catalog)| {
+            toggle_names(catalog)
                 .into_iter()
-                .map(|name| (shown.clone(), name)),
-        );
-    }
+                .map(move |name| (file.to_owned(), name))
+        })
+        .collect();
+
+    used.extend(
+        config_names(&loaded.config_files)
+            .into_iter()
+            .map(|name| (CONFIG_FILES.to_owned(), name)),
+    );
 
     let missing = check(&used, &names);
 
@@ -137,8 +149,4 @@ pub fn icons_check(theme: Option<PathBuf>) -> Result<String, Failure> {
     } else {
         Err(Failure::Problems(missing))
     }
-}
-
-fn unreadable(dir: &Path, error: &io::Error) -> Failure {
-    Failure::Problems(vec![format!("{}: {error}", dir.display())])
 }

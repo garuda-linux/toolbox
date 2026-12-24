@@ -9,6 +9,7 @@ mod tests;
 use fluent_syntax::ast::{
     Entry, Expression, InlineExpression, Pattern, PatternElement, Variant, VariantKey,
 };
+use fluent_syntax::parser::ParserError;
 
 /// The plural categories of CLDR, the keys an ICU plural knows.
 const PLURAL_KEYS: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
@@ -82,11 +83,16 @@ pub enum UntranslatableError {
     UnknownEscape,
 }
 
+/// The parser's complaints about a file that is no valid Fluent.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("not valid Fluent: {0:?}")]
+pub struct InvalidFluentError(Vec<ParserError>);
+
 /// Every message of `source` in file order. Fails with the parser's
 /// complaint when the file is no valid Fluent.
-pub fn messages(source: &str) -> Result<Vec<Message>, String> {
-    let resource = fluent_syntax::parser::parse(source)
-        .map_err(|(_, errors)| format!("not valid Fluent: {errors:?}"))?;
+pub fn messages(source: &str) -> Result<Vec<Message>, InvalidFluentError> {
+    let resource =
+        fluent_syntax::parser::parse(source).map_err(|(_, errors)| InvalidFluentError(errors))?;
 
     Ok(resource
         .body

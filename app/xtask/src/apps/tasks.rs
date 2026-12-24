@@ -17,25 +17,14 @@ const SOURCES_DIR: &str = "target/wiki-sources";
 
 /// Whether the run writes, and whether it may move an app to another first
 /// package.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Writing {
-    #[default]
     DryRun,
     Write,
     WriteAcceptingMoves,
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct WikiOptions {
-    pub local: Option<PathBuf>,
-    pub sources: Option<PathBuf>,
-    pub out: Option<PathBuf>,
-    pub include_aur: bool,
-    pub unfiltered: bool,
-    pub writing: Writing,
-}
-
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Default, PartialEq, Eq, clap::Args)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is a flag of its own on the command line"
@@ -43,61 +32,50 @@ pub struct WikiOptions {
 pub struct WikiArgs {
     /// Reads the saved pages in this folder instead of fetching them
     #[arg(long)]
-    local: Option<PathBuf>,
+    pub local: Option<PathBuf>,
     /// Where the fetched pages are saved
     #[arg(long)]
-    sources: Option<PathBuf>,
+    pub sources: Option<PathBuf>,
     /// Where the catalogs go, data/catalog/apps by default
     #[arg(long)]
-    out: Option<PathBuf>,
+    pub out: Option<PathBuf>,
     /// Keeps the apps only the AUR offers
     #[arg(long)]
-    include_aur: bool,
+    pub include_aur: bool,
     /// Keeps every repository app when the sync databases cannot be read
     #[arg(long)]
-    unfiltered: bool,
+    pub unfiltered: bool,
     /// Writes the catalogs, else the run only reports
     #[arg(long)]
-    write: bool,
+    pub write: bool,
     /// Lets the write move an app to another first package
     #[arg(long, requires = "write")]
-    accept_moves: bool,
+    pub accept_moves: bool,
 }
 
-impl From<WikiArgs> for WikiOptions {
-    fn from(args: WikiArgs) -> Self {
-        Self {
-            local: args.local,
-            sources: args.sources,
-            out: args.out,
-            include_aur: args.include_aur,
-            unfiltered: args.unfiltered,
-            writing: match (args.write, args.accept_moves) {
-                (true, true) => Writing::WriteAcceptingMoves,
-                (true, false) => Writing::Write,
-                (false, _) => Writing::DryRun,
-            },
+impl WikiArgs {
+    pub const fn writing(&self) -> Writing {
+        match (self.write, self.accept_moves) {
+            (true, true) => Writing::WriteAcceptingMoves,
+            (true, false) => Writing::Write,
+            (false, _) => Writing::DryRun,
         }
     }
 }
 
-pub fn wiki_sync(options: WikiOptions) -> Result<String, Failure> {
+pub fn wiki_sync(args: WikiArgs) -> Result<String, Failure> {
     let mut report = String::new();
 
-    let offered = offered_packages(&Libalpm::system(), &mut report, options.unfiltered)
-        .map_err(|error| Failure::Problems(vec![error]))?;
+    let offered = offered_packages(&Libalpm::system(), &mut report, args.unfiltered)?;
 
     let mut found = Vec::with_capacity(CATEGORIES.len());
     let mut problems = Vec::new();
 
     for category in CATEGORIES {
-        match page_text(category, &options) {
+        match page_text(category, &args) {
             Ok(text) => {
-                let (apps, not_offered) = wiki::keep(
-                    wiki::parse_page(&text),
-                    offered.as_ref(),
-                    options.include_aur,
-                );
+                let (apps, not_offered) =
+                    wiki::keep(wiki::parse_page(&text), offered.as_ref(), args.include_aur);
 
                 // Writing to a String cannot fail.
                 writeln!(
@@ -117,30 +95,25 @@ pub fn wiki_sync(options: WikiOptions) -> Result<String, Failure> {
         return Err(Failure::Problems(problems));
     }
 
-    let lists = Lists::new(found).without_commands_of();
-    let out = options.out.unwrap_or_else(|| root().join(TARGET_DIR));
+    let lists = Lists::new(found).without_protected_commands();
+    let writing = args.writing();
+    let out = args.out.unwrap_or_else(|| root().join(TARGET_DIR));
 
-    let catalogs =
-        shipped(&root().join(TARGET_DIR)).map_err(|error| Failure::Problems(vec![error]))?;
+    let catalogs = shipped(&root().join(TARGET_DIR))?;
 
-    let shipped = shipped_packages(&root().join(TARGET_DIR))
-        .map_err(|error| Failure::Problems(vec![error]))?;
-
-    for line in package_diff(&shipped, &lists.packages()) {
+    for line in package_diff(&shipped_packages(&catalogs), &lists.packages()) {
         writeln!(report, "{line}").ok();
     }
 
     let moved = moves::moves(&moves::firsts(&catalogs), &lists);
 
-    let writes = options.writing != Writing::DryRun;
-
-    moves::gate(&moved, options.writing).map_err(Failure::Problems)?;
+    moves::gate(&moved, writing).map_err(Failure::Problems)?;
 
     for line in &moved {
         writeln!(report, "{line}").ok();
     }
 
-    let summary = finish(&lists, &out, writes)?;
+    let summary = finish(&lists, &out, writing != Writing::DryRun)?;
 
     report.push_str(&summary);
 
@@ -174,7 +147,7 @@ pub fn offered_packages(
     source: &dyn SyncSource,
     report: &mut String,
     unfiltered: bool,
-) -> Result<Option<BTreeSet<PackageName>>, String> {
+) -> anyhow::Result<Option<BTreeSet<PackageName>>> {
     match source.offered() {
         Ok(offered) => Ok(Some(offered.0)),
         Err(error) if unfiltered => {
@@ -185,9 +158,9 @@ pub fn offered_packages(
             .ok();
             Ok(None)
         }
-        Err(error) => Err(format!(
-            "no sync databases ({error}): pass --unfiltered to keep every repository app"
-        )),
+        Err(error) => {
+            Err(error).context("no sync databases, pass --unfiltered to keep every repository app")
+        }
     }
 }
 
@@ -205,17 +178,11 @@ pub fn package_diff(before: &BTreeSet<String>, after: &BTreeSet<String>) -> Vec<
     lines
 }
 
-/// Every package the shipped catalogs check or install beside it. A
-/// missing file counts as empty, a new category has none yet.
-///
-/// # Errors
-///
-/// When an existing catalog cannot be read or parsed: counted as empty it
-/// would show every package of its category as added.
-pub fn shipped_packages(dir: &Path) -> Result<BTreeSet<String>, String> {
+/// Every package the shipped catalogs check or install beside it.
+pub fn shipped_packages(catalogs: &[(Category, ToggleCatalog)]) -> BTreeSet<String> {
     let mut packages = BTreeSet::new();
 
-    for (_, catalog) in shipped(dir)? {
+    for (_, catalog) in catalogs {
         for section in catalog.sections() {
             for entry in section.entries() {
                 if let Check::Package(name) = entry.check() {
@@ -229,15 +196,17 @@ pub fn shipped_packages(dir: &Path) -> Result<BTreeSet<String>, String> {
         }
     }
 
-    Ok(packages)
+    packages
 }
 
-/// The shipped catalog of each category that has one.
+/// The shipped catalog of each category that has one. A missing file is
+/// left out, a new category has none yet.
 ///
 /// # Errors
 ///
-/// When an existing catalog cannot be read or parsed.
-pub fn shipped(dir: &Path) -> Result<Vec<(Category, ToggleCatalog)>, String> {
+/// When an existing catalog cannot be read or parsed: counted as empty it
+/// would show every package of its category as added.
+pub fn shipped(dir: &Path) -> anyhow::Result<Vec<(Category, ToggleCatalog)>> {
     let mut catalogs = Vec::new();
 
     for category in CATEGORIES {
@@ -246,11 +215,13 @@ pub fn shipped(dir: &Path) -> Result<Vec<(Category, ToggleCatalog)>, String> {
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot read {}", path.display()));
+            }
         };
 
         let catalog = ToggleCatalog::parse(&text, &category.file_name())
-            .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+            .with_context(|| format!("cannot parse {}", path.display()))?;
 
         catalogs.push((category, catalog));
     }
@@ -258,12 +229,12 @@ pub fn shipped(dir: &Path) -> Result<Vec<(Category, ToggleCatalog)>, String> {
     Ok(catalogs)
 }
 
-fn page_text(category: Category, options: &WikiOptions) -> anyhow::Result<String> {
-    if let Some(dir) = &options.local {
+fn page_text(category: Category, args: &WikiArgs) -> anyhow::Result<String> {
+    if let Some(dir) = &args.local {
         return wiki::read_source(category, dir);
     }
 
-    let sources = options
+    let sources = args
         .sources
         .clone()
         .unwrap_or_else(|| root().join(SOURCES_DIR));

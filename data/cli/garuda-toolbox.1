@@ -128,7 +128,7 @@ garuda\-toolbox\-guide(1)
 Read the user guide in the terminal
 .TP
 garuda\-toolbox\-queue(1)
-Queue changes as the window does, then apply them as one plan. While the window runs, its own queue
+Queue changes as the window does, then apply them as one plan. While the window runs, the changes go to its own queue
 .TP
 garuda\-toolbox\-completions(1)
 Print the completion hook for a shell, which asks this program for the names at each Tab
@@ -154,6 +154,7 @@ Exit codes:
   9    attention    status or doctor found something that needs attention
   129  hung\-up      SIGHUP stopped it, as Ctrl+C does
   130  interrupted  Ctrl+C stopped it
+  131  quit         SIGQUIT (Ctrl+\\) stopped it, as Ctrl+C does
   143  terminated   SIGTERM stopped it, as Ctrl+C does
 .SH VERSION
 v7.0.0
@@ -186,16 +187,25 @@ A value other than \fB0\fR colours a pipe too.
 \fBCOLUMNS\fR
 The terminal\*(Aqs width, which long cells are cut to. \fB\-\-width\fR comes first.
 .TP
+\fBGARUDA_TOOLBOX_GLYPHS\fR
+The glyphs of plans, lists and the spinner: \fBnerd\fR, \fBunicode\fR or \fBascii\fR. Without it they follow the font and the locale.
+.TP
 \fBVISUAL\fR, \fBEDITOR\fR
-The editor of \fBconfigs edit\fR, when it is one of micro, nano, vim, nvim, vi, hx, emacs, ne, joe or mcedit. Else the first installed of micro, nano and vi.
+The editor of \fBconfigs edit\fR, when it is one of micro, nano, vim, nvim, vi, helix, hx, emacs, ne, joe or mcedit. Else the first installed of micro, nano and vi.
 .TP
 \fBXDG_CACHE_HOME\fR
 Where completion keeps the names of the system for ten seconds, \fI~/.cache\fR without it.
+.TP
+\fBHOME\fR
+Your home folder. Without an absolute one every command and the window end with an error and exit code 1.
+.TP
+\fBXDG_STATE_HOME\fR
+The folder of the queue, \fI~/.local/state\fR without it.
 .TP
 \fBCOMPLETE\fR
 Set by the completion hooks. The program then answers the completion request of that shell and exits.
 .TP
 \fBGARUDA_TOOLBOX_LOG\fR
-Replaces the log level of the settings, in the filter syntax of tracing, such as \fBdebug\fR.
+Replaces the log level of the settings, in the filter syntax of tracing, such as \fBdebug\fR. The window then writes all of its log to standard error, not only warnings and errors.
 .SH "SEE ALSO"
 less(1), pacman(8), paru(8), systemctl(1)

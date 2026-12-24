@@ -2,11 +2,11 @@ use std::fs;
 
 use serde_json::json;
 
-use super::task::{SOURCE_CODE, codes_in, json_path};
+use super::task::{SOURCE_CODE, codes_in, export_outcome, json_path};
 use super::{
     Files, folder_for, import_locale, locale_json, parse_english, read_files, source_json, tx_code,
 };
-use crate::{LOCALES_DIR, root};
+use crate::{Failure, LOCALES_DIR, root};
 
 fn files(pairs: &[(&str, &str)]) -> Files {
     pairs
@@ -40,6 +40,16 @@ fn every_real_message_can_go_to_transifex() {
     let (_, untranslatable) = source_json(&parse_english(&real("en-US"))).unwrap();
 
     assert_eq!(untranslatable, Vec::<String>::new());
+}
+
+#[test]
+fn the_texts_of_the_command_line_stay_english() {
+    assert!(!real("en-US").contains_key("cli"));
+
+    for locale in super::folders().unwrap() {
+        let file = root().join(LOCALES_DIR).join(&locale).join("cli.ftl");
+        assert_eq!(file.exists(), locale == "en-US", "{}", file.display());
+    }
 }
 
 #[test]
@@ -87,6 +97,21 @@ fn an_untranslatable_message_is_named_and_left_out() {
 
     assert!(json["f"].get("bad").is_none());
     assert_eq!(untranslatable, ["f.ftl: bad calls a function"]);
+}
+
+#[test]
+fn an_untranslatable_message_fails_the_export() {
+    let outcome = export_outcome(
+        1,
+        Vec::new(),
+        vec!["f.ftl: bad calls a function".to_owned()],
+    );
+
+    let Err(Failure::Problems(lines)) = outcome else {
+        panic!("the export passed: {outcome:?}");
+    };
+
+    assert_eq!(lines, ["not for Transifex: f.ftl: bad calls a function"]);
 }
 
 #[test]
@@ -144,7 +169,9 @@ fn a_translation_with_a_foreign_variable_or_bad_syntax_is_refused() {
 fn an_english_file_that_is_no_fluent_fails_the_export() {
     let english = files(&[("c", "a = Apple\nbroken =\n")]);
 
-    let error = source_json(&parse_english(&english)).unwrap_err();
+    let error = source_json(&parse_english(&english))
+        .unwrap_err()
+        .to_string();
 
     assert!(error.starts_with("c.ftl: not valid Fluent"), "{error}");
 }
@@ -182,7 +209,7 @@ fn the_checked_in_source_json_is_current() {
     let (json, _) = source_json(&parse_english(&real("en-US"))).unwrap();
     let written = fs::read_to_string(json_path(SOURCE_CODE)).unwrap_or_default();
 
-    assert_eq!(written, super::pretty(&json));
+    assert_eq!(written, super::pretty(&json).unwrap());
 }
 
 #[test]

@@ -102,34 +102,36 @@ impl ConfigFileCatalog {
         for section in raw.section {
             let invalid = |id: &str, problem| EntryProblem::new(id, problem).in_file(source_name);
 
+            let section_id = SectionId::new(section.id.clone())
+                .map_err(|_invalid| invalid(&section.id, RuleError::BadId))?;
+
             source::claim_section(
-                &section.id,
+                &section_id,
                 &section.title,
                 &section.icon,
                 section.entry.len(),
                 &mut seen,
             )
-            .map_err(|problem| invalid(&section.id, problem))?;
+            .map_err(|problem| invalid(section_id.as_str(), problem))?;
 
             let mut entries = Vec::with_capacity(section.entry.len());
 
             for entry in section.entry {
-                let id = entry.id.clone();
-
-                source::claim_id(&id, &mut seen).map_err(|problem| invalid(&id, problem))?;
+                let id = source::claim_id(&entry.id, &mut seen)
+                    .map_err(|problem| invalid(&entry.id, problem))?;
 
                 if !paths.insert(entry.path.clone()) {
-                    return Err(invalid(&id, RuleError::DuplicatePath(entry.path)));
+                    return Err(invalid(id.as_str(), RuleError::DuplicatePath(entry.path)));
                 }
 
-                entries.push(ConfigEntry::new(entry).map_err(|problem| invalid(&id, problem))?);
+                entries.push(
+                    ConfigEntry::new(id.clone(), entry)
+                        .map_err(|problem| invalid(id.as_str(), problem))?,
+                );
             }
 
-            let id = SectionId::new(section.id.clone())
-                .map_err(|_invalid| invalid(&section.id, RuleError::BadId))?;
-
             sections.push(ConfigSection {
-                id,
+                id: section_id,
                 title: section.title,
                 icon: section.icon,
                 entries,
@@ -143,8 +145,8 @@ impl ConfigFileCatalog {
         &self.sections
     }
 
-    /// Lines of the write table that no root-owned entry needs. `parse` does not
-    /// check them, `cargo xtask catalog-validate` does.
+    /// Lines of the write table that no root-owned entry needs. `parse`
+    /// does not check them, `cargo xtask catalog-validate` does.
     pub fn unused_writable(&self) -> Vec<&'static str> {
         let roots: BTreeSet<&str> = self
             .entries()
@@ -193,7 +195,7 @@ impl ConfigSection {
 }
 
 impl ConfigEntry {
-    fn new(raw: RawEntry) -> Result<Self, RuleError> {
+    fn new(id: EntryId, raw: RawEntry) -> Result<Self, RuleError> {
         if source::is_blank(&raw.name) {
             return Err(RuleError::EmptyName);
         }
@@ -239,7 +241,7 @@ impl ConfigEntry {
         };
 
         Ok(Self {
-            id: EntryId::new(raw.id).map_err(|_invalid| RuleError::BadId)?,
+            id,
             name: raw.name,
             description: raw.description,
             location,

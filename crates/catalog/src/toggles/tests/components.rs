@@ -52,3 +52,14 @@ fn the_shipped_components_catalog_has_its_eight_sections() {
         &Check::Package(PackageName::new("garuda-nix-subsystem").unwrap())
     );
 }
+
+/// A pipe would block the read until a writer came.
+#[test]
+fn a_catalog_that_is_a_pipe_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    toolbox_fs::testing::make_fifo(&dir.path().join(COMPONENTS));
+
+    let refused = ToggleCatalog::load(dir.path(), COMPONENTS).unwrap_err();
+
+    assert!(refused.to_string().contains(COMPONENTS), "{refused}");
+}
