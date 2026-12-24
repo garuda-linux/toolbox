@@ -37,7 +37,6 @@ rm -f "$log" "$fifo"
 exit "$status"
 '
 
-# shellcheck disable=SC2329 # used by the checks below
 answer_tb() {
   local answer=$1 question=$2
   shift 2
@@ -47,9 +46,8 @@ answer_tb() {
 # The review's question, which every install that builds shows.
 review_question="press Enter to build"
 
-# A package that no repository offers and the AUR has, as the owner's capture
-# script tested it. The suite stops when none qualifies.
-# shellcheck disable=SC2329 # used by the setup
+# A package that no repository offers and the AUR has. The suite
+# stops when none qualifies.
 pick_aur_package() {
   local candidate
   for candidate in pipes.sh cbonsai bash-pipes tty-clock-git nyancat-git; do
@@ -169,11 +167,9 @@ t_upgrade() {
 
 t_symlinked_cache() {
   local out code=0
-  # shellcheck disable=SC2016 # expands in the VM
   vm bash -c 'cd && if [ -e .cache ] && [ ! -L .cache ]; then mv .cache .cache-it; fi;
     mkdir -p .cache-it && rm -f .cache && ln -s .cache-it .cache' || return 1
   out=$(tb packages install --aur "$aur_pkg" --dry-run) || code=$?
-  # shellcheck disable=SC2016 # expands in the VM
   vm bash -c 'cd && rm -f .cache && if [ -d .cache-it ]; then mv .cache-it .cache; fi'
   echo "$out"
   echo "exit: $code"
@@ -234,12 +230,7 @@ t_sudo_socket() {
     return 1
   }
   echo "$out"
-  if grep -q '^exit 0$' <<<"$out"; then
-    echo "K8: sudo keeps the socket as the helper's stdin, the helper learned the caller"
-  else
-    echo "K8: sudo does not keep the socket, or the caller was refused (see the exit above)"
-  fi
-  grep -q '^exit ' <<<"$out"
+  grep -q '^exit 0$' <<<"$out" && grep -q '^stdout {"locks":' <<<"$out"
 }
 
 suite_aur() {
@@ -253,5 +244,5 @@ suite_aur() {
   check "an outdated package is upgraded: the changes are shown, the reason is kept" t_upgrade
   check "a symlinked ~/.cache takes the old paru path, and says so" t_symlinked_cache
   check "a package that conflicts with an installed one is refused, naming it" t_conflict
-  check "K8: whether sudo keeps the helper's stdin socket" t_sudo_socket
+  check "sudo keeps the helper's stdin socket, and the helper learns the caller from it" t_sudo_socket
 }

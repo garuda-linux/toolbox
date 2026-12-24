@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do
   --no-build) build=false ;;
   --suite)
     suites=${2:-}
-    shift
+    [ $# -eq 1 ] || shift
     ;;
   *)
     echo "lima-profile.sh: unknown option '$1'" >&2
@@ -34,6 +34,10 @@ while [ $# -gt 0 ]; do
 done
 
 IFS=, read -ra suite_list <<<"$suites"
+[ "${#suite_list[@]}" -gt 0 ] || {
+  echo "lima-profile.sh: --suite needs a list" >&2
+  exit 2
+}
 for tool in limactl jq nix ssh; do
   command -v "$tool" >/dev/null || {
     echo "lima-profile.sh: $tool is missing" >&2

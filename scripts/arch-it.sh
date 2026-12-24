@@ -16,4 +16,4 @@ exec "$engine" run --rm \
   --volume garuda-toolbox-it-target:/build/target \
   --volume garuda-toolbox-it-cargo:/build/cargo \
   "$image" \
-  cargo test --locked "$@" -- --test-threads=1
+  cargo test --locked "$@" -- --include-ignored --test-threads=1

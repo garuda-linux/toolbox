@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-command -v watchexec >/dev/null || exec nix develop --command "$0" "$@"
+command -v watchexec >/dev/null || exec nix develop --command "scripts/${0##*/}" "$@"
 
 exec watchexec --restart --debounce 300ms \
   --watch app --watch crates --watch data/catalog \

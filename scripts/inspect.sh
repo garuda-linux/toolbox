@@ -5,6 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-command -v cargo >/dev/null || exec nix develop --command "$0" "$@"
+command -v cargo >/dev/null || exec nix develop --command "scripts/${0##*/}" "$@"
 
 EGUI_INSPECTION=1 exec cargo run --bin garuda-toolbox --features toolbox-gui/inspection -- "$@"

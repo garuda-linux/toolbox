@@ -1,5 +1,5 @@
 # Paths below `root/` and `home/` stand in for the system's and the user's files.
-# `scripts/selftest.sh` adds what git cannot keep: `os-release`, `sudoers` and
+# `scripts/selftest.sh` adds what git cannot keep: `resolv.conf`, `sudoers` and
 # `home/.bashrc`.
 
 [[section]]
@@ -34,11 +34,11 @@ description = "The name of the computer on the network"
 url = "https://wiki.archlinux.org/title/Network_configuration"
 
 [[section.entry]]
-id = "os-release"
-name = "OS release"
-path = "/etc/os-release"
-description = "Provides information about the OS, used by various programs"
-url = "https://wiki.archlinux.org/title/Os-release"
+id = "resolv-config"
+name = "resolv config"
+path = "/etc/resolv.conf"
+description = "DNS resolver configuration file"
+url = "https://wiki.archlinux.org/title/Domain_name_resolution"
 
 [[section.entry]]
 id = "modprobe-d"

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #   scripts/selftest.sh [suite]
 # SELFTEST_BINARY names a garuda-toolbox built with the selftest feature,
-# which is run instead of building one, as scripts/lima-profile.sh does
-# in a VM without cargo.
+# which is run instead of building one, as scripts/lima-profile.sh and
+# scripts/garuda-selftest.sh do.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 suite=${1:-all}
 case $suite in
-"" | . | .. | */*)
+. | .. | */*)
   echo "bad suite name '$suite': one name, not a path" >&2
   exit 2
   ;;
@@ -50,9 +50,9 @@ export MESA_VK_WSI_PRESENT_MODE=immediate
 configs="$dir/configs"
 cp -r "$repo/tests/selftest/configs" "$configs"
 chmod -R u+w "$configs"
-mkdir -p "$configs/root/usr/lib" "$configs/home"
+mkdir -p "$configs/root/run/systemd/resolve" "$configs/home"
 printf '%s\n' '# ~/.bashrc' "alias ll='ls -l'" >"$configs/home/.bashrc"
-printf 'NAME="Garuda Linux"\n' >"$configs/root/usr/lib/os-release"
+printf 'nameserver 127.0.0.53\n' >"$configs/root/run/systemd/resolve/stub-resolv.conf"
 # Defaults for the reset tab: Micro's settings are new to the home,
 # Starship's equal them already.
 skel="$configs/root/etc/skel/.config"
@@ -60,7 +60,7 @@ mkdir -p "$skel/micro" "$configs/home/.config"
 printf '{}\n' >"$skel/micro/settings.json"
 printf 'add_newline = false\n' >"$skel/starship.toml"
 cp -p "$skel/starship.toml" "$configs/home/.config/starship.toml"
-ln -s ../usr/lib/os-release "$configs/root/etc/os-release"
+ln -s ../run/systemd/resolve/stub-resolv.conf "$configs/root/etc/resolv.conf"
 printf 'root ALL=(ALL:ALL) ALL\n\0' >"$configs/root/etc/sudoers"
 # Copies for Home's merge dialog: the Lima pacman.conf as its own .pacnew
 # beside it with Color commented out, and a .pacsave whose file is gone.

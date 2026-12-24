@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154 # name comes from scripts/lima-it.sh
 # The systemd-boot suite, sourced by scripts/lima-it.sh. The image boots
 # UKIs that kernel-install builds with /etc/kernel/cmdline inside, so a
 # restart proves the rebuilt image starts.

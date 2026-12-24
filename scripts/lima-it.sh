@@ -10,8 +10,9 @@
 #           snapshot taken after the setup.
 # GARUDA_LIMA_IMAGE is a path or URL of the qcow2, GARUDA_LIMA_IMAGE_DIGEST
 # its optional "sha256:<hex>" for a URL. Unset, target/lima/garuda-lima.qcow2
-# is used, downloaded from image-builder's packages when it is missing.
+# is used, downloaded again whenever image-builder has a newer one.
 # shellcheck source-path=SCRIPTDIR
+# shellcheck disable=SC2329 # the suites and the trap call the functions
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,7 +25,7 @@ while [ $# -gt 0 ]; do
   --no-build) build=false ;;
   --suite)
     suites=${2:-}
-    shift
+    [ $# -eq 1 ] || shift
     ;;
   *)
     echo "lima-it.sh: unknown option '$1'" >&2
@@ -74,14 +75,12 @@ vm() {
   limactl shell --workdir / "$name" -- "$@"
 }
 
-# shellcheck disable=SC2329 # used by scripts/lima-it/checks.sh
 as_root() {
   vm sudo bash -c "$1"
 }
 
 # The CLI runs on a terminal as a person's would, which script(1) gives it.
 # The limit turns a hang, such as a password question, into a failed check.
-# shellcheck disable=SC2329 # used by scripts/lima-it/checks.sh
 tb() {
   vm timeout 600 script -qefc "$(printf '%q ' env GARUDA_TOOLBOX_PAGER=cat NO_COLOR=1 TERM=dumb \
     garuda-toolbox "$@")" /dev/null | tr -d '\r'
@@ -89,7 +88,6 @@ tb() {
 
 # Without a terminal, for a secret on standard input: script(1) would echo
 # it into the log.
-# shellcheck disable=SC2329 # used by the suites
 tp() {
   vm timeout 600 env GARUDA_TOOLBOX_PAGER=cat NO_COLOR=1 garuda-toolbox "$@"
 }
@@ -97,7 +95,6 @@ tp() {
 # Lima's SSH master outlives a restore or a forced stop, and every new
 # connection through it hangs until it times out.
 ssh_socket=${LIMA_HOME:-$HOME/.lima}/$name/ssh.sock
-# shellcheck disable=SC2329 # run through setup and the suites
 wait_ssh() {
   rm -f "$ssh_socket"
   local _
@@ -112,7 +109,6 @@ wait_ssh() {
 
 # A stopped QEMU lets go of its disk a moment later, and a new one started
 # before that finds the disk locked.
-# shellcheck disable=SC2329 # used by restore_base and stop_during
 wait_qemu_gone() {
   local _
   for _ in $(seq 60); do
@@ -122,7 +118,6 @@ wait_qemu_gone() {
 }
 
 # A cold restore: memory loaded into a QEMU started after the snapshot loses SSH or name lookups.
-# shellcheck disable=SC2329 # used by the suites
 restore_base() {
   limactl stop "$name" || limactl stop --force "$name" || return 1
   wait_qemu_gone
@@ -143,7 +138,6 @@ restore_base() {
   return 1
 }
 
-# shellcheck disable=SC2329 # used by the suites
 restart_vm() {
   echo "Restarting $name"
   setup "limactl stop" limactl stop "$name"
@@ -152,7 +146,6 @@ restart_vm() {
 }
 
 # A power loss while <program> runs.
-# shellcheck disable=SC2329 # used by the suites
 stop_during() {
   local program=$1 pid seen=false _
   shift
@@ -176,7 +169,6 @@ stop_during() {
 
 status=0
 count=0
-# shellcheck disable=SC2329 # used by the suites, called by name
 check() {
   local desc=$1 log
   shift
@@ -203,7 +195,6 @@ setup() {
   }
 }
 
-# shellcheck disable=SC2329 # run by the trap
 cleanup() {
   $keep && return
   limactl delete --force "$name" >/dev/null 2>&1 || true
