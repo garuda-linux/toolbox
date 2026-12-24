@@ -9,6 +9,7 @@ use core::cell::Cell;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufReader, Read};
+use std::sync::Arc;
 
 use flate2::read::MultiGzDecoder;
 use jiff::Timestamp;
@@ -16,10 +17,9 @@ use serde::Deserialize;
 use serde::de::{Deserializer as _, Error as _, SeqAccess, Visitor};
 use toolbox_plan::PackageName;
 use toolbox_state::aur::AurPackage;
+use toolbox_text::plain_up_to;
 
-use crate::clean::{
-    DESCRIPTION_CHARS, MAINTAINER_CHARS, URL_CHARS, VERSION_CHARS, list, optional, plain,
-};
+use crate::clean::{DESCRIPTION_CHARS, MAINTAINER_CHARS, URL_CHARS, VERSION_CHARS, list, optional};
 
 /// The AUR holds about 100k packages. Far more is no dump of it.
 const MAX_ENTRIES: usize = 400_000;
@@ -28,20 +28,25 @@ const MAX_ENTRIES: usize = 400_000;
 /// would take it.
 type Packages = BTreeMap<PackageName, AurPackage>;
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum DumpError {
     #[error("the package list is larger than {0} bytes unpacked")]
     TooLarge(u64),
     #[error("the package list holds more than {0} packages")]
     TooMany(usize),
+    /// The stream broke off or is not gzipped.
+    #[error("the package list could not be read: {0}")]
+    Unreadable(Arc<serde_json::Error>),
+    /// Shared so the problem stays `Clone`. The message holds its words,
+    /// so it is no source.
     #[error("the package list is not understood: {0}")]
-    Malformed(String),
+    Malformed(Arc<serde_json::Error>),
 }
 
 /// The fields of one entry the app keeps. Every other field is skipped
 /// while it is read. Missing and `null` read as empty.
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "PascalCase")]
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
 struct Raw {
     name: Option<String>,
     version: Option<String>,
@@ -106,8 +111,8 @@ impl<'de> Visitor<'de> for PackagesVisitor<'_> {
 
 /// # Errors
 ///
-/// [`DumpError`] when the stream is no gzipped JSON array of packages,
-/// unpacks to more than `max_bytes` or holds too many packages.
+/// [`DumpError`] when the stream cannot be read, is no gzipped JSON array of
+/// packages, unpacks to more than `max_bytes` or holds too many packages.
 pub fn parse(gzipped: impl Read, max_bytes: u64) -> Result<Vec<AurPackage>, DumpError> {
     parse_capped(gzipped, max_bytes, MAX_ENTRIES)
 }
@@ -134,7 +139,8 @@ fn parse_capped(
     match read {
         Ok(packages) => Ok(packages.into_values().collect()),
         Err(_) if too_many.get() => Err(DumpError::TooMany(max_entries)),
-        Err(error) => Err(DumpError::Malformed(error.to_string())),
+        Err(error) if error.is_io() => Err(DumpError::Unreadable(Arc::new(error))),
+        Err(error) => Err(DumpError::Malformed(Arc::new(error))),
     }
 }
 
@@ -144,8 +150,8 @@ fn cleaned(raw: Raw) -> Option<AurPackage> {
 
     Some(AurPackage {
         name,
-        version: plain(raw.version.as_deref().unwrap_or_default(), VERSION_CHARS),
-        description: plain(
+        version: plain_up_to(raw.version.as_deref().unwrap_or_default(), VERSION_CHARS),
+        description: plain_up_to(
             raw.description.as_deref().unwrap_or_default(),
             DESCRIPTION_CHARS,
         ),

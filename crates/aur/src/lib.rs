@@ -3,8 +3,9 @@
 //! a conditional request, keeps a trimmed copy in the cache folder and
 //! answers from it. Every text of the dump is cleaned before it is kept.
 //!
-//! HTTP sits behind [`Transport`] and time behind [`toolbox_https::Clock`], so the rules
-//! are tested without a network. [`AurTransport`] is the real transport.
+//! HTTP sits behind [`Transport`] and time behind
+//! [`toolbox_https::Clock`], so the rules are tested without a network.
+//! [`AurTransport`] is the real transport.
 
 mod cache;
 mod clean;
@@ -21,14 +22,26 @@ pub use cache::Cache;
 pub use dump::DumpError;
 pub use https::AurTransport;
 use jiff::Timestamp;
+pub use toolbox_cache::moment;
 use toolbox_https::RequestError;
 use toolbox_state::aur::AurIndex;
 pub use transport::{Answer, Transport};
 
-/// The app asks the AUR for nothing else.
-pub(crate) const DUMP_URL: &str = "https://aur.archlinux.org/packages-meta-ext-v1.json.gz";
+/// Spelled once, so the dump's address and the host the transport is
+/// pinned to cannot drift apart.
+macro_rules! host {
+    () => {
+        "aur.archlinux.org"
+    };
+}
 
-/// The AUR builds the dump once a day, and a failing client must not retry in a loop.
+/// The app asks the AUR for nothing else.
+pub(crate) const DUMP_URL: &str = concat!("https://", host!(), "/packages-meta-ext-v1.json.gz");
+
+pub(crate) const HOST: &str = host!();
+
+/// The AUR builds the dump once a day, and a failing client must not
+/// retry in a loop.
 pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(24);
 
 pub trait AurSource: Send + Sync {
@@ -38,18 +51,9 @@ pub trait AurSource: Send + Sync {
     ///
     /// [`AurError`] when there is no copy to answer with.
     fn index(&self) -> Result<AurIndex, AurError>;
-
-    /// A caller that must answer at once waits only the first time.
-    ///
-    /// # Errors
-    ///
-    /// [`AurError`] when there is no copy to answer with.
-    fn stored(&self) -> Result<AurIndex, AurError> {
-        self.index()
-    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum DownloadError {
     #[error(transparent)]
     Request(RequestError),
@@ -57,8 +61,6 @@ pub enum DownloadError {
     Dump(DumpError),
 }
 
-/// Equal when of one kind and read the same, as an I/O error has no
-/// equality of its own.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum AurError {
     /// No copy yet and the download failed now. Words for the log and a
@@ -66,7 +68,7 @@ pub enum AurError {
     #[error("the AUR's package list could not be downloaded: {0}")]
     Download(DownloadError),
     /// No copy yet, and the last attempt was less than a day ago.
-    #[error("the AUR's package list is not downloaded again before {}", toolbox_cache::moment(*next))]
+    #[error("the AUR's package list is not downloaded again before {}", moment(*next))]
     Waiting {
         /// When the next attempt is allowed.
         next: Timestamp,
@@ -78,12 +80,3 @@ pub enum AurError {
         error: Arc<io::Error>,
     },
 }
-
-impl PartialEq for AurError {
-    fn eq(&self, other: &Self) -> bool {
-        core::mem::discriminant(self) == core::mem::discriminant(other)
-            && self.to_string() == other.to_string()
-    }
-}
-
-impl Eq for AurError {}

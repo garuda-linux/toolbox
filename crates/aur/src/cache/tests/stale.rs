@@ -22,7 +22,7 @@ fn a_copy_after_a_failed_refresh_is_stale_until_one_works() {
 
     assert!(failed.stale);
     assert_eq!(names(&failed), ONE_NAMES);
-    assert!(cache.stored().unwrap().stale, "the mark is kept on disk");
+    assert!(cache.on_disk().unwrap().stale, "the mark is kept on disk");
 
     clock.set(START + 2 * DAY);
     assert!(!cache.index().unwrap().stale);

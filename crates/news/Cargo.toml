@@ -1,6 +1,6 @@
 [package]
 name = "toolbox-news"
-description = "Garuda's announcements from the forum's feed: a download at most every six hours, a local copy"
+description = "Garuda's forum announcements and Arch Linux's news from their feeds: a download at most every six hours, a local copy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

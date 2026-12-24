@@ -74,8 +74,8 @@ fn each_feed_keeps_a_copy_and_a_meta_file_of_its_own() {
     }
 }
 
-/// Before the split the copy and the time of the attempt shared one file.
-/// Such a file is no copy, so the feed is downloaded at once.
+/// A file that also holds the time of the attempt is no copy, so the feed
+/// is downloaded at once.
 #[test]
 fn a_copy_of_the_single_file_format_is_downloaded_again() {
     let (folder, _clock, transport, cache) = setup(vec![feed()]);

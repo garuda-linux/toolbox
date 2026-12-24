@@ -1,13 +1,12 @@
 //! The real [`Transport`]: one conditional HTTPS GET through
 //! `toolbox-https`.
 
-#[cfg(test)]
-mod tests;
-
 use core::time::Duration;
+use std::io::Read;
 
-use toolbox_https::{Conditional, RequestError, Rules, Validators};
+use toolbox_https::{RequestError, Rules, Validators};
 
+use crate::HOST;
 use crate::transport::{Answer, Transport};
 
 /// About 14 MB over a slow line. A dead server does not hold the read
@@ -16,8 +15,6 @@ const TIMEOUT: Duration = Duration::from_mins(5);
 
 /// The dump is about 14 MB gzipped. Far more is no dump of the AUR.
 const MAX_GZIPPED_BYTES: u64 = 64 << 20;
-
-const HOST: &str = "aur.archlinux.org";
 
 /// Blocks while a request runs, so call it off the GUI thread.
 #[derive(Debug)]
@@ -46,12 +43,8 @@ impl Default for AurTransport {
 
 impl Transport for AurTransport {
     fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
-        Ok(match self.https.conditional_get(url, validators)? {
-            Conditional::NotModified => Answer::NotModified,
-            Conditional::Fresh { answer, validators } => Answer::Fresh {
-                body: Box::new(answer.reader()),
-                validators,
-            },
-        })
+        self.https
+            .conditional_get(url, validators)?
+            .try_map(|answer| -> Result<Box<dyn Read + Send>, _> { Ok(Box::new(answer.reader())) })
     }
 }

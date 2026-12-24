@@ -24,7 +24,7 @@ use jiff::Timestamp;
 pub use merged::Feeds;
 use serde::{Deserialize, Serialize};
 pub use source::Source;
-use toolbox_https::{Clock, RequestError, SystemClock, Validators};
+use toolbox_https::{Clock, Conditional, RequestError, SystemClock, Validators};
 
 /// How long an attempt, failed or not, holds the next one back.
 pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(6);
@@ -33,7 +33,7 @@ pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(6);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct News {
     pub posts: Vec<Post>,
-    /// Whole seconds on disk, as earlier versions wrote it.
+    /// Whole seconds on disk.
     #[serde(with = "jiff::fmt::serde::timestamp::second::required")]
     pub downloaded: Timestamp,
     /// The last attempt failed, so newer posts may be missing. Set from
@@ -42,17 +42,8 @@ pub struct News {
     pub stale: bool,
 }
 
-/// The server's answer to one GET.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Answer {
-    /// 304: the copy is current.
-    NotModified,
-    /// 200 with the feed.
-    Fresh {
-        body: Vec<u8>,
-        validators: Validators,
-    },
-}
+/// The server's answer to one GET, with the feed.
+pub(crate) type Answer = Conditional<Vec<u8>>;
 
 pub trait NewsSource: Send + Sync {
     /// The local copy, downloaded first when the last attempt is older
@@ -73,8 +64,6 @@ pub(crate) trait Transport: Send + Sync {
     fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError>;
 }
 
-/// Equal when of one kind and read the same, as an I/O error has no
-/// equality of its own.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum NewsError {
     /// The download failed now. Returned only without a copy, with one the
@@ -104,12 +93,3 @@ pub enum NewsError {
         error: Arc<io::Error>,
     },
 }
-
-impl PartialEq for NewsError {
-    fn eq(&self, other: &Self) -> bool {
-        core::mem::discriminant(self) == core::mem::discriminant(other)
-            && self.to_string() == other.to_string()
-    }
-}
-
-impl Eq for NewsError {}

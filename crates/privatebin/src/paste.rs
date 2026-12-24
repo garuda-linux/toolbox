@@ -18,6 +18,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use sha2::Sha256;
+use zeroize::Zeroize as _;
 
 pub const KEY_BYTES: usize = 32;
 /// PrivateBin uses a 16 byte nonce, not the 12 bytes common for GCM.
@@ -118,7 +119,15 @@ impl Secrets {
 
     /// The key as the link's fragment, base58 with Bitcoin's alphabet.
     pub fn fragment(&self) -> String {
-        bs58::encode(self.key).into_string()
+        bs58::encode(&self.key).into_string()
+    }
+}
+
+/// The key opens the paste, so it does not stay in freed memory. The iv
+/// and the salt are sent with the paste.
+impl Drop for Secrets {
+    fn drop(&mut self) {
+        self.key.zeroize();
     }
 }
 
@@ -167,10 +176,15 @@ fn encrypt(compressed: &[u8], secrets: &Secrets) -> Result<PasteRequest, SealErr
 
     let authenticated = json_bytes(&adata)?;
 
-    let derived =
+    let mut derived =
         pbkdf2::pbkdf2_hmac_array::<Sha256, KEY_BYTES>(&secrets.key, &secrets.salt, ITERATIONS);
 
-    let sealed = Cipher::new(&Key::<Cipher>::from(derived))
+    let mut key = Key::<Cipher>::from(derived);
+    let cipher = Cipher::new(&key);
+    derived.zeroize();
+    key.as_mut_slice().zeroize();
+
+    let sealed = cipher
         .encrypt(
             &Nonce::<U16>::from(secrets.iv),
             Payload {

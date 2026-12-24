@@ -1,7 +1,7 @@
 use std::sync::mpsc::Receiver;
 
 use super::served::{URL, listening};
-use crate::{Conditional, RequestError, Validators};
+use crate::{Answer, Conditional, RequestError, Validators};
 
 const NOT_MODIFIED: &[u8] = b"HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n";
 
@@ -16,10 +16,10 @@ fn tagged() -> Validators {
     }
 }
 
-fn fresh(conditional: Result<Conditional, RequestError>) -> Validators {
+fn fresh(conditional: Result<Conditional<Answer>, RequestError>) -> Validators {
     match conditional {
         Ok(Conditional::Fresh {
-            answer: _,
+            body: _,
             validators,
         }) => validators,
         other => panic!("no fresh answer: {other:?}"),
@@ -67,7 +67,7 @@ fn a_200_hands_on_the_body_and_its_validators() {
         b"HTTP/1.1 200 OK\r\nETag: \"def\"\r\nLast-Modified: Wed, 02 Oct 2024 00:00:00 GMT\r\nContent-Length: 3\r\n\r\nabc",
     );
 
-    let Ok(Conditional::Fresh { answer, validators }) =
+    let Ok(Conditional::Fresh { body, validators }) =
         https.conditional_get(URL, &Validators::default())
     else {
         panic!("no fresh answer");
@@ -80,7 +80,7 @@ fn a_200_hands_on_the_body_and_its_validators() {
             last_modified: Some("Wed, 02 Oct 2024 00:00:00 GMT".to_owned()),
         }
     );
-    assert_eq!(answer.text(), Ok("abc".to_owned()));
+    assert_eq!(body.text(), Ok("abc".to_owned()));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use std::io::{Read as _, Write as _};
+use std::io::{ErrorKind, Read, Write as _};
 
 use flate2::Compression;
 use flate2::read::GzDecoder;
@@ -154,7 +154,7 @@ fn packages_are_sorted_by_name() {
 #[test]
 fn a_dump_larger_than_the_limit_is_refused() {
     assert!(unpacked().len() > 1024);
-    assert_eq!(parse(DUMP, 1024), Err(DumpError::TooLarge(1024)));
+    assert!(matches!(parse(DUMP, 1024), Err(DumpError::TooLarge(1024))));
 }
 
 #[test]
@@ -205,10 +205,10 @@ fn votes_are_clamped_and_a_bad_popularity_is_zero() {
 }
 
 #[test]
-fn something_else_than_gzipped_json_is_malformed() {
+fn something_else_than_gzipped_json_is_refused() {
     assert!(matches!(
         parse(b"not gzip".as_slice(), LIMIT),
-        Err(DumpError::Malformed(_))
+        Err(DumpError::Unreadable(_))
     ));
     assert!(matches!(
         parse(gzipped(r#"{"Name": "a"}"#).as_slice(), LIMIT),
@@ -216,14 +216,43 @@ fn something_else_than_gzipped_json_is_malformed() {
     ));
 }
 
+/// The network goes away while the dump is streamed. That is no fault of
+/// the AUR's data.
+#[test]
+fn a_dropped_connection_is_a_list_that_could_not_be_read() {
+    struct Dropped;
+
+    impl Read for Dropped {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            Err(ErrorKind::ConnectionReset.into())
+        }
+    }
+
+    let half = DUMP.get(..DUMP.len() / 2).unwrap();
+    let refused = parse(half.chain(Dropped), LIMIT).unwrap_err();
+
+    assert!(matches!(&refused, DumpError::Unreadable(_)));
+    assert!(
+        refused
+            .to_string()
+            .starts_with("the package list could not be read: "),
+        "{refused}"
+    );
+}
+
 /// A hostile dump of millions of entries would fill the memory before
 /// any sort. The cap stops the read at the first entry past it.
 #[test]
 fn a_dump_past_the_entry_cap_is_refused() {
-    assert_eq!(parse_capped(DUMP, LIMIT, 4), Err(DumpError::TooMany(4)));
+    assert!(matches!(
+        parse_capped(DUMP, LIMIT, 4),
+        Err(DumpError::TooMany(4))
+    ));
     assert_eq!(
-        parse_capped(DUMP, LIMIT, 5).map(|packages| packages.len()),
-        Ok(5)
+        parse_capped(DUMP, LIMIT, 5)
+            .map(|packages| packages.len())
+            .ok(),
+        Some(5)
     );
 }
 

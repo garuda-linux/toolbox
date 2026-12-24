@@ -2,32 +2,31 @@
 //! is downloaded again. The caller hands in the download itself, so the
 //! AUR's dump and the news feeds keep one set of rules.
 //!
-//! The lock covers the check and the download, so two readers of this
-//! process at once never ask twice. Another process asks on its own.
+//! The locks cover the check and the download, so readers at once never
+//! ask twice, neither in this process nor in another one. The later ones
+//! wait and answer with the copy the first one fetched.
 
 mod attempt;
+mod files;
 #[cfg(test)]
 mod tests;
 
 use core::marker::PhantomData;
 use core::time::Duration;
-use std::fmt;
-use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::{fmt, io};
 
 use jiff::Timestamp;
 use parking_lot::Mutex;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
-use toolbox_fs::{Mode, Permissions, Replace};
-use toolbox_https::{Clock, Validators};
+use toolbox_https::{Clock, Conditional, Validators};
 
 pub use crate::attempt::moment;
 use crate::attempt::{Attempt, due, next_attempt};
-
-/// Only the user reads the copy, as the rest of the cache folder.
-const PRIVATE: Permissions = Permissions::Exactly(Mode::RUSR.union(Mode::WUSR));
+use crate::files::{Found, Meta, UnstoredError};
 
 /// One copy file and one meta file in a folder, the copy downloaded at
 /// most once a period.
@@ -35,21 +34,12 @@ pub struct Throttled<T> {
     folder: PathBuf,
     copy: PathBuf,
     meta: PathBuf,
+    /// Locked by the process that downloads.
+    lock_file: PathBuf,
     every: Duration,
     clock: Arc<dyn Clock>,
     lock: Mutex<()>,
     copies: PhantomData<fn() -> T>,
-}
-
-/// What one download brought.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Fetched<T> {
-    /// The server has nothing newer than the copy the validators came from.
-    NotModified,
-    Fresh {
-        copy: T,
-        validators: Validators,
-    },
 }
 
 /// The copy a read answers with.
@@ -81,30 +71,11 @@ pub enum CacheError<E> {
     },
 }
 
-/// What the last attempt left behind besides the copy.
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Meta {
-    #[serde(flatten)]
-    validators: Validators,
-    /// Whole seconds since the epoch, as earlier versions wrote it.
-    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
-    last_attempt: Option<Timestamp>,
-    failed: bool,
-}
-
 enum Refreshed<T, E> {
     Fresh(T),
     /// Not due, or the server had nothing newer.
     Unchanged,
     Failed(E),
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("{}: {error}", path.display())]
-struct UnstoredError {
-    path: PathBuf,
-    error: io::Error,
 }
 
 impl<T> Throttled<T>
@@ -124,6 +95,7 @@ where
         Self {
             copy: folder.join(copy),
             meta: folder.join(meta),
+            lock_file: folder.join(format!("{copy}.lock")),
             folder,
             every,
             clock,
@@ -161,56 +133,85 @@ where
     ///
     /// # Errors
     ///
-    /// [`CacheError`] when there is no copy to answer with, or the meta
-    /// file cannot be written.
+    /// [`CacheError`] when there is no copy to answer with.
     pub fn refreshed<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
-        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Conditional<T>, E>,
     {
         let _one = self.lock.lock();
-        let mut meta = self.meta();
-        let kept = self.copy(&mut meta)?;
+        let download = self.other_processes();
+        let meta = self.meta();
 
-        self.refreshed_locked(meta, kept, fetch)
+        // Reading a large copy takes a while, and readers that download
+        // nothing need not take turns.
+        let _download = if due(meta.last_attempt, self.clock.now(), self.every) == Attempt::NotDue {
+            drop(download);
+
+            if let Found::Copy(copy) = self.copy()? {
+                return Ok(Kept {
+                    copy,
+                    stale: meta.failed,
+                });
+            }
+
+            self.other_processes()
+        } else {
+            download
+        };
+
+        self.refreshed_locked(fetch)
     }
 
-    /// The copy without a refresh, a caller that must answer at once waits
-    /// only the first time. Without a copy it is [`Self::refreshed`].
-    ///
-    /// # Errors
-    ///
-    /// [`CacheError`] when there is no copy to answer with.
-    pub fn stored<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
-    where
-        E: fmt::Display,
-        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
-    {
-        let _one = self.lock.lock();
-        let mut meta = self.meta();
-
-        self.copy(&mut meta)?
-            .map_or_else(|| self.refreshed_locked(meta, None, fetch), Ok)
+    /// Waits until no other process downloads the copy. Without the lock
+    /// file the download still keeps its rule, so a failure is only logged.
+    fn other_processes(&self) -> Option<File> {
+        toolbox_fs::locked(&self.lock_file)
+            .inspect_err(|error| {
+                tracing::warn!("{} was not locked: {error}", self.lock_file.display());
+            })
+            .ok()
     }
 
-    fn refreshed_locked<E, F>(
-        &self,
-        meta: Meta,
-        kept: Option<Kept<T>>,
-        fetch: F,
-    ) -> Result<Kept<T>, CacheError<E>>
+    /// For the holder of the lock between processes. Both files are read
+    /// here, as another process may have replaced them during the wait.
+    fn refreshed_locked<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
-        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Conditional<T>, E>,
     {
+        let mut meta = self.meta();
+        let kept = match self.copy()? {
+            Found::Copy(copy) => Some(copy),
+            Found::Nothing => None,
+            Found::Unreadable(error) => {
+                tracing::warn!(
+                    "{} is unreadable and is downloaded again: {error}",
+                    self.copy.display()
+                );
+                meta = self.forget()?;
+                None
+            }
+        };
+
         let now = self.clock.now();
-        let (refreshed, meta) = self.refresh(meta, now, kept.is_some(), fetch)?;
+        let (refreshed, meta) = match self.refresh(meta, now, kept.is_some(), fetch) {
+            Ok(refreshed) => refreshed,
+            Err(error) => {
+                let Some(copy) = kept else {
+                    return Err(error.into());
+                };
+
+                tracing::warn!("no newer copy is asked for, the attempt was not stored: {error}");
+                return Ok(Kept { copy, stale: true });
+            }
+        };
 
         match refreshed {
             Refreshed::Fresh(copy) => Ok(Kept { copy, stale: false }),
             Refreshed::Unchanged => kept
-                .map(|kept| Kept {
-                    copy: kept.copy,
+                .map(|copy| Kept {
+                    copy,
                     stale: meta.failed,
                 })
                 .ok_or_else(|| CacheError::Waiting {
@@ -220,17 +221,18 @@ where
                 }),
             Refreshed::Failed(why) => {
                 tracing::warn!("{} was not refreshed: {why}", self.copy.display());
-                kept.map(|kept| Kept {
-                    copy: kept.copy,
-                    stale: true,
-                })
-                .ok_or(CacheError::Fetch(why))
+                kept.map(|copy| Kept { copy, stale: true })
+                    .ok_or(CacheError::Fetch(why))
             }
         }
     }
 
     /// Downloads when the attempt is due. Validators go along only
     /// `with_copy`, else a "not modified" would leave nothing to show.
+    ///
+    /// # Errors
+    ///
+    /// When the time of the attempt cannot be stored. Nothing was asked then.
     fn refresh<E, F>(
         &self,
         mut meta: Meta,
@@ -239,7 +241,7 @@ where
         fetch: F,
     ) -> Result<(Refreshed<T, E>, Meta), UnstoredError>
     where
-        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Conditional<T>, E>,
     {
         match due(meta.last_attempt, now, self.every) {
             Attempt::ClockAhead => {
@@ -264,7 +266,10 @@ where
         };
 
         let refreshed = match fetch(&sent, now) {
-            Ok(Fetched::Fresh { copy, validators }) => {
+            Ok(Conditional::Fresh {
+                body: copy,
+                validators,
+            }) => {
                 // The flag stays set when the copy is not stored, so the
                 // validators of a copy that is not there are not kept either.
                 match self.write(&self.copy, &copy) {
@@ -277,63 +282,18 @@ where
 
                 Refreshed::Fresh(copy)
             }
-            Ok(Fetched::NotModified) => {
+            Ok(Conditional::NotModified) => {
                 meta.failed = false;
                 Refreshed::Unchanged
             }
             Err(why) => Refreshed::Failed(why),
         };
 
-        self.write(&self.meta, &meta)?;
-        Ok((refreshed, meta))
-    }
-
-    /// A missing or broken meta file is no attempt yet. Both files are
-    /// only ever replaced whole, so a broken one is rare.
-    fn meta(&self) -> Meta {
-        std::fs::read(&self.meta)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
-    }
-
-    /// A copy this version cannot read, such as one an older version
-    /// wrote, is removed with its attempt, so the next read downloads.
-    fn copy(&self, meta: &mut Meta) -> Result<Option<Kept<T>>, UnstoredError> {
-        let bytes = match std::fs::read(&self.copy) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(UnstoredError::at(&self.copy, error)),
-        };
-
-        match serde_json::from_slice(&bytes) {
-            Ok(copy) => Ok(Some(Kept {
-                copy,
-                stale: meta.failed,
-            })),
-            Err(error) => {
-                tracing::warn!(
-                    "{} is unreadable and is downloaded again: {error}",
-                    self.copy.display()
-                );
-                std::fs::remove_file(&self.copy)
-                    .map_err(|removing| UnstoredError::at(&self.copy, removing))?;
-                *meta = Meta::default();
-                self.write(&self.meta, meta)?;
-                Ok(None)
-            }
+        if let Err(error) = self.write(&self.meta, &meta) {
+            tracing::warn!("the outcome of an attempt was not stored: {error}");
         }
-    }
 
-    fn write(&self, file: &Path, value: &impl Serialize) -> Result<(), UnstoredError> {
-        std::fs::create_dir_all(&self.folder)
-            .map_err(|error| UnstoredError::at(&self.folder, error))?;
-        let bytes =
-            serde_json::to_vec(value).map_err(|error| UnstoredError::at(file, error.into()))?;
-
-        toolbox_fs::replace(file, &bytes, &Replace::new(PRIVATE))
-            .map(drop)
-            .map_err(|error| UnstoredError::at(file, error))
+        Ok((refreshed, meta))
     }
 }
 
@@ -342,26 +302,9 @@ impl<T> fmt::Debug for Throttled<T> {
         f.debug_struct("Throttled")
             .field("copy", &self.copy)
             .field("meta", &self.meta)
+            .field("lock_file", &self.lock_file)
             .field("every", &self.every)
             .field("lock", &self.lock)
             .finish_non_exhaustive()
-    }
-}
-
-impl UnstoredError {
-    fn at(path: &Path, error: io::Error) -> Self {
-        Self {
-            path: path.to_path_buf(),
-            error,
-        }
-    }
-}
-
-impl<E> From<UnstoredError> for CacheError<E> {
-    fn from(unstored: UnstoredError) -> Self {
-        Self::Storage {
-            path: unstored.path,
-            error: Arc::new(unstored.error),
-        }
     }
 }

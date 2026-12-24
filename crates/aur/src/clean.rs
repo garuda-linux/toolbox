@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_text::OutsideText;
+use toolbox_text::{OutsideText, plain_up_to};
 
 /// The longest kept version, `epoch:pkgver-pkgrel`.
 pub const VERSION_CHARS: usize = 128;
@@ -17,19 +17,15 @@ pub const URL_CHARS: usize = 2048;
 const ENTRY_CHARS: usize = 256;
 const LIST_ENTRIES: usize = 256;
 
-pub fn plain(text: &str, max: usize) -> OutsideText {
-    toolbox_text::plain_up_to(text, max)
-}
-
 pub fn optional(text: Option<&str>, max: usize) -> Option<OutsideText> {
-    text.map(|text| plain(text, max))
+    text.map(|text| plain_up_to(text, max))
         .filter(|text| !text.trim().is_empty())
 }
 
 pub fn list(entries: &[String]) -> Vec<OutsideText> {
     entries
         .iter()
-        .map(|entry| plain(entry, ENTRY_CHARS))
+        .map(|entry| plain_up_to(entry, ENTRY_CHARS))
         .filter(|entry| !entry.trim().is_empty())
         .take(LIST_ENTRIES)
         .collect()

@@ -34,15 +34,28 @@ struct RawValidators {
 struct InvalidValidatorError;
 
 /// The server's answer to a conditional GET.
-#[derive(Debug)]
-pub enum Conditional {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Conditional<B> {
     /// 304: the copy the validators came from is current.
     NotModified,
     /// 200 with a new body and what to send back next time.
-    Fresh {
-        answer: Answer,
-        validators: Validators,
-    },
+    Fresh { body: B, validators: Validators },
+}
+
+impl<B> Conditional<B> {
+    /// # Errors
+    ///
+    /// The error of `read`, which turns a new body into what the caller
+    /// needs.
+    pub fn try_map<T, E>(self, read: impl FnOnce(B) -> Result<T, E>) -> Result<Conditional<T>, E> {
+        Ok(match self {
+            Self::NotModified => Conditional::NotModified,
+            Self::Fresh { body, validators } => Conditional::Fresh {
+                body: read(body)?,
+                validators,
+            },
+        })
+    }
 }
 
 impl Https {
@@ -56,7 +69,7 @@ impl Https {
         &self,
         url: &str,
         validators: &Validators,
-    ) -> Result<Conditional, RequestError> {
+    ) -> Result<Conditional<Answer>, RequestError> {
         let mut headers = Vec::new();
         if let Some(etag) = &validators.etag {
             headers.push((header::IF_NONE_MATCH, etag.as_str()));
@@ -82,7 +95,7 @@ impl Https {
         };
 
         Ok(Conditional::Fresh {
-            answer,
+            body: answer,
             validators: answered,
         })
     }

@@ -1,8 +1,8 @@
 //! The one way the app talks HTTPS: blocking ureq with rustls, checked
 //! against the system's certificates. Every agent talks to its one host,
 //! refuses plain HTTP and every redirect, gives up after a global timeout
-//! and reads no more than its cap. A caller picks the host, the timeout,
-//! the cap and the user agent.
+//! and reads no more than its cap. A caller picks the host, the timeout
+//! and the cap.
 //!
 //! [`Clock`] and [`Validators`] live here too, so every cache of a
 //! download reads the time and asks again the same way.
@@ -33,7 +33,7 @@ const HTTPS_PORT: u16 = 443;
 
 /// Plain and generic: a server learns the program, nothing of the user.
 /// The crates share the workspace version, so this one is the app's.
-pub const USER_AGENT: &str = concat!("garuda-toolbox/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("garuda-toolbox/", env!("CARGO_PKG_VERSION"));
 
 /// What sets one caller's agent apart from another's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,7 +222,8 @@ fn with_headers<B>(
     request
 }
 
-/// ureq returns a 3xx as an answer when it follows no redirect, so only 2xx counts as success.
+/// ureq returns a 3xx as an answer when it follows no redirect, so only
+/// 2xx counts as success.
 fn answered(result: Result<Response<Body>, ureq::Error>) -> Result<Response<Body>, RequestError> {
     let response = result.map_err(from_call)?;
     if response.status().is_success() {

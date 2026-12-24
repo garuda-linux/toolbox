@@ -184,18 +184,18 @@ fn a_failure_also_waits_a_day() {
     let clock = FakeClock::at(START);
     let cache = cache(folder.path(), &transport, &clock);
 
-    assert_eq!(
+    assert!(matches!(
         cache.index(),
-        Err(AurError::Download(DownloadError::Request(offline())))
-    );
+        Err(AurError::Download(DownloadError::Request(
+            RequestError::NoAnswer(_)
+        )))
+    ));
 
     clock.set(START + DAY - 1);
-    assert_eq!(
+    assert!(matches!(
         cache.index(),
-        Err(AurError::Waiting {
-            next: at(START + DAY)
-        })
-    );
+        Err(AurError::Waiting { next }) if next == at(START + DAY)
+    ));
     assert_eq!(transport.sent().len(), 1);
 
     clock.set(START + DAY);
@@ -265,15 +265,13 @@ fn an_unreadable_dump_is_a_failed_attempt() {
     assert!(matches!(
         cache.index(),
         Err(AurError::Download(DownloadError::Dump(
-            DumpError::Malformed(_)
+            DumpError::Unreadable(_)
         )))
     ));
-    assert_eq!(
+    assert!(matches!(
         cache.index(),
-        Err(AurError::Waiting {
-            next: at(START + DAY)
-        })
-    );
+        Err(AurError::Waiting { next }) if next == at(START + DAY)
+    ));
     assert_eq!(transport.sent().len(), 1);
 }
 

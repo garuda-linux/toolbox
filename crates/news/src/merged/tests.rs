@@ -131,15 +131,13 @@ fn the_list_is_stale_when_one_feed_is() {
 fn every_feed_offline_says_why() {
     let feeds = Feeds::new(vec![offline(), offline()]);
 
-    assert_eq!(
+    assert!(matches!(
         feeds.news(),
         Err(NewsError::Request {
             feed: Source::Garuda,
-            error: crate::RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
-                std::io::Error::other("no network")
-            )))
+            error: crate::RequestError::NoAnswer(_)
         })
-    );
+    ));
 }
 
 #[test]
@@ -180,7 +178,13 @@ fn the_first_feed_in_order_names_the_failure() {
         next: at(7),
     };
 
-    let first = Arc::new(Fixed(Err(waiting.clone())));
+    let first = Arc::new(Fixed(Err(waiting)));
 
-    assert_eq!(Feeds::new(vec![first, offline()]).news(), Err(waiting));
+    assert!(matches!(
+        Feeds::new(vec![first, offline()]).news(),
+        Err(NewsError::Waiting {
+            feed: Source::Arch,
+            next
+        }) if next == at(7)
+    ));
 }

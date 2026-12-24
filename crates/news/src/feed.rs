@@ -32,10 +32,8 @@ pub struct Post {
     /// `None` when the feed gave no valid date. Whole seconds on disk.
     #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
     pub published: Option<Timestamp>,
-    #[serde(default)]
     pub source: Source,
     /// The post asks for a step of the user around an update.
-    #[serde(default)]
     pub manual: bool,
 }
 

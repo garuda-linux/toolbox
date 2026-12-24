@@ -1,5 +1,6 @@
 mod attempt;
 mod files;
+mod processes;
 mod stale;
 mod stored;
 
@@ -11,9 +12,9 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use toolbox_https::{Clock, Validators};
+use toolbox_https::{Clock, Conditional, Validators};
 
-use crate::{CacheError, Fetched, Kept, Throttled};
+use crate::{CacheError, Kept, Throttled};
 
 const PERIOD: i64 = 100;
 const START: i64 = 1_700_000_000;
@@ -62,7 +63,7 @@ impl Server {
         }
     }
 
-    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Fetched<Page>, OfflineError> {
+    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Conditional<Page>, OfflineError> {
         self.sent.lock().push(sent.clone());
         if self.slow {
             std::thread::sleep(Duration::from_millis(50));
@@ -70,11 +71,11 @@ impl Server {
 
         let next = self.script.lock().pop();
         match next {
-            Some(Scripted::Fresh(text, validators)) => Ok(Fetched::Fresh {
-                copy: page(text, now.as_second()),
+            Some(Scripted::Fresh(text, validators)) => Ok(Conditional::Fresh {
+                body: page(text, now.as_second()),
                 validators,
             }),
-            Some(Scripted::NotModified) => Ok(Fetched::NotModified),
+            Some(Scripted::NotModified) => Ok(Conditional::NotModified),
             Some(Scripted::Fails) | None => Err(OfflineError),
         }
     }

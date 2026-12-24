@@ -9,13 +9,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use toolbox_cache::{CacheError, Fetched, Throttled};
+use toolbox_cache::{CacheError, Throttled};
+use toolbox_https::Conditional;
 
 use crate::feed::parse;
 use crate::https::NewsTransport;
 use crate::{
-    Answer, Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, SystemClock, Transport,
-    Validators,
+    Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, SystemClock, Transport, Validators,
 };
 
 /// The posts of one feed in files of their own, downloaded at most every
@@ -55,31 +55,25 @@ impl Cache {
         )
     }
 
-    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Fetched<News>, NewsError> {
-        match self
-            .transport
+    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Conditional<News>, NewsError> {
+        self.transport
             .get(self.source.feed(), sent)
             .map_err(|error| NewsError::Request {
                 feed: self.source,
                 error,
-            })? {
-            Answer::Fresh { body, validators } => {
+            })?
+            .try_map(|body| {
                 let posts = parse(&body, self.source).map_err(|error| NewsError::Feed {
                     feed: self.source,
                     error,
                 })?;
 
-                Ok(Fetched::Fresh {
-                    copy: News {
-                        posts,
-                        downloaded: now,
-                        stale: false,
-                    },
-                    validators,
+                Ok(News {
+                    posts,
+                    downloaded: now,
+                    stale: false,
                 })
-            }
-            Answer::NotModified => Ok(Fetched::NotModified),
-        }
+            })
     }
 }
 

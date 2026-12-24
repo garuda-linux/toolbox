@@ -12,9 +12,19 @@ use toolbox_text::OutsideText;
 
 use crate::paste::{SealError, Secrets, seal};
 
+/// Spelled once, so the server's address and the host the transport is
+/// pinned to cannot drift apart.
+macro_rules! host {
+    () => {
+        "bin.garudalinux.org"
+    };
+}
+
 /// Garuda's PrivateBin. A constant: the app never sends a report anywhere
 /// else, whatever a setting, an argument or the server says.
-pub const SERVER: &str = "https://bin.garudalinux.org";
+pub const SERVER: &str = concat!("https://", host!());
+
+pub const HOST: &str = host!();
 
 /// PrivateBin sends ids of 16 hex digits and delete tokens of 64. The
 /// bounds leave a margin over both, and a longer answer is no id.

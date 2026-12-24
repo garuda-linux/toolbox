@@ -158,22 +158,22 @@ fn offline_after_six_hours_the_copy_answers_as_stale() {
 fn offline_without_a_copy_says_why_then_waits() {
     let (_folder, clock, transport, cache) = setup(vec![offline()]);
 
-    assert_eq!(
+    assert!(matches!(
         cache.news(),
         Err(NewsError::Request {
             feed: Source::Garuda,
-            error: no_network()
-        })
-    );
+            error
+        }) if error == no_network()
+    ));
 
     clock.0.fetch_add(hours(1), Ordering::SeqCst);
-    assert_eq!(
+    assert!(matches!(
         cache.news(),
         Err(NewsError::Waiting {
             feed: Source::Garuda,
-            next: Timestamp::from_second(START + hours(6)).unwrap()
-        })
-    );
+            next
+        }) if next == Timestamp::from_second(START + hours(6)).unwrap()
+    ));
     assert_eq!(transport.sent().len(), 1);
 }
 

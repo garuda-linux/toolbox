@@ -1,17 +1,4 @@
-use super::{ENTRY_CHARS, LIST_ENTRIES, list, optional, plain};
-
-#[test]
-fn controls_escapes_and_bidi_overrides_are_dropped() {
-    assert_eq!(
-        plain("a\u{1b}[31mb\nc\u{202e}d\u{2066}e\u{200f}f\u{7}", 100),
-        "a[31mbcdef"
-    );
-}
-
-#[test]
-fn text_is_cut_by_characters() {
-    assert_eq!(plain("äöüß", 2), "äö");
-}
+use super::{ENTRY_CHARS, LIST_ENTRIES, list, optional};
 
 #[test]
 fn a_blank_optional_value_is_none() {

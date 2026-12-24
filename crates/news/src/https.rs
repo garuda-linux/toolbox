@@ -1,12 +1,9 @@
 //! The real [`Transport`]: one conditional HTTPS GET through
 //! `toolbox-https`.
 
-#[cfg(test)]
-mod tests;
-
 use core::time::Duration;
 
-use toolbox_https::{Conditional, RequestError, Rules};
+use toolbox_https::{RequestError, Rules};
 
 use crate::{Answer, Source, Transport, Validators};
 
@@ -39,14 +36,8 @@ impl NewsTransport {
 
 impl Transport for NewsTransport {
     fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
-        let (answer, validators) = match self.https.conditional_get(url, validators)? {
-            Conditional::NotModified => return Ok(Answer::NotModified),
-            Conditional::Fresh { answer, validators } => (answer, validators),
-        };
-
-        Ok(Answer::Fresh {
-            body: answer.bytes()?,
-            validators,
-        })
+        self.https
+            .conditional_get(url, validators)?
+            .try_map(toolbox_https::Answer::bytes)
     }
 }

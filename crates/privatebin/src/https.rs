@@ -1,21 +1,15 @@
 //! The real [`Transport`]: one HTTPS POST through `toolbox-https`.
 
-#[cfg(test)]
-mod tests;
-
 use core::time::Duration;
 
 use toolbox_https::http::HeaderName;
 use toolbox_https::http::header::CONTENT_TYPE;
 use toolbox_https::{RequestError, Rules};
 
-use crate::client::Transport;
+use crate::client::{HOST, Transport};
 
 /// Fits a large paste on a slow line, and keeps a dead server from holding the page.
 const TIMEOUT: Duration = Duration::from_mins(2);
-
-/// Must match the host of [`crate::client::SERVER`], which a test checks.
-const HOST: &str = "bin.garudalinux.org";
 
 /// A paste answer is one short JSON object.
 const MAX_ANSWER_BYTES: u64 = 64 << 10;
