@@ -17,6 +17,7 @@ use toolbox_state::boot::{BootLoader, CmdlineSource, GrubDefaults, KernelCmdline
 use super::{MenuRead, SystemBootMenu};
 use crate::diagnostics::HelperReads;
 use crate::error::{ProbeError, from_io};
+use crate::host::container_marked;
 use crate::pkexec::{self, HelperRun};
 use crate::{command, files};
 
@@ -149,7 +150,8 @@ pub(super) fn kernel_cmdline(root: &Path) -> Result<KernelCmdline, ProbeError> {
         .iter()
         .any(|command| command.program().below(root).is_file());
 
-    if !builds {
+    // The running line in a container is the one of its host's kernel.
+    if !builds || container_marked(root) {
         return Err(ProbeError::Unavailable);
     }
 

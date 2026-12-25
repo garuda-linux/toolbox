@@ -99,6 +99,20 @@ fn without_kernel_install_the_running_command_line_is_no_file_to_change() {
     ));
 }
 
+/// A container shows the command line of its host's kernel.
+#[test]
+fn in_a_container_the_running_command_line_is_the_hosts() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "proc/cmdline", PROC_CMDLINE);
+    write(dir.path(), "usr/bin/kernel-install", "");
+    write(dir.path(), "run/systemd/container", "systemd-nspawn\n");
+
+    assert!(matches!(
+        boot(dir.path()).kernel_cmdline(),
+        Err(ProbeError::Unavailable)
+    ));
+}
+
 #[test]
 fn without_either_the_command_line_is_unavailable() {
     let dir = tempfile::tempdir().unwrap();

@@ -4,7 +4,7 @@
 mod tests;
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use toolbox_plan::UserName;
@@ -17,7 +17,7 @@ use crate::{accounts, files};
 /// read-only image.
 const LIVE_FILESYSTEMS: [&str; 2] = ["overlay", "aufs"];
 
-const CONTAINER_MARKERS: [&str; 2] = ["run/.containerenv", ".dockerenv"];
+const CONTAINER_MARKERS: [&str; 3] = ["run/.containerenv", ".dockerenv", "run/systemd/container"];
 
 /// The environment of the running process, for [`SystemHost::from_process`].
 pub type ProcessEnv = fn(&str) -> Option<OsString>;
@@ -134,8 +134,8 @@ where
     }
 
     /// The marks `systemd-detect-virt --container` reads that need no root:
-    /// podman and systemd-nspawn set `container`, podman and Docker leave
-    /// a file.
+    /// podman and systemd-nspawn set `container`, podman, Docker and a
+    /// systemd started in a container leave a file.
     fn in_container(&self) -> Result<bool, ProbeError> {
         if self
             .variable("container")?
@@ -144,9 +144,7 @@ where
             return Ok(true);
         }
 
-        Ok(CONTAINER_MARKERS
-            .iter()
-            .any(|marker| self.roots.root.join(marker).exists()))
+        Ok(container_marked(&self.roots.root))
     }
 
     fn variable(&self, key: &str) -> Result<Option<String>, ProbeError> {
@@ -226,6 +224,13 @@ where
 }
 
 impl toolbox_state::Part for Host {}
+
+/// Whether a container's manager left its file below `root`.
+pub fn container_marked(root: &Path) -> bool {
+    CONTAINER_MARKERS
+        .iter()
+        .any(|marker| root.join(marker).exists())
+}
 
 /// The second field of `Uid:` in `/proc/<pid>/status`: real, effective,
 /// saved and file system user id follow each other.

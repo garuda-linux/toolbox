@@ -233,6 +233,11 @@ fn a_container_is_no_live_iso() {
     fs::create_dir_all(roots.root.join("run")).unwrap();
     fs::write(roots.root.join("run/.containerenv"), "").unwrap();
     assert_eq!(host.is_live_iso(), Ok(false));
+
+    fs::remove_file(roots.root.join("run/.containerenv")).unwrap();
+    fs::create_dir_all(roots.root.join("run/systemd")).unwrap();
+    fs::write(roots.root.join("run/systemd/container"), "systemd-nspawn\n").unwrap();
+    assert_eq!(host.is_live_iso(), Ok(false));
 }
 
 #[test]
