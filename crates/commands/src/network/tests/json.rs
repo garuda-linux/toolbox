@@ -1,3 +1,5 @@
+use core::time::Duration;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
 use toolbox_plan::{KernelModule, Toggle};
@@ -64,6 +66,26 @@ fn the_failed_reads_are_words_without_their_reasons() {
     );
 }
 
+/// Without NetworkManager there is no card, as on the page.
+#[test]
+fn without_network_manager_no_interface_read_failed() {
+    let mut out = Vec::new();
+    let exit = status(
+        Read { json: true },
+        &NoRoute,
+        || Err(CallError::Unavailable),
+        || Ok(Vec::new()),
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    let shown: serde_json::Value = serde_json::from_slice(&out).unwrap();
+
+    // The fake's router read fails, the interfaces add nothing to it.
+    assert_eq!(exit, Exit::Failure);
+    assert_eq!(shown["interfaces"], serde_json::json!([]));
+    assert_eq!(shown["unread"], serde_json::json!(["router"]));
+}
+
 /// Without NetworkManager's answer the interfaces are unknown, not none.
 #[test]
 fn interfaces_that_could_not_be_read_are_a_failed_read() {
@@ -71,7 +93,11 @@ fn interfaces_that_could_not_be_read_are_a_failed_read() {
     let exit = status(
         Read { json: true },
         &NoRoute,
-        || Err(CallError::Unavailable),
+        || {
+            Err(CallError::TimedOut {
+                after: Duration::from_secs(10),
+            })
+        },
         || Ok(Vec::new()),
         &mut Out::new(&mut out, OutputSettings::default()),
     );

@@ -27,6 +27,8 @@ pub fn status(
         let mut view = view(source);
         match interfaces() {
             Ok(cards) => view.interfaces = cards,
+            // Without NetworkManager there is no card, as on the page.
+            Err(CallError::Unavailable) => {}
             Err(error) => view.unread.push((Unread::Interfaces, error.to_string())),
         }
 
