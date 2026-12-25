@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use egui::{Context, Id, Key, Modifiers, Rect, Role, Sense, Ui, Vec2, WidgetInfo};
+use egui::{Context, Id, Key, Modifiers, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
 
 use super::super::focus::{first_time, focus_as_keyboard};
 use super::super::held::wait_for_release;
@@ -128,10 +128,11 @@ pub(super) fn enter_answers(ui: &Ui) -> bool {
 /// `field` if that is the dialog's first text field, so a form is ready to
 /// be filled in. A search over what a question shows is no field of a form
 /// and leaves the focus on the dialog.
-pub(in crate::widgets) fn field_shown(ui: &Ui, field: Id) {
+pub(in crate::widgets) fn field_shown(ui: &Ui, field: &Response) {
     let holder = holder_id(ui.layer_id().id);
     if ui.is_enabled() && coming_in(ui) && ui.memory(|memory| memory.has_focus(holder)) {
-        ui.memory_mut(|memory| memory.request_focus(field));
+        field.request_focus();
+        field.scroll_to_me(None);
     }
 }
 

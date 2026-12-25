@@ -9,7 +9,8 @@ use egui::{Context, Event, Id, Key};
 const PRESS_KEYS: [Key; 2] = [Key::Enter, Key::Space];
 
 /// Drops the repeats of the press keys that are down now, until each was
-/// released. Called where something opens or the focus moves by itself.
+/// released. For what opens, or takes the focus with egui's
+/// `request_focus`. The kit's own focus handoffs do it themselves.
 pub fn wait_for_release(ctx: &Context) {
     let down: Vec<Key> = ctx.input(|input| {
         PRESS_KEYS

@@ -1,14 +1,20 @@
 //! The answers of a question: the confirm button and Cancel at a dialog's
 //! foot, in KDE's order.
 
-use egui::{Align, Layout, Ui, vec2};
+use egui::{Align, Layout, ScrollArea, Ui, vec2};
 
-use super::super::buttons::{pill_button_with_icon, pill_width_with_icon};
-use super::super::{ButtonKind, pill_button, pill_width, push_height, rich};
+use super::super::buttons::{pill_button_with_icon, pill_width_with_icon, right_buttons};
+use super::super::layout::{moved, remeasured};
+use super::super::{ButtonKind, pill_button, pill_width, push_height, rich, scroll_by_page_keys};
 use super::{Confirmation, focus};
 use crate::fonts::{BODY, Weight};
 use crate::icons::{self, Icon};
+use crate::theme::show_scroll;
 use crate::{UiExt as _, tokens};
+
+/// A reason with less room beside the buttons, in heights of a button,
+/// stands above them.
+const LEAST_REASON: f32 = 4.0;
 
 #[derive(Clone, Copy)]
 struct Answers<'a> {
@@ -16,6 +22,47 @@ struct Answers<'a> {
     confirm: &'a str,
     kind: ButtonKind,
     icon: Option<Icon>,
+}
+
+/// `body` above `answers` in the room they leave, where it scrolls once it
+/// is taller. Together they are no taller than they need.
+///
+/// The answers are as tall as they were in the last frame, as a reason
+/// beside their buttons may wrap.
+pub fn above_answers<B, R>(
+    ui: &mut Ui,
+    body: impl FnOnce(&mut Ui) -> B,
+    answers: impl FnOnce(&mut Ui) -> R,
+) -> (B, R) {
+    let id = ui.scope_id().with("answers");
+    let gap = ui.spacing().item_spacing.y;
+    let kept = ui.data(|data| data.get_temp::<f32>(id));
+    let taken = kept.unwrap_or_else(|| {
+        let sizes = tokens::current(ui.ctx()).sizes;
+        gap + sizes.dialog_gap + push_height(ui)
+    });
+
+    let room = (ui.available_height() - taken).max(0.0);
+    let area = ScrollArea::vertical()
+        .id_salt("body")
+        .max_height(room)
+        .min_scrolled_height(0.0)
+        .auto_shrink([false, true]);
+
+    let scrolled = show_scroll(ui, area, |ui| {
+        let shown = body(ui);
+        scroll_by_page_keys(ui, ui.clip_rect());
+        shown
+    });
+
+    let shown = ui.scope(answers);
+    let now = gap + shown.response.rect.height();
+    if moved(taken, now) {
+        ui.data_mut(|data| data.insert_temp(id, now));
+        remeasured(ui, kept.is_none(), "the answers changed their height");
+    }
+
+    (scrolled.inner, shown.inner)
 }
 
 /// [`confirm_buttons`] of a destructive question whose affirmative answer
@@ -40,9 +87,9 @@ pub fn confirm_buttons_iconed(
 /// The `confirm` button of `kind` and `cancel` at the dialog's right.
 ///
 /// KDE's order puts the affirmative answer left of Cancel, which stays at
-/// the far right, and Tab reaches the answer first. A destructive question
-/// passes [`ButtonKind::Danger`]. Enter gives the answer, and Cancel to a
-/// destructive question.
+/// the far right while both fit in one row, and Tab reaches the answer
+/// first. A destructive question passes [`ButtonKind::Danger`]. Enter gives
+/// the answer, and Cancel to a destructive question.
 pub fn confirm_buttons(
     ui: &mut Ui,
     cancel: &str,
@@ -127,42 +174,39 @@ fn buttons(
     let tokens = tokens::current(ui.ctx());
     let sizes = tokens.sizes;
     let confirm_icon = icon.or_else(|| confirm_icon(kind));
+    let confirm_width = match confirm_icon {
+        Some(_) => pill_width_with_icon(ui, confirm),
+        None => pill_width(ui, confirm),
+    };
+
+    let widths = [confirm_width, pill_width_with_icon(ui, cancel)];
+    let taken = widths
+        .map(|width| width + sizes.control_gap)
+        .iter()
+        .sum::<f32>();
+
+    let room = (ui.available_width() - taken).max(0.0);
+    let text = why.map(|why| rich(ui, why, Weight::Regular, BODY, tokens.secondary));
+    let narrow = room < push_height(ui) * LEAST_REASON;
     ui.add_space(sizes.dialog_gap);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = sizes.control_gap;
-        let confirm_width = match confirm_icon {
-            Some(_) => pill_width_with_icon(ui, confirm),
-            None => pill_width(ui, confirm),
-        };
+    if narrow && let Some(text) = text.clone() {
+        ui.add(egui::Label::new(text).wrap());
+    }
 
-        let buttons = confirm_width + sizes.control_gap + pill_width_with_icon(ui, cancel);
-        let room = (ui.available_width() - buttons - sizes.control_gap).max(0.0);
-        if let Some(why) = why {
-            // As tall as the buttons, so a one-line hint centres on them. The
-            // row's own spacing follows it, no added gap.
-            let text = rich(ui, why, Weight::Regular, BODY, tokens.secondary);
-            let line = Layout::left_to_right(Align::Center);
-            ui.allocate_ui_with_layout(vec2(room, push_height(ui)), line, |ui| {
-                ui.set_width(room);
-                ui.add(egui::Label::new(text).wrap());
-            });
-        } else {
-            ui.add_space(room + sizes.control_gap);
-        }
-
-        let enter = focus::enter_answers(ui);
+    let pills = |row: &mut Ui| {
+        let enter = focus::enter_answers(row);
         let dangerous = kind == ButtonKind::Danger;
-        let answer = ui
-            .enabled_ui(ready, |ui| match confirm_icon {
-                Some(shown) => pill_button_with_icon(ui, confirm, kind, shown),
-                None => pill_button(ui, confirm, kind),
+        let answer = row
+            .enabled_ui(ready, |cell| match confirm_icon {
+                Some(shown) => pill_button_with_icon(cell, confirm, kind, shown),
+                None => pill_button(cell, confirm, kind),
             })
             .inner;
 
         // egui leaves a disabled button out of the Tab order, so a screen
         // reader finds the reason only in its description.
         if let Some(why) = why {
-            ui.ctx()
+            row.ctx()
                 .accesskit_node_builder(answer.id, |node| node.set_description(why));
         }
 
@@ -172,9 +216,27 @@ fn buttons(
         }
 
         let cancelled =
-            pill_button_with_icon(ui, cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked();
+            pill_button_with_icon(row, cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked();
 
         (cancelled || (enter && dangerous)).then_some(Confirmation::Cancelled)
+    };
+
+    let Some(text) = text.filter(|_| !narrow) else {
+        return right_buttons(ui, &widths, pills);
+    };
+
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = sizes.control_gap;
+
+        // As tall as the buttons, so a one-line hint centres on them. The
+        // row's own spacing follows it, no added gap.
+        let line = Layout::left_to_right(Align::Center);
+        ui.allocate_ui_with_layout(vec2(room, push_height(ui)), line, |ui| {
+            ui.set_width(room);
+            ui.add(egui::Label::new(text).wrap());
+        });
+
+        pills(ui)
     })
     .inner
 }

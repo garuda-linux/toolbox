@@ -1,13 +1,15 @@
 //! Rows of text in a box of their own, of which only those in sight are
 //! laid out.
 
-use egui::Key;
 use egui::accesskit::Role;
+use egui::{Key, ScrollArea};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::{TextRow, TextRows};
 use crate::testing::{focused, harness, tab_into, wheel_at};
+use crate::theme::show_scroll;
+use crate::widgets::scroll_by_page_keys;
 
 const COUNT: usize = 200;
 const HEIGHT: f32 = 150.0;
@@ -130,4 +132,31 @@ fn another_subject_starts_at_its_top() {
     harness.run();
 
     assert!(harness.query_by_label("row001").is_some());
+}
+
+#[test]
+fn a_page_key_scrolls_the_page_around_the_rows() {
+    let mut harness = harness(300.0, 400.0).build_ui(|ui| {
+        show_scroll(ui, ScrollArea::vertical(), |ui| {
+            let rows = TextRows {
+                salt: "names",
+                subject: "page",
+                name: "Required by",
+                max_height: HEIGHT,
+            };
+
+            rows.show(ui, COUNT, |_| TextRow::Plain("row"));
+            for line in 0_u8..60 {
+                ui.label(format!("Line {line}"));
+            }
+
+            scroll_by_page_keys(ui, ui.clip_rect());
+        });
+    });
+
+    harness.run();
+    let top = harness.get_by_label("Line 0").rect().top();
+    harness.key_press(Key::PageDown);
+    harness.run();
+    assert!(harness.get_by_label("Line 0").rect().top() < top - 150.0);
 }

@@ -62,10 +62,11 @@ pub fn question(ctx: &Context, id: Id, question: Question<'_>) -> Asked {
     let outcome = Modal::new(id, question.title)
         .title_bar(question.close)
         .width(DialogWidth::Small)
-        .show(ctx, |ui| {
-            ui.add(Label::new(question.body).wrap());
-            confirm_buttons_iconed(ui, question.cancel, question.confirm, question.icon)
-        });
+        .show_answered(
+            ctx,
+            |ui| _ = ui.add(Label::new(question.body).wrap()),
+            |ui| confirm_buttons_iconed(ui, question.cancel, question.confirm, question.icon),
+        );
 
     match outcome.inner {
         Some(Confirmation::Confirmed) => Asked::Confirmed,

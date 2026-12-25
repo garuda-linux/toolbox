@@ -122,3 +122,19 @@ fn a_waiting_answer_says_why_to_screen_readers() {
         Some("Type a name first.")
     );
 }
+
+#[test]
+fn a_body_longer_than_the_window_leaves_the_answers_in_it() {
+    let mut harness = harness(300.0, 200.0).build_ui(|ui| {
+        let body = "Every queued change is lost. ".repeat(20);
+        let texts = Question::danger("Remove all changes", "Close", &body, "Keep", "Remove all");
+        question(ui.ctx(), Id::unique("question"), texts);
+    });
+
+    harness.run();
+    let window = harness.ctx.content_rect();
+    for name in ["Keep", "Remove all"] {
+        let answer = harness.get_by_role_and_label(Role::Button, name).rect();
+        assert!(window.contains_rect(answer), "{name}: {answer:?}");
+    }
+}

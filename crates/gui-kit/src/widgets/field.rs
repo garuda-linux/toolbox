@@ -75,7 +75,7 @@ pub(super) fn field_height(ui: &Ui) -> f32 {
 /// the field's middle and the caller keeps its width, hint and font.
 pub fn text_field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
     let (response, _) = field(ui, edit.align(Align2::LEFT_CENTER), Parts::default());
-    dialog_focus::field_shown(ui, response.id);
+    dialog_focus::field_shown(ui, &response);
     response
 }
 

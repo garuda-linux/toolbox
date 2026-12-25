@@ -4,7 +4,7 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::page_layout;
 use crate::testing::{focused, harness};
-use crate::widgets::ButtonKind;
+use crate::widgets::{ButtonKind, Modal};
 
 const HEADER: f32 = 40.0;
 
@@ -327,5 +327,47 @@ fn page_down_is_the_pages_unless_a_text_field_or_a_sheet_has_the_focus() {
         harness.run();
         let moved = press(&mut harness, Key::PageDown) < top - 100.0;
         assert_eq!(moved, scrolls, "with the focus on {name:?}");
+    }
+}
+
+#[test]
+fn the_page_keys_leave_the_page_behind_a_dialog() {
+    let mut harness = harness(400.0, 300.0).build_ui(|root| {
+        page_layout(
+            root,
+            "behind",
+            &mut (),
+            |(), _header: &mut Ui| false,
+            |(), ui: &mut Ui| {
+                for row in 0_u8..60 {
+                    ui.label(format!("Row {row}"));
+                }
+            },
+        );
+
+        Modal::new(egui::Id::unique("dialog"), "Dialog").show_answered(
+            root.ctx(),
+            |ui| _ = ui.label("Sure?"),
+            |ui| _ = ui.button("Yes"),
+        );
+    });
+
+    harness.run();
+    let top = first_row_top(&harness);
+    for focus in [true, false] {
+        if !focus {
+            harness.ctx.memory_mut(|memory| {
+                let focused = memory.focused().expect("the dialog holds the focus");
+                memory.surrender_focus(focused);
+            });
+        }
+
+        for key in [Key::PageDown, Key::End] {
+            let moved = top - press(&mut harness, key);
+            assert!(
+                moved.abs() < 0.5,
+                "{key:?} moved the page by {moved}, with a focus: {focus}"
+            );
+        }
     }
 }

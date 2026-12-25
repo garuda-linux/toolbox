@@ -30,10 +30,16 @@ mod tooltip;
 pub mod ui_ext;
 pub mod widgets;
 
+use core::num::NonZeroUsize;
+
 use egui::Context;
 pub use loadable::Loadable;
 pub use palette::{Palette, Palettes};
 pub use ui_ext::UiExt;
+
+/// A dialog that fills the window takes one pass to measure answers of
+/// another height and one to measure itself, before it can be centred.
+const PASSES: NonZeroUsize = NonZeroUsize::MIN.saturating_add(2);
 
 /// The fallback look: bundled fonts at the default size and the Catppuccin
 /// palettes. The desktop's look replaces parts of it later.
@@ -44,6 +50,7 @@ pub fn install(ctx: &Context) {
         ctx.add_image_loader(std::sync::Arc::new(icons::ThemeLoader::default()));
     }
 
+    ctx.options_mut(|options| options.max_passes = PASSES);
     slow_frames::install(ctx);
     tooltip::install(ctx);
     widgets::install_menus(ctx);

@@ -82,7 +82,7 @@ pub fn padded_card<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> InnerResp
 
 /// The 1 px outline of a card or tile, Darkly's frame outline, in both
 /// themes. Darkly draws no light along a frame's top.
-pub fn light_rim(colour: Color32) -> Stroke {
+pub(super) fn light_rim(colour: Color32) -> Stroke {
     Stroke::new(RIM, colour)
 }
 

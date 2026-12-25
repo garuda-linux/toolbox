@@ -5,7 +5,7 @@ use egui::text::CCursor;
 use egui::{AsIdSalt, Frame, Margin, Response, ScrollArea, Shape, TextEdit, Ui};
 
 use super::field::{FRAME_WIDTH, paint_field};
-use crate::theme::show_scroll;
+use super::page_keys::show_paged;
 
 /// Room above and below the text, the line edit's 7 px frame, so its first
 /// line does not touch the box's top.
@@ -37,7 +37,7 @@ pub fn text_box_at(
     let framed = Frame::NONE
         .inner_margin(Margin::symmetric(FRAME_WIDTH, PADDING_Y))
         .show(ui, |ui| {
-            show_scroll(
+            show_paged(
                 ui,
                 ScrollArea::both()
                     .id_salt(("text_box", salt))

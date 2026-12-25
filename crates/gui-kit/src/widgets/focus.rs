@@ -16,6 +16,7 @@ use egui::{
 };
 
 use super::buttons::look::BLUR_PER_RADIUS;
+use super::held::wait_for_release;
 use crate::theme::{CARD_RADIUS, FIELD_RADIUS};
 use crate::tokens::{self, Tokens};
 
@@ -42,8 +43,9 @@ pub fn focus_from_keyboard(ui: &Ui, response: &Response) -> bool {
 
 /// Hands the focus to `id` as if a key had moved it there, so its mark
 /// shows. Only for a handoff that follows a key: after a click the
-/// program's focus shows nothing.
+/// program's focus shows nothing. A key still held presses nothing there.
 pub fn focus_as_keyboard(ctx: &Context, id: Id) {
+    wait_for_release(ctx);
     ctx.memory_mut(|memory| memory.request_focus(id));
     ctx.data_mut(|data| {
         data.get_temp_mut_or_default::<Keyboard>(keyboard_id())
@@ -55,11 +57,13 @@ pub fn focus_as_keyboard(ctx: &Context, id: Id) {
 }
 
 /// Hands the focus on to `id` from a widget that goes away. Its mark shows
-/// when a key had brought the focus to that widget.
+/// when a key had brought the focus to that widget. A key still held
+/// presses nothing there.
 pub fn pass_focus(ctx: &Context, id: Id) {
     if keyboard_focus(ctx).is_some() {
         focus_as_keyboard(ctx, id);
     } else {
+        wait_for_release(ctx);
         ctx.memory_mut(|memory| memory.request_focus(id));
     }
 }
@@ -68,15 +72,16 @@ pub fn pass_focus(ctx: &Context, id: Id) {
 /// keyboard, for a box that fills its room to the edge, such as the
 /// Console sheet's drag bar, where a ring outside would leave the room.
 pub fn edge_ring(ui: &Ui, response: &Response, rect: Rect, radius: u8) {
-    if !focus_from_keyboard(ui, response) {
-        return;
+    if focus_from_keyboard(ui, response) {
+        ring_inside(ui, rect, radius, tokens::current(ui.ctx()).accent_ring);
     }
+}
 
-    let accent = tokens::current(ui.ctx()).accent_ring;
+pub(super) fn ring_inside(ui: &Ui, rect: Rect, radius: u8, ink: Color32) {
     ui.painter().rect_stroke(
         rect,
         CornerRadius::same(radius),
-        Stroke::new(2.0, accent),
+        Stroke::new(2.0, ink),
         StrokeKind::Inside,
     );
 }
@@ -123,14 +128,14 @@ pub fn selected_focus_line(ui: &Ui, response: &Response, fill: Rect, radius: u8,
     }
 }
 
-/// The focus or hover mark of a stat or link tile: a line along its
+/// The focus or hover mark of a link tile or a click surface: a line along its
 /// bottom, inside its corners.
 ///
 /// Keyboard focus draws it in the Highlight, as a focused list row shows
 /// it, and the pointer in the softer accent, so the two read apart. Focus
 /// wins where both apply. The hover fill alone stands too little apart
 /// from the card for either mark.
-pub fn tile_line(ui: &Ui, response: &Response, tile: Rect) {
+pub(super) fn tile_line(ui: &Ui, response: &Response, tile: Rect) {
     let tokens = tokens::current(ui.ctx());
     let line = if focus_from_keyboard(ui, response) {
         tokens.accent_tint

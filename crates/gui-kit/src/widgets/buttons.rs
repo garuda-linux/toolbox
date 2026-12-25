@@ -290,17 +290,25 @@ pub fn break_before_pill(ui: &mut Ui, text: &str) {
     }
 }
 
-/// One row of pill buttons at the right end of the space. `widths` are the
-/// buttons `add` draws, as [`pill_width`] or [`pill_width_with_icon`] gives
-/// them, so the row knows its width before it draws them.
+/// A row of pill buttons at the right end of the space, wrapped from its
+/// left where they do not fit.
+///
+/// `widths` are the buttons `add` draws, as [`pill_width`] or
+/// [`pill_width_with_icon`] gives them, so the row knows its width before it
+/// draws them.
 pub fn right_buttons<R>(ui: &mut Ui, widths: &[f32], add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.horizontal(|ui| {
-        let gap = tokens::current(ui.ctx()).sizes.control_gap;
-        ui.spacing_mut().item_spacing.x = gap;
-        let width = widths.iter().map(|width| width + gap).sum::<f32>() - gap;
+    let gap = tokens::current(ui.ctx()).sizes.control_gap;
+    let width = widths.iter().map(|width| width + gap).sum::<f32>() - gap;
+    let lead = ui.available_width() - width;
+    let row = |row: &mut Ui| {
+        row.spacing_mut().item_spacing.x = gap;
+        row.add_space(lead.max(0.0));
+        add(row)
+    };
 
-        ui.add_space((ui.available_width() - width).max(0.0));
-        add(ui)
-    })
-    .inner
+    if lead < 0.0 {
+        ui.horizontal_wrapped(row).inner
+    } else {
+        ui.horizontal(row).inner
+    }
 }

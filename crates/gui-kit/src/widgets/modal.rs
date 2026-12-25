@@ -9,8 +9,8 @@ mod pending;
 mod question;
 
 pub use answers::{
-    confirm_buttons, confirm_buttons_iconed, confirm_buttons_when, confirm_buttons_why,
-    run_now_buttons,
+    above_answers, confirm_buttons, confirm_buttons_iconed, confirm_buttons_when,
+    confirm_buttons_why, run_now_buttons,
 };
 use egui::{
     Align, Align2, AreaState, Color32, Context, CornerRadius, Id, LayerId, Layout, Sense,
@@ -149,6 +149,17 @@ impl<'a> Modal<'a> {
     pub const fn width(mut self, width: DialogWidth) -> Self {
         self.width = width;
         self
+    }
+
+    /// [`Self::show`] with a `body` that gets the room its `answers` leave,
+    /// see [`above_answers`].
+    pub fn show_answered<R>(
+        self,
+        ctx: &Context,
+        body: impl FnOnce(&mut Ui),
+        answers: impl FnOnce(&mut Ui) -> R,
+    ) -> ModalOutcome<R> {
+        self.show(ctx, |ui| above_answers(ui, body, answers).1)
     }
 
     pub fn show<R>(self, ctx: &Context, content: impl FnOnce(&mut Ui) -> R) -> ModalOutcome<R> {

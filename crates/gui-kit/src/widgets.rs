@@ -52,6 +52,7 @@ mod sides;
 mod skeleton;
 mod spin;
 mod status_tile;
+mod surface;
 mod switch;
 #[cfg(test)]
 mod tests;
@@ -70,7 +71,7 @@ pub use buttons::{
     pill_width, pill_width_with_icon, push_height, refresh_button_busy, right_buttons,
     run_now_button, sidebar_button,
 };
-pub use card::{Place, card, card_row, light_rim, padded_card};
+pub use card::{Place, card, card_row, padded_card};
 pub use check_row::{CHECK_ROW_HEIGHT, CheckRowTexts, check_row, check_row_with_line};
 pub use chip::{
     Chip, Tone, chip, counted_chips, named_chips, queued_tag, status_dot, status_dot_on_row,
@@ -85,7 +86,7 @@ pub use filter_chips::{Filter, filter_chips};
 pub(crate) use focus::install as install_focus;
 pub use focus::{
     edge_ring, focus_as_keyboard, focus_from_keyboard, keyboard_focus, pass_focus,
-    selected_focus_line, tile_line,
+    selected_focus_line,
 };
 pub use form::{field_note, form_note, form_row, under_form_control};
 use heading::mark_heading;
@@ -113,8 +114,9 @@ pub(crate) use menu::install as install_menus;
 pub use menu::{menu_action, menu_button, menu_heading, menu_item, sidebar_menu_button};
 pub use meter::meter;
 pub use modal::{
-    Asked, Confirmation, DialogWidth, Modal, ModalOutcome, Pending, Question, confirm_buttons,
-    confirm_buttons_iconed, confirm_buttons_when, confirm_buttons_why, question, run_now_buttons,
+    Asked, Confirmation, DialogWidth, Modal, ModalOutcome, Pending, Question, above_answers,
+    confirm_buttons, confirm_buttons_iconed, confirm_buttons_when, confirm_buttons_why, question,
+    run_now_buttons,
 };
 use nav::mark_selected;
 pub use nav::{
@@ -124,7 +126,7 @@ pub use nav::{
 };
 pub use number::{NumberCommit, NumberField, NumberResponse};
 pub use page::{BodyShape, PageParts, cover_page_bottom, page_layout_shaped, start_page_entry};
-pub use page_keys::scroll_by_page_keys;
+pub use page_keys::{scroll_by_page_keys, show_paged, show_paged_rows};
 pub use press::first_click;
 pub use property::{PropertyList, PropertyTexts, property_list, property_text_rise};
 pub use removable::{lock_mark, locked_tag, removable_tag};
@@ -138,6 +140,7 @@ pub use sides::{Side, SidePick, Sides};
 pub use skeleton::{SkeletonRows, after_skeleton, hold_content, skeleton_list, skeleton_rows};
 pub use spin::{SpinTexts, spin_field};
 pub use status_tile::{live_status_dot, paint_status_tile, status_tile, status_word};
+pub use surface::{ClickSurface, SurfaceLook};
 pub use switch::switch;
 pub use text::{line, mono_small, rich};
 pub use text_box::{text_box, text_box_at};

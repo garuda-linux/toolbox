@@ -82,7 +82,7 @@ fn edit_field(
         .align(Align2::LEFT_CENTER);
 
     let (response, toggled) = field(ui, edit, parts);
-    dialog_focus::field_shown(ui, response.id);
+    dialog_focus::field_shown(ui, &response);
     (response, toggled)
 }
 

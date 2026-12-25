@@ -5,7 +5,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Sense, Shape, TextEdit, pos2, v
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::{focus_as_keyboard, focus_from_keyboard, from_keys, item_focus_line};
+use super::{focus_as_keyboard, focus_from_keyboard, from_keys, item_focus_line, pass_focus};
 use crate::testing::{click_at, focused, harness};
 use crate::tokens;
 
@@ -305,4 +305,40 @@ fn before_any_input_the_ring_and_the_fill_agree() {
     assert_eq!(focused(&harness).as_deref(), Some("First"));
     assert_eq!(harness.state().shown, [false, false]);
     assert!(!harness.state().ring);
+}
+
+/// egui presses the focused button again for each repeat of a held key.
+#[test]
+fn a_held_key_does_not_press_the_button_that_got_the_focus() {
+    for hand in [focus_as_keyboard, pass_focus] {
+        for key in [Key::Enter, Key::Space] {
+            let mut harness = harness(300.0, 200.0).build_ui_state(
+                move |ui, presses: &mut [u8; 2]| {
+                    let [first, second] = [ui.button("First"), ui.button("Second")];
+                    if first.clicked() {
+                        presses[0] += 1;
+                        hand(ui.ctx(), second.id);
+                    }
+
+                    presses[1] += u8::from(second.clicked());
+                },
+                [0, 0],
+            );
+
+            harness.get_by_label("First").focus();
+            harness.run();
+            for _ in 0..5_u8 {
+                harness.key_down(key);
+                harness.step();
+            }
+
+            assert_eq!(focused(&harness).as_deref(), Some("Second"));
+            assert_eq!(*harness.state(), [1, 0], "{key:?} is still down");
+
+            harness.key_up(key);
+            harness.key_press(key);
+            harness.run();
+            assert_eq!(*harness.state(), [1, 1], "{key:?} was pressed again");
+        }
+    }
 }

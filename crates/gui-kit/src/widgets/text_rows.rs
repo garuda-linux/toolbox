@@ -1,10 +1,13 @@
 //! Names one per line in a box that scrolls on its own, for a list too long
 //! to lay out whole, such as the packages that require a library.
 
+use core::ops::Range;
+
 use egui::{CursorIcon, Id, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::focus::item_focus_line;
 use super::list::span::points;
+use super::page_keys::show_paged_rows;
 use super::rich;
 use super::roving::{self, Axes, Roving, Setup};
 use super::text::cut;
@@ -18,6 +21,9 @@ mod tests;
 
 /// A row is the text line plus this, as an item row is.
 const ROW_PADDING: f32 = 6.0;
+
+/// A dialog keeps so many rows in a window too low for the words around them.
+const LEAST_ROWS: f32 = 5.0;
 
 #[derive(Clone, Copy, Debug)]
 pub enum TextRow<'a> {
@@ -69,14 +75,21 @@ impl TextRows<'_> {
         let roving = Roving::read(ui, group, count, |index| group.with(index), setup);
         let font = fonts::font(ui.style(), Weight::Medium, BODY);
         let height = ui.fonts_mut(|fonts| fonts.row_height(&font)) + ROW_PADDING;
+
+        let dialog = ui.memory(egui::Memory::top_modal_layer);
+        let in_dialog = dialog == Some(ui.layer_id());
+        if in_dialog {
+            area = area.min_scrolled_height(height * LEAST_ROWS);
+        }
+
         let named = UiBuilder::new()
             .accessibility_role(Role::List)
             .accessibility_label(self.name);
 
         ui.scope_builder(named, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            show_scroll_rows(ui, area, height, count, |ui, shown| {
-                let lines = ui.max_rect();
+            let rows = |list: &mut Ui, shown: Range<usize>| {
+                let lines = list.max_rect();
                 let first = points(shown.start);
                 let top = |index| height.mul_add(points(index) - first, lines.top());
 
@@ -92,14 +105,20 @@ impl TextRows<'_> {
                         vec2(lines.width(), height),
                     );
 
-                    if show_row(ui, slot, &roving, (group.with(index), index), row(index)) {
+                    if show_row(list, slot, &roving, (group.with(index), index), row(index)) {
                         pressed = Some(index);
                     }
                 }
 
                 pressed
-            })
-            .inner
+            };
+
+            // On a page these keys scroll the page.
+            if in_dialog {
+                show_paged_rows(ui, area, height, count, rows).inner
+            } else {
+                show_scroll_rows(ui, area, height, count, rows).inner
+            }
         })
         .inner
     }
