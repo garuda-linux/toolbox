@@ -150,7 +150,7 @@ impl TtyAgents for Pkttyagent {
                 }),
             }),
             Ok(Err(error)) => {
-                thread.join().ok();
+                join(thread);
                 Err(error)
             }
             Err(mpsc::RecvError) => Err(AgentError::NotStarted(io::Error::other(
@@ -230,8 +230,14 @@ impl Drop for Keeper {
     fn drop(&mut self) {
         drop(self.stop.take());
         if let Some(thread) = self.thread.take() {
-            thread.join().ok();
+            join(thread);
         }
+    }
+}
+
+fn join(thread: JoinHandle<()>) {
+    if thread.join().is_err() {
+        tracing::error!("the thread of pkttyagent panicked");
     }
 }
 
@@ -262,7 +268,7 @@ fn registered(child: &mut Child, wait: Duration, stopped: fn() -> bool) -> Resul
     }
 
     let mut rest = Vec::new();
-    notify.read_to_end(&mut rest).ok();
+    notify.read_to_end(&mut rest).inspect_err(unread).ok();
 
     // Words alone are no refusal, a registered agent may warn too. A
     // refused one ends a moment after its words.
@@ -296,9 +302,13 @@ fn ready(fd: &impl AsFd, wait: Duration) -> bool {
     matches!(poll(&mut fds, timeout.as_ref()), Ok(ready) if ready > 0)
 }
 
+fn unread(error: &io::Error) {
+    tracing::debug!("pkttyagent's output was not read to its end: {error}");
+}
+
 fn words(stderr: &mut ChildStderr) -> String {
     let mut words = String::new();
-    stderr.read_to_string(&mut words).ok();
+    stderr.read_to_string(&mut words).inspect_err(unread).ok();
     words.trim().to_owned()
 }
 
@@ -325,6 +335,7 @@ fn end(child: &mut Child) {
         }
     }
 
-    child.kill().ok();
-    child.wait().ok();
+    if let Err(error) = child.kill().and_then(|()| child.wait()) {
+        tracing::warn!("pkttyagent's end is unknown: {error}");
+    }
 }

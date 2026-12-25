@@ -183,7 +183,7 @@ where
     let backup = match result {
         Ok(kept) => kept,
         Err(error) => {
-            // Best effort: the error worth reporting is the write's.
+            // toolbox-lint: allow(discarded-result) The error worth reporting is the write's.
             rustix::fs::unlinkat(dir, temp.as_str(), AtFlags::empty()).ok();
             return Err(error);
         }
@@ -280,6 +280,7 @@ fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<Backup>
 
     // Also after a rename that worked, as one between two links of one file
     // does nothing and leaves both.
+    // toolbox-lint: allow(discarded-result) After any other rename the name is gone, so this fails.
     rustix::fs::unlinkat(dir, temp.as_str(), AtFlags::empty()).ok();
     renamed?;
 

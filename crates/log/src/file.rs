@@ -298,6 +298,7 @@ impl Output {
 fn standing(log: &File, path: &Path) -> Standing {
     use std::os::unix::fs::MetadataExt as _;
 
+    // toolbox-lint: allow(lost-read-error) This is the log itself, and the writer then opens the file anew.
     let Ok(open) = log.metadata() else {
         return Standing::Elsewhere;
     };

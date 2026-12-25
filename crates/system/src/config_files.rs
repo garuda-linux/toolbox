@@ -24,6 +24,7 @@ use toolbox_plan::{
 };
 use toolbox_state::configs::{ConfigEntrySpec, Found, Link, Listing};
 
+use crate::files;
 use crate::pkexec::{self, HelperError, HelperRun};
 use crate::user_configs::env_home;
 
@@ -190,7 +191,7 @@ where
 /// Symlinks are followed: dotfile managers link the files in `~/.config`,
 /// and the user's own rights are the only limit.
 fn home_entry(path: &Path, relative: &HomePath, directory: bool) -> Option<Found> {
-    let metadata = fs::metadata(path).ok()?;
+    let metadata = files::present(path, fs::metadata(path))?;
 
     if metadata.is_file() {
         return Some(Found::File { link: None });
@@ -200,8 +201,7 @@ fn home_entry(path: &Path, relative: &HomePath, directory: bool) -> Option<Found
         return None;
     }
 
-    let mut names: Vec<ConfigFileName> = fs::read_dir(path)
-        .ok()?
+    let mut names: Vec<ConfigFileName> = files::present(path, fs::read_dir(path))?
         .flatten()
         .filter(|file| file.path().is_file())
         .filter_map(|file| file.file_name().into_string().ok())

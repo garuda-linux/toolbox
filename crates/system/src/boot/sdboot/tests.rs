@@ -1,4 +1,5 @@
 use core::sync::atomic::AtomicBool;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -63,6 +64,18 @@ fn a_garuda_grub_install_is_a_grub_system() {
     write(dir.path(), "etc/default/grub", GRUB_DEFAULTS);
 
     assert_eq!(loader(dir.path()), Ok(BootLoader::Grub));
+}
+
+/// A link that leads to itself fails the lookup for root too.
+#[test]
+fn a_grub_file_nobody_can_look_up_is_a_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("etc/default")).unwrap();
+    symlink("grub", dir.path().join("etc/default/grub")).unwrap();
+
+    let error = loader(dir.path()).unwrap_err();
+    assert!(error.is_failure(), "{error}");
+    assert!(error.to_string().contains("/etc/default/grub"), "{error}");
 }
 
 #[test]

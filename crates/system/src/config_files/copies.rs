@@ -314,8 +314,12 @@ fn maker(name: &OsStr) -> Option<u32> {
     pid.parse().ok()
 }
 
+/// Also when nobody can tell, so the copy stays.
 fn runs(pid: u32) -> bool {
-    Path::new("/proc").join(pid.to_string()).exists()
+    Path::new("/proc")
+        .join(pid.to_string())
+        .try_exists()
+        .unwrap_or(true)
 }
 
 /// Kept since this start of the system. The runtime folder is gone with a

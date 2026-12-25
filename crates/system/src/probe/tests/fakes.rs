@@ -248,11 +248,11 @@ impl BootSource for FakeBoot {
     }
 }
 
-pub struct FakeModules;
+pub struct FakeModules(pub Result<ModuleFacts, ProbeError>);
 
 impl ModuleSource for FakeModules {
     fn facts(&self) -> Result<ModuleFacts, ProbeError> {
-        Ok(ModuleFacts::default())
+        self.0.clone()
     }
 }
 
@@ -296,7 +296,7 @@ pub fn sources(packages: FakePackages, host: FakeHost) -> Sources {
         }),
         boot: Arc::new(FakeBoot),
         user_configs: Arc::new(FakeConfigs),
-        modules: Arc::new(FakeModules),
+        modules: Arc::new(FakeModules(Ok(ModuleFacts::default()))),
         merges: Arc::new(FakeMerges),
         route: Arc::new(FakeRoute::accepted()),
         config_edits: Arc::from([]),

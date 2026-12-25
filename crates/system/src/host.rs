@@ -229,6 +229,7 @@ impl toolbox_state::Part for Host {}
 pub fn container_marked(root: &Path) -> bool {
     CONTAINER_MARKERS
         .iter()
+        // toolbox-lint: allow(exists-hides-failure) Everybody may enter `/` and `/run`, so only a missing marker fails.
         .any(|marker| root.join(marker).exists())
 }
 

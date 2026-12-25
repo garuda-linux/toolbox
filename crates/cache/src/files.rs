@@ -44,10 +44,9 @@ impl<T> Throttled<T>
 where
     T: Serialize + DeserializeOwned,
 {
-    /// A missing or broken meta file is no attempt yet.
+    /// A missing, unreadable or broken meta file is no attempt yet.
     pub(super) fn meta(&self) -> Meta {
-        std::fs::read(&self.meta)
-            .ok()
+        present(&self.meta, std::fs::read(&self.meta))
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     }
@@ -101,4 +100,12 @@ impl<E> From<UnstoredError> for CacheError<E> {
             error: Arc::new(unstored.error),
         }
     }
+}
+
+/// `None` in place of a failure. One other than a missing file is logged.
+pub fn present<T>(path: &Path, result: io::Result<T>) -> Option<T> {
+    toolbox_fs::absent_as_none(result).unwrap_or_else(|error| {
+        tracing::warn!("{} counts as missing: {error}", path.display());
+        None
+    })
 }

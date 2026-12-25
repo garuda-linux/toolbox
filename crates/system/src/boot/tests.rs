@@ -1,6 +1,7 @@
 mod menu;
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use tempfile::TempDir;
@@ -106,6 +107,21 @@ fn a_lost_grub_file_is_a_failure_where_grub_boots() {
 
     write(root.path(), "etc/kernel/install.conf", "layout=uki\n");
     assert_eq!(boot.grub(), Err(ProbeError::Unavailable));
+}
+
+/// Links that lead to themselves fail the lookup for root too.
+#[test]
+fn a_lost_grub_file_is_a_failure_where_the_menu_cannot_be_looked_up() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "usr/bin/grub-mkconfig", "");
+    fs::create_dir_all(root.path().join("boot")).unwrap();
+    symlink("grub", root.path().join("boot/grub")).unwrap();
+
+    let error = SystemBoot::new(root.path(), "/nonexistent")
+        .grub()
+        .unwrap_err();
+
+    assert!(error.is_failure(), "{error}");
 }
 
 /// The capture without the variables' names, and bytes of no text.

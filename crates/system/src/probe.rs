@@ -96,10 +96,10 @@ impl Sources {
 }
 
 /// A system that lacks the thing is no failure.
-pub fn failed_probes(issues: &[ProbeIssue]) -> FailedProbes {
+fn failed_probes<'issues>(issues: impl IntoIterator<Item = &'issues ProbeIssue>) -> FailedProbes {
     FailedProbes::new(
         issues
-            .iter()
+            .into_iter()
             .filter(|issue| issue.error.is_failure())
             .map(|issue| issue.probe),
     )
@@ -177,6 +177,7 @@ fn probe_parts(sources: &Sources, answers: Answers) -> (Snapshot, Vec<ProbeIssue
     }
 
     probe_settings(sources, &mut snapshot, &mut issues);
+    let unread_modules = insert_modules(sources.modules.as_ref(), &mut snapshot);
     probe_kernels_and_locales(sources, packages.as_ref(), &mut snapshot, &mut issues);
     probe_boot(sources.boot.as_ref(), &mut snapshot, &mut issues);
     insert(
@@ -188,7 +189,7 @@ fn probe_parts(sources: &Sources, answers: Answers) -> (Snapshot, Vec<ProbeIssue
     insert(&mut snapshot, &mut issues, Probe::Merges, answers.merges);
     snapshot.insert(probe_route(sources.route.as_ref()));
     snapshot.insert(host);
-    snapshot.insert(failed_probes(&issues));
+    snapshot.insert(failed_probes(issues.iter().chain(&unread_modules)));
 
     (snapshot, issues)
 }
@@ -284,12 +285,23 @@ fn probe_settings(sources: &Sources, snapshot: &mut Snapshot, issues: &mut Vec<P
         Probe::UserConfigs,
         sources.user_configs.states(&sources.config_edits),
     );
+}
 
-    // The page says itself when the drivers could not be read, so a
-    // failure is no issue of its own: the part is left out.
-    match sources.modules.facts() {
-        Ok(facts) => snapshot.insert(facts),
-        Err(error) => tracing::debug!("no kernel modules in the snapshot: {error}"),
+/// The page says itself when the drivers could not be read, so a failure
+/// joins no issues. Only the guard of the blacklist changes learns it.
+fn insert_modules(modules: &dyn ModuleSource, snapshot: &mut Snapshot) -> Option<ProbeIssue> {
+    match modules.facts() {
+        Ok(facts) => {
+            snapshot.insert(facts);
+            None
+        }
+        Err(error) => {
+            tracing::debug!("no kernel modules in the snapshot: {error}");
+            Some(ProbeIssue {
+                probe: Probe::ModuleBlacklist,
+                error,
+            })
+        }
     }
 }
 

@@ -230,6 +230,7 @@ fn same(source: &Path, target: &Path) -> bool {
 
 fn same_folders(source: &Path, target: &Path) -> bool {
     let names = |folder: &Path| -> Option<Vec<OsString>> {
+        // toolbox-lint: allow(lost-read-error) A folder that cannot be read counts as different, so the reset goes on.
         let mut names = fs::read_dir(folder)
             .ok()?
             .map(|item| item.map(|item| item.file_name()))

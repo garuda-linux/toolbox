@@ -22,6 +22,7 @@ use super::links::{self, Node};
 use super::pacman_conf::PacmanConf;
 use super::{LINUX, description, failed, size};
 use crate::error::{ProbeError, SourceError, Subject};
+use crate::files;
 
 /// What tar writes at least, so an empty repository has a database of
 /// this many zeros when nothing compresses it.
@@ -130,7 +131,8 @@ pub(super) fn refuse_non_files(conf: &PacmanConf) -> Result<(), ProbeError> {
 }
 
 fn database_file(sync: &Path, repo: &str) -> Option<DatabaseFile> {
-    let metadata = std::fs::metadata(database_path(sync, repo)).ok()?;
+    let path = database_path(sync, repo);
+    let metadata = files::present(&path, std::fs::metadata(&path))?;
 
     metadata.is_file().then(|| DatabaseFile {
         modified: metadata

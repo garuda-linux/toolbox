@@ -21,6 +21,15 @@ pub fn read_optional(path: &Path) -> Result<Option<String>, ProbeError> {
     toolbox_fs::absent_as_none(read_text(path)).map_err(|error| from_io(path.display(), error))
 }
 
+/// What was read at `path`, for a reader that can do without it. A failure
+/// other than a missing file is logged and counts as missing.
+pub fn present<T>(path: &Path, result: io::Result<T>) -> Option<T> {
+    toolbox_fs::absent_as_none(result).unwrap_or_else(|error| {
+        tracing::warn!("{} counts as missing: {error}", path.display());
+        None
+    })
+}
+
 /// Everything in `folder`. A listing that breaks off half way is an error,
 /// as its part would pass for all of it.
 pub fn entries(folder: &Path) -> Result<Vec<DirEntry>, ProbeError> {

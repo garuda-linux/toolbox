@@ -107,9 +107,8 @@ where
     /// When the copy was last written, `None` without a copy. It shows a
     /// replaced copy without reading it.
     pub fn modified(&self) -> Option<Timestamp> {
-        let written = std::fs::metadata(&self.copy)
-            .and_then(|meta| meta.modified())
-            .ok()?;
+        let written = std::fs::metadata(&self.copy).and_then(|meta| meta.modified());
+        let written = files::present(&self.copy, written)?;
 
         Timestamp::try_from(written).ok()
     }
@@ -118,7 +117,7 @@ where
     /// download. `None` without a copy or with one this version cannot
     /// read, which stays for the next refresh to replace.
     pub fn on_disk(&self) -> Option<Kept<T>> {
-        let bytes = std::fs::read(&self.copy).ok()?;
+        let bytes = files::present(&self.copy, std::fs::read(&self.copy))?;
         let copy = serde_json::from_slice(&bytes).ok()?;
 
         Some(Kept {

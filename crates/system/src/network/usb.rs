@@ -6,6 +6,7 @@ use std::path::Path;
 
 use toolbox_state::network::UsbInterface;
 
+use crate::error::ProbeError;
 use crate::files;
 
 const USB_DEVICES: &str = "sys/bus/usb/devices";
@@ -14,17 +15,24 @@ const USB_DEVICES: &str = "sys/bus/usb/devices";
 /// their names alone. An entry with a file missing is left out.
 pub fn interfaces(root: &Path) -> Vec<UsbInterface> {
     let folder = root.join(USB_DEVICES);
-    let Ok(entries) = std::fs::read_dir(&folder) else {
-        return Vec::new();
-    };
+    let entries = files::entries(&folder).unwrap_or_else(|error| {
+        if matches!(error, ProbeError::Failed(_)) {
+            tracing::warn!("USB devices are kinded by their names: {error}");
+        }
+
+        Vec::new()
+    });
 
     entries
-        .filter_map(Result::ok)
+        .into_iter()
         .filter_map(|entry| {
             let name = entry.file_name();
             let interface = name.to_str()?;
             let (device, _) = interface.split_once(':')?;
-            let read = |item: &str, file: &str| files::read(&folder.join(item).join(file)).ok();
+            let read = |item: &str, file: &str| {
+                let path = folder.join(item).join(file);
+                files::present(&path, files::read_lossy(&path))
+            };
 
             UsbInterface::from_sysfs(
                 &read(device, "idVendor")?,

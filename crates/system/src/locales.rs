@@ -8,7 +8,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::Read as _;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -90,6 +90,7 @@ impl EtcLocales {
 
     fn sources_changed(&self) -> Read {
         [SUPPORTED, SOURCES].map(|path| {
+            // toolbox-lint: allow(lost-read-error) It only says whether to read again, and that read reports the failure.
             let time = std::fs::metadata(self.root.join(path))
                 .and_then(|metadata| metadata.modified())
                 .ok()?;
@@ -119,7 +120,11 @@ impl EtcLocales {
             .collect::<BTreeSet<String>>()
             .into_iter()
             .filter_map(|source| {
-                let name = parse_identification(&head(&sources.join(&source))?)?;
+                let start = head(&sources.join(&source))
+                    .inspect_err(|error| tracing::debug!("{source} has no name: {error}"))
+                    .ok()?;
+
+                let name = parse_identification(&start)?;
 
                 Some((source, name))
             })
@@ -173,17 +178,15 @@ impl LocaleSource for EtcLocales {
     }
 }
 
-/// The start of a locale source, `None` when it cannot be read. The
-/// names are plain text there, so bytes that are no UTF-8 further down
-/// (or a cut inside a character) only cost that character.
-fn head(path: &Path) -> Option<String> {
+/// The start of a locale source. The names are plain text there, so bytes
+/// that are no UTF-8 further down (or a cut inside a character) only cost
+/// that character.
+fn head(path: &Path) -> io::Result<String> {
     let mut bytes = Vec::new();
 
-    File::open(path)
-        .ok()?
+    File::open(path)?
         .take(SOURCE_HEAD_BYTES)
-        .read_to_end(&mut bytes)
-        .ok()?;
+        .read_to_end(&mut bytes)?;
 
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }

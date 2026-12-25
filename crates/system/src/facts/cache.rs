@@ -42,6 +42,7 @@ pub fn freed(folder: &Path, installed: &BTreeSet<PackageName>) -> Result<u64, Pr
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
+            // toolbox-lint: allow(lost-read-error) It was listed a moment ago, so it is gone since and frees nothing.
             let metadata = entry.metadata().ok()?;
             metadata.is_file().then_some((name, metadata.len()))
         })

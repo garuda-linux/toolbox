@@ -59,6 +59,24 @@ fn a_link_that_leads_nowhere_is_named_for_its_own_unit_only() {
 }
 
 #[test]
+fn a_link_whose_unit_file_cannot_be_looked_up_is_not_dead() {
+    let root = tempfile::tempdir().unwrap();
+    let wants = root.path().join("default.target.wants");
+    std::fs::create_dir_all(&wants).unwrap();
+    symlink("closed", root.path().join("closed")).unwrap();
+    symlink(
+        root.path().join("closed/own.service"),
+        wants.join("own.service"),
+    )
+    .unwrap();
+
+    assert_eq!(
+        dead_links(&[root.path().to_owned()], |_| true),
+        Vec::<PathBuf>::new()
+    );
+}
+
+#[test]
 fn a_folder_that_is_not_there_enables_nothing() {
     let gone = PathBuf::from("/toolbox-no-such-folder");
 

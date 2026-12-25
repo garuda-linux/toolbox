@@ -138,12 +138,13 @@ impl SystemBoot {
 
     /// A system with GRUB's programs and a menu they wrote, and no other
     /// loader that started it, lost the file at `path`. Any other system
-    /// without it boots with something else.
+    /// without it boots with something else. A file nobody can look up counts
+    /// as there, so the read fails instead of hiding GRUB.
     fn without_defaults(&self, path: &Path) -> ProbeError {
         let other_loader = matches!(self.loader(), Ok(BootLoader::SystemdBoot));
         let written = [GRUB_CONFIG, GRUB_MKCONFIG]
             .iter()
-            .all(|file| self.root.join(file).exists());
+            .all(|file| self.root.join(file).try_exists().unwrap_or(true));
 
         if other_loader || !written {
             return ProbeError::Unavailable;

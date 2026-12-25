@@ -63,7 +63,7 @@ impl SystemKernels {
 
     fn package_of(&self, release: &str) -> Option<PackageName> {
         let file = self.root.join(MODULES).join(release).join(PKGBASE);
-        let name = files::read_lossy(&file).ok()?;
+        let name = files::present(&file, files::read_lossy(&file))?;
 
         PackageName::new(name.trim()).ok()
     }

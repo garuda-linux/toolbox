@@ -61,6 +61,7 @@ pub fn pacman_log(root: &Path, limit: usize) -> Attempt {
 }
 
 fn journal_is_open(root: &Path) -> bool {
+    // toolbox-lint: allow(lost-read-error) journalctl is asked then, and says itself what it cannot read.
     let Ok(machine) = std::fs::read_to_string(root.join(MACHINE_ID)) else {
         return true;
     };
@@ -75,6 +76,7 @@ fn journal_is_open(root: &Path) -> bool {
         .find_map(|file| match File::open(&file) {
             Ok(_) => Some(true),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            // toolbox-lint: allow(lost-read-error) Only whether the user can open it is asked.
             Err(_) => Some(false),
         })
         .unwrap_or(true)

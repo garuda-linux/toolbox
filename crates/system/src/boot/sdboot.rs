@@ -118,15 +118,20 @@ fn default_through_helper(
 
 /// # Errors
 ///
-/// A failed [`ProbeError`] when `LoaderInfo` or `install.conf` exists but
-/// cannot be read: a guess would show the wrong loader's page.
+/// A failed [`ProbeError`] when `LoaderInfo`, `install.conf` or GRUB's file
+/// cannot be looked up or read: a guess would show the wrong loader's page.
 pub(super) fn loader(root: &Path) -> Result<BootLoader, ProbeError> {
     let info_path = root.join(LOADER_INFO);
     let info = absent_as_none(std::fs::read(&info_path))
         .map_err(|error| from_io(info_path.display(), error))?;
 
     let install_conf = files::read_optional(&root.join(INSTALL_CONF))?;
-    let grub_defaults = if root.join(GRUB_DEFAULTS).exists() {
+    let grub_path = root.join(GRUB_DEFAULTS);
+    let grub_exists = grub_path
+        .try_exists()
+        .map_err(|error| from_io(grub_path.display(), error))?;
+
+    let grub_defaults = if grub_exists {
         GrubDefaults::Present
     } else {
         GrubDefaults::Missing

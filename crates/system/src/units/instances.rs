@@ -50,7 +50,7 @@ pub fn dead_links(roots: &[PathBuf], wanted: impl Fn(&str) -> bool) -> Vec<PathB
                 .and_then(OsStr::to_str)
                 .is_some_and(&wanted)
         })
-        .filter(|link| link.is_symlink() && !link.exists())
+        .filter(|link| link.is_symlink() && matches!(link.try_exists(), Ok(false)))
         .collect()
 }
 
