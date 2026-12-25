@@ -46,13 +46,12 @@ fn a_failed_new_account_opens_the_dialog_again_without_its_passwords() {
         "s3cret",
     );
     harness.get_by_label("Add User Now").click();
+    let users = &mut harness.state_mut().fixture.services.users;
+    users.started(RunKind::NewAccount, name("alan"));
     harness.run();
 
     assert!(harness.query_by_label("Add User Now").is_none());
 
-    let users = &mut harness.state_mut().fixture.services.users;
-    users.started(RunKind::NewAccount, name("alan"));
-    harness.run();
     harness.state_mut().fixture.services.users.plan_started();
     harness.run();
     harness
@@ -82,11 +81,11 @@ fn a_new_account_that_was_added_leaves_the_dialog_closed() {
         "s3cret",
     );
     harness.get_by_label("Add User Now").click();
-    harness.run();
-
     let users = &mut harness.state_mut().fixture.services.users;
     users.started(RunKind::NewAccount, name("alan"));
-    users.plan_started();
+    harness.run();
+
+    harness.state_mut().fixture.services.users.plan_started();
     harness.run();
     harness
         .state_mut()

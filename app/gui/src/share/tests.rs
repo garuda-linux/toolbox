@@ -10,6 +10,9 @@ use super::spawn;
 use super::view::{Question, ShareView, Subject, ask};
 use crate::command::{AppCommand, Command};
 use crate::diagnostics::DryRunTransport;
+use crate::testing::small_window::{
+    assert_answers_in_sight, assert_page_keys_scroll, show_smallest_german,
+};
 use crate::testing::until;
 
 #[test]
@@ -166,5 +169,41 @@ fn a_long_text_leaves_its_scroll_bar_free_at_every_width() {
         harness.run();
 
         assert_eq!(sideways_handles(&harness), [], "{width} px");
+    }
+}
+
+#[test]
+fn the_answers_of_an_upload_stay_in_the_smallest_window() {
+    for times in [1.0, 1.5, 2.0] {
+        let mut harness = question(&"line\n".repeat(300));
+        show_smallest_german(&mut harness, times);
+        assert_answers_in_sight(&harness, &["share-upload-confirm", "common-cancel"]);
+    }
+}
+
+/// With a large font the box of the text starts below the words.
+#[test]
+fn a_search_brings_the_match_into_the_smallest_window() {
+    let mut harness = question(&format!("{}the oops at the end\n", "line\n".repeat(300)));
+    show_smallest_german(&mut harness, 1.5);
+
+    harness.get_by_label("Text durchsuchen").click();
+    harness.run();
+    harness.get_by_label("Text durchsuchen").type_text("oops");
+    harness.run();
+
+    let found = harness.get_by_label_contains("the oops").rect();
+    let answer = harness.get_by_label("Hochladen").rect();
+    assert!(found.bottom() < answer.top(), "{found:?}");
+}
+
+#[test]
+fn the_page_keys_scroll_the_text_of_an_upload() {
+    let lines: Vec<String> = (100_u8..200).map(|line| format!("line {line}\n")).collect();
+    for times in [1.0, 1.5, 2.0] {
+        let mut harness = question(&lines.concat());
+        show_smallest_german(&mut harness, times);
+        let ends = ["line 100", "line 199"];
+        assert_page_keys_scroll(&mut harness, "share-upload-confirm", ends);
     }
 }

@@ -8,10 +8,10 @@ mod tests;
 use std::borrow::Cow;
 
 use egui::accesskit::Role;
-use egui::{Align, CornerRadius, Layout, Rect, Sense, Ui, WidgetInfo, vec2};
+use egui::{Align, Layout, Sense, Ui, WidgetInfo};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Select, pill_button, pill_width, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, Select, Tone, meter, pill_button, pill_width, rich};
 
 use super::{SetupPage, Stage};
 use crate::command::UiCommand;
@@ -21,11 +21,6 @@ use crate::pages::PageContext;
 use crate::pages::toggles::Steps;
 
 const NARROW_CONTROL: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.setting_control_narrow;
-
-/// Thin, so it reads as a mark of where the assistant stands, not as a
-/// control.
-const BAR_HEIGHT: f32 = 4.0;
-const BAR_RADIUS: u8 = 2;
 
 pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, Cow<'static, str>)> {
     let numbered = steps.pairs().enumerate().map(|(index, (id, title))| {
@@ -138,35 +133,17 @@ fn progress(ui: &mut Ui, page: &SetupPage, stages: &[(Stage, Cow<'static, str>)]
     ui.label(rich(ui, &words, Weight::Regular, SMALL, tokens.secondary));
     ui.add_space(tokens.sizes.tight_gap);
 
-    let size = vec2(ui.available_width(), BAR_HEIGHT);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, &words));
     let (value, most) = filled(&page.stage, at, steps);
     let (value, most) = (whole(value), whole(most));
+    let share = f32::from(value) / f32::from(most.max(1));
+    let bar = meter(ui, Some(share), Tone::Accent);
+    let response = ui.interact(bar, ui.scope_id().with("progress"), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, &words));
     ctx.accesskit_node_builder(response.id, |node| {
-        node.set_numeric_value(value);
+        node.set_numeric_value(f64::from(value));
         node.set_min_numeric_value(0.0);
-        node.set_max_numeric_value(most);
+        node.set_max_numeric_value(f64::from(most));
     });
-
-    if !ui.is_rect_visible(rect) {
-        return;
-    }
-
-    let share = if most > 0.0_f64 {
-        value / most
-    } else {
-        0.0_f64
-    };
-
-    let filled = Rect::from_min_size(
-        rect.min,
-        vec2(rect.width() * share_of(share), rect.height()),
-    );
-
-    let radius = CornerRadius::same(BAR_RADIUS);
-    ui.painter().rect_filled(rect, radius, tokens.field);
-    ui.painter().rect_filled(filled, radius, tokens.accent);
 }
 
 /// How many of `steps` the bar fills at stage `at` of the list, so it
@@ -179,19 +156,8 @@ const fn filled(stage: &Stage, at: usize, steps: usize) -> (usize, usize) {
     }
 }
 
-/// A stage count as accesskit takes it.
-fn whole(count: usize) -> f64 {
-    f64::from(u32::try_from(count).unwrap_or(u32::MAX))
-}
-
-/// `share` as the painter takes it, between none and all.
-#[expect(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    reason = "a share between 0 and 1 loses nothing a pixel shows"
-)]
-const fn share_of(share: f64) -> f32 {
-    (share as f32).clamp(0.0, 1.0)
+fn whole(count: usize) -> u16 {
+    u16::try_from(count).unwrap_or(u16::MAX)
 }
 
 /// Alt+Right and Alt+Left, which the page took from the input.

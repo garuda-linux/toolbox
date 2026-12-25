@@ -4,12 +4,9 @@
 use std::borrow::Cow;
 
 use egui::accesskit::Role;
-use egui::{Align, CursorIcon, Frame, Layout, Response, Sense, Ui, UiBuilder, WidgetInfo};
+use egui::{CursorIcon, Response, Ui};
 use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
-use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{
-    Tone, focus_from_keyboard, light_rim, meter, rich, status_tile, tile_line,
-};
+use toolbox_gui_kit::widgets::{ClickSurface, SurfaceLook, Tone, meter, rich, status_tile};
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_services::home::Overview;
 use toolbox_services::home::stats::{Figure, Standing, Stat, Tile, tiles};
@@ -83,61 +80,36 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
         Standing::Unknown => Tone::Neutral,
     };
 
-    let rim = light_rim(tokens.card_edge);
-    let response = ui
-        .scope_builder(
-            UiBuilder::new()
-                .sense(Sense::click())
-                .layout(Layout::top_down(Align::Min)),
-            |ui| {
-                let last = ui.response();
-                let fill = if last.is_pointer_button_down_on() {
-                    tokens.button_pressed
-                } else if last.hovered() || focus_from_keyboard(ui, &last) {
-                    tokens.button_hover
-                } else {
-                    tokens.card_glass
-                };
+    let said = format!("{name}: {value}");
+    let surface = ClickSurface {
+        name: &said,
+        role: Role::Link,
+        cursor: CursorIcon::PointingHand,
+        look: SurfaceLook::Tile {
+            width,
+            padding: tokens.sizes.card_padding,
+        },
+    };
 
-                ui.set_width(width);
-                Frame::new()
-                    .fill(fill)
-                    .stroke(rim)
-                    .corner_radius(CARD_RADIUS)
-                    .inner_margin(tokens.sizes.card_padding)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
-                        ui.horizontal(|ui| {
-                            status_tile(ui, tone);
-                            let name = rich(ui, &name, Weight::Medium, SMALL, tokens.secondary);
-                            ui.add(egui::Label::new(name).truncate());
-                        });
+    surface.show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
+        ui.horizontal(|ui| {
+            status_tile(ui, tone);
+            let name = rich(ui, &name, Weight::Medium, SMALL, tokens.secondary);
+            ui.add(egui::Label::new(name).truncate());
+        });
 
-                        ui.add(
-                            egui::Label::new(rich(ui, &value, Weight::Bold, SECTION, tokens.text))
-                                .truncate(),
-                        );
+        let value = rich(ui, &value, Weight::Bold, SECTION, tokens.text);
+        ui.add(egui::Label::new(value).truncate());
 
-                        // Every tile keeps the bar's line, so the row stays even.
-                        let warn = tile.standing == Standing::Attention;
-                        meter(
-                            ui,
-                            tile.used,
-                            if warn { Tone::Warning } else { Tone::Accent },
-                        );
-                    });
-            },
-        )
-        .response;
-
-    tile_line(ui, &response, response.rect);
-    response.widget_info(|| WidgetInfo::labeled(Role::Link, true, format!("{name}: {value}")));
-    if response.hovered() {
-        ctx.set_cursor_icon(CursorIcon::PointingHand);
-    }
-
-    response
+        // Every tile keeps the bar's line, so the row stays even.
+        let warn = tile.standing == Standing::Attention;
+        meter(
+            ui,
+            tile.used,
+            if warn { Tone::Warning } else { Tone::Accent },
+        );
+    })
 }
 
 const fn has_errors(figure: Figure) -> bool {

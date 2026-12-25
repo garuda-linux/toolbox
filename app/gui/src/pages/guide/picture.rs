@@ -4,11 +4,11 @@
 //! Close lead back.
 
 use egui::accesskit::Role;
-use egui::{CornerRadius, CursorIcon, Frame, Id, Response, Sense, Shadow, Stroke, Ui, Vec2, vec2};
+use egui::{CornerRadius, CursorIcon, Id, Response, Sense, Stroke, Ui, Vec2, vec2};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{DialogWidth, Modal, focus_from_keyboard, rich};
+use toolbox_gui_kit::widgets::{ClickSurface, DialogWidth, Modal, SurfaceLook, rich};
 use toolbox_guide::Image;
 
 use super::markdown::Reader;
@@ -17,12 +17,6 @@ use crate::i18n::Arg;
 
 const OUTLINE: f32 = 1.0;
 const PLACEHOLDER_HEIGHT: f32 = 120.0;
-const SHADOW: Shadow = Shadow {
-    offset: [0, 2],
-    blur: 12,
-    spread: 0,
-    color: egui::Color32::TRANSPARENT,
-};
 
 /// The picture to show large.
 #[derive(Debug)]
@@ -41,14 +35,14 @@ pub(super) fn show(ui: &mut Ui, image: &Image, reader: &mut Reader<'_>) {
         let width = OUTLINE.mul_add(-2.0, ui.available_width()).max(0.0);
         let size = shown_size(bytes, vec2(width, f32::INFINITY));
         let name = i18n::text_with(ui.ctx(), "guide-enlarge", &[("alt", Arg::from(&image.alt))]);
-        let response = framed(ui, picture_key(&image.src, dark), bytes, size, &image.alt);
-        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &*name));
+        let surface = ClickSurface {
+            name: &name,
+            role: Role::Button,
+            cursor: CursorIcon::ZoomIn,
+            look: SurfaceLook::Picture,
+        };
 
-        if response.hovered() {
-            ui.ctx().set_cursor_icon(CursorIcon::ZoomIn);
-        }
-
-        if response.clicked() {
+        if framed(ui, picture_key(&image.src, dark), bytes, size, surface).clicked() {
             reader.enlarged = Some(Enlarged {
                 source: image.src.clone(),
                 description: image.alt.clone(),
@@ -115,8 +109,15 @@ pub(super) fn lightbox(ctx: &egui::Context, picture: &Enlarged) -> bool {
         .show(ctx, |ui| {
             let room = ui.available_size();
             let size = shown_size(bytes, room);
+            let surface = ClickSurface {
+                name: description,
+                role: Role::Image,
+                cursor: CursorIcon::Default,
+                look: SurfaceLook::Picture,
+            };
+
             ui.vertical_centered(|ui| {
-                framed(ui, picture_key(source, dark), bytes, size, description).clicked()
+                framed(ui, picture_key(source, dark), bytes, size, surface).clicked()
             })
             .inner
         });
@@ -138,48 +139,31 @@ fn picture_key(src: &str, dark: bool) -> String {
     format!("bytes://guide/{theme}/{src}")
 }
 
-/// The picture at `size`, its whole room kept from the first frame, in its
-/// outline and shadow. The picture is decoded on a thread of its own and no
-/// spinner shows meanwhile, so the words below it never move.
+/// The picture at `size` in `surface`, its whole room kept from the first
+/// frame. The picture is decoded on a thread of its own and no spinner shows
+/// meanwhile, so the words below it never move.
 fn framed(
     ui: &mut Ui,
     uri: String,
     bytes: &'static [u8],
     size: Option<Vec2>,
-    alt: &str,
+    surface: ClickSurface<'_>,
 ) -> Response {
-    let tokens = ui.tokens();
     let picture = egui::Image::from_bytes(uri, bytes)
         .corner_radius(CornerRadius::same(CARD_RADIUS))
-        .alt_text(alt)
-        .sense(Sense::click())
+        .alt_text(surface.name)
         .show_loading_spinner(false);
 
-    let shadow = Shadow {
-        color: tokens.shadow,
-        ..SHADOW
-    };
-
-    let response = Frame::new()
-        .stroke(Stroke::new(OUTLINE, tokens.outline))
-        .shadow(shadow)
-        .corner_radius(CornerRadius::same(CARD_RADIUS))
-        .show(ui, |ui| match size {
+    surface.show(ui, |ui| {
+        let shown = match size {
             Some(size) => ui.add_sized(size, picture.fit_to_exact_size(size)),
             None => ui.add(picture.fit_to_exact_size(vec2(ui.available_width(), f32::INFINITY))),
-        })
-        .inner;
+        };
 
-    if focus_from_keyboard(ui, &response) {
-        ui.painter().rect_stroke(
-            response.rect,
-            CornerRadius::same(CARD_RADIUS),
-            Stroke::new(OUTLINE, tokens.decoration_focus),
-            egui::StrokeKind::Outside,
-        );
-    }
-
-    response
+        // The surface says the name.
+        ui.ctx()
+            .accesskit_node_builder(shown.id, egui::accesskit::Node::set_hidden);
+    })
 }
 
 /// The picture's size scaled to fit `room`, never above its own.

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use egui::{Vec2, vec2};
+use egui::{Key, Vec2, vec2};
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::testing::{painted_text, sideways_handles};
@@ -98,5 +98,32 @@ fn the_update_row_keeps_its_links_and_button_inside_the_page() {
                 "{name} ends at {right} past {card} at {width}"
             );
         }
+    }
+}
+
+#[test]
+fn the_page_keys_scroll_the_updates_that_wait() {
+    let updates = (100_u8..200).map(|number| PendingUpdate {
+        name: PackageName::new(format!("package{number}")).unwrap(),
+        from: toolbox_text::plain("7.1"),
+        to: toolbox_text::plain("7.2"),
+    });
+
+    let mut harness = page(PageFixture {
+        status: Some(Loadable::Loaded(Arc::new(Status {
+            updates: Ok(updates.collect()),
+            ..quiet()
+        }))),
+        ..PageFixture::default()
+    });
+
+    harness.get_by_label("Show Packages").click();
+    harness.run();
+
+    for (key, name) in [(Key::End, "package199"), (Key::Home, "package100")] {
+        harness.key_press(key);
+        harness.run();
+        let row = harness.get_by_label(name).rect();
+        assert!(harness.ctx.content_rect().contains_rect(row), "{row:?}");
     }
 }

@@ -3,9 +3,8 @@
 
 use egui::{Context, Id, Label, ScrollArea, Ui};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
-use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{DialogWidth, Modal, Tone, rich, split_row, tag};
+use toolbox_gui_kit::widgets::{DialogWidth, Modal, Tone, rich, show_paged, split_row, tag};
 use toolbox_services::home::{Overview, Pending, Source};
 
 use super::{HomePage, restart};
@@ -51,7 +50,7 @@ fn updates(page: &mut HomePage, ctx: &Context, overview: Option<&Overview<'_>>) 
                 let none = i18n::text(ctx, "home-pending-none");
                 ui.label(rich(ui, &none, Weight::Regular, BODY, tokens.secondary));
             } else {
-                show_scroll(ui, ScrollArea::vertical().max_height(LIST_HEIGHT), |ui| {
+                show_paged(ui, ScrollArea::vertical().max_height(LIST_HEIGHT), |ui| {
                     for update in pending {
                         row(ui, update);
                     }

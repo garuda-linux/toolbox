@@ -104,6 +104,7 @@ impl Palette {
 
                 ui.add_space(ui.tokens().sizes.control_gap);
 
+                // toolbox-lint: allow(raw-focus) The field keeps the focus as long as the palette is open, and shows its cursor.
                 search.request_focus();
 
                 let entered = ui

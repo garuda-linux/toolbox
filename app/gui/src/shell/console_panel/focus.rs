@@ -53,6 +53,7 @@ fn focus(ctx: &Context, target: &Response, by_key: bool) {
     if by_key {
         focus_as_keyboard(ctx, target.id);
     } else {
+        // toolbox-lint: allow(raw-focus) A click led here.
         target.request_focus();
     }
 }
@@ -68,6 +69,7 @@ pub(super) fn give_to_editor(ctx: &Context, console: &Console, terminal: &Respon
     let last = ctx.data(|data| data.get_temp::<PlanId>(editor_id()));
     if last != Some(run) {
         ctx.data_mut(|data| data.insert_temp(editor_id(), run));
+        // toolbox-lint: allow(raw-focus) The editor shows its own cursor.
         terminal.request_focus();
         wait_for_release(ctx);
     }

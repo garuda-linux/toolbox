@@ -21,7 +21,7 @@ fn queued(default: Option<LoaderDefault>) -> Shown {
     ));
 
     let mut changes = ChangeSet::default();
-    set_loader(LoaderSetting::Default(default), &mut changes, &snapshot);
+    set_loader(LoaderSetting::Default(default), &mut changes, &snapshot).unwrap();
 
     let mut harness = PageFixture {
         snapshot: Arc::new(snapshot),

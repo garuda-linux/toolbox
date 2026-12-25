@@ -18,8 +18,9 @@ use toolbox_gui_kit::widgets::{Asked, Question, Tone, banner, empty_state, no_ba
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{KernelParameter, PackageName, Reason};
 use toolbox_services::boot_menu::Menu;
-use toolbox_state::boot::BootLoader;
-use toolbox_system::{FailedProbes, Host, Probe};
+use toolbox_state::boot::{BootLoader, CurrentGrub};
+use toolbox_state::probes::{Probe, Read};
+use toolbox_system::Host;
 
 use super::header::refresh_header_reading;
 use super::rows::{read_again_state, reading_lines, refused_page_banner};
@@ -354,11 +355,10 @@ pub(super) fn note(
 }
 
 fn probed(context: &PageContext<'_>) -> Probed {
+    let grub = context.snapshot.part::<CurrentGrub>();
+
     Probed {
-        grub_failed: context
-            .snapshot
-            .part::<FailedProbes>()
-            .is_some_and(|failed| failed.contains(Probe::Grub)),
+        grub_failed: Read::of(context.snapshot, grub, &[Probe::Grub]) == Read::Failed,
         read: context.snapshot.part::<Host>().is_some(),
     }
 }

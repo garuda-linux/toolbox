@@ -213,16 +213,16 @@ pub fn ask(
     let outcome = Modal::new(id, &title)
         .title_bar(&close)
         .width(width)
-        .show(ctx, |ui| {
-            match question {
+        .show_answered(
+            ctx,
+            |ui| match question {
                 Question::Upload => preview::show(ui, view, shareable),
                 Question::Delete => {
                     ui.add(Label::new(words("share-delete-detail")).wrap());
                 }
-            }
-
-            confirm_buttons(ui, &words(cancel), &words(confirm), kind)
-        });
+            },
+            |ui| confirm_buttons(ui, &words(cancel), &words(confirm), kind),
+        );
 
     let confirmed = outcome.inner == Some(Confirmation::Confirmed);
     if let Some(paste) = view

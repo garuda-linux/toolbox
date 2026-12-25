@@ -47,7 +47,7 @@ fn grub_current() -> String {
         .replacen("loglevel=3 quiet\"", "loglevel=3 quiet splash\"", 1)
 }
 
-fn pair(copy: &str, copied: &str, current: &str) -> MergePair {
+pub(super) fn pair(copy: &str, copied: &str, current: &str) -> MergePair {
     MergePair {
         copy: MergeCopy::new(copy).unwrap(),
         copied: Ok(ConfigText::new(copied).unwrap()),

@@ -90,11 +90,13 @@ pub(super) fn take(ctx: &Context, apply: &Response, held: Option<&Hold>) {
 
         // The page behind the list keeps no focus while Apply waits.
         if !asked.waits {
+            // toolbox-lint: allow(raw-focus) A button that waits shows no mark, it gets one once it is free.
             apply.request_focus();
         }
     } else if asked.by_key {
         focus_as_keyboard(ctx, apply.id);
     } else {
+        // toolbox-lint: allow(raw-focus) A click led here.
         apply.request_focus();
     }
 }

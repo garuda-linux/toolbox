@@ -8,7 +8,7 @@ mod edit;
 use std::collections::{BTreeMap, BTreeSet};
 
 use edit::Edit;
-use egui::{Context, Id, Label, Layout, ScrollArea, Ui, vec2};
+use egui::{Context, Id, Label, Layout, ScrollArea, Ui, UiBuilder, vec2};
 use toolbox_core::features::merges::{CachedComparison, Pick, queued};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
@@ -239,9 +239,14 @@ fn body(
     fills: bool,
 ) {
     if ui.ctx().content_rect().width() < LEAST_LIST_WINDOW {
-        dropdown(ui, dialog, context, pairs);
-        ui.add_space(ui.tokens().sizes.card_gap);
-        chosen(ui, dialog, context, pairs);
+        let shown = dialog.shown;
+        let mut picked = None;
+        chosen(ui, dialog, context, pairs, |ui| {
+            picked = dropdown(ui, shown, context, pairs);
+            ui.add_space(ui.tokens().sizes.card_gap);
+        });
+
+        dialog.shown = picked.unwrap_or(shown);
         return;
     }
 
@@ -260,23 +265,41 @@ fn body(
             |ui| list(ui, dialog, context, pairs),
         );
         ui.separator();
-        ui.vertical(|ui| chosen(ui, dialog, context, pairs));
+        ui.vertical(|ui| chosen(ui, dialog, context, pairs, |_| {}));
     });
 }
 
-fn chosen(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
+/// The shown copy under its `picker`, which scrolls with the words above a
+/// comparison.
+fn chosen(
+    ui: &mut Ui,
+    dialog: &mut MergeDialog,
+    context: &PageContext<'_>,
+    pairs: &[MergePair],
+    picker: impl FnOnce(&mut Ui),
+) {
     let Some(pair) = pairs.get(dialog.shown) else {
         return;
     };
 
     if dialog.edits(pair) {
-        edit::show(ui, dialog, context, pair);
+        picker(ui);
+
+        // It keeps the focus and the caret as the list beside it comes and goes.
+        let place = UiBuilder::new().scope_id(Id::unique("toolbox_gui::home::merges::editor"));
+        ui.scope_builder(place, |ui| edit::show(ui, dialog, context, pair));
     } else {
-        detail::show(ui, dialog, context, pair);
+        detail::show(ui, dialog, context, pair, picker);
     }
 }
 
-fn dropdown(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
+/// Returns the copy the user picked this frame.
+fn dropdown(
+    ui: &mut Ui,
+    shown: usize,
+    context: &PageContext<'_>,
+    pairs: &[MergePair],
+) -> Option<usize> {
     let ctx = ui.ctx().clone();
     let name = i18n::text(&ctx, "home-merges-files");
     let labels: Vec<String> = pairs
@@ -285,15 +308,17 @@ fn dropdown(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pa
         .collect();
 
     let options: Vec<_> = labels.iter().map(|label| (label.as_str(), None)).collect();
-    let picked = Select::new(&name, &options)
-        .selected(Some(dialog.shown))
-        .width(ui.available_width())
-        .show(ui)
-        .value;
 
-    if let Some(index) = picked {
-        dialog.shown = index;
-    }
+    // It keeps the focus as it moves between a scrolled and a plain parent.
+    let place = UiBuilder::new().scope_id(Id::unique("toolbox_gui::home::merges::picker"));
+    ui.scope_builder(place, |ui| {
+        Select::new(&name, &options)
+            .selected(Some(shown))
+            .width(ui.available_width())
+            .show(ui)
+            .value
+    })
+    .inner
 }
 
 fn list(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {

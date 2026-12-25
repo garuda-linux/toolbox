@@ -1,8 +1,7 @@
 use egui::accesskit::Role;
-use egui::{CornerRadius, Frame, Label, Margin, Sense, Stroke, Ui, WidgetInfo};
+use egui::{CursorIcon, Label, Margin, Ui};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
-use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{empty_state, focus_from_keyboard, highlighted, rich};
+use toolbox_gui_kit::widgets::{ClickSurface, SurfaceLook, empty_state, highlighted, rich};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_guide::{Hit, Link};
 
@@ -49,46 +48,24 @@ fn place(ui: &mut Ui, hit: &Hit<'_>, query: &str) -> bool {
         |section| format!("{} › {}", hit.page.title, section.text),
     );
 
-    let shown = Frame::new()
-        .fill(tokens.card_glass)
-        .stroke(Stroke::new(1.0, tokens.card_edge))
-        .corner_radius(CornerRadius::same(CARD_RADIUS))
-        .inner_margin(Margin::symmetric(16, 12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
-            let title = highlighted(ui, &title, query, strong, tokens.accent_text);
-            ui.add(Label::new(title).wrap());
-            let small = fonts::font(ui.style(), Weight::Regular, SMALL);
-            let snippet = highlighted(ui, &hit.snippet, query, small, tokens.secondary);
-            ui.add(Label::new(snippet).wrap());
-        });
-
-    let response = ui.interact(
-        shown.response.rect,
-        ui.scope_id().with("hit"),
-        Sense::click(),
-    );
-
-    response.widget_info(|| WidgetInfo::labeled(Role::Link, ui.is_enabled(), &title));
-    let edge = if focus_from_keyboard(ui, &response) {
-        Some(tokens.decoration_focus)
-    } else if response.hovered() {
-        Some(tokens.outline)
-    } else {
-        None
+    let surface = ClickSurface {
+        name: &title,
+        role: Role::Link,
+        cursor: CursorIcon::PointingHand,
+        look: SurfaceLook::Tile {
+            width: ui.available_width(),
+            padding: Margin::symmetric(16, 12),
+        },
     };
 
-    if let Some(edge) = edge {
-        ui.painter().rect_stroke(
-            shown.response.rect,
-            CornerRadius::same(CARD_RADIUS),
-            Stroke::new(1.0, edge),
-            egui::StrokeKind::Inside,
-        );
-    }
+    let shown = surface.show(ui, |ui| {
+        let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
+        let title = highlighted(ui, &title, query, strong, tokens.accent_text);
+        ui.add(Label::new(title).wrap());
+        let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+        let snippet = highlighted(ui, &hit.snippet, query, small, tokens.secondary);
+        ui.add(Label::new(snippet).wrap());
+    });
 
-    response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
+    shown.clicked()
 }

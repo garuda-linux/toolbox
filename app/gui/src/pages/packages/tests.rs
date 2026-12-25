@@ -203,11 +203,9 @@ fn remove_asks_first_and_names_what_goes_along() {
         [Command::from(PackagesCommand::Show(name("gimp")))],
         "nothing queued before the question is answered"
     );
-    assert!(
-        harness
-            .query_by_label("1 package that nothing else needs is removed with it:")
-            .is_some()
-    );
+    let along = "1 package that nothing else needs is removed with it:";
+    let said = harness.query_by_role_and_label(Role::Label, along);
+    assert!(said.is_some());
 
     harness
         .get_by_role_and_label(Role::Button, "Queue Removal")

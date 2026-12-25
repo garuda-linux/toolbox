@@ -38,12 +38,34 @@ pub(super) fn show(
     dialog: &mut MergeDialog,
     context: &PageContext<'_>,
     pair: &MergePair,
+    picker: impl FnOnce(&mut Ui),
 ) {
-    heading(ui, dialog, context, &pair.copy);
+    let copy = &pair.copy;
+    let by_hand = dialog.by_hand.contains(copy);
+    let mut taken_back = false;
+    let words = |above: &mut Ui| {
+        picker(above);
+        taken_back = heading(above, context, copy, by_hand);
+    };
 
+    standing(ui, dialog, context, pair, words);
+    if taken_back {
+        dialog.by_hand.remove(copy);
+    }
+}
+
+/// `words` and what can be done with the copy under them.
+fn standing(
+    ui: &mut Ui,
+    dialog: &mut MergeDialog,
+    context: &PageContext<'_>,
+    pair: &MergePair,
+    words: impl FnOnce(&mut Ui),
+) {
     let (copied, current) = match (&pair.copied, &pair.current) {
         (Ok(copied), Ok(current)) => (copied, current.as_ref()),
         (Err(_), _) | (_, Err(_)) => {
+            words(ui);
             let text = i18n::text(ui.ctx(), "home-merges-unreadable");
             banner(ui, Tone::Error, &text, &[]);
             return;
@@ -60,12 +82,14 @@ pub(super) fn show(
     // A comparison fills the dialog down to its answers, so what applying
     // does stands above it.
     let compares = compares(pair);
-    if compares {
-        note(ui, "home-merges-applied");
-        ui.add_space(ui.tokens().sizes.card_gap);
-    }
+    standing_of(ui, dialog, &files, |ui| {
+        words(ui);
+        if compares {
+            note(ui, "home-merges-applied");
+            ui.add_space(ui.tokens().sizes.card_gap);
+        }
+    });
 
-    standing_of(ui, dialog, &files);
     if !compares {
         ui.add_space(ui.tokens().sizes.card_gap);
         note(ui, "home-merges-applied");
@@ -100,13 +124,15 @@ pub(super) fn names(ui: &mut Ui, copy: &MergeCopy) {
     ui.add(Label::new(rich(ui, &heading, Weight::Medium, BODY, ui.tokens().text)).wrap());
 }
 
-fn heading(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, copy: &MergeCopy) {
+/// Returns whether the user took the queued merge back.
+fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy, by_hand: bool) -> bool {
     let ctx = ui.ctx().clone();
+    let mut taken_back = false;
     names(ui, copy);
 
     if queued(context.changes, copy).is_some() {
         ui.horizontal(|ui| {
-            let id = if dialog.by_hand.contains(copy) {
+            let id = if by_hand {
                 "home-merges-queued-edited"
             } else {
                 "home-merges-queued"
@@ -119,12 +145,13 @@ fn heading(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, cop
                     copy: copy.clone(),
                     choice: None,
                 });
-                dialog.by_hand.remove(copy);
+                taken_back = true;
             }
         });
     }
 
     ui.add_space(ui.tokens().sizes.card_gap);
+    taken_back
 }
 
 /// The text of the merge that waits in the queue.
@@ -137,7 +164,12 @@ fn typed(files: &Files<'_>) -> Option<String> {
     Some(text.as_str().to_owned())
 }
 
-fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
+fn standing_of(
+    ui: &mut Ui,
+    dialog: &mut MergeDialog,
+    files: &Files<'_>,
+    words: impl FnOnce(&mut Ui),
+) {
     let copy = files.copy;
 
     match settled(copy, files.current, files.copied) {
@@ -150,7 +182,7 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             };
 
             let changes = cached.comparison().changes();
-            match compared::show(ui, files, picks, cached) {
+            match compared::show(ui, files, picks, cached, words) {
                 Some(Asked::Pick(change, pick)) => dialog.pick(copy, change, pick),
                 Some(Asked::All(pick)) => dialog.pick_all(copy, changes, pick),
                 Some(Asked::Edit(start)) => {
@@ -165,6 +197,7 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             }
         }
         Settled::CurrentGone => {
+            words(ui);
             note(ui, "home-merges-gone");
             ui.horizontal(|ui| {
                 let take = i18n::text(ui.ctx(), take_file_id(copy.kind()));
@@ -178,10 +211,12 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             });
         }
         Settled::Same => {
+            words(ui);
             note(ui, "home-merges-same");
             remove_button(ui, files);
         }
         Settled::OlderSave => {
+            words(ui);
             note(ui, "home-merges-older");
             remove_button(ui, files);
         }

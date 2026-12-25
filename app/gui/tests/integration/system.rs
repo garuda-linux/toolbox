@@ -20,6 +20,7 @@ use toolbox_services::apply;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::kernels::LinuxPackages;
+use toolbox_state::locales::EnabledLocales;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
@@ -51,6 +52,7 @@ fn installed(names: &[&str]) -> Snapshot {
     snapshot.insert(InstalledPackages(packages(names)));
     snapshot.insert(SyncPackages::default());
     snapshot.insert(LinuxPackages::default());
+    snapshot.insert(EnabledLocales::default());
     snapshot
 }
 

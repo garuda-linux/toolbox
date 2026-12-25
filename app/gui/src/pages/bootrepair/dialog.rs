@@ -8,8 +8,8 @@ use toolbox_core::features::bootrepair::page::Offer;
 use toolbox_core::features::bootrepair::{Target, page, rebuild_esp};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, Tone, banner,
-    forget_text, form_row, property_list, run_now_buttons, secret_field,
+    ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, Tone, above_answers,
+    banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RepairRoot, RootLayout};
 use toolbox_state::bootrepair::{Encryption, RepairFacts, System};
@@ -101,20 +101,22 @@ impl Dialog {
             .title_bar(&close)
             .width(DialogWidth::Medium)
             .show(ctx, |ui| {
-                // Outside the live ISO nobody vouches for the disk.
+                // Outside the live ISO nobody vouches for the disk. The body
+                // opens scrolled to the passphrase, this must be read first.
                 if context.service::<BootRepair>().offer() != Offer::Live {
-                    banner(
-                        ui,
-                        Tone::Warning,
-                        &i18n::text(ctx, "repair-trust-disk"),
-                        &[],
-                    );
+                    let trust = i18n::text(ctx, "repair-trust-disk");
+                    banner(ui, Tone::Warning, &trust, &[]);
                     ui.add_space(ui.tokens().sizes.card_gap);
                 }
 
-                self.body(ui, facts, system);
                 let waits = (why.as_deref(), why.is_none());
-                run_now_buttons(ui, &cancel, &confirm, ButtonKind::Danger, waits)
+                let ((), answer) = above_answers(
+                    ui,
+                    |ui| self.body(ui, facts, system),
+                    |ui| run_now_buttons(ui, &cancel, &confirm, ButtonKind::Danger, waits),
+                );
+
+                answer
             });
 
         if ready && outcome.inner == Some(Confirmation::Confirmed) {

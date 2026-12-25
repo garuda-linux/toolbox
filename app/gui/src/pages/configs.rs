@@ -17,7 +17,6 @@ use std::collections::BTreeSet;
 use egui::Ui;
 use toolbox_core::features::configs::session::Session;
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::theme::PILL_HEIGHT;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Tone, banner, mono_small, no_banner, page_toolbar, pill_button,
 };
@@ -30,8 +29,6 @@ use crate::command::ConfigsCommand;
 use crate::configs::Configs;
 use crate::i18n;
 use crate::page::PageId;
-
-const MIN_TEXT_HEIGHT: f32 = 120.0;
 
 #[derive(Debug, Default)]
 pub struct ConfigsPage {
@@ -166,20 +163,4 @@ impl ConfigsPage {
 
         ui.add_space(ui.tokens().sizes.card_gap);
     }
-}
-
-/// A dialog's `body` above its `buttons`, together as tall as they need
-/// up to the window's height, so a one-line error gets no empty page.
-fn stacked<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui), buttons: impl FnOnce(&mut Ui) -> R) -> R {
-    body(ui);
-    ui.add_space(ui.tokens().sizes.dialog_gap);
-    buttons(ui)
-}
-
-/// How tall a scrolled text in a [`stacked`] body may be: the room left
-/// once the buttons below it have theirs.
-fn text_room(ui: &Ui) -> f32 {
-    let spacing = ui.spacing().item_spacing.y;
-    let buttons = spacing.mul_add(2.0, ui.tokens().sizes.dialog_gap + PILL_HEIGHT);
-    (ui.available_height() - buttons).max(MIN_TEXT_HEIGHT)
 }

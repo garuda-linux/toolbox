@@ -1,9 +1,10 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_services::dry_run::samples;
 use toolbox_state::network::Connectivity;
 
 use super::{Shown, network, page_showing};
-use crate::network::{Address, Network, samples};
+use crate::network::{Address, Network};
 use crate::read::Read;
 
 fn without_radios() -> Network {

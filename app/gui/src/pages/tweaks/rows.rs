@@ -7,9 +7,7 @@ use egui::{Context, Ui};
 use strum::VariantArray as _;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::Tally;
-use toolbox_core::features::tweaks::view::{
-    Choices, Flip, Pick, Read, flag_id, garuda_update_tally,
-};
+use toolbox_core::features::tweaks::view::{Choices, Flip, Pick, flag_id, garuda_update_tally};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
@@ -18,6 +16,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, Toggle};
+use toolbox_state::probes::Read;
 
 use self::glyphs::flag_glyph;
 pub(super) use self::text::matches;

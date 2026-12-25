@@ -2,8 +2,7 @@
 
 use std::borrow::Cow;
 
-use egui::{Align, Id, Label, Layout, ScrollArea, Ui};
-use toolbox_gui_kit::theme::show_scroll;
+use egui::{Align, Id, Label, Layout, Ui};
 use toolbox_gui_kit::widgets::{
     ButtonKind, CheckRowTexts, Confirmation, Modal, Place, Tone, banner, card, card_row,
     check_row_with_line, confirm_buttons, empty_state, loading_label, no_banner, pill_button,
@@ -19,9 +18,6 @@ use crate::maintenance::Maintenance;
 use crate::pages::PageContext;
 use crate::pages::rows::intro;
 use crate::{catalog_texts, i18n};
-
-/// The room the footer's buttons take under the list, gaps included.
-const BUTTONS_HEIGHT: f32 = 80.0;
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
@@ -191,15 +187,10 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
     );
 
     let close = i18n::text(ctx, "dialog-close");
+    let modal = Modal::new(Id::unique("toolbox_gui::maintenance::reset"), &title).title_bar(&close);
 
-    let outcome = Modal::new(Id::unique("toolbox_gui::maintenance::reset"), &title)
-        .title_bar(&close)
-        .show(ctx, |ui| {
-            let Some(files) = looked else {
-                loading_label(ui, &i18n::text(ctx, "maintenance-reset-looking"));
-                return None;
-            };
-
+    let outcome = if let Some(files) = looked {
+        let body = |ui: &mut Ui| {
             let intro = if replaces_any(files) {
                 "maintenance-reset-intro"
             } else {
@@ -209,24 +200,23 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
             let listed = [("count", Arg::from(files.len()))];
             ui.add(Label::new(i18n::text_with(ctx, intro, &listed)).wrap());
             ui.add_space(ui.tokens().sizes.card_gap);
+            file_lines(ui, files);
+        };
 
-            // The dialog is no taller than the window, so a long list
-            // scrolls and leaves Cancel and Reset in sight.
-            show_scroll(
-                ui,
-                ScrollArea::vertical()
-                    .max_height((ui.available_height() - BUTTONS_HEIGHT).max(0.0))
-                    .auto_shrink([false, true]),
-                |ui| file_lines(ui, files),
-            );
-
+        modal.show_answered(ctx, body, |ui| {
             confirm_buttons(
                 ui,
                 &i18n::text(ctx, "common-cancel"),
                 &i18n::text(ctx, "maintenance-reset-confirm"),
                 ButtonKind::Danger,
             )
-        });
+        })
+    } else {
+        modal.show(ctx, |ui| {
+            loading_label(ui, &i18n::text(ctx, "maintenance-reset-looking"));
+            None
+        })
+    };
 
     if outcome.inner == Some(Confirmation::Confirmed) {
         context.commands.send(MaintenanceCommand::Reset);

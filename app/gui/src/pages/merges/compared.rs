@@ -2,16 +2,15 @@
 //! of all changes at once above them, a pick per change between them and
 //! the answers at the dialog's foot.
 
-use egui::{ScrollArea, Sense, Ui, vec2};
+use egui::{ScrollArea, Sense, TextStyle, Ui, vec2};
 use toolbox_core::features::merges::{
     CachedComparison, Comparison, Pick, Row, any_queued, edit_start,
 };
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, Side, SidePick, Sides, confirm_buttons_why, pill_button, push_height,
-    rich,
+    ButtonKind, Confirmation, Side, SidePick, Sides, above_answers, confirm_buttons_why,
+    pill_button, rich, show_paged,
 };
 use toolbox_plan::{CopyKind, InvalidConfigTextError, MergeCopy, Resolution};
 
@@ -21,6 +20,9 @@ use crate::i18n::{self, Arg};
 
 /// Unchanged lines shown before and after a change, as `diff -u` does.
 const CONTEXT: usize = 3;
+
+/// The files keep so many lines in a window too low for the words above them.
+const LEAST_ROWS: f32 = 5.0;
 
 /// What the user asked of the comparison this frame.
 pub(super) enum Asked {
@@ -39,15 +41,26 @@ pub(super) fn show(
     files: &Files<'_>,
     picks: &[Pick],
     cached: &mut CachedComparison,
+    words: impl FnOnce(&mut Ui),
 ) -> Option<Asked> {
     let (comparison, merged) = cached.resolved(picks);
+    let (picked, queued) = ui
+        .push_id(files.copy.as_str(), |ui| {
+            above_answers(
+                ui,
+                |ui| {
+                    words(ui);
+                    let all = every_change(ui, files, (comparison, picks), merged);
+                    ui.add_space(ui.tokens().sizes.control_gap);
+                    let one = columns(ui, files.copy, picks, comparison);
+                    all.or(one)
+                },
+                |ui| answers(ui, any_queued(files.context.changes), merged),
+            )
+        })
+        .inner;
 
-    let all = every_change(ui, files, (comparison, picks), merged);
-    ui.add_space(ui.tokens().sizes.control_gap);
-    let one = columns(ui, files.copy, picks, comparison);
-    let queued = answers(ui, any_queued(files.context.changes), merged);
-
-    all.or(one).or(queued)
+    picked.or(queued)
 }
 
 /// How many changes are taken, and the buttons that pick every change at
@@ -117,14 +130,15 @@ fn columns(
     let ctx = ui.ctx().clone();
     let current_title = i18n::text(&ctx, "home-merges-side-current");
     let copy_title = i18n::text(&ctx, side_id(copy.kind()));
-    let height = (ui.available_height() - answers_height(ui)).max(push_height(ui));
+
+    let least = ui.text_style_height(&TextStyle::Monospace) * LEAST_ROWS;
 
     Sides::show(ui, |sides| sides.heading([&current_title, &copy_title]));
-    show_scroll(
+    show_paged(
         ui,
         ScrollArea::vertical()
             .id_salt(("toolbox_gui::home::merges::changes", copy.as_str()))
-            .max_height(height - ui.spacing().interact_size.y)
+            .min_scrolled_height(least)
             .auto_shrink([false, false]),
         |ui| Sides::show(ui, |sides| rows(sides, &ctx, copy, (comparison, picks))),
     )
@@ -187,15 +201,6 @@ fn rows(
     }
 
     asked
-}
-
-/// The room [`answers`] takes, so the columns end where it starts.
-fn answers_height(ui: &Ui) -> f32 {
-    let sizes = ui.tokens().sizes;
-    ui.spacing()
-        .item_spacing
-        .y
-        .mul_add(3.0, 1.0 + sizes.dialog_gap + push_height(ui))
 }
 
 /// Queue the Merge and Cancel, or Done once a merge waits, under a rule.

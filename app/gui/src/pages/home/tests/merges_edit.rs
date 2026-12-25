@@ -2,7 +2,7 @@
 //! question throws away.
 
 use egui::accesskit::Role;
-use egui::{Key, Modifiers, pos2};
+use egui::{Event, Key, Modifiers, pos2, vec2};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui_kit::testing::focused;
 
@@ -202,6 +202,22 @@ fn the_text_has_the_focus_once_the_editor_opens_and_after_the_question() {
     assert!(harness.get_by_label("Merged text").is_focused());
 }
 
+#[test]
+fn the_text_keeps_the_focus_and_the_caret_as_the_window_narrows_and_widens() {
+    let mut harness = edited();
+    let wide = harness.ctx.content_rect().size();
+
+    for (size, typed) in [(vec2(640.0, 480.0), " narrow"), (wide, " wide")] {
+        harness.set_size(size);
+        harness.run();
+        assert!(harness.get_by_label("Merged text").is_focused(), "{size}");
+        harness.event(Event::Text(typed.to_owned()));
+        harness.run();
+    }
+
+    assert!(merged_text(&harness).contains(&format!("{TYPED} narrow wide")));
+}
+
 /// Tab writes one, so the way out with the keyboard is Shift+Tab.
 #[test]
 fn shift_tab_leaves_the_text_for_the_buttons_and_tab_writes_one() {
@@ -215,4 +231,15 @@ fn shift_tab_leaves_the_text_for_the_buttons_and_tab_writes_one() {
     harness.run();
     assert_eq!(focused(&harness).as_deref(), Some("Back"));
     assert!(merged_text(&harness).contains('\t'));
+}
+
+#[test]
+fn the_dialog_stays_in_place_as_the_banner_comes() {
+    let mut harness = three();
+    edit_result(&mut harness);
+    let back = harness.get_by_label("Back").rect();
+
+    harness.get_by_label("Merged text").type_text("\0");
+    harness.step();
+    assert_eq!(harness.get_by_label("Back").rect(), back);
 }

@@ -15,9 +15,6 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 
-/// The frame `text_box` draws above and below its scrolled room.
-const BOX_PADDING: f32 = 20.0;
-
 /// Nothing without a file to show.
 pub fn show(ctx: &Context, context: &PageContext<'_>, view: &View) {
     // Only a read text needs the width, a line saying it is read or why
@@ -35,13 +32,11 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, view: &View) {
     let outcome = Modal::new(Id::unique("toolbox_gui::configs::view"), &title)
         .title_bar(&close)
         .width(width)
-        .show(ctx, |ui| {
-            super::stacked(
-                ui,
-                |ui| body(ui, view, &path),
-                |ui| buttons(ui, context, read),
-            )
-        });
+        .show_answered(
+            ctx,
+            |ui| body(ui, view, &path),
+            |ui| buttons(ui, context, read),
+        );
 
     if outcome.closed || outcome.inner {
         context.commands.send(ConfigsCommand::CloseView);
@@ -92,13 +87,11 @@ fn shown(ui: &mut Ui, read: &Viewed, path: &str) {
     let mut text = read.content.as_str();
     let name = i18n::text_with(&ctx, "configs-view-title", &[("path", Arg::from(path))]);
 
-    let room = (super::text_room(ui) - BOX_PADDING).max(super::MIN_TEXT_HEIGHT);
-
     text_box(
         ui,
         (&name, &name),
         TextEdit::multiline(&mut text).code_editor(),
-        room,
+        f32::INFINITY,
     );
 }
 
@@ -114,6 +107,7 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, read: Option<&Viewed>) -> boo
         .chain([pill_width(ui, &close)])
         .collect();
 
+    ui.add_space(ui.tokens().sizes.dialog_gap);
     right_buttons(ui, &widths, |ui| {
         if let (Some(read), Some(copy_all)) = (read, &copy_all)
             && pill_button(ui, copy_all, ButtonKind::Soft).clicked()

@@ -11,11 +11,12 @@ pub use lines::Measured;
 use toolbox_core::features::configs::diff::{Covered, Kind, Row};
 use toolbox_core::features::configs::session::{Changes, Edited, EditedFile, Problem};
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
-use toolbox_gui_kit::theme::{show_scroll_rows, shows_new_subject};
+use toolbox_gui_kit::theme::shows_new_subject;
 use toolbox_gui_kit::tokens::Tokens;
 use toolbox_gui_kit::widgets::{
     Asked, ButtonKind, DialogWidth, Modal, Pending, Question, Tone, banner, mono_small,
     pill_button, pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
+    show_paged_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -29,6 +30,8 @@ use crate::pages::PageContext;
 /// Room above and below a diff line, so the tints of neighbouring rows
 /// do not touch the text.
 const ROW_PADDING: f32 = 2.0;
+/// The diff keeps so many rows in a window too low for the words above it.
+const LEAST_ROWS: f32 = 5.0;
 
 struct Look {
     font: FontId,
@@ -64,17 +67,15 @@ pub fn show(
     let outcome = Modal::new(Id::unique("toolbox_gui::configs::review"), &title)
         .title_bar(&close)
         .width(DialogWidth::Wide)
-        .show(ctx, |ui| {
-            super::stacked(
-                ui,
-                |ui| {
-                    words(ui, edited, problem, &path);
-                    let comparison = context.service::<Configs>().compared();
-                    diff(ui, &edited.changes, &path, comparison, measured);
-                },
-                |ui| buttons(ui, context, problem),
-            )
-        });
+        .show_answered(
+            ctx,
+            |ui| {
+                words(ui, edited, problem, &path);
+                let comparison = context.service::<Configs>().compared();
+                diff(ui, &edited.changes, &path, comparison, measured);
+            },
+            |ui| buttons(ui, context, problem),
+        );
 
     let cancelled = match outcome.inner {
         Some(Choice::Command(command)) => {
@@ -202,9 +203,8 @@ fn diff(ui: &mut Ui, changes: &Changes, path: &str, comparison: u64, measured: &
     };
 
     let name = i18n::text(&ctx, "configs-review-diff");
-    let height = super::text_room(ui);
     let mut area = ScrollArea::both()
-        .max_height(height)
+        .min_scrolled_height(look.height * LEAST_ROWS)
         .auto_shrink([false, true]);
 
     if shows_new_subject(ui, "configs-review-diff", path) {
@@ -214,7 +214,7 @@ fn diff(ui: &mut Ui, changes: &Changes, path: &str, comparison: u64, measured: &
     let area = ui
         .scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            show_scroll_rows(ui, area, look.height, rows.lines.len(), |ui, range| {
+            show_paged_rows(ui, area, look.height, rows.lines.len(), |ui, range| {
                 ui.set_min_width(look.extent);
                 let width = look.extent.max(ui.available_width());
                 for row in rows.lines.get(range).unwrap_or_default() {
@@ -342,6 +342,7 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&Problem>) ->
         ])
         .collect();
 
+    ui.add_space(ui.tokens().sizes.dialog_gap);
     right_buttons(ui, &widths, |ui| {
         let mut chosen = None;
         let saved = ui

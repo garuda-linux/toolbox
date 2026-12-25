@@ -109,7 +109,8 @@ fn a_restored_loader_change_the_file_meets_leaves_without_the_page() {
         LoaderSetting::Timeout(None),
         &mut changes,
         &Snapshot::default(),
-    );
+    )
+    .unwrap();
 
     let source = Arc::new(Counted::default());
     let menu: Arc<dyn BootMenuSource> = Arc::<Counted>::clone(&source);

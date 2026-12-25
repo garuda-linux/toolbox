@@ -215,3 +215,21 @@ fn a_double_click_on_a_remove_button_drops_one_change() {
     assert!(harness.query_by_label("1 change queued").is_some());
     assert!(harness.query_by_label(REMOVE).is_some());
 }
+
+/// The focus moves on to the next row, whose button a repeat would press.
+#[test]
+fn a_key_held_on_a_remove_button_drops_one_change() {
+    for key in [Key::Enter, Key::Space] {
+        let (mut harness, removes) = noted_queue(&["de_DE.UTF-8 UTF-8", "fr_FR.UTF-8 UTF-8"]);
+        let found = press_until(&mut harness, Key::Tab, Role::Button, &removes[0]);
+        assert!(found);
+        for _ in 0..8_u8 {
+            harness.key_down(key);
+            harness.step();
+        }
+
+        let left = harness.query_all_by_label_contains("Remove “").count();
+        assert_eq!(left, 2, "{key:?}");
+        assert_eq!(focused_label(&harness).as_ref(), Some(&removes[1]));
+    }
+}

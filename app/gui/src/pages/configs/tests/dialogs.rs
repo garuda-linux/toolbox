@@ -202,14 +202,14 @@ fn right_edges(harness: &super::Shown, close: &str, footer: &str) -> (f32, f32) 
 }
 
 /// `count` numbered lines, as a long file or its diff.
-fn numbered(mark: &str, count: u32) -> String {
+pub(super) fn numbered(mark: &str, count: u32) -> String {
     (0..count).fold(String::new(), |mut text, number| {
         writeln!(text, "{mark}line {number}").unwrap();
         text
     })
 }
 
-fn long_review() -> Session {
+pub(super) fn long_review() -> Session {
     let (original, edited) = (numbered("", 300), numbered("new ", 300));
 
     super::reviewing_with(

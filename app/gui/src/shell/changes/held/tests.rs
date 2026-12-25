@@ -96,13 +96,19 @@ fn a_build_without_its_order_names_it_and_read_again_reads_the_orders() {
 }
 
 #[test]
-fn a_failed_first_read_reads_the_system_again_on_the_button() {
-    let mut harness = shown(HoldReason::FirstReadFailed);
+fn a_failed_read_of_the_system_reads_it_again_on_the_button() {
+    for reason in [
+        HoldReason::FirstReadFailed,
+        HoldReason::Guard(GuardHold::AccountsUnread),
+    ] {
+        let mut harness = shown(reason);
 
-    assert_eq!(
-        read_again(&mut harness),
-        [Command::from(AppCommand::ReadSystem)]
-    );
+        assert_eq!(
+            read_again(&mut harness),
+            [Command::from(AppCommand::ReadSystem)],
+            "{reason:?}"
+        );
+    }
 }
 
 /// A reason that still waits on its own offers nothing to press.

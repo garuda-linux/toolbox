@@ -9,8 +9,9 @@ use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use toolbox_catalog::SkelCatalog;
 use toolbox_gui::catalogs::Catalogs;
-use toolbox_gui::maintenance::{MaintenanceSetup, SampleMirrors};
+use toolbox_gui::maintenance::MaintenanceSetup;
 use toolbox_gui::{App, Setup, reader};
+use toolbox_services::dry_run::SampleMirrors;
 use toolbox_services::programs::Programs;
 
 use crate::common::{TALL, open_tab, palette, window};

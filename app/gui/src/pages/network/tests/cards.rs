@@ -1,10 +1,10 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_services::dry_run::samples;
 use toolbox_state::network::InterfaceCard;
 
 use super::{Address, Shown, network_with, page_showing};
 use crate::command::{Command, NetworkCommand};
-use crate::network::samples;
 
 fn with_cards(cards: Vec<InterfaceCard>) -> Shown {
     page_showing(network_with(Address::NotAsked).with_interfaces(cards))

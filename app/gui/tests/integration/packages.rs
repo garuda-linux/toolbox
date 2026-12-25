@@ -183,11 +183,9 @@ fn a_removal_names_what_goes_along_and_waits_in_the_queue() {
 
     harness.get_by_label("Remove… gimp").click();
     harness.run();
-    assert!(
-        harness
-            .query_by_label("2 packages that nothing else needs are removed with it:")
-            .is_some()
-    );
+    let along = "2 packages that nothing else needs are removed with it:";
+    let said = harness.query_by_role_and_label(Role::Label, along);
+    assert!(said.is_some());
     harness.snapshot("packages/remove_dark");
 
     harness

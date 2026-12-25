@@ -105,6 +105,7 @@ pub(super) fn review_button(ui: &mut Ui, state: &mut ChangesState, look: Look) -
         state.keyed = !review.clicked_by(egui::PointerButton::Primary);
 
         // The opener the popover gives the focus back to.
+        // toolbox-lint: allow(raw-focus) A key had the focus on this button already, so its mark stays, and a click needs no mark.
         review.request_focus();
     }
 

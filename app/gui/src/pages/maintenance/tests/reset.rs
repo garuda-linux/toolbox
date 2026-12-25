@@ -13,6 +13,7 @@ use super::{Page, disabled, kitty, kitty_file, open_tab, page, programs, sent, w
 use crate::command::{AppCommand, Command, MaintenanceCommand};
 use crate::maintenance::Maintenance;
 use crate::page_service::{Handled, PageService as _};
+use crate::testing::small_window::{assert_page_keys_scroll, show_smallest_german};
 use crate::testing::{button_kind, paints_icon, rect_of};
 
 #[test]
@@ -32,8 +33,8 @@ fn a_reset_row_names_the_files_it_replaces_in_sight() {
     assert!(row.rect().height() > 30.0, "the file line has no room");
 }
 
-#[test]
-fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
+/// The question before 40 settings are reset, one file each.
+fn long_question() -> Page {
     let rows: Vec<SkelRow> = (0_u32..40)
         .map(|index| SkelRow {
             entry: EntryId::new(format!("app{index}")).unwrap(),
@@ -57,8 +58,15 @@ fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
     ));
 
     let mut harness = page(with(programs(), maintenance));
-    harness.set_size(vec2(1024.0, 600.0));
     open_tab(&mut harness, "Reset Settings");
+    harness
+}
+
+#[test]
+fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
+    let mut harness = long_question();
+    harness.set_size(vec2(1024.0, 600.0));
+    harness.run();
 
     let window = harness.ctx.content_rect();
     for button in ["Cancel", "Reset"] {
@@ -360,5 +368,15 @@ fn the_note_of_a_reset_leaves_the_focus_on_the_row() {
             notes
         );
         assert_eq!(focused(&harness).as_deref(), Some("Kitty"));
+    }
+}
+
+#[test]
+fn the_page_keys_scroll_the_files_of_a_reset() {
+    for times in [1.0, 1.5, 2.0] {
+        let mut harness = long_question();
+        show_smallest_german(&mut harness, times);
+        let ends = ["app0/app.conf", "app39/app.conf"];
+        assert_page_keys_scroll(&mut harness, "maintenance-reset-confirm", ends);
     }
 }

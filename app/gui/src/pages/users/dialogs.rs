@@ -18,7 +18,6 @@ use toolbox_core::features::users::Refusal;
 use toolbox_core::features::users::input::InputProblem;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
-use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, check_row,
     confirm_buttons_when, confirm_buttons_why, form_note, form_row, rich, run_now_buttons,
@@ -35,8 +34,6 @@ pub use self::remove::{RemoveGroup, RemoveUser};
 use crate::i18n;
 use crate::pages::PageContext;
 use crate::pages::users::texts;
-
-const BUTTONS_HEIGHT: f32 = 80.0;
 
 #[derive(Debug)]
 pub enum Dialog {
@@ -140,17 +137,7 @@ fn dialog(
         plain
     };
 
-    let outcome = modal.show(ctx, |ui| {
-        // A floating bar would cover the right end of the fields.
-        ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-        show_scroll(
-            ui,
-            egui::ScrollArea::vertical()
-                .max_height(ui.available_height() - BUTTONS_HEIGHT)
-                .auto_shrink([false, true]),
-            body,
-        );
-
+    let outcome = modal.show_answered(ctx, body, |ui| {
         if dialog.runs_now() {
             return run_now_buttons(ui, &cancel, confirm, kind, (why, ready));
         }

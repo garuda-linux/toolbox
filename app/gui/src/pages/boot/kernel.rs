@@ -125,6 +125,7 @@ fn parameters(
             if entered {
                 // egui drops the focus on Enter, the next parameter goes
                 // into the same field.
+                // toolbox-lint: allow(raw-focus) A text field shows its cursor.
                 field.request_focus();
             }
 

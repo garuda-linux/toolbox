@@ -11,8 +11,10 @@ mod found;
 use egui::accesskit::Role;
 use egui::{Frame, Id, Label, Margin, ScrollArea, Sense, TextStyle, Ui};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::theme::{CONTROL_RADIUS, show_scroll_rows};
-use toolbox_gui_kit::widgets::{ButtonKind, SearchTexts, highlighted, pill_button, search_field};
+use toolbox_gui_kit::theme::CONTROL_RADIUS;
+use toolbox_gui_kit::widgets::{
+    ButtonKind, SearchTexts, highlighted, pill_button, search_field, show_paged_rows,
+};
 use toolbox_state::diagnostics::Redacted;
 
 use self::found::Found;
@@ -22,10 +24,9 @@ use crate::i18n;
 use crate::i18n::Arg;
 
 /// The box's least height, for a small window.
-const LEAST_HEIGHT: f32 = 160.0;
+const LEAST_HEIGHT: f32 = 100.0;
 
-/// The share of the window's height the box takes, leaving room for the
-/// words, the search and the buttons around it.
+/// The most of the window's height the box takes.
 const WINDOW_SHARE: f32 = 0.5;
 
 const SEARCH_WIDTH: f32 = 280.0;
@@ -87,7 +88,9 @@ pub(super) fn show(ui: &mut Ui, view: &ShareView<'_>, shareable: &Redacted) {
     let shown = search.found.row_of(search.current).filter(|_| jump);
 
     let name = view.text(&ctx, "share-upload-text");
-    let height = (ctx.content_rect().height() * WINDOW_SHARE).max(LEAST_HEIGHT);
+    let most = ctx.content_rect().height() * WINDOW_SHARE;
+    let left = 2.0_f32.mul_add(-f32::from(PADDING_Y), ui.available_height());
+    let height = left.min(most).max(LEAST_HEIGHT);
     text_rows(ui, (view.subject, &name), &search, (height, shown), text);
     ctx.data_mut(|data| data.insert_temp(id, search));
 }
@@ -127,7 +130,8 @@ fn text_rows(
             let mut area = ScrollArea::vertical()
                 .id_salt(("share-preview", subject.as_str()))
                 .auto_shrink([false, true])
-                .max_height(height);
+                .max_height(height)
+                .min_scrolled_height(height);
 
             if let Some(row) = shown {
                 // An offset past the last row would spring back over frames.
@@ -136,7 +140,7 @@ fn text_rows(
                 area = area.vertical_scroll_offset(top.min(last).max(0.0));
             }
 
-            show_scroll_rows(ui, area, row_height, found.rows().len(), |ui, rows| {
+            show_paged_rows(ui, area, row_height, found.rows().len(), |ui, rows| {
                 for row in found.rows().get(rows).unwrap_or_default() {
                     let piece = piece_text(found.line(row.line), *row);
                     let job = highlighted(ui, &piece, &search.query, font.clone(), tokens.text);
@@ -144,6 +148,10 @@ fn text_rows(
                 }
             });
         });
+
+    if shown.is_some() {
+        framed.response.scroll_to_me(None);
+    }
 
     let named = Id::unique("toolbox_gui::share::preview_text").with(subject.as_str());
     let response = ui.interact(framed.response.rect, named, Sense::hover());

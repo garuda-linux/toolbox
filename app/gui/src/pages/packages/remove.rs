@@ -3,15 +3,14 @@
 //! Console. A package that installed ones need gets no question, as pacman
 //! refuses its removal: the dialog names those instead.
 
-use egui::{Context, Id, Label, ScrollArea, Ui};
+use egui::{Context, Id, Label, Ui};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::graph::{Graph, Removal};
 use toolbox_core::features::packages::list::Catalog;
-use toolbox_gui_kit::fonts::{BODY, Weight, font};
-use toolbox_gui_kit::theme::show_scroll_rows;
+use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons, pill_button, pill_width, rich,
-    right_buttons,
+    ButtonKind, Confirmation, DialogWidth, Modal, TextRow, TextRows, confirm_buttons, pill_button,
+    pill_width, rich, right_buttons,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::{PackageName, Toggle};
@@ -47,29 +46,36 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
 
     let title = i18n::text_with(ctx, title_id, &package);
     let close = i18n::text(ctx, "dialog-close");
+    let body = |ui: &mut Ui| {
+        if needed {
+            let count = [("count", Arg::from(removal.required.len()))];
+            let intro = i18n::text_with(ctx, "packages-remove-required", &count);
+            names(ui, &intro, &removal.package, &removal.required);
+            return;
+        }
+
+        if removal.along.is_empty() {
+            let alone = i18n::text(ctx, "packages-remove-alone");
+            ui.add(Label::new(rich(ui, &alone, Weight::Regular, BODY, tokens.text)).wrap());
+        } else {
+            let count = [("count", Arg::from(removal.along.len()))];
+            let intro = i18n::text_with(ctx, "packages-remove-along", &count);
+            names(ui, &intro, &removal.package, &removal.along);
+        }
+
+        ui.add_space(ui.tokens().sizes.control_gap);
+        let note = i18n::text(ctx, "packages-remove-note");
+        ui.add(Label::new(rich(ui, &note, Weight::Regular, BODY, tokens.secondary)).wrap());
+    };
+
     let modal = Modal::new(Id::unique("toolbox_gui::packages::remove"), &title)
         .title_bar(&close)
         .width(DialogWidth::Small)
-        .show(ctx, |ui| {
-            if needed {
-                return still_needed(ui, removal, &close);
-            }
-
-            if removal.along.is_empty() {
-                let alone = i18n::text(ctx, "packages-remove-alone");
-                ui.add(Label::new(rich(ui, &alone, Weight::Regular, BODY, tokens.text)).wrap());
-            } else {
-                let count = removal.along.len();
-                let intro =
-                    i18n::text_with(ctx, "packages-remove-along", &[("count", Arg::from(count))]);
-
-                names(ui, &intro, &removal.along, "packages-remove-along-list");
-            }
-
-            ui.add_space(ui.tokens().sizes.control_gap);
-            let note = i18n::text(ctx, "packages-remove-note");
-            ui.add(Label::new(rich(ui, &note, Weight::Regular, BODY, tokens.secondary)).wrap());
+        .show_answered(ctx, body, |ui| {
             ui.add_space(ui.tokens().sizes.card_gap);
+            if needed {
+                return close_button(ui, &close);
+            }
 
             confirm_buttons(
                 ui,
@@ -93,17 +99,8 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
     }
 }
 
-/// Who needs the package, with Close as the only answer.
-fn still_needed(ui: &mut Ui, removal: &Removal, close: &str) -> Option<Confirmation> {
-    let count = [("count", Arg::from(removal.required.len()))];
-    let intro = i18n::text_with(ui.ctx(), "packages-remove-required", &count);
-    names(
-        ui,
-        &intro,
-        &removal.required,
-        "packages-remove-required-list",
-    );
-    ui.add_space(ui.tokens().sizes.card_gap);
+/// The only answer while other packages need this one.
+fn close_button(ui: &mut Ui, close: &str) -> Option<Confirmation> {
     let width = pill_width(ui, close);
     let closed = right_buttons(ui, &[width], |ui| {
         pill_button(ui, close, ButtonKind::Primary).clicked()
@@ -112,23 +109,19 @@ fn still_needed(ui: &mut Ui, removal: &Removal, close: &str) -> Option<Confirmat
     closed.then_some(Confirmation::Cancelled)
 }
 
-/// `intro`, then `packages` in a box that scrolls once they are many and
-/// lays out only those in sight.
-fn names(ui: &mut Ui, intro: &str, packages: &[PackageName], salt: &str) {
+/// `intro`, then `packages` in a box that scrolls once they are many.
+fn names(ui: &mut Ui, intro: &str, package: &PackageName, packages: &[PackageName]) {
     let tokens = tokens::current(ui.ctx());
     ui.add(Label::new(rich(ui, intro, Weight::Regular, BODY, tokens.text)).wrap());
-    ui.add_space(ui.tokens().sizes.control_gap);
-    let font = font(ui.style(), Weight::Medium, BODY);
-    let height = ui.fonts_mut(|fonts| fonts.row_height(&font));
-    let area = ScrollArea::vertical()
-        .id_salt(salt)
-        .auto_shrink([false, true])
-        .max_height(LIST_HEIGHT);
+    ui.add_space(tokens.sizes.control_gap);
+    let rows = TextRows {
+        salt: "packages-remove-names",
+        subject: package.as_str(),
+        name: intro,
+        max_height: LIST_HEIGHT,
+    };
 
-    show_scroll_rows(ui, area, height, packages.len(), |ui, shown| {
-        for package in packages.get(shown).unwrap_or_default() {
-            let name = rich(ui, package.as_str(), Weight::Medium, BODY, tokens.text);
-            ui.add(Label::new(name).truncate());
-        }
+    rows.show(ui, packages.len(), |index| {
+        TextRow::Plain(packages.get(index).map_or("", PackageName::as_str))
     });
 }
