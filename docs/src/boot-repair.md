@@ -1,6 +1,6 @@
 # Boot Repair
 
-**Boot Repair** helps if your installed system does not start any more. You use
+**Boot Repair** helps if your installed system no longer starts. You use
 it from the Garuda live ISO.
 
 > [!WARNING]

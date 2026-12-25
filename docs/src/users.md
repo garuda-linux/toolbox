@@ -83,7 +83,7 @@ You cannot move your own home folder, since you are logged in.
 ## Lock an account
 
 Open the menu of the user and click **Queue Lock**, then [apply your
-changes](applying.md). The user cannot log in with the password any more.
+changes](applying.md). The user can no longer log in with the password.
 **Queue Unlock** allows it again, with the same password.
 
 > [!NOTE]
@@ -93,7 +93,7 @@ changes](applying.md). The user cannot log in with the password any more.
 ## Remove a user
 
 1. Open the menu of the user and click **Remove…**.
-2. Tick **Also delete the home folder** if you do not need the files any more.
+2. Tick **Also delete the home folder** if you no longer need the files.
 3. Click **Queue Removal** and [apply your changes](applying.md).
 
 Until you apply, **Unqueue Removal** takes it back.
@@ -120,7 +120,7 @@ why:
 | You cannot                                             | Because                                  |
 | ------------------------------------------------------ | ---------------------------------------- |
 | Remove or lock your own account                        | You are using it.                        |
-| Remove or lock the last administrator                  | Nobody could change the system any more. |
+| Remove or lock the last administrator                  | Nobody could change the system. |
 | Change the root account                                | A mistake there can lock out everybody.  |
 | Remove or change the accounts and groups of the system | Installed programs need them.            |
 | Remove the main group of a user                        | The files of the user belong to it.      |

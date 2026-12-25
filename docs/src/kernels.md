@@ -26,7 +26,7 @@ kernel in use says **Running**. If the computer still starts another kernel,
 2. [Apply your changes](applying.md).
 
 The running kernel and the last installed kernel cannot be removed, because the
-computer would not start any more. To replace the running kernel, install
+computer would no longer start. To replace the running kernel, install
 another one, restart into it and remove the old one.
 
 If **Remove** is greyed out on every kernel, restart the computer first. This

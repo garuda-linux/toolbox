@@ -153,7 +153,7 @@ $ garuda-toolbox queue apply
 
 `queue remove` takes the name or the number `queue show` prints. `queue clear`
 empties the queue. Adding the opposite of a queued change takes that change
-back. A change that cannot run any more is left out of `queue apply` with a
+back. A change that can no longer run is left out of `queue apply` with a
 warning that names the reason. See [Applying changes](applying.md).
 
 ### Services

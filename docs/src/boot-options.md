@@ -101,7 +101,7 @@ Files](config-files.md) instead.
 
 If the computer still starts, set the old value on this page and apply again.
 
-If the computer does not start any more:
+If the computer no longer starts:
 
 1. Restart the computer and open the boot menu. If it does not show, hold
    `Shift` or press `Esc` while the computer starts. On systemd-boot, hold

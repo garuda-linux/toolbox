@@ -12,7 +12,8 @@ changes queued**. Click **Review** to list them.
 
 - To drop one change, click the × at its end. What came along with the change,
   such as the headers of a kernel, is dropped as well.
-- To drop every change, click **Remove All…** and confirm.
+- To drop every change, click **Remove All…** and confirm. With a single
+  change in the list, the button is called **Remove…**.
 - To close the list, click **Hide**.
 
 You can also take back a change on its own page, with **Unqueue**.

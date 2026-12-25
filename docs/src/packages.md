@@ -13,7 +13,7 @@ above the list choose which packages it shows:
 | ------------- | ---------------------------------------------------------------------------------------- |
 | **Installed** | Everything that is installed                                                             |
 | **Updates**   | Installed packages with a newer version                                                  |
-| **Orphans**   | Packages that came with another one and are not needed any more                          |
+| **Orphans**   | Packages that came with another one and are no longer needed                          |
 | **Optional**  | Packages that only add an extra feature to another one                                   |
 | **All**       | Everything in the [repositories](https://wiki.archlinux.org/title/Official_repositories) |
 | **AUR**       | Packages from the AUR, if you have [turned them on](#packages-from-the-aur)              |
@@ -51,6 +51,9 @@ the Console.
 > [!WARNING]
 > The system-wide settings of the package are deleted too. Files in your home
 > folder are kept.
+
+If other installed packages need the package, a message names them and the
+package stays installed. Remove those packages first.
 
 A package that your system needs to work is not removed.
 

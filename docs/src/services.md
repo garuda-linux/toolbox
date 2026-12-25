@@ -53,7 +53,7 @@ says why.
 2. [Apply your changes](applying.md).
 
 The service also starts right away. If you turn the switch off, the service is
-stopped and does not start by itself any more.
+stopped and no longer starts by itself.
 
 > [!WARNING]
 > Some services keep your session running, such as the login screen or the

@@ -1,4 +1,5 @@
 mod json;
+mod locale_order;
 
 use std::collections::BTreeSet;
 

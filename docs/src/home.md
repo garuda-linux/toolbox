@@ -118,7 +118,7 @@ cards:
 ![The Home page of the live ISO with the installer and the repair shell](images/home-live.png)
 
 > [!TIP]
-> If the installed system does not start any more, try [Boot
+> If the installed system no longer starts, try [Boot
 > Repair](boot-repair.md) first. It does not need a shell.
 
 ## See also

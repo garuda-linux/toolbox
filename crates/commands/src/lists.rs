@@ -215,9 +215,18 @@ pub fn kernels(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<Vec<KernelRo
     )
 }
 
+/// The enabled locales, then the others, each by code. The page sorts by
+/// the language's name, which the listing does not show.
 pub fn locales(snapshot: &Snapshot) -> Vec<LocaleRow> {
-    all_rows(snapshot, &ChangeSet::default())
-        .into_iter()
+    let mut rows = all_rows(snapshot, &ChangeSet::default());
+    rows.sort_by_cached_key(|row| {
+        let locale = row.entry.locale.as_str();
+        let code = locale.split_once('.').map_or(locale, |(code, _)| code);
+
+        (!row.enabled, code.to_lowercase())
+    });
+
+    rows.into_iter()
         .map(|row| LocaleRow {
             locale: row.entry.locale,
             charset: row.entry.charset.to_string(),

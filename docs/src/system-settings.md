@@ -33,7 +33,7 @@ translates names such as `garudalinux.org` into addresses. Choose one under
 | **Cloudflare (1.1.1.1)**        | Cloudflare                                   |
 | **Quad9 (9.9.9.9)**             | Quad9, which also blocks known harmful sites |
 
-If names in your home or company network do not work any more, go back to the
+If names in your home or company network no longer work, go back to the
 default.
 
 ## Switch the Wi-Fi backend
@@ -51,7 +51,7 @@ under **Wi-Fi backend**.
 Turn on **Ad blocking** to block known advertising addresses for the whole
 system. The list is kept up to date. To remove it, turn the switch off.
 
-If a website does not work any more, turn off the switch to see whether the
+If a website no longer works, turn off the switch to see whether the
 block list is the reason.
 
 ## Set the options for updates
