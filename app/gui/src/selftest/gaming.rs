@@ -18,7 +18,7 @@ pub fn steps() -> Vec<Step> {
         search_field,
         lutris,
         Step::button("Install Lutris"),
-        Step::wait("Installs with Apply"),
+        Step::wait("Queued: install"),
         Step::Shot("gaming-queued"),
     ]
 }

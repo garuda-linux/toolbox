@@ -22,7 +22,8 @@ kernels-version-installed = installed { $installed }
 kernels-running-note = This kernel runs right now, so it stays. Restart with another kernel to remove it.
 
 kernels-headers-missing = Headers missing
-kernels-headers-queued = Headers install with Apply
+kernels-headers-queued = Queued: install headers
+kernels-queued-with-headers = Queued: install with headers
 kernels-queue-headers = Queue Headers
 kernels-unqueue-headers = Don't Install Headers
 kernels-modules = DKMS Modules
@@ -32,7 +33,7 @@ kernels-module-installed = { $module } { $version }: installed
 kernels-module-built = { $module } { $version }: built, not installed
 kernels-module-broken = { $module } { $version }: broken
 kernels-module-missing = { $module } { $version }: missing
-kernels-module-queued = { $module } { $version }: build queued
+kernels-module-queued = Queued: build { $module } { $version }
 kernels-queue-builds = Queue Module Builds
 kernels-unqueue-builds = Don't Build Modules
 
@@ -57,7 +58,7 @@ kernels-queue-all-builds = Queue All Builds
 
 # Why a click was not queued. $name is the kernel's package name.
 kernels-refusal-running = { $name } is the kernel that runs right now, so it stays installed.
-kernels-refusal-running-unknown = The kernel that runs right now is not known, so no kernel can be removed. Restart the computer and try again.
+kernels-refusal-running-unknown = The running kernel does not belong to an installed package, so no kernel can be removed. If you updated or removed that kernel, restart the computer first.
 kernels-refusal-last-kernel = { $name } is the last installed kernel. Install another one before you remove it.
 kernels-refusal-default-queued = The boot entry of { $name } is queued as the default. Take that change back first or choose another default entry on Boot Options.
 

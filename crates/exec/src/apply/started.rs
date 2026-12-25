@@ -64,8 +64,9 @@ pub(super) fn watch(
             step,
             sink,
             format!(
-                "failed right after the start, the log says why: {}",
-                failed.join(" ")
+                "failed right after the start: {}\nThe log says why: journalctl -b -u {}",
+                failed.join(" "),
+                failed.join(" -u ")
             ),
         );
     }

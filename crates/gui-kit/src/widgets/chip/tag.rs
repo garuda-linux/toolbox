@@ -27,6 +27,10 @@ const PARAMETER: TagSize = TagSize {
     scale: TAG_SCALE,
 };
 
+/// The share of the words' colour in the frame of a tag on a row, so it
+/// shows on the hover fill too, where a neutral chip's frame fades.
+const ROW_FRAME: f32 = 0.5;
+
 /// How tall a tag is and how large its words are.
 #[derive(Clone, Copy, Debug)]
 struct TagSize {
@@ -76,7 +80,11 @@ pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
         )
     } else {
         let tokens = tokens::current(ui.ctx());
-        let look = Tone::Neutral.look(&tokens);
+        let look = ChipLook {
+            fill: Color32::TRANSPARENT,
+            frame: tokens.secondary.gamma_multiply(ROW_FRAME),
+        };
+
         painted_tag(ui, (text, room), tokens.secondary, (look, STATE))
     };
 

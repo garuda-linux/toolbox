@@ -8,6 +8,7 @@ impl Pages {
             Reveal::Packages { search, side } => self.packages.search_for(search, *side),
             Reveal::AurSetting => self.settings.reveal_aur(),
             Reveal::FailedServices => self.services.show_failed(),
+            Reveal::Guide(file) => self.guide.show(file, None),
         }
     }
 }

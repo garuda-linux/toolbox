@@ -324,7 +324,7 @@ fn the_back_buttons_text_never_squeezes_the_title() {
 
         texts += 1;
         let title = rect_of(&harness, Role::Heading, "gimp");
-        let remove = rect_of(&harness, Role::Button, "Remove gimp");
+        let remove = rect_of(&harness, Role::Button, "Remove… gimp");
         let room = remove.left() - gap - title.left();
         assert!(
             room >= MIN_TEXT_WIDTH - 0.5,

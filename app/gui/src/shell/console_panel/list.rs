@@ -15,6 +15,8 @@ use crate::console::{StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
 
+const STEPS_SHARE: f32 = 0.4;
+
 pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
     if steps.is_empty() {
         return;
@@ -51,7 +53,7 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
                     show_scroll(
                         ui,
                         ScrollArea::vertical()
-                            .max_height(STEPS_HEIGHT)
+                            .max_height(steps_height(ui))
                             .auto_shrink([false, true]),
                         |ui| {
                             ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
@@ -83,6 +85,11 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
             });
     });
     ui.add_space(tokens.sizes.heading_gap);
+}
+
+/// The list takes up to two fifths of a tall sheet, the output the rest.
+pub(super) fn steps_height(ui: &Ui) -> f32 {
+    (ui.available_height().min(ui.clip_rect().height()) * STEPS_SHARE).max(STEPS_HEIGHT)
 }
 
 pub(super) fn step_state(ui: &mut Ui, state: StepState, mode: Mode) {

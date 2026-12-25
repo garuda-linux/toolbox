@@ -120,3 +120,12 @@ fn only_a_running_run_takes_an_outcome() {
         grace(RunPhase::Done)
     );
 }
+
+#[test]
+fn a_later_plan_takes_the_outcome_away() {
+    for phase in [RunPhase::Done, RunPhase::Failed] {
+        assert_eq!(grace(phase).started(), PageRun::None, "{phase:?}");
+    }
+
+    assert_eq!(grace(RunPhase::Sent).started(), grace(RunPhase::Running));
+}

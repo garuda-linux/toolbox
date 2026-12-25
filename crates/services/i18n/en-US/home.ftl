@@ -46,7 +46,7 @@ home-aur-detail = Packages of the AUR (Arch User Repository) are built by paru i
 home-aur-update = Update in Console
 home-stale = The last update is overdue
 home-stale-detail = Arch based systems should be updated at least every two weeks.
-home-merges = Configuration Files to Merge
+home-merges = Configuration files to merge
 home-merges-review = Review…
 home-merges-meld = Open in meld
 home-merges-title = Configuration Files to Merge
@@ -55,7 +55,10 @@ home-merges-failed = The files could not be read.
 home-merges-none = Nothing left to merge.
 home-merges-files = Files
 home-merges-pair = { $copy } beside { $file }
-home-merges-queued = queued
+home-merges-queued = Queued: merge
+# In the list of files, for a file whose merge waits in the queue.
+home-merges-queued-file = Queued: { $file }
+home-merges-queued-edited = Queued: your edited text
 home-merges-take-back = Unqueue
 home-merges-unreadable = A file could not be read. Use meld instead.
 home-merges-gone = The file in use is gone. The copy can take its place.
@@ -89,9 +92,9 @@ home-merges-edit-name = Merged text
 home-merges-edit-invalid = The text is too large or contains a NUL character.
 home-merges-edit-back = Back
 home-merges-edit-queue = Queue the Edited Text
-# The body of the question before edited text goes. $files are the edited files, with commas between them.
-home-merges-discard-question = The text you edited for { $files } is thrown away. Queued changes stay in the queue.
-home-merges-applied = This runs with your other changes. Where snapper is set up, a snapshot comes first. The old file is kept in /var/lib/garuda-toolbox/backups.
+# The body of the question before choices go that are not queued. $files are the files, with commas between them.
+home-merges-discard-question = Your choices for { $files } are not queued yet and will be lost. Queued changes stay in the queue.
+home-merges-applied = The merge is applied together with your other changes. If snapper is set up, a snapshot is taken first. The old file is kept in /var/lib/garuda-toolbox/backups.
 home-health-errors = garuda-health found problems
 home-health-warnings = garuda-health found warnings
 home-health-fix = Fix

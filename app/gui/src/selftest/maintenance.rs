@@ -21,18 +21,18 @@ pub fn steps() -> Vec<Step> {
         // while the task waits.
         Step::button("More actions for Remove orphans"),
         Step::click("Queue Removal"),
-        Step::wait("Runs with Apply"),
+        Step::wait("Queued: run"),
         Step::Shot("maintenance-queued"),
         Step::button("More actions for Remove orphans"),
         Step::click("Remove from Queue"),
-        Step::WaitGone("Runs with Apply"),
+        Step::WaitGone("Queued: run"),
         Step::button("More actions for Clean package cache"),
         Step::click("Queue Cleanup"),
-        Step::wait("Runs with Apply"),
+        Step::wait("Queued: run"),
         Step::click("Apply"),
         Step::wait("Test mode: nothing was changed"),
         // A test run skips every step, so the cleanup stays queued.
-        Step::wait("Runs with Apply"),
+        Step::wait("Queued: run"),
         Step::Shot("maintenance-applied"),
         // A test run prints nothing, so the Console's menu offers only to
         // clear it. Sharing is covered by the integration tests.

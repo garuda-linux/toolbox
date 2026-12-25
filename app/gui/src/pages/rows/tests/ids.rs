@@ -41,7 +41,7 @@ fn assert_keeps_the_focus(change: impl Fn(&mut PageFixture), banner: &str) {
 fn the_start_of_a_run_keeps_the_focus() {
     assert_keeps_the_focus(
         |fixture| fixture.busy = true,
-        "Changes are being applied. This waits until they are done.",
+        "Changes are being applied. You can go on once they are done.",
     );
 }
 

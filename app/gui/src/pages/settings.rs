@@ -14,7 +14,7 @@ use toolbox_plan::Toggle;
 use self::minutes::MinutesField;
 use super::header::title_header;
 use super::rows::intro;
-use super::setting_row::{Switch, Words, row, switch_row};
+use super::setting_row::{Switch, Words, focused_switch_row, row, switch_row};
 use super::{PageContext, PageView};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -68,8 +68,10 @@ impl PageView for SettingsPage {
 
             user_units(ui, &view, &send);
 
-            let row = ui.scope(|ui| aur(ui, &view, &send)).response.rect;
-            if core::mem::take(&mut self.to_aur) {
+            let led_here = core::mem::take(&mut self.to_aur);
+            let row = ui.scope(|ui| aur(ui, &view, &send, led_here)).response.rect;
+
+            if led_here {
                 ui.scroll_to_rect(row, Some(Align::Center));
             }
         });
@@ -271,11 +273,17 @@ fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
 
 /// Off by default: the list is a download from the AUR, and its
 /// packages are community scripts.
-fn aur(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
+fn aur(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>, focus: bool) {
     let shown = view.settings.packages.show_aur;
-    switch_setting(ui, Place::Rest, "settings-aur", shown, |wish| {
-        send(SettingsCommand::Aur(wish));
-    });
+    let words = texts(ui.ctx(), "settings-aur");
+    let state = Switch {
+        on: shown,
+        enabled: true,
+    };
+
+    if focused_switch_row(ui, Place::Rest, &words.borrowed(), state, focus) {
+        send(SettingsCommand::Aur(Toggle::from_on(!shown)));
+    }
 }
 
 /// A switch whose row is named by `id`, which hands `flipped` the flipped

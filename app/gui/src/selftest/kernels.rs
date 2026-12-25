@@ -12,7 +12,7 @@ pub fn steps() -> Vec<Step> {
     vec![
         Step::WaitGone("Reading the system…"),
         Step::shortcut(Key::Num9),
-        Step::WaitContaining("A kernel you install is used after the next restart"),
+        Step::WaitContaining("A new kernel appears in the boot menu at the next restart"),
         Step::WaitContaining("Running kernel: "),
         Step::WaitGone("Asking dkms for its modules…"),
         Step::Shot("kernels"),

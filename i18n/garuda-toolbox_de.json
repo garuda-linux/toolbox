@@ -2193,73 +2193,73 @@
       "string": "Strawberry Player"
     },
     "catalog-setup-strawberry-player-description": {
-      "string": "Musikplayer für Audiophile"
+      "string": "Musikplayer für Audiophile."
     },
     "catalog-setup-lollypop": {
       "string": "Lollypop"
     },
     "catalog-setup-lollypop-description": {
-      "string": "Moderner Musikplayer für GNOME"
+      "string": "Moderner Musikplayer für GNOME."
     },
     "catalog-setup-audacious": {
       "string": "Audacious"
     },
     "catalog-setup-audacious-description": {
-      "string": "Schlanker Audioplayer mit vielen Funktionen"
+      "string": "Schlanker Audioplayer mit vielen Funktionen."
     },
     "catalog-setup-elisa": {
       "string": "Elisa"
     },
     "catalog-setup-elisa-description": {
-      "string": "Einfacher Musikplayer von KDE"
+      "string": "Einfacher Musikplayer von KDE."
     },
     "catalog-setup-kwave": {
       "string": "Kwave"
     },
     "catalog-setup-kwave-description": {
-      "string": "Audio-Editor für KDE"
+      "string": "Audio-Editor für KDE."
     },
     "catalog-setup-audacity": {
       "string": "Audacity"
     },
     "catalog-setup-audacity-description": {
-      "string": "Aufnahme und Bearbeitung von Audio"
+      "string": "Aufnahme und Bearbeitung von Audio."
     },
     "catalog-setup-ardour": {
       "string": "Ardour"
     },
     "catalog-setup-ardour-description": {
-      "string": "Professionelle digitale Audio-Workstation"
+      "string": "Professionelle digitale Audio-Workstation."
     },
     "catalog-setup-lmms": {
       "string": "LMMS"
     },
     "catalog-setup-lmms-description": {
-      "string": "Digitale Audio-Workstation und Sequenzer"
+      "string": "Digitale Audio-Workstation und Sequenzer."
     },
     "catalog-setup-mixxx": {
       "string": "Mixxx"
     },
     "catalog-setup-mixxx-description": {
-      "string": "Freie DJ-Software"
+      "string": "Freie DJ-Software."
     },
     "catalog-setup-muse-score": {
       "string": "MuseScore"
     },
     "catalog-setup-muse-score-description": {
-      "string": "Noten setzen, abspielen und drucken"
+      "string": "Noten setzen, abspielen und drucken."
     },
     "catalog-setup-rosegarden": {
       "string": "Rosegarden"
     },
     "catalog-setup-rosegarden-description": {
-      "string": "MIDI- und Audio-Sequenzer mit Noteneditor"
+      "string": "MIDI- und Audio-Sequenzer mit Noteneditor."
     },
     "catalog-setup-bitwig-studio": {
       "string": "Bitwig Studio"
     },
     "catalog-setup-bitwig-studio-description": {
-      "string": "Digitale Audio-Workstation für Musikproduktion"
+      "string": "Digitale Audio-Workstation für Musikproduktion."
     },
     "catalog-setup-browsers": {
       "string": "Browser"
@@ -2268,73 +2268,73 @@
       "string": "Firedragon"
     },
     "catalog-setup-firedragon-description": {
-      "string": "Datenschutzfreundlicher Floorp-Fork im Garuda-Look"
+      "string": "Datenschutzfreundlicher Floorp-Fork im Garuda-Look."
     },
     "catalog-setup-firedragon-catppuccin": {
       "string": "Firedragon Catppuccin"
     },
     "catalog-setup-firedragon-catppuccin-description": {
-      "string": "Firedragon mit Catppuccin-Design"
+      "string": "Firedragon mit Catppuccin-Design."
     },
     "catalog-setup-librewolf": {
       "string": "LibreWolf"
     },
     "catalog-setup-librewolf-description": {
-      "string": "Firefox-Fork mit Schwerpunkt auf Datenschutz und Sicherheit"
+      "string": "Firefox-Fork mit Schwerpunkt auf Datenschutz und Sicherheit."
     },
     "catalog-setup-firefox": {
       "string": "Firefox"
     },
     "catalog-setup-firefox-description": {
-      "string": "Webbrowser von Mozilla"
+      "string": "Webbrowser von Mozilla."
     },
     "catalog-setup-firefox-esr": {
       "string": "Firefox ESR"
     },
     "catalog-setup-firefox-esr-description": {
-      "string": "Firefox mit Langzeitunterstützung und weniger Änderungen"
+      "string": "Firefox mit Langzeitunterstützung und weniger Änderungen."
     },
     "catalog-setup-chromium": {
       "string": "Chromium"
     },
     "catalog-setup-chromium-description": {
-      "string": "Freier Webbrowser, auf dem Google Chrome aufbaut"
+      "string": "Freier Webbrowser, auf dem Google Chrome aufbaut."
     },
     "catalog-setup-ungoogled-chromium": {
       "string": "Ungoogled Chromium"
     },
     "catalog-setup-ungoogled-chromium-description": {
-      "string": "Chromium ganz ohne Google-Dienste"
+      "string": "Chromium ganz ohne Google-Dienste."
     },
     "catalog-setup-vivaldi": {
       "string": "Vivaldi"
     },
     "catalog-setup-vivaldi-description": {
-      "string": "Webbrowser mit vielen Einstellungen"
+      "string": "Webbrowser mit vielen Einstellungen."
     },
     "catalog-setup-tor-browser": {
       "string": "Tor Browser"
     },
     "catalog-setup-tor-browser-description": {
-      "string": "Webbrowser für das Tor-Netzwerk"
+      "string": "Webbrowser für das Tor-Netzwerk."
     },
     "catalog-setup-brave": {
       "string": "Brave"
     },
     "catalog-setup-brave-description": {
-      "string": "Browser, der Werbung und Tracker von Haus aus blockiert"
+      "string": "Browser, der Werbung und Tracker von Haus aus blockiert."
     },
     "catalog-setup-falkon": {
       "string": "Falkon"
     },
     "catalog-setup-falkon-description": {
-      "string": "Browser auf Basis von QtWebEngine"
+      "string": "Browser auf Basis von QtWebEngine."
     },
     "catalog-setup-qutebrowser": {
       "string": "qutebrowser"
     },
     "catalog-setup-qutebrowser-description": {
-      "string": "Browser mit Tastatursteuerung wie in vim"
+      "string": "Browser mit Tastatursteuerung wie in vim."
     },
     "catalog-setup-communication": {
       "string": "Kommunikation"
@@ -2343,79 +2343,79 @@
       "string": "Telegram"
     },
     "catalog-setup-telegram-description": {
-      "string": "Offizieller Telegram-Client"
+      "string": "Offizieller Telegram-Client."
     },
     "catalog-setup-setup-discord": {
       "string": "Discord"
     },
     "catalog-setup-setup-discord-description": {
-      "string": "Sprach- und Textchat in einem"
+      "string": "Sprach- und Textchat in einem."
     },
     "catalog-setup-neochat": {
       "string": "NeoChat"
     },
     "catalog-setup-neochat-description": {
-      "string": "Client für Matrix, das dezentrale Chat-Protokoll"
+      "string": "Client für Matrix, das dezentrale Chat-Protokoll."
     },
     "catalog-setup-fractal": {
       "string": "Fractal"
     },
     "catalog-setup-fractal-description": {
-      "string": "Matrix-Chat-App für GNOME"
+      "string": "Matrix-Chat-App für GNOME."
     },
     "catalog-setup-element": {
       "string": "Element"
     },
     "catalog-setup-element-description": {
-      "string": "Client für Matrix"
+      "string": "Client für Matrix."
     },
     "catalog-setup-wire": {
       "string": "Wire"
     },
     "catalog-setup-wire-description": {
-      "string": "Ende-zu-Ende-verschlüsselter Messenger mit Videokonferenzen"
+      "string": "Ende-zu-Ende-verschlüsselter Messenger mit Videokonferenzen."
     },
     "catalog-setup-signal": {
       "string": "Signal"
     },
     "catalog-setup-signal-description": {
-      "string": "Verschlüsselter Messenger"
+      "string": "Verschlüsselter Messenger."
     },
     "catalog-setup-jitsi-meet": {
       "string": "Jitsi Meet"
     },
     "catalog-setup-jitsi-meet-description": {
-      "string": "Desktop-App für Jitsi Meet"
+      "string": "Desktop-App für Jitsi Meet."
     },
     "catalog-setup-zoom": {
       "string": "Zoom"
     },
     "catalog-setup-zoom-description": {
-      "string": "Video- und Webkonferenzen"
+      "string": "Video- und Webkonferenzen."
     },
     "catalog-setup-microsoft-teams": {
       "string": "Microsoft Teams"
     },
     "catalog-setup-microsoft-teams-description": {
-      "string": "Inoffizieller Client für Microsoft Teams"
+      "string": "Inoffizieller Client für Microsoft Teams."
     },
     "catalog-setup-slack": {
       "string": "Slack"
     },
     "catalog-setup-slack-description": {
-      "string": "Desktop-Client für Slack"
+      "string": "Desktop-Client für Slack."
     },
     "catalog-setup-setup-mumble": {
       "string": "Mumble"
     },
     "catalog-setup-setup-mumble-description": {
-      "string": "Sprachchat mit geringer Latenz und guter Qualität"
+      "string": "Sprachchat mit geringer Latenz und guter Qualität."
     },
     "catalog-setup-twitch-gui": {
       "string": "Twitch GUI"
     },
     "catalog-setup-twitch-gui-description": {
-      "string": "Twitch-Browser für den Desktop"
+      "string": "Twitch-Browser für den Desktop."
     },
     "catalog-setup-development": {
       "string": "Entwicklung"
@@ -2424,139 +2424,139 @@
       "string": "Vim"
     },
     "catalog-setup-vim-description": {
-      "string": "Vielfältig anpassbarer Texteditor fürs Terminal"
+      "string": "Vielfältig anpassbarer Texteditor fürs Terminal."
     },
     "catalog-setup-visual-studio-code": {
       "string": "Visual Studio Code"
     },
     "catalog-setup-visual-studio-code-description": {
-      "string": "Code-Editor zum Entwickeln und Debuggen"
+      "string": "Code-Editor zum Entwickeln und Debuggen."
     },
     "catalog-setup-visual-studio-code-oss": {
       "string": "Code - OSS"
     },
     "catalog-setup-visual-studio-code-oss-description": {
-      "string": "Freier Build von Visual Studio Code"
+      "string": "Freier Build von Visual Studio Code."
     },
     "catalog-setup-zed-editor": {
       "string": "Zed"
     },
     "catalog-setup-zed-editor-description": {
-      "string": "Schneller Code-Editor für die Zusammenarbeit"
+      "string": "Schneller Code-Editor für die Zusammenarbeit."
     },
     "catalog-setup-vscodium": {
       "string": "VSCodium"
     },
     "catalog-setup-vscodium-description": {
-      "string": "VS Code ohne Telemetrie"
+      "string": "VS Code ohne Telemetrie."
     },
     "catalog-setup-gnu": {
       "string": "GNU Emacs"
     },
     "catalog-setup-gnu-description": {
-      "string": "Erweiterbarer, frei anpassbarer Editor"
+      "string": "Erweiterbarer, frei anpassbarer Editor."
     },
     "catalog-setup-qt-creator": {
       "string": "Qt Creator"
     },
     "catalog-setup-qt-creator-description": {
-      "string": "Schlanke, plattformübergreifende IDE"
+      "string": "Schlanke, plattformübergreifende IDE."
     },
     "catalog-setup-gnome-builder": {
       "string": "GNOME Builder"
     },
     "catalog-setup-gnome-builder-description": {
-      "string": "IDE für GNOME-Anwendungen"
+      "string": "IDE für GNOME-Anwendungen."
     },
     "catalog-setup-k-develop": {
       "string": "KDevelop"
     },
     "catalog-setup-k-develop-description": {
-      "string": "C++-IDE mit KDE-Technologien"
+      "string": "C++-IDE mit KDE-Technologien."
     },
     "catalog-setup-netbeans": {
       "string": "NetBeans"
     },
     "catalog-setup-netbeans-description": {
-      "string": "IDE für Java, HTML5, PHP, C und C++"
+      "string": "IDE für Java, HTML5, PHP, C und C++."
     },
     "catalog-setup-postman": {
       "string": "Postman"
     },
     "catalog-setup-postman-description": {
-      "string": "APIs entwickeln, testen und dokumentieren"
+      "string": "APIs entwickeln, testen und dokumentieren."
     },
     "catalog-setup-intellij-idea": {
       "string": "IntelliJ IDEA"
     },
     "catalog-setup-intellij-idea-description": {
-      "string": "IDE für Java und andere Programmiersprachen"
+      "string": "IDE für Java und andere Programmiersprachen."
     },
     "catalog-setup-py-charm": {
       "string": "PyCharm"
     },
     "catalog-setup-py-charm-description": {
-      "string": "Python-IDE für Profis"
+      "string": "Python-IDE für Profis."
     },
     "catalog-setup-git-kraken": {
       "string": "GitKraken"
     },
     "catalog-setup-git-kraken-description": {
-      "string": "Grafischer Git-Client"
+      "string": "Grafischer Git-Client."
     },
     "catalog-setup-github": {
       "string": "GitHub Desktop"
     },
     "catalog-setup-github-description": {
-      "string": "Oberfläche für Git und GitHub"
+      "string": "Oberfläche für Git und GitHub."
     },
     "catalog-setup-cockpit": {
       "string": "Cockpit"
     },
     "catalog-setup-cockpit-description": {
-      "string": "Weboberfläche zur Verwaltung von Linux-Servern"
+      "string": "Weboberfläche zur Verwaltung von Linux-Servern."
     },
     "catalog-setup-ansible": {
       "string": "Ansible"
     },
     "catalog-setup-ansible-description": {
-      "string": "Offizielle Ansible-Sammlungen"
+      "string": "Offizielle Ansible-Sammlungen."
     },
     "catalog-setup-setup-docker": {
       "string": "Docker"
     },
     "catalog-setup-setup-docker-description": {
-      "string": "Anwendungen als Container verpacken, verteilen und starten"
+      "string": "Anwendungen als Container verpacken, verteilen und starten."
     },
     "catalog-setup-setup-podman": {
       "string": "Podman"
     },
     "catalog-setup-setup-podman-description": {
-      "string": "Container-Engine ohne Daemon"
+      "string": "Container-Engine ohne Daemon."
     },
     "catalog-setup-jenkins": {
       "string": "Jenkins"
     },
     "catalog-setup-jenkins-description": {
-      "string": "Erweiterbarer Server für Continuous Integration"
+      "string": "Erweiterbarer Server für Continuous Integration."
     },
     "catalog-setup-puppet": {
       "string": "Puppet"
     },
     "catalog-setup-puppet-description": {
-      "string": "Automatisierte Verwaltung von Servern"
+      "string": "Automatisierte Verwaltung von Servern."
     },
     "catalog-setup-prometheus": {
       "string": "Prometheus"
     },
     "catalog-setup-prometheus-description": {
-      "string": "Systemüberwachung und Alarmierung"
+      "string": "Systemüberwachung und Alarmierung."
     },
     "catalog-setup-terraform": {
       "string": "Terraform"
     },
     "catalog-setup-terraform-description": {
-      "string": "Infrastruktur als Code aufbauen und aktualisieren"
+      "string": "Infrastruktur als Code aufbauen und aktualisieren."
     },
     "catalog-setup-gaming": {
       "string": "Spiele"
@@ -2565,73 +2565,73 @@
       "string": "Aisleriot"
     },
     "catalog-setup-setup-aisleriot-description": {
-      "string": "Sammlung von Patience-Kartenspielen"
+      "string": "Sammlung von Patience-Kartenspielen."
     },
     "catalog-setup-setup-mari0": {
       "string": "Mari0"
     },
     "catalog-setup-setup-mari0-description": {
-      "string": "Mario mit der Portal-Kanone"
+      "string": "Mario mit der Portal-Kanone."
     },
     "catalog-setup-kapman": {
       "string": "Kapman"
     },
     "catalog-setup-kapman-description": {
-      "string": "Klon des bekannten Pac-Man"
+      "string": "Klon des bekannten Pac-Man."
     },
     "catalog-setup-knights": {
       "string": "Knights"
     },
     "catalog-setup-knights-description": {
-      "string": "Schachspiel von KDE"
+      "string": "Schachspiel von KDE."
     },
     "catalog-setup-kmahjongg": {
       "string": "KMahjongg"
     },
     "catalog-setup-kmahjongg-description": {
-      "string": "Mahjongg für einen oder zwei Spieler"
+      "string": "Mahjongg für einen oder zwei Spieler."
     },
     "catalog-setup-super-tux-kart": {
       "string": "SuperTuxKart"
     },
     "catalog-setup-super-tux-kart-description": {
-      "string": "Kart-Rennspiel mit Tux"
+      "string": "Kart-Rennspiel mit Tux."
     },
     "catalog-setup-super-tux": {
       "string": "SuperTux"
     },
     "catalog-setup-super-tux-description": {
-      "string": "Klassisches 2D-Jump-'n'-Run"
+      "string": "Klassisches 2D-Jump-'n'-Run."
     },
     "catalog-setup-setup-luanti": {
       "string": "Luanti"
     },
     "catalog-setup-setup-luanti-description": {
-      "string": "Voxelbasierte Spiel-Engine"
+      "string": "Voxelbasierte Spiel-Engine."
     },
     "catalog-setup-setup-0ad": {
       "string": "0 A.D."
     },
     "catalog-setup-setup-0ad-description": {
-      "string": "Historisches Echtzeit-Strategiespiel in 3D"
+      "string": "Historisches Echtzeit-Strategiespiel in 3D."
     },
     "catalog-setup-setup-teeworlds": {
       "string": "Teeworlds"
     },
     "catalog-setup-setup-teeworlds-description": {
-      "string": "Schneller 2D-Shooter für mehrere Spieler"
+      "string": "Schneller 2D-Shooter für mehrere Spieler."
     },
     "catalog-setup-setup-xonotic": {
       "string": "Xonotic"
     },
     "catalog-setup-setup-xonotic-description": {
-      "string": "Schneller Ego-Shooter"
+      "string": "Schneller Ego-Shooter."
     },
     "catalog-setup-setup-hedgewars": {
       "string": "Hedgewars"
     },
     "catalog-setup-setup-hedgewars-description": {
-      "string": "Rundenbasiertes Artillerie-Strategiespiel"
+      "string": "Rundenbasiertes Artillerie-Strategiespiel."
     },
     "catalog-setup-graphics": {
       "string": "Grafik"
@@ -2640,115 +2640,115 @@
       "string": "Krita"
     },
     "catalog-setup-krita-description": {
-      "string": "Professionelles digitales Malprogramm"
+      "string": "Professionelles digitales Malprogramm."
     },
     "catalog-setup-gimp": {
       "string": "GIMP"
     },
     "catalog-setup-gimp-description": {
-      "string": "Bildbearbeitung von GNU"
+      "string": "Bildbearbeitung von GNU."
     },
     "catalog-setup-inkscape": {
       "string": "Inkscape"
     },
     "catalog-setup-inkscape-description": {
-      "string": "Professioneller Vektorgrafik-Editor"
+      "string": "Professioneller Vektorgrafik-Editor."
     },
     "catalog-setup-blender": {
       "string": "Blender"
     },
     "catalog-setup-blender-description": {
-      "string": "Komplettpaket für 3D-Grafik"
+      "string": "Komplettpaket für 3D-Grafik."
     },
     "catalog-setup-digikam": {
       "string": "digiKam"
     },
     "catalog-setup-digikam-description": {
-      "string": "Umfangreiche Fotoverwaltung"
+      "string": "Umfangreiche Fotoverwaltung."
     },
     "catalog-setup-darktable": {
       "string": "darktable"
     },
     "catalog-setup-darktable-description": {
-      "string": "Verwaltung und Entwicklung von RAW-Fotos"
+      "string": "Verwaltung und Entwicklung von RAW-Fotos."
     },
     "catalog-setup-luminance-hdr": {
       "string": "Luminance HDR"
     },
     "catalog-setup-luminance-hdr-description": {
-      "string": "Erstellung und Bearbeitung von HDR-Bildern"
+      "string": "Erstellung und Bearbeitung von HDR-Bildern."
     },
     "catalog-setup-kolourpaint": {
       "string": "KolourPaint"
     },
     "catalog-setup-kolourpaint-description": {
-      "string": "Einfaches Malprogramm von KDE"
+      "string": "Einfaches Malprogramm von KDE."
     },
     "catalog-setup-my-paint": {
       "string": "MyPaint"
     },
     "catalog-setup-my-paint-description": {
-      "string": "Schnelles, einfaches Malprogramm für digitale Künstler"
+      "string": "Schnelles, einfaches Malprogramm für digitale Künstler."
     },
     "catalog-setup-wings3d": {
       "string": "Wings 3D"
     },
     "catalog-setup-wings3d-description": {
-      "string": "3D-Modellierer"
+      "string": "3D-Modellierer."
     },
     "catalog-setup-sweet-home3d": {
       "string": "Sweet Home 3D"
     },
     "catalog-setup-sweet-home3d-description": {
-      "string": "Planung der Inneneinrichtung"
+      "string": "Planung der Inneneinrichtung."
     },
     "catalog-setup-free-cad": {
       "string": "FreeCAD"
     },
     "catalog-setup-free-cad-description": {
-      "string": "Parametrischer 3D-CAD-Modellierer"
+      "string": "Parametrischer 3D-CAD-Modellierer."
     },
     "catalog-setup-libre-cad": {
       "string": "LibreCAD"
     },
     "catalog-setup-libre-cad-description": {
-      "string": "2D-CAD-Zeichenprogramm"
+      "string": "2D-CAD-Zeichenprogramm."
     },
     "catalog-setup-ki-cad": {
       "string": "KiCad"
     },
     "catalog-setup-ki-cad-description": {
-      "string": "Entwurf von Schaltplänen und Platinen"
+      "string": "Entwurf von Schaltplänen und Platinen."
     },
     "catalog-setup-pencil2d": {
       "string": "Pencil2D"
     },
     "catalog-setup-pencil2d-description": {
-      "string": "Zeichenprogramm für handgezeichnete 2D-Animationen"
+      "string": "Zeichenprogramm für handgezeichnete 2D-Animationen."
     },
     "catalog-setup-synfig-studio": {
       "string": "Synfig Studio"
     },
     "catalog-setup-synfig-studio-description": {
-      "string": "Professionelle Vektoranimation"
+      "string": "Professionelle Vektoranimation."
     },
     "catalog-setup-open-toonz": {
       "string": "OpenToonz"
     },
     "catalog-setup-open-toonz-description": {
-      "string": "Software für 2D-Animationsfilme"
+      "string": "Software für 2D-Animationsfilme."
     },
     "catalog-setup-font-forge": {
       "string": "FontForge"
     },
     "catalog-setup-font-forge-description": {
-      "string": "Editor für Vektor- und Bitmap-Schriften"
+      "string": "Editor für Vektor- und Bitmap-Schriften."
     },
     "catalog-setup-birdfont": {
       "string": "BirdFont"
     },
     "catalog-setup-birdfont-description": {
-      "string": "Editor für Vektorschriften"
+      "string": "Editor für Vektorschriften."
     },
     "catalog-setup-input-method": {
       "string": "Eingabemethoden"
@@ -2757,55 +2757,55 @@
       "string": "Asiatisch"
     },
     "catalog-setup-asian-description": {
-      "string": "Gängige Schriften für asiatische Sprachen"
+      "string": "Gängige Schriften für asiatische Sprachen."
     },
     "catalog-setup-indic": {
       "string": "Indisch (Devanagari, Tamil und mehr)"
     },
     "catalog-setup-indic-description": {
-      "string": "Eingabemethoden für indische Sprachen"
+      "string": "Eingabemethoden für indische Sprachen."
     },
     "catalog-setup-simplified-chinese": {
       "string": "Chinesisch (vereinfacht)"
     },
     "catalog-setup-simplified-chinese-description": {
-      "string": "Eingabemethoden für vereinfachtes Chinesisch"
+      "string": "Eingabemethoden für vereinfachtes Chinesisch."
     },
     "catalog-setup-traditional-chinese": {
       "string": "Chinesisch (traditionell)"
     },
     "catalog-setup-traditional-chinese-description": {
-      "string": "Eingabemethoden für traditionelles Chinesisch"
+      "string": "Eingabemethoden für traditionelles Chinesisch."
     },
     "catalog-setup-japanese": {
       "string": "Japanisch"
     },
     "catalog-setup-japanese-description": {
-      "string": "Eingabemethoden für Japanisch"
+      "string": "Eingabemethoden für Japanisch."
     },
     "catalog-setup-korean": {
       "string": "Koreanisch"
     },
     "catalog-setup-korean-description": {
-      "string": "Eingabemethoden für Koreanisch"
+      "string": "Eingabemethoden für Koreanisch."
     },
     "catalog-setup-vietnamese": {
       "string": "Vietnamesisch"
     },
     "catalog-setup-vietnamese-description": {
-      "string": "Eingabemethoden für Vietnamesisch"
+      "string": "Eingabemethoden für Vietnamesisch."
     },
     "catalog-setup-sinhalese": {
       "string": "Singhalesisch"
     },
     "catalog-setup-sinhalese-description": {
-      "string": "Eingabemethoden für Singhalesisch"
+      "string": "Eingabemethoden für Singhalesisch."
     },
     "catalog-setup-thai": {
       "string": "Thailändisch"
     },
     "catalog-setup-thai-description": {
-      "string": "Eingabemethoden für Thailändisch"
+      "string": "Eingabemethoden für Thailändisch."
     },
     "catalog-setup-internet": {
       "string": "Internet"
@@ -2814,61 +2814,61 @@
       "string": "Xtreme Download Manager"
     },
     "catalog-setup-xtreme-description": {
-      "string": "Download-Manager, der auch Videos speichert"
+      "string": "Download-Manager, der auch Videos speichert."
     },
     "catalog-setup-fdm": {
       "string": "FDM"
     },
     "catalog-setup-fdm-description": {
-      "string": "Download-Manager"
+      "string": "Download-Manager."
     },
     "catalog-setup-deluge": {
       "string": "Deluge"
     },
     "catalog-setup-deluge-description": {
-      "string": "Schlanker BitTorrent-Client mit allen wichtigen Funktionen"
+      "string": "Schlanker BitTorrent-Client mit allen wichtigen Funktionen."
     },
     "catalog-setup-qbittorrent": {
       "string": "qBittorrent"
     },
     "catalog-setup-qbittorrent-description": {
-      "string": "Vielseitiger BitTorrent-Client auf Qt-Basis"
+      "string": "Vielseitiger BitTorrent-Client auf Qt-Basis."
     },
     "catalog-setup-nextcloud-client": {
       "string": "Nextcloud-Client"
     },
     "catalog-setup-nextcloud-client-description": {
-      "string": "Desktop-Client zum Synchronisieren mit Nextcloud"
+      "string": "Desktop-Client zum Synchronisieren mit Nextcloud."
     },
     "catalog-setup-remmina": {
       "string": "Remmina"
     },
     "catalog-setup-remmina-description": {
-      "string": "Fernzugriff auf andere Rechner"
+      "string": "Fernzugriff auf andere Rechner."
     },
     "catalog-setup-filezilla": {
       "string": "FileZilla"
     },
     "catalog-setup-filezilla-description": {
-      "string": "Schneller, zuverlässiger Client für FTP, FTPS und SFTP"
+      "string": "Schneller, zuverlässiger Client für FTP, FTPS und SFTP."
     },
     "catalog-setup-putty": {
       "string": "PuTTY"
     },
     "catalog-setup-putty-description": {
-      "string": "SSH- und Telnet-Client mit eigenem Terminal"
+      "string": "SSH- und Telnet-Client mit eigenem Terminal."
     },
     "catalog-setup-warpinator": {
       "string": "Warpinator"
     },
     "catalog-setup-warpinator-description": {
-      "string": "Dateiaustausch im lokalen Netzwerk"
+      "string": "Dateiaustausch im lokalen Netzwerk."
     },
     "catalog-setup-nitroshare": {
       "string": "NitroShare"
     },
     "catalog-setup-nitroshare-description": {
-      "string": "Einfache Dateiübertragung zwischen Geräten"
+      "string": "Einfache Dateiübertragung zwischen Geräten."
     },
     "catalog-setup-kernels": {
       "string": "Kernel"
@@ -2877,37 +2877,37 @@
       "string": "Linux LTS"
     },
     "catalog-setup-linux-lts-description": {
-      "string": "Linux-Kernel mit Langzeitunterstützung"
+      "string": "Linux-Kernel mit Langzeitunterstützung."
     },
     "catalog-setup-linux-hardened": {
       "string": "Linux Hardened"
     },
     "catalog-setup-linux-hardened-description": {
-      "string": "Linux-Kernel mit zusätzlicher Absicherung"
+      "string": "Linux-Kernel mit zusätzlicher Absicherung."
     },
     "catalog-setup-linux-cachyos": {
       "string": "Linux CachyOS"
     },
     "catalog-setup-linux-cachyos-description": {
-      "string": "Stark optimierter Kernel von CachyOS"
+      "string": "Stark optimierter Kernel von CachyOS."
     },
     "catalog-setup-linux-xanmod": {
       "string": "Linux XanMod"
     },
     "catalog-setup-linux-xanmod-description": {
-      "string": "Kernel mit Patches von XanMod für mehr Leistung"
+      "string": "Kernel mit Patches von XanMod für mehr Leistung."
     },
     "catalog-setup-linux-xanmod-lts": {
       "string": "Linux XanMod LTS"
     },
     "catalog-setup-linux-xanmod-lts-description": {
-      "string": "LTS-Kernel mit den Patches von XanMod"
+      "string": "LTS-Kernel mit den Patches von XanMod."
     },
     "catalog-setup-linux-mainline": {
       "string": "Linux Mainline"
     },
     "catalog-setup-linux-mainline-description": {
-      "string": "Neuester Mainline-Kernel"
+      "string": "Neuester Mainline-Kernel."
     },
     "catalog-setup-mail": {
       "string": "E-Mail"
@@ -2916,37 +2916,37 @@
       "string": "Thunderbird"
     },
     "catalog-setup-thunderbird-description": {
-      "string": "E-Mail-Programm und Newsreader"
+      "string": "E-Mail-Programm und Newsreader."
     },
     "catalog-setup-kmail": {
       "string": "KMail"
     },
     "catalog-setup-kmail-description": {
-      "string": "E-Mail-Client von KDE"
+      "string": "E-Mail-Client von KDE."
     },
     "catalog-setup-evolution": {
       "string": "Evolution"
     },
     "catalog-setup-evolution-description": {
-      "string": "E-Mails, Kontakte und Termine an einem Ort"
+      "string": "E-Mails, Kontakte und Termine an einem Ort."
     },
     "catalog-setup-geary": {
       "string": "Geary"
     },
     "catalog-setup-geary-description": {
-      "string": "Schlanker E-Mail-Client für GNOME"
+      "string": "Schlanker E-Mail-Client für GNOME."
     },
     "catalog-setup-mailspring": {
       "string": "Mailspring"
     },
     "catalog-setup-mailspring-description": {
-      "string": "E-Mail-Client mit moderner Oberfläche"
+      "string": "E-Mail-Client mit moderner Oberfläche."
     },
     "catalog-setup-claws-mail": {
       "string": "Claws Mail"
     },
     "catalog-setup-claws-mail-description": {
-      "string": "E-Mail-Client auf GTK-Basis"
+      "string": "E-Mail-Client auf GTK-Basis."
     },
     "catalog-setup-multimedia": {
       "string": "Multimedia"
@@ -2955,91 +2955,91 @@
       "string": "Hypnotix"
     },
     "catalog-setup-hypnotix-description": {
-      "string": "Fernsehen über IPTV"
+      "string": "Fernsehen über IPTV."
     },
     "catalog-setup-shortwave": {
       "string": "Shortwave"
     },
     "catalog-setup-shortwave-description": {
-      "string": "Player für Internetradio"
+      "string": "Player für Internetradio."
     },
     "catalog-setup-converseen": {
       "string": "Converseen"
     },
     "catalog-setup-converseen-description": {
-      "string": "Viele Bilder auf einmal umwandeln und skalieren"
+      "string": "Viele Bilder auf einmal umwandeln und skalieren."
     },
     "catalog-setup-handbrake": {
       "string": "HandBrake"
     },
     "catalog-setup-handbrake-description": {
-      "string": "Schnelle Umwandlung von Videos"
+      "string": "Schnelle Umwandlung von Videos."
     },
     "catalog-setup-mystiq": {
       "string": "MystiQ"
     },
     "catalog-setup-mystiq-description": {
-      "string": "Umwandlung von Audio und Video mit FFmpeg"
+      "string": "Umwandlung von Audio und Video mit FFmpeg."
     },
     "catalog-setup-transmageddon": {
       "string": "Transmageddon"
     },
     "catalog-setup-transmageddon-description": {
-      "string": "Umwandlung von Videos in andere Formate"
+      "string": "Umwandlung von Videos in andere Formate."
     },
     "catalog-setup-sound-converter": {
       "string": "SoundConverter"
     },
     "catalog-setup-sound-converter-description": {
-      "string": "Einfache Umwandlung von Audiodateien"
+      "string": "Einfache Umwandlung von Audiodateien."
     },
     "catalog-setup-kodi": {
       "string": "Kodi"
     },
     "catalog-setup-kodi-description": {
-      "string": "Mediaplayer und Mediacenter"
+      "string": "Mediaplayer und Mediacenter."
     },
     "catalog-setup-media-elch": {
       "string": "MediaElch"
     },
     "catalog-setup-media-elch-description": {
-      "string": "Medienverwaltung für Kodi"
+      "string": "Medienverwaltung für Kodi."
     },
     "catalog-setup-subtitle-composer": {
       "string": "Subtitle Composer"
     },
     "catalog-setup-subtitle-composer-description": {
-      "string": "Untertitel-Editor für Videos"
+      "string": "Untertitel-Editor für Videos."
     },
     "catalog-setup-kid3": {
       "string": "Kid3"
     },
     "catalog-setup-kid3-description": {
-      "string": "Tag-Editor für Audiodateien"
+      "string": "Tag-Editor für Audiodateien."
     },
     "catalog-setup-easytag": {
       "string": "EasyTAG"
     },
     "catalog-setup-easytag-description": {
-      "string": "Tags von Audiodateien anzeigen und bearbeiten"
+      "string": "Tags von Audiodateien anzeigen und bearbeiten."
     },
     "catalog-setup-k3b": {
       "string": "K3b"
     },
     "catalog-setup-k3b-description": {
-      "string": "Vielseitiges Programm zum Brennen von CDs und DVDs"
+      "string": "Vielseitiges Programm zum Brennen von CDs und DVDs."
     },
     "catalog-setup-brasero": {
       "string": "Brasero"
     },
     "catalog-setup-brasero-description": {
-      "string": "Brennen von CDs und DVDs"
+      "string": "Brennen von CDs und DVDs."
     },
     "catalog-setup-xfburn": {
       "string": "Xfburn"
     },
     "catalog-setup-xfburn-description": {
-      "string": "Einfaches Brennprogramm für CDs und DVDs"
+      "string": "Einfaches Brennprogramm für CDs und DVDs."
     },
     "catalog-setup-office": {
       "string": "Büro"
@@ -3048,85 +3048,85 @@
       "string": "LibreOffice Fresh"
     },
     "catalog-setup-libre-office-fresh-description": {
-      "string": "Neueste Version von LibreOffice"
+      "string": "Neueste Version von LibreOffice."
     },
     "catalog-setup-libre-office-still": {
       "string": "LibreOffice Still"
     },
     "catalog-setup-libre-office-still-description": {
-      "string": "Stabile Version von LibreOffice"
+      "string": "Stabile Version von LibreOffice."
     },
     "catalog-setup-joplin": {
       "string": "Joplin"
     },
     "catalog-setup-joplin-description": {
-      "string": "Notizen und Aufgaben"
+      "string": "Notizen und Aufgaben."
     },
     "catalog-setup-only-office": {
       "string": "ONLYOFFICE"
     },
     "catalog-setup-only-office-description": {
-      "string": "Office-Paket für Texte, Tabellen und Präsentationen"
+      "string": "Office-Paket für Texte, Tabellen und Präsentationen."
     },
     "catalog-setup-wps-office": {
       "string": "WPS Office"
     },
     "catalog-setup-wps-office-description": {
-      "string": "Office-Paket für den Arbeitsalltag"
+      "string": "Office-Paket für den Arbeitsalltag."
     },
     "catalog-setup-free-office": {
       "string": "FreeOffice"
     },
     "catalog-setup-free-office-description": {
-      "string": "Office-Paket, kompatibel mit Microsoft Office"
+      "string": "Office-Paket, kompatibel mit Microsoft Office."
     },
     "catalog-setup-calligra": {
       "string": "Calligra"
     },
     "catalog-setup-calligra-description": {
-      "string": "Anwendungen für Büro und kreative Arbeit"
+      "string": "Anwendungen für Büro und kreative Arbeit."
     },
     "catalog-setup-obsidian": {
       "string": "Obsidian"
     },
     "catalog-setup-obsidian-description": {
-      "string": "Wissensdatenbank aus lokalen Markdown-Dateien"
+      "string": "Wissensdatenbank aus lokalen Markdown-Dateien."
     },
     "catalog-setup-skrooge": {
       "string": "Skrooge"
     },
     "catalog-setup-skrooge-description": {
-      "string": "Finanzverwaltung für KDE"
+      "string": "Finanzverwaltung für KDE."
     },
     "catalog-setup-k-my-money": {
       "string": "KMyMoney"
     },
     "catalog-setup-k-my-money-description": {
-      "string": "Persönliche Finanzverwaltung"
+      "string": "Persönliche Finanzverwaltung."
     },
     "catalog-setup-abi-word": {
       "string": "AbiWord"
     },
     "catalog-setup-abi-word-description": {
-      "string": "Vollwertige Textverarbeitung"
+      "string": "Vollwertige Textverarbeitung."
     },
     "catalog-setup-gnumeric": {
       "string": "Gnumeric"
     },
     "catalog-setup-gnumeric-description": {
-      "string": "Tabellenkalkulation für GNOME"
+      "string": "Tabellenkalkulation für GNOME."
     },
     "catalog-setup-gnu-cash": {
       "string": "GnuCash"
     },
     "catalog-setup-gnu-cash-description": {
-      "string": "Buchhaltung für Haushalt und kleine Firmen"
+      "string": "Buchhaltung für Haushalt und kleine Firmen."
     },
     "catalog-setup-homebank": {
       "string": "HomeBank"
     },
     "catalog-setup-homebank-description": {
-      "string": "Einfache, kostenlose Haushaltsbuchführung"
+      "string": "Einfache, kostenlose Haushaltsbuchführung."
     },
     "catalog-setup-pkgmngrs": {
       "string": "Software-Center"
@@ -3135,43 +3135,43 @@
       "string": "GNOME Firmware"
     },
     "catalog-setup-gnome-firmware-description": {
-      "string": "Firmware unterstützter Geräte verwalten"
+      "string": "Firmware unterstützter Geräte verwalten."
     },
     "catalog-setup-appimage-pool": {
       "string": "AppImage Pool"
     },
     "catalog-setup-appimage-pool-description": {
-      "string": "Moderner Client für AppImageHub"
+      "string": "Moderner Client für AppImageHub."
     },
     "catalog-setup-octopi": {
       "string": "Octopi"
     },
     "catalog-setup-octopi-description": {
-      "string": "Grafische Oberfläche für pacman auf Qt-Basis"
+      "string": "Grafische Oberfläche für pacman auf Qt-Basis."
     },
     "catalog-setup-bauh": {
       "string": "bauh"
     },
     "catalog-setup-bauh-description": {
-      "string": "Oberfläche zur Verwaltung von Anwendungen"
+      "string": "Oberfläche zur Verwaltung von Anwendungen."
     },
     "catalog-setup-discover": {
       "string": "Discover"
     },
     "catalog-setup-discover-description": {
-      "string": "App-Verwaltung von KDE"
+      "string": "App-Verwaltung von KDE."
     },
     "catalog-setup-gnome-software": {
       "string": "GNOME Software"
     },
     "catalog-setup-gnome-software-description": {
-      "string": "App-Verwaltung von GNOME"
+      "string": "App-Verwaltung von GNOME."
     },
     "catalog-setup-bazaar": {
       "string": "Bazaar"
     },
     "catalog-setup-bazaar-description": {
-      "string": "App-Store für Flatpaks"
+      "string": "App-Store für Flatpaks."
     },
     "catalog-setup-video": {
       "string": "Video"
@@ -3180,43 +3180,43 @@
       "string": "Kdenlive"
     },
     "catalog-setup-kdenlive-description": {
-      "string": "Nichtlinearer Videoschnitt"
+      "string": "Nichtlinearer Videoschnitt."
     },
     "catalog-setup-dragon": {
       "string": "Dragon Player"
     },
     "catalog-setup-dragon-description": {
-      "string": "Schlichter Mediaplayer"
+      "string": "Schlichter Mediaplayer."
     },
     "catalog-setup-shotcut": {
       "string": "Shotcut"
     },
     "catalog-setup-shotcut-description": {
-      "string": "Plattformübergreifender Videoeditor"
+      "string": "Plattformübergreifender Videoeditor."
     },
     "catalog-setup-setup-obs-studio": {
       "string": "OBS Studio"
     },
     "catalog-setup-setup-obs-studio-description": {
-      "string": "Livestreams und Bildschirmaufnahmen"
+      "string": "Livestreams und Bildschirmaufnahmen."
     },
     "catalog-setup-setup-vlc": {
       "string": "VLC"
     },
     "catalog-setup-setup-vlc-description": {
-      "string": "Mediaplayer für fast alle Formate"
+      "string": "Mediaplayer für fast alle Formate."
     },
     "catalog-setup-sm-player": {
       "string": "SMPlayer"
     },
     "catalog-setup-sm-player-description": {
-      "string": "Mediaplayer mit eingebauten Codecs"
+      "string": "Mediaplayer mit eingebauten Codecs."
     },
     "catalog-setup-baka-mplayer": {
       "string": "Baka MPlayer"
     },
     "catalog-setup-baka-mplayer-description": {
-      "string": "Mediaplayer auf Basis von libmpv"
+      "string": "Mediaplayer auf Basis von libmpv."
     },
     "catalog-setup-virtualization": {
       "string": "Virtualisierung"
@@ -3225,25 +3225,25 @@
       "string": "VirtualBox"
     },
     "catalog-setup-virtual-box-description": {
-      "string": "Plattformübergreifende Virtualisierung"
+      "string": "Plattformübergreifende Virtualisierung."
     },
     "catalog-setup-gnome-boxes": {
       "string": "GNOME Boxes"
     },
     "catalog-setup-gnome-boxes-description": {
-      "string": "Einfache App für virtuelle Maschinen"
+      "string": "Einfache App für virtuelle Maschinen."
     },
     "catalog-setup-setup-virt-manager": {
       "string": "Virtual Machine Manager"
     },
     "catalog-setup-setup-virt-manager-description": {
-      "string": "Desktop-Oberfläche zur Verwaltung virtueller Maschinen"
+      "string": "Desktop-Oberfläche zur Verwaltung virtueller Maschinen."
     },
     "catalog-setup-genymotion": {
       "string": "Genymotion"
     },
     "catalog-setup-genymotion-description": {
-      "string": "Android-Emulator"
+      "string": "Android-Emulator."
     },
     "catalog-setup-other": {
       "string": "Sonstiges"
@@ -3252,37 +3252,37 @@
       "string": "DroidCam"
     },
     "catalog-setup-setup-droidcam-description": {
-      "string": "Smartphone oder Tablet als Webcam"
+      "string": "Smartphone oder Tablet als Webcam."
     },
     "catalog-setup-setup-soundwire": {
       "string": "SoundWire"
     },
     "catalog-setup-setup-soundwire-description": {
-      "string": "Den Ton des PCs auf andere Geräte übertragen"
+      "string": "Den Ton des PCs auf andere Geräte übertragen."
     },
     "catalog-setup-variety": {
       "string": "Variety"
     },
     "catalog-setup-variety-description": {
-      "string": "Hintergrundbild in festen Abständen wechseln"
+      "string": "Hintergrundbild in festen Abständen wechseln."
     },
     "catalog-setup-conky": {
       "string": "Conky"
     },
     "catalog-setup-conky-description": {
-      "string": "Schlanker Systemmonitor auf dem Desktop"
+      "string": "Schlanker Systemmonitor auf dem Desktop."
     },
     "catalog-setup-keepass-xc": {
       "string": "KeePassXC"
     },
     "catalog-setup-keepass-xc-description": {
-      "string": "Plattformübergreifender Passwortmanager"
+      "string": "Plattformübergreifender Passwortmanager."
     },
     "catalog-setup-yakuake": {
       "string": "Yakuake"
     },
     "catalog-setup-yakuake-description": {
-      "string": "Drop-down-Terminal"
+      "string": "Drop-down-Terminal."
     },
     "catalog-config-files-audio": {
       "string": "Audio"
@@ -4304,7 +4304,7 @@
       "string": "{user} aus der Gruppe {group} entfernen"
     },
     "change-group-remove": {
-      "string": "Gruppe {name} löschen"
+      "string": "Gruppe {name} entfernen"
     },
     "change-grub-background": {
       "string": "{name} als Hintergrund des Bootmenüs verwenden"
@@ -4494,10 +4494,10 @@
       "string": "{name} ausschalten"
     },
     "change-user-remove-keep-home": {
-      "string": "Benutzer {name} löschen, Home-Verzeichnis behalten"
+      "string": "Benutzer {name} entfernen, Home-Verzeichnis behalten"
     },
     "change-user-remove-with-home": {
-      "string": "Benutzer {name} samt Home-Verzeichnis löschen"
+      "string": "Benutzer {name} samt Home-Verzeichnis entfernen"
     },
     "change-user-unit-enable": {
       "string": "{name} bei der Anmeldung starten"
@@ -4597,6 +4597,9 @@
     "common-cancel": {
       "string": "Abbrechen"
     },
+    "common-done": {
+      "string": "Fertig"
+    },
     "common-copied": {
       "string": "In die Zwischenablage kopiert."
     },
@@ -4607,13 +4610,13 @@
       "string": "Konsole anzeigen"
     },
     "common-changes-with-apply": {
-      "string": "Wird beim Übernehmen geändert"
+      "string": "Vorgemerkt: ändern"
     },
     "common-installs-with-apply": {
-      "string": "Wird beim Übernehmen installiert"
+      "string": "Vorgemerkt: installieren"
     },
     "common-removes-with-apply": {
-      "string": "Wird beim Übernehmen entfernt"
+      "string": "Vorgemerkt: entfernen"
     },
     "common-busy-not-run": {
       "string": "Es werden gerade andere Änderungen übernommen, daher wurde der Vorgang nicht gestartet. Erneut versuchen, sobald sie abgeschlossen sind."
@@ -4876,7 +4879,7 @@
       "string": "{path} wird gelesen…"
     },
     "configs-status-editing": {
-      "string": "{path} ist in der Konsole mit {editor} geöffnet. Zum Fortfahren die Datei speichern und den Editor beenden."
+      "string": "{path} ist in der Konsole mit {editor} geöffnet."
     },
     "configs-status-comparing": {
       "string": "Die Arbeitskopie wird mit {path} verglichen…"
@@ -5009,6 +5012,12 @@
     "console-status-running": {
       "string": "Änderungen werden übernommen…"
     },
+    "console-status-running-run": {
+      "string": "Läuft…"
+    },
+    "console-status-finished": {
+      "string": "Abgeschlossen"
+    },
     "console-status-stopping": {
       "string": "Wird gestoppt…"
     },
@@ -5026,6 +5035,9 @@
     },
     "console-status-failed": {
       "string": "Nicht alle Änderungen wurden übernommen"
+    },
+    "console-status-none-applied": {
+      "string": "Die Änderungen konnten nicht übernommen werden"
     },
     "console-status-stopped": {
       "string": "Vorzeitig gestoppt"
@@ -5122,6 +5134,27 @@
     },
     "console-editing": {
       "string": "Zum Fortfahren die Datei im Editor speichern und den Editor beenden."
+    },
+    "console-editing-micro": {
+      "string": "Mit Strg+S speichern und mit Strg+Q den Editor beenden."
+    },
+    "console-editing-nano": {
+      "string": "Mit Strg+S speichern und mit Strg+X den Editor beenden."
+    },
+    "console-editing-vi": {
+      "string": "Esc drücken, :wq eingeben und mit der Eingabetaste speichern und den Editor beenden."
+    },
+    "console-editing-emacs": {
+      "string": "Mit Strg+X Strg+S speichern und mit Strg+X Strg+C den Editor beenden."
+    },
+    "console-editing-joe": {
+      "string": "Mit Strg+K X speichern und den Editor beenden."
+    },
+    "console-editing-mcedit": {
+      "string": "Mit F2 speichern und mit F10 den Editor beenden."
+    },
+    "console-unit-log": {
+      "string": "{unit} ist fehlgeschlagen. Das Protokoll nennt den Grund."
     },
     "console-rejected": {
       "string": "Das Hilfsprogramm hat die Änderungen abgelehnt: {reason}"
@@ -5681,7 +5714,13 @@
       "string": "{copy} zu {file}"
     },
     "home-merges-queued": {
-      "string": "vorgemerkt"
+      "string": "Vorgemerkt: zusammenführen"
+    },
+    "home-merges-queued-file": {
+      "string": "Vorgemerkt: {file}"
+    },
+    "home-merges-queued-edited": {
+      "string": "Vorgemerkt: der bearbeitete Text"
     },
     "home-merges-take-back": {
       "string": "Zurücknehmen"
@@ -5759,7 +5798,7 @@
       "string": "Bearbeiteten Text vormerken"
     },
     "home-merges-discard-question": {
-      "string": "Der bearbeitete Text für {files} geht verloren. Vorgemerkte Änderungen bleiben erhalten."
+      "string": "Die Auswahl für {files} ist noch nicht vorgemerkt und geht verloren. Vorgemerkte Änderungen bleiben erhalten."
     },
     "home-merges-applied": {
       "string": "Die Auswahl wird zusammen mit den übrigen Änderungen übernommen. Ist snapper eingerichtet, wird vorher ein Snapshot erstellt. Die bisherige Datei wird unter /var/lib/garuda-toolbox/backups gesichert."
@@ -6040,7 +6079,10 @@
       "string": "Header fehlen"
     },
     "kernels-headers-queued": {
-      "string": "Header werden beim Übernehmen installiert"
+      "string": "Vorgemerkt: Header installieren"
+    },
+    "kernels-queued-with-headers": {
+      "string": "Vorgemerkt: mit Headern installieren"
     },
     "kernels-queue-headers": {
       "string": "Header vormerken"
@@ -6064,7 +6106,7 @@
       "string": "{module} {version}: fehlt"
     },
     "kernels-module-queued": {
-      "string": "{module} {version}: Build vorgemerkt"
+      "string": "Vorgemerkt: {module} {version} bauen"
     },
     "kernels-queue-builds": {
       "string": "Modul-Builds vormerken"
@@ -6103,7 +6145,7 @@
       "string": "{name} ist der laufende Kernel und bleibt deshalb installiert."
     },
     "kernels-refusal-running-unknown": {
-      "string": "Der laufende Kernel ist unbekannt, daher kann kein Kernel entfernt werden. Den Computer neu starten und erneut versuchen."
+      "string": "Der laufende Kernel gehört zu keinem installierten Paket, daher kann kein Kernel entfernt werden. Wurde dieser Kernel aktualisiert oder entfernt, zuerst den Computer neu starten."
     },
     "kernels-refusal-last-kernel": {
       "string": "{name} ist der letzte installierte Kernel. Vor dem Entfernen einen anderen Kernel installieren."
@@ -6332,7 +6374,7 @@
       "string": "Vormerkung entfernen"
     },
     "maintenance-queued": {
-      "string": "Vorgemerkt"
+      "string": "Vorgemerkt: ausführen"
     },
     "maintenance-op-upgrade-system": {
       "string": "System aktualisieren"
@@ -6556,6 +6598,9 @@
     "maintenance-run": {
       "string": "Ausführen"
     },
+    "maintenance-run-ask": {
+      "string": "Ausführen…"
+    },
     "maintenance-repair-health-check": {
       "string": "Systemprüfung"
     },
@@ -6620,7 +6665,7 @@
       "string": "Alle installierten Pakete neu installieren."
     },
     "maintenance-repair-question": {
-      "string": "„{repair}“ ausführen?"
+      "string": "{repair}?"
     },
     "maintenance-repair-remote-fix-question": {
       "string": "Die pacman.conf und die Mirrorlisten werden durch die Standardversionen von Garuda ersetzt. Selbst hinzugefügte Repositorys gehen dabei verloren."
@@ -7140,7 +7185,13 @@
       "string": "Kein Paket unter {filter} passt zu „{search}“"
     },
     "packages-nothing-in-filter-detail": {
-      "string": "In der Liste aller Pakete gibt es Treffer."
+      "string": "Andere Pakete passen zur Suche."
+    },
+    "packages-only-in-aur": {
+      "string": "Die Paketquellen haben keinen Treffer, das AUR schon."
+    },
+    "packages-show-in-aur": {
+      "string": "{count, plural, one {Treffer im AUR anzeigen} other {{count} Treffer im AUR anzeigen}}"
     },
     "packages-refused-not-offered": {
       "string": "{name} kann nicht installiert werden, weil kein eingerichtetes Repository das Paket anbietet."
@@ -7149,7 +7200,7 @@
       "string": "{name} kann erst vorgemerkt werden, wenn die installierten Pakete eingelesen sind."
     },
     "packages-refused-running-unknown": {
-      "string": "{name} bleibt installiert. Da der laufende Kernel nicht ermittelt werden konnte, kann kein Kernel entfernt werden. Den Computer neu starten und erneut versuchen."
+      "string": "{name} bleibt installiert. Der laufende Kernel gehört zu keinem installierten Paket, daher kann kein Kernel entfernt werden. Wurde dieser Kernel aktualisiert oder entfernt, zuerst den Computer neu starten."
     },
     "packages-refused-conflicts": {
       "string": "{name} ist installiert und steht im Konflikt mit dem gewählten Paket. {name} zuerst entfernen."
@@ -7187,6 +7238,12 @@
     "packages-remove": {
       "string": "Entfernen"
     },
+    "packages-install-ask": {
+      "string": "Installieren…"
+    },
+    "packages-remove-ask": {
+      "string": "Entfernen…"
+    },
     "packages-take-back": {
       "string": "Zurücknehmen"
     },
@@ -7216,6 +7273,9 @@
     },
     "packages-remove-title": {
       "string": "{package} entfernen?"
+    },
+    "packages-remove-confirm": {
+      "string": "Entfernen vormerken"
     },
     "packages-remove-needed-title": {
       "string": "{package} wird noch benötigt"
@@ -7398,7 +7458,7 @@
       "string": "Als veraltet markiert"
     },
     "packages-aur-builds": {
-      "string": "Zu bauen"
+      "string": "Vorgemerkt: bauen und installieren"
     },
     "packages-aur-votes": {
       "string": "{count, plural, one {1 Stimme} other {{count} Stimmen}}"
@@ -7412,8 +7472,8 @@
     "packages-aur-install-body-split": {
       "string": "Das Paket wird aus einem Skript der Community lokal gebaut. Die Konsole zeigt die Build-Dateien vor dem Bauen und Installieren zur Prüfung."
     },
-    "packages-aur-install-confirm": {
-      "string": "Bauen und installieren"
+    "packages-aur-queue-build": {
+      "string": "Build vormerken"
     },
     "packages-aur-maintainer": {
       "string": "Betreuer"
@@ -7602,6 +7662,12 @@
     "services-none-detail": {
       "string": "Die Suche oder die Filter ändern, um mehr Dienste zu sehen."
     },
+    "services-nothing-in-filter": {
+      "string": "Kein Dienst unter {filter}"
+    },
+    "services-nothing-in-filter-detail": {
+      "string": "Andere Dienste passen zur Suche."
+    },
     "services-not-listed": {
       "string": "{name} steht nicht mehr in der Liste der Dienste, daher wurde nichts vorgemerkt."
     },
@@ -7678,16 +7744,16 @@
       "string": "Deaktivieren"
     },
     "services-enables": {
-      "string": "Wird beim Übernehmen aktiviert"
+      "string": "Vorgemerkt: aktivieren"
     },
     "services-disables": {
-      "string": "Wird beim Übernehmen deaktiviert"
+      "string": "Vorgemerkt: deaktivieren"
     },
     "services-masks": {
-      "string": "Wird beim Übernehmen maskiert"
+      "string": "Vorgemerkt: maskieren"
     },
     "services-unmasks": {
-      "string": "Wird beim Übernehmen demaskiert"
+      "string": "Vorgemerkt: demaskieren"
     },
     "services-active-active": {
       "string": "Läuft"
@@ -8817,7 +8883,7 @@
       "string": "Benötigt eines davon: {names}"
     },
     "toggles-turns-on": {
-      "string": "Wird beim Übernehmen eingeschaltet"
+      "string": "Vorgemerkt: einschalten"
     },
     "toggles-enable": {
       "string": "Aktivieren"
@@ -8826,7 +8892,7 @@
       "string": "Deaktivieren"
     },
     "toggles-turns-off": {
-      "string": "Wird beim Übernehmen ausgeschaltet"
+      "string": "Vorgemerkt: ausschalten"
     },
     "toggles-rival-stays-on": {
       "string": "{name} ist nicht mit {entry} vereinbar, bleibt aber eingeschaltet. {why}"
@@ -9211,7 +9277,7 @@
       "string": "Kein Treffer für „{search}“ (Filter: {filter})"
     },
     "users-nothing-in-filter-detail": {
-      "string": "In der Liste aller Konten gibt es Treffer."
+      "string": "Andere Konten passen zur Suche."
     },
     "users-none-regular": {
       "string": "Keine regulären Benutzer"
@@ -9237,8 +9303,17 @@
     "users-tag-system": {
       "string": "System"
     },
+    "users-tag-removal": {
+      "string": "Vorgemerkt: entfernen"
+    },
+    "users-tag-lock": {
+      "string": "Vorgemerkt: sperren"
+    },
+    "users-tag-unlock": {
+      "string": "Vorgemerkt: entsperren"
+    },
     "users-tag-queued": {
-      "string": "{count, plural, one {1 Änderung vorgemerkt} other {{count} Änderungen vorgemerkt}}"
+      "string": "{count, plural, one {Vorgemerkt: 1 Änderung} other {Vorgemerkt: {count} Änderungen}}"
     },
     "users-detail": {
       "string": "UID {uid}, Home-Verzeichnis {home}, Shell {shell}"
@@ -9262,10 +9337,10 @@
       "string": "Weitere Aktionen für {user}"
     },
     "users-lock": {
-      "string": "Sperren vormerken"
+      "string": "Sperren"
     },
     "users-unlock": {
-      "string": "Entsperren vormerken"
+      "string": "Entsperren"
     },
     "users-unqueue-lock": {
       "string": "Nicht sperren"
@@ -9474,6 +9549,12 @@
     "users-password-control-character": {
       "string": "Das Passwort darf keine Zeilenumbrüche oder anderen Steuerzeichen enthalten."
     },
+    "users-password-short": {
+      "string": "Dieses Passwort ist kurz. Ab acht Zeichen ist es schwerer zu erraten."
+    },
+    "users-password-unlocks": {
+      "string": "Das Konto {user} ist gesperrt. Ein neues Passwort entsperrt es."
+    },
     "users-password-mismatch": {
       "string": "Die Passwörter stimmen nicht überein."
     },
@@ -9598,7 +9679,7 @@
       "string": "Passwort von {user} setzen"
     },
     "users-password-note": {
-      "string": "Das Passwort wird sofort gesetzt. Dafür wird das eigene Passwort abgefragt. Sobald das neue Passwort gesetzt ist, erscheint auf dieser Seite eine Meldung. Gespeichert wird es weder in den vorgemerkten Änderungen noch in einer Datei von Garuda Toolbox."
+      "string": "Das Passwort wird sofort gesetzt. Dafür wird das eigene Passwort abgefragt. Eine Meldung erscheint, sobald es gesetzt ist. Gespeichert wird es weder in den vorgemerkten Änderungen noch in einer Datei von Garuda Toolbox."
     },
     "users-password-confirm": {
       "string": "Passwort jetzt setzen"
@@ -9631,7 +9712,7 @@
       "string": "• Die Gruppe {user}, wenn der Benutzer ihr einziges Mitglied ist"
     },
     "users-remove-memberships": {
-      "string": "• Die Mitgliedschaft in: {groups}"
+      "string": "• Die Mitgliedschaft in diesen Gruppen: {groups}"
     },
     "users-remove-home-goes": {
       "string": "• Das Home-Verzeichnis {home} mit allen Dateien darin und das Mail-Postfach"
@@ -9656,6 +9737,27 @@
     },
     "groups-add": {
       "string": "Gruppe hinzufügen…"
+    },
+    "groups-hide-system": {
+      "string": "Systemgruppen ausblenden"
+    },
+    "groups-hide-system-detail": {
+      "string": "Gruppen ausblenden, die zu installierten Programmen gehören."
+    },
+    "groups-nothing-in-filter": {
+      "string": "Kein Treffer für „{search}“ (Filter: {filter})"
+    },
+    "groups-nothing-in-filter-detail": {
+      "string": "Andere Gruppen passen zur Suche."
+    },
+    "groups-none-regular": {
+      "string": "Es gibt nur Systemgruppen"
+    },
+    "groups-none-regular-detail": {
+      "string": "Sie erscheinen, sobald Systemgruppen eingeblendet sind."
+    },
+    "groups-show-all": {
+      "string": "Alle Gruppen anzeigen"
     },
     "groups-sort": {
       "string": "Gruppen sortieren"
@@ -9688,13 +9790,13 @@
       "string": "Noch nicht angelegt"
     },
     "groups-tag-new": {
-      "string": "Neu"
+      "string": "Vorgemerkt: anlegen"
     },
     "groups-tag-system": {
       "string": "System"
     },
     "groups-tag-removed": {
-      "string": "Entfernen vorgemerkt"
+      "string": "Vorgemerkt: entfernen"
     },
     "groups-remove": {
       "string": "Entfernen…"
@@ -9709,10 +9811,10 @@
       "string": "{group} nicht anlegen"
     },
     "groups-unqueue-removal": {
-      "string": "Behalten"
+      "string": "Nicht entfernen"
     },
     "groups-unqueue-removal-named": {
-      "string": "{group} behalten"
+      "string": "{group} nicht entfernen"
     },
     "groups-remove-title": {
       "string": "Gruppe {group} entfernen?"

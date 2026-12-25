@@ -53,7 +53,7 @@ fn a_long_group_name_is_cut_before_its_state() {
     harness.run();
 
     let row = harness.get_by_role_and_label(Role::ListItem, LONG).rect();
-    let state = painted_text_within(&harness, "New", row).expect("the state is painted");
+    let state = painted_text_within(&harness, "Queued: add", row).expect("the state is painted");
     assert!(!state.galley.elided);
 }
 
@@ -121,4 +121,38 @@ fn the_header_keeps_its_height_on_the_other_tab() {
         let groups = rect_of(&harness, Role::TextInput, "Search groups");
         assert_eq!(users, groups, "{width} wide");
     }
+}
+
+#[test]
+fn the_groups_of_programs_wait_behind_the_filter() {
+    let mut harness = groups_tab();
+    let listed = |harness: &super::Shown, group: &str| {
+        harness
+            .query_by_role_and_label(Role::ListItem, group)
+            .is_some()
+    };
+
+    assert!(listed(&harness, "video"));
+    assert!(!listed(&harness, "wheel"));
+
+    harness
+        .get_by_role_and_label(Role::Button, "Hide System Groups")
+        .click();
+    harness.run();
+    assert!(listed(&harness, "wheel"));
+}
+
+#[test]
+fn a_search_that_finds_only_hidden_groups_offers_them() {
+    let mut harness = groups_tab();
+    super::dialogs::type_into(&mut harness, Role::TextInput, "Search groups", "whee");
+
+    harness.get_by_label("Show the Match").click();
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ListItem, "wheel")
+            .is_some()
+    );
 }

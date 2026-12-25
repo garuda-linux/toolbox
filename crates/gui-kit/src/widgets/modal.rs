@@ -22,7 +22,7 @@ pub use question::{Asked, Question, question};
 use super::top_light::paint_top_light;
 use super::{icon_button, icon_button_width, rich};
 use crate::fonts::{PAGE_TITLE, Weight};
-use crate::toasts::paint_popup_shadow;
+use crate::toasts::{ShadowSlots, paint_popup_shadow};
 use crate::{frost, icons, tokens};
 
 const WINDOW_MARGIN: f32 = 20.0;
@@ -171,7 +171,7 @@ impl<'a> Modal<'a> {
 
         let layer = area.layer();
         backdrop(ctx, layer);
-        let shadow = ctx.layer_painter(layer).add(egui::Shape::Noop);
+        let shadow = ShadowSlots::reserve(&ctx.layer_painter(layer));
         let last_size = AreaState::load(ctx, self.id).and_then(|state| state.size);
         focus::shown(ctx, self.id);
 

@@ -14,7 +14,7 @@ pub fn steps() -> Vec<Step> {
         Step::wait("Search the guide"),
         Step::Shot("guide"),
         Step::tab("Kernels"),
-        Step::WaitContaining("A kernel you install is used after the next restart"),
+        Step::WaitContaining("A new kernel appears in the boot menu at the next restart"),
         Step::press(Key::F1),
         Step::wait("Open Kernels"),
         Step::Shot("guide-f1"),

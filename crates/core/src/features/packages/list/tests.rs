@@ -249,3 +249,29 @@ fn ranked_packages_go_by_name_then_by_description() {
     let by_text: Vec<Rank> = catalog.ranked(&about).map(|(rank, _)| rank).collect();
     assert_eq!(by_text, [Rank::InText]);
 }
+
+#[test]
+fn a_search_lists_the_closest_name_first() {
+    let catalog = Catalog::new(PackageIndex {
+        entries: vec![
+            offered("botsay", "Like cowsay"),
+            offered("cowsay", "A talking cow"),
+            offered("cowsay-extra", "More cows"),
+            offered("xcowsay", "A cow on the desktop"),
+        ],
+        ..PackageIndex::default()
+    });
+
+    let names = |search: &str| -> Vec<String> {
+        let view = catalog.view(Filter::All, search, &BTreeSet::new());
+        let entries = catalog.entries();
+        let name = |place: &usize| entries[*place].name.to_string();
+        view.rows.iter().map(name).collect()
+    };
+
+    assert_eq!(
+        names("cowsay"),
+        ["cowsay", "cowsay-extra", "xcowsay", "botsay"]
+    );
+    assert_eq!(names(""), ["botsay", "cowsay", "cowsay-extra", "xcowsay"]);
+}

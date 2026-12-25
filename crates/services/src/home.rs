@@ -15,7 +15,10 @@ use toolbox_core::features::status::{
     STALE_AFTER_DAYS, cleanup_due, days_since, disk_low, is_stale,
 };
 use toolbox_plan::{PackageName, UnitName};
-use toolbox_system::{Facts, HealthLevel, Host, PendingUpdate, ProbeError, Status};
+use toolbox_system::{Facts, HealthIssue, HealthLevel, Host, PendingUpdate, ProbeError, Status};
+
+/// How garuda-health's line about the failed services starts.
+const FAILED_SERVICES: &str = "Failed systemd services found: ";
 
 /// One of the status checks, for the words of its failure and of the all
 /// clear. The order is the order the all clear lists them in.
@@ -48,8 +51,13 @@ pub struct Overview<'status> {
     /// Without garuda-health the figure is not known for good, as on plain Arch.
     pub health_missing: bool,
     pub health_fixable: bool,
+    /// The worst level of what the health row lists, `None` when it has
+    /// nothing to list.
+    pub health_row: Option<HealthLevel>,
     /// garuda-health's messages above the level of a note.
     pub health_messages: Vec<&'status str>,
+    /// Everything garuda-health found, notes included.
+    pub issues: &'status [HealthIssue],
     /// What the facts read adds, quiet until it was read.
     pub machine: MachineChecks<'status>,
     pub failed: Vec<(Check, String)>,
@@ -148,7 +156,7 @@ impl<'status> Overview<'status> {
         let issues = found(&status.health);
         let last = status.last_update.as_ref().ok().copied().flatten();
 
-        Self {
+        let mut overview = Self {
             updates: updates.len(),
             aur_updates: aur_updates.len(),
             pending: listed(updates, Source::Repo)
@@ -164,11 +172,9 @@ impl<'status> Overview<'status> {
                 .filter(|level| *level > HealthLevel::Info),
             health_missing: matches!(status.health, Err(ProbeError::Unavailable)),
             health_fixable: issues.iter().any(|issue| issue.fix_available),
-            health_messages: issues
-                .iter()
-                .filter(|issue| issue.level != HealthLevel::Info)
-                .map(|issue| issue.message.as_str())
-                .collect(),
+            health_row: None,
+            health_messages: Vec::new(),
+            issues,
             machine: MachineChecks::default(),
             ran: [
                 (Check::Updates, status.updates.is_ok()),
@@ -189,7 +195,27 @@ impl<'status> Overview<'status> {
             .into_iter()
             .filter_map(|(check, reason)| Some((check, reason?)))
             .collect(),
-        }
+        };
+
+        overview.list_health();
+        overview
+    }
+
+    /// The failed services have a row of their own that opens them, so the
+    /// health row leaves out garuda-health's line about them.
+    fn list_health(&mut self) {
+        let named = !self.machine.failed_units.is_empty();
+        let listed = || {
+            self.issues.iter().filter(move |issue| {
+                issue.level != HealthLevel::Info
+                    && !(named && issue.message.starts_with(FAILED_SERVICES))
+            })
+        };
+
+        let messages = listed().map(|issue| issue.message.as_str()).collect();
+        let worst = listed().map(|issue| issue.level).max();
+        self.health_messages = messages;
+        self.health_row = worst;
     }
 
     #[must_use = "returns the new value, the old one stays as it was"]
@@ -202,6 +228,7 @@ impl<'status> Overview<'status> {
             .as_ref()
             .is_ok_and(|disk| disk_low(disk.free, disk.total));
         self.machine.failed_units = found(&facts.failed_units);
+        self.list_health();
         self.machine.orphans = orphans;
         self.machine.package_cache = package_cache;
         self.machine.cleanup = cleanup_due(orphans, package_cache);
@@ -246,7 +273,7 @@ impl<'status> Overview<'status> {
             self.machine.disk_low.then_some(Row::Disk),
             (!self.machine.failed_units.is_empty()).then_some(Row::Services),
             self.machine.cleanup.then_some(Row::Cleanup),
-            self.health.map(Row::Health),
+            self.health_row.map(Row::Health),
             (reboot == Reboot::Pending).then_some(Row::Restart),
         ]
         .into_iter()

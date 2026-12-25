@@ -241,8 +241,10 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
     let refused = context.service::<Users>().refusal();
     refused_page_banner(ui, context, refused, Tone::Error, PageId::Users);
 
+    // A run that went well is told once, by the message at the top right.
     let run = context.service::<Users>().run();
-    if let Some(text) = texts::run(&ctx, run) {
+    let told = tab != Tab::Users || run.done().is_some();
+    if let Some(text) = texts::run(&ctx, run).filter(|_| !told) {
         let tone = match run {
             PageRun::Run {
                 phase,
@@ -250,8 +252,7 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
                 user: _,
             } => match phase {
                 RunPhase::Failed => Tone::Error,
-                RunPhase::Done => Tone::Success,
-                RunPhase::Sent | RunPhase::Running => Tone::Neutral,
+                RunPhase::Sent | RunPhase::Running | RunPhase::Done => Tone::Neutral,
             },
             PageRun::None => Tone::Neutral,
         };

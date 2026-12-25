@@ -223,7 +223,7 @@ fn a_dismissed_password_dialog_is_told_in_words() {
     );
     assert!(
         harness
-            .query_by_label("Not all changes were applied")
+            .query_by_label("The changes could not be applied")
             .is_some()
     );
 }

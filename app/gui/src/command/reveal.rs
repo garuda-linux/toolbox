@@ -17,6 +17,8 @@ pub enum Reveal {
     AurSetting,
     /// The Failed chip over the system's services.
     FailedServices,
+    /// The page of the guide in this file.
+    Guide(String),
 }
 
 impl From<Reveal> for Command {

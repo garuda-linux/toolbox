@@ -81,9 +81,9 @@ pub(super) enum Width {
     },
 }
 
-/// The marks the title line has room for beside a name `name` wide, or a
-/// third of the line for a longer one, each with its width. The states come
-/// first, and a tag is cut or left out.
+/// The marks the title line has room for beside a name `name` wide, each
+/// with its width. The states come first, then the name, and a tag is cut or
+/// left out.
 fn fitted(ui: &Ui, name: f32, marks: Vec<Mark>) -> Vec<(Mark, f32)> {
     let gap = ui.spacing().item_spacing.x;
     let states: f32 = marks
@@ -93,7 +93,7 @@ fn fitted(ui: &Ui, name: f32, marks: Vec<Mark>) -> Vec<(Mark, f32)> {
         .sum();
 
     let line = ui.available_width();
-    let mut room = line - name.min(line / 3.0) - states;
+    let mut room = line - name - states;
     marks
         .into_iter()
         .filter_map(|mark| {

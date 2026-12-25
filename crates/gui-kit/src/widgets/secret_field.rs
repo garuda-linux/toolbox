@@ -58,6 +58,32 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
     response
 }
 
+/// A field for the same `text` once more, without a button of its own: it
+/// shows its text with `beside`, the [`secret_field`] after it. So Tab goes
+/// from one field to the other, and one button shows both.
+pub fn secret_field_before(
+    ui: &mut Ui,
+    text: &mut SecretText,
+    name: &str,
+    beside: Option<Id>,
+) -> Response {
+    let id = ui.make_persistent_id(("secret_field", name));
+    let revealed = beside.is_some_and(|field| {
+        ui.data(|data| data.get_temp::<bool>(revealed_id(field))) == Some(true)
+    });
+
+    keep_line_breaks(ui, id);
+    let edit = TextEdit::singleline(text)
+        .id(id)
+        .password(!revealed)
+        .desired_width(f32::INFINITY)
+        .align(Align2::LEFT_CENTER);
+
+    let (response, _) = field(ui, edit, Parts::default());
+    dialog_focus::field_shown(ui, response.id);
+    response.accessible_name(name)
+}
+
 /// Where egui keeps whether the field `field` shows its text.
 pub(super) fn revealed_id(field: Id) -> Id {
     field.with("revealed")

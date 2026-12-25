@@ -27,6 +27,7 @@ pub(super) enum Asked {
     All(Pick),
     /// The editor, starting from this text.
     Edit(String),
+    Queue(Resolution),
 }
 
 type Merged = Result<Resolution, InvalidConfigTextError>;
@@ -42,9 +43,9 @@ pub(super) fn show(
     let all = every_change(ui, files, (comparison, picks), merged);
     ui.add_space(ui.tokens().sizes.control_gap);
     let one = columns(ui, files.copy, picks, comparison);
-    answers(ui, files, merged);
+    let queued = answers(ui, files.done, merged);
 
-    all.or(one)
+    all.or(one).or(queued)
 }
 
 /// How many changes are taken, and the buttons that pick every change at
@@ -84,7 +85,7 @@ fn every_change(
             asked = Some(Asked::All(Pick::Take));
         }
 
-        if pill_button(ui, &label("home-merges-edit"), ButtonKind::Ghost).clicked() {
+        if pill_button(ui, &label("home-merges-edit"), ButtonKind::Soft).clicked() {
             asked = Some(Asked::Edit(edit_start(
                 merged.as_ref().ok(),
                 files.current,
@@ -195,9 +196,10 @@ fn answers_height(ui: &Ui) -> f32 {
         .mul_add(3.0, 1.0 + sizes.dialog_gap + push_height(ui))
 }
 
-/// Queue the Merge and Cancel under a rule. Cancel closes the dialog and
-/// keeps the queued changes, as the title's Close does.
-fn answers(ui: &mut Ui, files: &Files<'_>, merged: &Merged) {
+/// Queue the Merge and Cancel, or Done once a merge waits, under a rule.
+/// Both close the dialog and keep the queued changes, as the title's Close
+/// does.
+fn answers(ui: &mut Ui, done: bool, merged: &Merged) -> Option<Asked> {
     let ctx = ui.ctx().clone();
     let (rule, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().rect_filled(rule, 0.0, ui.tokens().outline);
@@ -206,17 +208,21 @@ fn answers(ui: &mut Ui, files: &Files<'_>, merged: &Merged) {
         .is_err()
         .then(|| i18n::text(&ctx, "home-merges-edit-invalid"));
 
+    let leave = if done { "common-done" } else { "common-cancel" };
     let answer = confirm_buttons_why(
         ui,
-        &i18n::text(&ctx, "common-cancel"),
+        &i18n::text(&ctx, leave),
         &i18n::text(&ctx, "home-merges-queue-picks"),
         ButtonKind::Primary,
         invalid.as_deref(),
     );
 
     match (answer, merged) {
-        (Some(Confirmation::Confirmed), Ok(resolution)) => files.queue(resolution.clone()),
-        (Some(Confirmation::Cancelled), _) => cancel().hold(ui.ctx(), ()),
-        (Some(Confirmation::Confirmed), Err(_)) | (None, _) => {}
+        (Some(Confirmation::Confirmed), Ok(resolution)) => Some(Asked::Queue(resolution.clone())),
+        (Some(Confirmation::Cancelled), _) => {
+            cancel().hold(ui.ctx(), ());
+            None
+        }
+        (Some(Confirmation::Confirmed), Err(_)) | (None, _) => None,
     }
 }

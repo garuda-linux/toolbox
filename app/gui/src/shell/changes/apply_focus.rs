@@ -4,10 +4,10 @@
 //! egui takes the focus from a disabled button, so an Apply that waits for
 //! a read gets it once it is free, unless the keyboard moved on by then.
 
-use egui::{Context, Id, Memory, Response};
+use egui::{Context, Id, Memory, Response, Sense, Ui};
 use toolbox_gui_kit::widgets::{focus_as_keyboard, keyboard_focus, wait_for_release};
 
-use super::{Hold, rows};
+use super::Hold;
 
 #[derive(Clone, Copy, Default)]
 struct Asked {
@@ -30,7 +30,8 @@ pub fn focus_apply_on_open(ctx: &Context) {
 }
 
 /// A key opened the list: its Apply takes the keyboard if an Apply opened
-/// it, else its first row.
+/// it, else the list itself, as a dialog does, so a stray Enter removes
+/// nothing.
 pub(super) fn focus_inside(ctx: &Context) {
     ctx.data_mut(|data| {
         if let Some(asked) = data.get_temp::<Asked>(asked_id()) {
@@ -42,9 +43,27 @@ pub(super) fn focus_inside(ctx: &Context) {
                 },
             );
         } else {
-            data.insert_temp(rows::focused_id(), 0_usize);
+            data.insert_temp(list_asked_id(), true);
         }
     });
+}
+
+/// `title` holds the focus of a list a key just opened. It is a stop for Tab
+/// only while the focus comes in or stays on it.
+pub(super) fn hold(ui: &Ui, title: &Response) {
+    let ctx = ui.ctx();
+    let id = title.id.with("focus");
+    let asked = ctx
+        .data_mut(|data| data.remove_temp::<bool>(list_asked_id()))
+        .is_some();
+
+    if asked || ctx.memory(|memory| memory.has_focus(id)) {
+        ui.interact(title.rect, id, Sense::focusable_noninteractive());
+    }
+
+    if asked {
+        focus_as_keyboard(ctx, id);
+    }
 }
 
 /// Gives `apply` the focus it was asked to take.
@@ -82,7 +101,14 @@ pub(super) fn take(ctx: &Context, apply: &Response, held: Option<&Hold>) {
 
 /// The list closed, so nothing waits for its Apply any more.
 pub(super) fn forget(ctx: &Context) {
-    ctx.data_mut(|data| data.remove_temp::<Asked>(asked_id()));
+    ctx.data_mut(|data| {
+        data.remove_temp::<Asked>(asked_id());
+        data.remove_temp::<bool>(list_asked_id());
+    });
+}
+
+fn list_asked_id() -> Id {
+    Id::unique("toolbox_gui::changes::focus_list")
 }
 
 fn asked_id() -> Id {

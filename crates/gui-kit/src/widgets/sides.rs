@@ -267,6 +267,9 @@ fn paint_side(
     shapes.circle_filled(mark, RADIO / 2.0, check::box_fill(tokens, chosen, pointer));
     if chosen {
         shapes.circle_filled(mark, RADIO_DOT, tokens.on_tint);
+    } else {
+        // The fill alone is lost on a light wash.
+        shapes.circle_stroke(mark, (RADIO - 1.0) / 2.0, Stroke::new(1.0, wash.ink));
     }
 
     let ink = if focused {

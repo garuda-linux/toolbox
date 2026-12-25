@@ -9,6 +9,7 @@ mod home;
 mod name;
 mod printed;
 mod runner;
+mod snapshot;
 mod started;
 mod swap;
 mod targets;
@@ -28,7 +29,7 @@ use self::name::program_name;
 pub use self::runner::{EventSink, Procedure, Runner};
 use self::swap::{Part, Unstopped};
 use crate::builtin::SYSTEM_ROOT;
-use crate::report::{failure, note};
+use crate::report::failure;
 use crate::{aur, merge, rebuild, repair};
 
 pub fn apply<A>(
@@ -312,15 +313,7 @@ fn run_once(
             sink,
         ),
         Invocation::Builtin(Builtin::SnapshotBeforeMerges) => {
-            match merge::snapshot(Path::new(SYSTEM_ROOT)) {
-                Some(command) => runner.run(step, &command, sink),
-                None => note(
-                    step,
-                    sink,
-                    "snapper has no configuration of /, so the previous versions are kept in the backup folder only",
-                    Outcome::Skipped,
-                ),
-            }
+            snapshot::before_merges(Path::new(SYSTEM_ROOT), step, runner, sink)
         }
         Invocation::Builtin(Builtin::MoveHome(user, folder)) => {
             home::moved(Path::new(SYSTEM_ROOT), step, (user, folder), runner, sink)

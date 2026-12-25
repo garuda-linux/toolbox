@@ -124,7 +124,7 @@ fn a_dropdown_queues_another_option_and_not_the_current_one() {
     assert!(!queued_shown(&harness));
 
     pick(&mut harness, "DNS server", "Quad9 (9.9.9.9)");
-    assert!(harness.query_by_label("Changes with Apply").is_some());
+    assert!(harness.query_by_label("Queued: change").is_some());
     assert!(queued_shown(&harness));
 
     pick(&mut harness, "Login shell", "zsh");
@@ -139,7 +139,7 @@ fn a_switch_queues_hblock_and_a_garuda_update_option() {
         .get_by_role_and_label(Role::CheckBox, "Ad blocking")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Turns on with Apply").is_some());
+    assert!(harness.query_by_label("Queued: turn on").is_some());
 
     // The list builds only the rows near the view, so the search brings
     // the row up instead of a scroll.
@@ -148,7 +148,7 @@ fn a_switch_queues_hblock_and_a_garuda_update_option() {
         .get_by_role_and_label(Role::CheckBox, "Update AUR packages")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Turns off with Apply").is_some());
+    assert!(harness.query_by_label("Queued: turn off").is_some());
 }
 
 #[test]

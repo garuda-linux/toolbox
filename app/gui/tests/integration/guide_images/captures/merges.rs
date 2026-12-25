@@ -21,7 +21,7 @@ use crate::system::step_until;
 /// The dialog is as tall as the window lets it, and one change needs little.
 const LOW: f32 = 520.0;
 
-const TITLE: &str = "Configuration Files to Merge";
+const TITLE: &str = "Configuration files to merge";
 
 pub(super) fn dialog_of_pacman_conf(theme: Theme) -> RgbaImage {
     let runtime = Runtime::new().unwrap();

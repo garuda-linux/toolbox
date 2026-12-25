@@ -98,7 +98,7 @@ fn a_queued_package_offers_take_back_and_says_it_installs() {
             .query_by_role_and_label(Role::Button, "Unqueue PipeWire")
             .is_some()
     );
-    assert!(harness.query_by_label("Installs with Apply").is_some());
+    assert!(harness.query_by_label("Queued: install").is_some());
 }
 
 #[test]

@@ -24,6 +24,7 @@ impl App {
             }
             Reveal::AurSetting => PageId::Settings,
             Reveal::FailedServices => PageId::Services,
+            Reveal::Guide(_) => PageId::Guide,
         };
 
         self.navigate(ctx, page);

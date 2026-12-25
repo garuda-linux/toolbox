@@ -63,7 +63,7 @@ fn a_selected_row_shows_its_words_in_the_selection_text() {
         let ratio = tokens::contrast(tokens.selection_text, tokens.selection);
         assert!(ratio >= 4.5, "glass {glass}: {ratio:.2}:1");
 
-        for words in ["gimp", "About gimp", "Removes with Apply"] {
+        for words in ["gimp", "About gimp", "Queued: remove"] {
             let painted = painted_text_within(&harness, words, row).expect("painted");
             for section in &painted.galley.job.sections {
                 let ink = painted.override_text_color.unwrap_or(section.format.color);
@@ -109,10 +109,7 @@ fn a_long_name_beside_the_details_is_cut_and_its_state_stays_whole() {
 
     let handles = sideways_handles(&harness);
     assert!(handles.is_empty(), "the list scrolls sideways: {handles:?}");
-    for (package, state) in [
-        (OFFERED, "Installs with Apply"),
-        (NEEDED, "Removes with Apply"),
-    ] {
+    for (package, state) in [(OFFERED, "Queued: install"), (NEEDED, "Queued: remove")] {
         let row = harness
             .get_by_role_and_label(Role::ListItem, package)
             .rect();

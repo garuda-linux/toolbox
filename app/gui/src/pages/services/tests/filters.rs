@@ -108,7 +108,11 @@ fn an_empty_list_offers_every_match_and_the_button_picks_all() {
     "cups".clone_into(&mut harness.state_mut().page.filter.search);
     harness.run();
 
-    assert!(harness.query_by_label("No service matches.").is_some());
+    assert!(
+        harness
+            .query_by_label_contains("No service under ")
+            .is_some()
+    );
     harness
         .get_by_role_and_label(Role::Button, "Show the Match")
         .click();

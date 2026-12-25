@@ -10,7 +10,7 @@ use crate::theme;
 use crate::tokens::{self, contrast};
 
 const TAG: &str = "AUR";
-const STATE: &str = "Installs with Apply";
+const STATE: &str = "Queued: install";
 
 fn shown(theme: Theme, glass: bool) -> Harness<'static> {
     let mut harness = harness(300.0, 120.0)

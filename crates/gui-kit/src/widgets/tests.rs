@@ -137,7 +137,7 @@ fn page(ui: &mut Ui, state: &mut Gallery) {
         card_row(ui, Place::First, |ui| {
             ui.horizontal(|ui| {
                 ui.label("PipeWire");
-                tag(ui, "Turns on with Apply", Tone::Accent);
+                tag(ui, "Queued: turn on", Tone::Accent);
                 if switch(ui, state.on, "PipeWire").clicked() {
                     state.on = !state.on;
                 }

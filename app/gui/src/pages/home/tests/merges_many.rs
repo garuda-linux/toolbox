@@ -265,3 +265,60 @@ fn the_edited_text_of_another_copy_starts_at_its_top() {
 
     assert!((text_top(&harness) - top).abs() < f32::EPSILON);
 }
+
+#[test]
+fn closing_the_dialog_asks_before_unqueued_choices_go() {
+    let mut harness = three();
+    take_color(&mut harness);
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("for /etc/pacman.conf are not queued yet")
+            .is_some()
+    );
+
+    click(&mut harness, Role::Button, "Keep Editing");
+    click(&mut harness, Role::Button, "Queue the Merge");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.query_by_role(Role::Dialog).is_none());
+}
+
+/// The next click of a user would land beside a dialog that shrank and
+/// close it.
+#[test]
+fn the_dialog_keeps_its_size_for_a_copy_without_a_comparison() {
+    let mut harness = opened(vec![
+        pair(PACMAN, PACMAN_CONF, &pacman_current()),
+        pair(LOCALE, LOCALE_GEN, LOCALE_GEN),
+    ]);
+
+    // The close button stands in the corner of the dialog.
+    let corner = |harness: &Shown| harness.get_by_label("Close").rect();
+    let compared = corner(&harness);
+    show(&mut harness, "/etc/locale.gen");
+    assert!(harness.query_by_label_contains("the same as").is_some());
+    assert_eq!(corner(&harness), compared);
+}
+
+#[test]
+fn the_editor_starts_at_the_first_change_under_the_names_of_the_files() {
+    let mut harness = three();
+    take_color(&mut harness);
+    edit_result(&mut harness);
+
+    let names = harness.query_all_by_label_contains("/etc/pacman.conf.pacnew");
+    assert_ne!(names.count(), 0);
+
+    super::merges_edit::type_text(&mut harness, "# here\n");
+    let text = harness.get_by_label("Merged text").accesskit_node().value();
+    let text = text.expect("the text of the editor");
+    let (before, _) = text.split_once("# here\n").expect("the typed line");
+    assert!(before.len() > 100, "typed at the top");
+    assert!(
+        pacman_current().starts_with(before),
+        "past the first change"
+    );
+}

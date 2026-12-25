@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthChar as _;
 use super::{Grid, float};
 use crate::Palette;
 use crate::terminal_colors::{Ansi, resolve};
+use crate::tokens::{SECONDARY_CONTRAST, contrast, mix};
 
 /// How faint dim text (SGR 2) is drawn.
 const DIM: f32 = 0.6;
@@ -70,6 +71,10 @@ fn paint_run(
     }
 
     let mut colour = resolve(run.style.fg, look.ansi, look.palette);
+    if run.style.bg == Color::Background && names_its_colour(run.style.fg) {
+        colour = readable(colour, look.palette.view, look.palette.text);
+    }
+
     if run.style.dim {
         colour = colour.gamma_multiply(DIM);
     }
@@ -101,6 +106,20 @@ fn paint_run(
     if run.style.strikeout {
         painter.hline(rect.x_range(), rect.center().y, stroke);
     }
+}
+
+/// Whether the program picked a colour outside the 16 of the theme, which
+/// are fitted to the terminal already. journalctl prints its warnings so.
+const fn names_its_colour(colour: Color) -> bool {
+    matches!(colour, Color::Rgb(..) | Color::Indexed(16..=255))
+}
+
+/// `colour` moved toward the text until it stands out 4.5:1 from `view`.
+fn readable(colour: Color32, view: Color32, text: Color32) -> Color32 {
+    (0_u8..=10)
+        .map(|step| mix(colour, text, f32::from(step) / 10.0))
+        .find(|candidate| contrast(*candidate, view) >= SECONDARY_CONTRAST)
+        .unwrap_or(text)
 }
 
 fn paint_cursor(painter: &Painter, grid: &Grid, screen: &Screen, look: &Look<'_>) {

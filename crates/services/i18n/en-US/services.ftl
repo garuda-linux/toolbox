@@ -26,6 +26,8 @@ services-user-unavailable = Your user's systemd is not reachable.
 services-user-denied = You are not allowed to read your user's services.
 services-user-failed = Your user's services could not be read.
 services-none-detail = Change the search or the filters to see more services.
+services-nothing-in-filter = No service under { $filter }
+services-nothing-in-filter-detail = Other services match the search.
 services-not-listed = { $name } is no longer in the list of services, so nothing was queued.
 # Why an action of a unit's menu cannot be picked, shown on hover.
 services-why-busy = Waits until the changes being applied are done.
@@ -58,10 +60,10 @@ services-mask = Mask
 services-unmask = Unmask
 services-disable = Disable
 
-services-enables = Enables with Apply
-services-disables = Disables with Apply
-services-masks = Masks with Apply
-services-unmasks = Unmasks with Apply
+services-enables = Queued: enable
+services-disables = Queued: disable
+services-masks = Queued: mask
+services-unmasks = Queued: unmask
 
 # The unit's state. A detail in brackets says what it does right now.
 services-active-active = Running

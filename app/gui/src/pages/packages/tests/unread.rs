@@ -204,7 +204,7 @@ fn before_the_system_is_read_an_installed_package_rests_on_remove() {
     harness.run();
 
     assert!(harness.query_by_label("Install gimp").is_none());
-    let remove = harness.get_by_label("Remove gimp");
+    let remove = harness.get_by_label("Remove… gimp");
     assert!(remove.accesskit_node().is_disabled());
 }
 

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::run::RunName;
 use toolbox_plan::protocol::Mode;
-use toolbox_plan::{Plan, PlannedAction, StepId, UnitName, UnitScope};
+use toolbox_plan::{Plan, PlannedAction, StepId, UnitName, UnitOperation, UnitScope};
 
 use super::{Console, Status, StepRow, StepState};
 use crate::apply::{PlanId, Problem};
@@ -16,6 +16,8 @@ use crate::units::older_file::OlderFile;
 struct Sent {
     name: RunName,
     changes_system: bool,
+    /// Whose unit a run on one unit is about.
+    scope: Option<UnitScope>,
     /// Every step that installs packages by name.
     installs: BTreeMap<StepId, PlannedAction>,
     /// The scope of a started unit whose older file systemd still uses.
@@ -40,6 +42,10 @@ impl Runs {
         let sent = Sent {
             name,
             changes_system: plan.changes_system(),
+            scope: plan.steps().first().map(|step| match step.action {
+                PlannedAction::Root(_) => UnitScope::System,
+                PlannedAction::User(_) => UnitScope::User,
+            }),
             installs: plan
                 .steps()
                 .iter()
@@ -148,6 +154,23 @@ impl Console {
             .iter()
             .filter(|row| row.state == StepState::Cancelled)
             .find_map(|row| self.runs.shown.installs.get(&row.id))
+    }
+
+    pub fn any_succeeded(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|row| row.state == StepState::Succeeded)
+    }
+
+    /// The unit whose start failed and its scope, as its log says why.
+    pub fn failed_unit(&self) -> Option<(&UnitName, UnitScope)> {
+        let RunName::Unit { operation, unit } = self.run_name() else {
+            return None;
+        };
+
+        let failed = |row: &StepRow| matches!(row.state, StepState::Failed(_));
+        (*operation != UnitOperation::Stop && self.steps.iter().any(failed))
+            .then_some((unit, self.runs.shown.scope?))
     }
 
     pub fn ending(&self, mode: Mode) -> Ending {

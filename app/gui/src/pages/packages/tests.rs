@@ -196,7 +196,7 @@ fn remove_asks_first_and_names_what_goes_along() {
     harness.run();
 
     open_row(&mut harness, "gimp");
-    harness.get_by_label("Remove gimp").click();
+    harness.get_by_label("Remove… gimp").click();
     harness.run();
     assert_eq!(
         harness.state().fixture.sent(),
@@ -210,7 +210,7 @@ fn remove_asks_first_and_names_what_goes_along() {
     );
 
     harness
-        .get_by_role_and_label(Role::Button, "Remove")
+        .get_by_role_and_label(Role::Button, "Queue Removal")
         .click();
     harness.run();
 
@@ -233,7 +233,7 @@ fn a_queued_wish_is_taken_back_from_its_row() {
     let mut harness = fixture.harness(PackagesPage::default());
     harness.run();
 
-    assert!(harness.query_by_label("Removes with Apply").is_some());
+    assert!(harness.query_by_label("Queued: remove").is_some());
     open_row(&mut harness, "paru");
     harness.get_by_label("Unqueue paru").click();
     harness.run();

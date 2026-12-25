@@ -3,6 +3,9 @@ use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Failure, Mode};
 
+/// The step list of a window 400 px tall.
+const SHOWN: f32 = 160.0;
+
 use super::super::list::steps;
 use crate::console::{StepRow, StepState};
 
@@ -67,10 +70,10 @@ fn the_running_step_scrolls_into_view() {
     let first = shown(1).get_by_label("step 1").rect();
     let running = shown(11).get_by_label("step 11").rect();
     assert!(
-        running.bottom() <= first.top() + super::super::STEPS_HEIGHT + 1.0,
+        running.bottom() <= first.top() + SHOWN + 1.0,
         "the running step ends at {}, the list shows {} px from {}",
         running.bottom(),
-        super::super::STEPS_HEIGHT,
+        SHOWN,
         first.top()
     );
 }

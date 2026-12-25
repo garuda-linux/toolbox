@@ -23,10 +23,10 @@ toggles-state-unknown-tag = State not known
 # $names lists the titles of the entries, joined by commas.
 toggles-needs = Needs { $names }
 toggles-needs-any = Needs one of: { $names }
-toggles-turns-on = Turns on with Apply
+toggles-turns-on = Queued: turn on
 toggles-enable = Enable
 toggles-disable = Disable
-toggles-turns-off = Turns off with Apply
+toggles-turns-off = Queued: turn off
 # A note after a click: $entry was turned on, its rival $name could not be turned off. $why is the sentence with the reason.
 toggles-rival-stays-on = { $name } conflicts with { $entry } but stays on. { $why }
 # Beside the title of a setting that is on, as "Installed" is beside a package.

@@ -124,8 +124,16 @@ fn a_list_opened_from_the_palette_takes_the_focus_and_escape_gives_it_back() {
     palette(&mut harness, "Review Changes");
     harness.key_press(Key::Enter);
     harness.run();
-    assert_eq!(focused(&harness).as_deref(), Some(REMOVE));
     assert!(keyboard_focus(&harness.ctx).is_some());
+    assert_ne!(
+        focused(&harness).as_deref(),
+        Some(REMOVE),
+        "a stray Enter would remove the change"
+    );
+
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some(REMOVE));
 
     harness.key_press(Key::Escape);
     harness.run();

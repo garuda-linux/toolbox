@@ -35,7 +35,7 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
     };
 
     let cancel = i18n::text(ctx, "common-cancel");
-    let confirm = i18n::text(ctx, "packages-aur-install-confirm");
+    let confirm = i18n::text(ctx, "packages-aur-queue-build");
     let texts = Question {
         icon: Some(icons::RUN_BUILD),
         ..Question::danger(&title, &close, &body, &cancel, &confirm)

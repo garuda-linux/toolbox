@@ -24,7 +24,7 @@ users-unavailable = User accounts are not available
 users-unavailable-detail = /etc/passwd and /etc/group could not be read.
 # $filter is the name of the picked filter, $search what was typed.
 users-nothing-in-filter = No account under { $filter } matches “{ $search }”
-users-nothing-in-filter-detail = The list of all accounts has matches.
+users-nothing-in-filter-detail = Other accounts match the search.
 users-none-regular = No regular users
 users-none-regular-detail = Clear the filter to see the accounts of the system.
 users-show-all = Show All Accounts
@@ -34,10 +34,13 @@ users-keys = Arrow keys pick an account. Return edits it, the Menu key opens its
 users-tag-you = You
 users-tag-locked = Locked
 users-tag-system = System
+users-tag-removal = Queued: remove
+users-tag-lock = Queued: lock
+users-tag-unlock = Queued: unlock
 users-tag-queued =
     { $count ->
-        [one] 1 change queued
-       *[other] { $count } changes queued
+        [one] Queued: 1 change
+       *[other] Queued: { $count } changes
     }
 users-detail = User ID { $uid }, home { $home }, shell { $shell }
 users-groups-line = Groups: { $groups }
@@ -47,14 +50,14 @@ users-password = Set Password…
 # What a screen reader hears for the row button above. $user is the account.
 users-edit-named = Edit { $user }…
 users-more = More actions for { $user }
-users-lock = Queue Lock
-users-unlock = Queue Unlock
+users-lock = Lock
+users-unlock = Unlock
 users-unqueue-lock = Don't Lock
 users-unqueue-unlock = Don't Unlock
 users-lock-unknown = Lock: state not known
 users-groups = Groups…
 users-remove = Remove…
-users-keep = Unqueue Removal
+users-keep = Don't Remove
 users-root = Root accounts are not changed here.
 
 users-locks-loading = Checking which accounts are locked…
@@ -125,6 +128,9 @@ users-password-empty = Enter a password.
 users-password-blank = The password cannot be only blanks.
 users-password-too-long = The password is too long.
 users-password-control-character = The password cannot hold a line break or another control character.
+# Under the field, while the password is taken but short.
+users-password-short = This password is short. Eight characters or more are harder to guess.
+users-password-unlocks = The account { $user } is locked. A new password unlocks it.
 users-password-mismatch = The two passwords differ.
 
 users-add-title = Add a User
@@ -159,7 +165,7 @@ users-add-why-no-name = Enter a user name.
 users-add-why-bad-name = The user name cannot be used. The note under it says why.
 users-add-why-no-password = Enter a password.
 users-add-why-no-repeat = Repeat the password.
-users-add-why-fields = A field above says what is wrong.
+users-add-why-fields = Correct the field marked above.
 users-add-why-busy = Waits until the changes being applied are done.
 
 users-edit-title = Edit { $user }
@@ -171,7 +177,7 @@ users-edit-note = The changes wait in the queue until you apply them.
 users-queue-changes = Queue Changes
 
 users-password-title = Set the Password of { $user }
-users-password-note = The password is set right away and asks for your own password. This page shows when it is done. The password is not kept in the queue or in any file of Garuda Toolbox.
+users-password-note = The password is set right away and asks for your own password. A message tells you when it is done. The password is not kept in the queue or in any file of Garuda Toolbox.
 users-password-confirm = Set Password Now
 
 users-groups-title = Groups of { $user }
@@ -181,10 +187,10 @@ users-choice-primary = { $group } (primary group, group ID { $gid }, members: { 
 users-choice-new = { $group } (new group)
 
 users-remove-title = Remove the User { $user }?
-users-remove-goes = The removal waits in the queue until you apply it. This goes:
+users-remove-goes = The removal waits in the queue until you apply it. It deletes:
 users-remove-account = • The account { $user } and its password
 users-remove-group = • The group { $user }, when the user is its only member
-users-remove-memberships = • Its membership in: { $groups }
+users-remove-memberships = • The membership in these groups: { $groups }
 users-remove-home-goes = • The home folder { $home } with every file in it, and the mail spool
 users-remove-home-stays = The home folder { $home } stays on the disk.
 users-remove-delete-home = Also delete the home folder
@@ -194,6 +200,13 @@ groups-search = Search groups
 groups-search-hint = Search
 groups-search-detail = The search looks at group names, group IDs and members.
 groups-add = Add Group…
+groups-hide-system = Hide System Groups
+groups-hide-system-detail = Hide the groups that belong to installed programs.
+groups-nothing-in-filter = No group under { $filter } matches “{ $search }”
+groups-nothing-in-filter-detail = Other groups match the search.
+groups-none-regular = Every group is a system group
+groups-none-regular-detail = Show the system groups to see them.
+groups-show-all = Show All Groups
 groups-sort = Sort groups
 groups-order-name = Group name
 groups-order-id = Group ID
@@ -204,16 +217,16 @@ groups-unavailable = Groups are not available
 groups-detail = Group ID { $gid }, members: { $members }
 groups-detail-empty = Group ID { $gid }, no members
 groups-detail-new = Not added yet
-groups-tag-new = New
+groups-tag-new = Queued: add
 groups-tag-system = System
-groups-tag-removed = Removal queued
+groups-tag-removed = Queued: remove
 groups-remove = Remove…
 # What a screen reader hears for the row button above.
 groups-remove-named = Remove { $group }…
 groups-unqueue-new = Don't Add
 groups-unqueue-new-named = Don't Add { $group }
-groups-unqueue-removal = Keep
-groups-unqueue-removal-named = Keep { $group }
+groups-unqueue-removal = Don't Remove
+groups-unqueue-removal-named = Don't Remove { $group }
 groups-remove-title = Remove the Group { $group }?
 groups-remove-detail = Its members leave it. Files that belong to the group keep its number as their group. The removal waits in the queue until you apply it.
 groups-remove-confirm = Queue Removal

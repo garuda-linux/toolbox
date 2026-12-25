@@ -1,5 +1,7 @@
 //! What tells the user that a run ended while they looked elsewhere.
 
+use std::borrow::Cow;
+
 use toolbox_core::features::PlanEnd;
 use toolbox_gui_kit::toasts;
 use toolbox_gui_kit::widgets::Tone;
@@ -8,6 +10,7 @@ use toolbox_system::Notification;
 use super::looked_at;
 use crate::app::App;
 use crate::i18n::{self, Arg};
+use crate::pages::users::texts;
 use crate::shell::end_words;
 
 impl App {
@@ -74,6 +77,14 @@ impl App {
         });
     }
 
+    /// An account or password run names what it did, as its page does not.
+    fn applied_words(&self, ctx: &egui::Context) -> Cow<'static, str> {
+        let run = self.services.users.run();
+        run.done()
+            .and_then(|_| texts::run(ctx, run))
+            .unwrap_or_else(|| i18n::text(ctx, "toast-plan-succeeded"))
+    }
+
     /// A run ended while the Console was hidden, so nothing on screen says
     /// how it went.
     fn toast_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
@@ -85,7 +96,7 @@ impl App {
             Some((words, Tone::Error)) => (toasts::Kind::Error, words),
             Some((words, _)) => (toasts::Kind::Info, words),
             None => match end {
-                PlanEnd::Succeeded => (toasts::Kind::Info, i18n::text(ctx, "toast-plan-succeeded")),
+                PlanEnd::Succeeded => (toasts::Kind::Info, self.applied_words(ctx)),
                 PlanEnd::Failed | PlanEnd::Stopped => {
                     (toasts::Kind::Error, i18n::text(ctx, "toast-plan-failed"))
                 }

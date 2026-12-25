@@ -3,8 +3,9 @@ use std::borrow::Cow;
 use egui::Context;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::users::input::InputProblem;
+use toolbox_core::features::users::rows::QueuedForUser;
 use toolbox_core::features::users::run::{PageRun, RunKind, RunPhase};
-use toolbox_plan::{InvalidFullNameError, InvalidPasswordError};
+use toolbox_plan::{InvalidFullNameError, InvalidPasswordError, Toggle};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::Refusal;
 
@@ -62,6 +63,22 @@ pub const fn refused_lock_id(refusal: Refusal) -> &'static str {
         Refusal::HelperMissing => "users-locks-helper-missing",
         Refusal::Broken => "users-locks-broken",
     }
+}
+
+/// The words of the state beside a user's name for what waits in the queue.
+pub(super) fn queued(ctx: &Context, queued: &QueuedForUser) -> Option<Cow<'static, str>> {
+    let id = match (queued.removal, queued.lock, queued.count()) {
+        (_, _, 0) => return None,
+        (Some(_), _, _) => "users-tag-removal",
+        (None, Some(Toggle::On), 1) => "users-tag-lock",
+        (None, Some(Toggle::Off), 1) => "users-tag-unlock",
+        (None, _, count) => {
+            let count = [("count", Arg::from(count))];
+            return Some(i18n::text_with(ctx, "users-tag-queued", &count));
+        }
+    };
+
+    Some(i18n::text(ctx, id))
 }
 
 pub fn run(ctx: &Context, run: &PageRun) -> Option<Cow<'static, str>> {

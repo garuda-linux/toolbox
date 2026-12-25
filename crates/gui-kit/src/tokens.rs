@@ -46,7 +46,7 @@ pub(crate) const ROW_DIVIDER_SHARE: f32 = 0.085;
 /// or a dialog moves from its fill toward the text.
 pub(crate) const FRAME_CONTRAST: f32 = 0.2;
 /// WCAG AA for body text.
-const SECONDARY_CONTRAST: f32 = 4.5;
+pub(crate) const SECONDARY_CONTRAST: f32 = 4.5;
 const LIGHT_SECONDARY_CONTRAST: f32 = 6.0;
 /// WCAG 1.4.11 for text no one reads and the edge of a control.
 pub(crate) const DIM_CONTRAST: f32 = 3.0;

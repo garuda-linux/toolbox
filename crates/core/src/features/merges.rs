@@ -4,6 +4,8 @@ mod comparison;
 #[cfg(test)]
 mod tests;
 
+use std::path::Path;
+
 pub use comparison::{CachedComparison, Comparison, Part, Row};
 use toolbox_plan::{
     ConfigText, CopyKind, Fingerprint, InvalidConfigTextError, MergeChoice, MergeCopy, Resolution,
@@ -134,6 +136,17 @@ pub fn queued<'changes>(
     copy: &MergeCopy,
 ) -> Option<&'changes MergeChoice> {
     changes.wish::<ConfigMerges>(copy)
+}
+
+/// Whether a merge of the copy at `path` waits.
+pub fn is_queued(changes: &ChangeSet, path: &Path) -> bool {
+    changes
+        .queued_iter::<ConfigMerges>()
+        .any(|(copy, _)| Path::new(copy.path().as_str()) == path)
+}
+
+pub fn any_queued(changes: &ChangeSet) -> bool {
+    changes.queued_iter::<ConfigMerges>().next().is_some()
 }
 
 pub fn take_back(changes: &mut ChangeSet, copy: &MergeCopy) {

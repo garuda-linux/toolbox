@@ -27,10 +27,8 @@ fn the_source_catalogs_are_valid() {
     );
 }
 
-/// A page reads as one text: full sentences everywhere, or short phrases
-/// without a full stop as in the Setup Assistant.
 #[test]
-fn the_descriptions_of_a_catalog_are_written_alike() {
+fn the_descriptions_of_the_catalogs_end_as_sentences() {
     let catalogs = load(&crate::root().join(SOURCE_DIR)).unwrap();
 
     for (file, catalog) in TOGGLE_FILES.into_iter().chain(APPS).zip(&catalogs.toggles) {
@@ -40,7 +38,7 @@ fn the_descriptions_of_a_catalog_are_written_alike() {
                 .trim_end_matches(['"', '\'', ')'])
                 .ends_with(['.', '!', '?', '…']);
 
-            assert_eq!(sentence, file != toolbox_catalog::SETUP, "{file}: {text}");
+            assert!(sentence, "{file}: {text}");
             assert_eq!(text.trim(), text, "{file}: {text}");
             assert!(
                 !text.contains("''") && !text.contains(" . ") && !text.ends_with(" ."),

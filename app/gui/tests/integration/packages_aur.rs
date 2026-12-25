@@ -53,7 +53,7 @@ fn an_aur_build_asks_first_and_waits_in_the_queue() {
     let harness = fixture.harness();
     aur_list(harness);
 
-    ask_install(harness, "Install ");
+    ask_install(harness, "Install… ");
     assert!(
         harness
             .query_by_label("Built from a community script on your computer. paru shows the build script in the Console before it builds.")
@@ -61,11 +61,16 @@ fn an_aur_build_asks_first_and_waits_in_the_queue() {
     );
 
     harness
-        .get_by_role_and_label(Role::Button, "Build and Install")
+        .get_by_role_and_label(Role::Button, "Queue the Build")
         .click();
     harness.run();
 
-    assert!(harness.query_all_by_label("Builds with Apply").count() >= 1);
+    assert!(
+        harness
+            .query_all_by_label("Queued: build and install")
+            .count()
+            >= 1
+    );
     assert!(queued_shown(harness));
 }
 
@@ -92,9 +97,9 @@ fn snapshots() {
     results.add(hidden.try_snapshot("packages/aur_off_narrow"));
 
     for (theme, language, name, install) in [
-        (Theme::Dark, None, "dark", "Install "),
-        (Theme::Light, None, "light", "Install "),
-        (Theme::Dark, Some("de-DE"), "german", "Installieren, "),
+        (Theme::Dark, None, "dark", "Install… "),
+        (Theme::Light, None, "light", "Install… "),
+        (Theme::Dark, Some("de-DE"), "german", "Installieren…, "),
     ] {
         let mut fixture = app_with(theme, language, true);
         let harness = fixture.harness();
@@ -135,7 +140,7 @@ fn snapshots() {
     narrow(harness);
     aur_list(harness);
     results.add(harness.try_snapshot("packages/aur_list_narrow"));
-    ask_install(harness, "Install ");
+    ask_install(harness, "Install… ");
     results.add(harness.try_snapshot("packages/aur_install_narrow"));
 
     // On this narrow page yay-bin's details still replace the list, so a

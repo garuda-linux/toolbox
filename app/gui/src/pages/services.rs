@@ -15,8 +15,8 @@ use egui::Ui;
 use toolbox_core::features::services::{Counts, Filter, Shown, UnitOrder, counts, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Chip, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips,
-    empty_state, hold_content, no_banner, page_toolbar, pill_button, skeleton_rows,
+    Chip, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips, empty_state,
+    hold_content, no_banner, page_toolbar, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{UnitScope, VariantArray as _};
@@ -25,6 +25,7 @@ use unit_row::UnitRow;
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
 use super::rows::{Look, read_again_state, sort_select};
+use super::search_empty::hidden_matches_state;
 use super::{PageContext, PageView, plan_running};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::i18n;
@@ -206,29 +207,21 @@ impl ServicesPage {
     /// them, the search stays.
     fn nothing_listed(&mut self, ui: &mut Ui, counts: Counts) {
         let ctx = ui.ctx().clone();
-        empty_state(
-            ui,
-            icons::SYSTEM_SEARCH,
-            &i18n::text(&ctx, "services-none"),
-            &i18n::text(&ctx, "services-none-detail"),
-        );
-
         if self.filter.shown == Shown::All || counts.all == 0 {
+            empty_state(
+                ui,
+                icons::SYSTEM_SEARCH,
+                &i18n::text(&ctx, "services-none"),
+                &i18n::text(&ctx, "services-none-detail"),
+            );
             return;
         }
 
-        let every = i18n::text_with(
-            &ctx,
-            "search-show-all-matches",
-            &[("count", Arg::from(counts.all))],
-        );
-
-        ui.add_space(ui.tokens().sizes.control_gap);
-        let clicked = ui
-            .vertical_centered(|ui| pill_button(ui, &every, ButtonKind::Soft).clicked())
-            .inner;
-
-        if clicked {
+        let chip = i18n::text(&ctx, texts::show_id(self.filter.shown));
+        let filter = [("filter", Arg::from(&*chip))];
+        let title = i18n::text_with(&ctx, "services-nothing-in-filter", &filter);
+        let detail = i18n::text(&ctx, "services-nothing-in-filter-detail");
+        if hidden_matches_state(ui, (&title, &detail), counts.all) {
             self.filter.shown = Shown::All;
         }
     }
@@ -244,7 +237,8 @@ impl ServicesPage {
         let reading = context.service::<Units>().get(self.scope).is_loading();
         let now = (self.scope, reading);
         let done = tabbed_header_reading(ui, ids, &scopes, now, |ui| {
-            // Search and sort narrow a list, so they show off until one exists.
+            // The sort shows off until a list exists. The search is on while
+            // one is read, so what is typed right after the page opens is kept.
             let listed = context
                 .service::<Units>()
                 .get(self.scope)
@@ -255,7 +249,7 @@ impl ServicesPage {
                 ui,
                 self,
                 |page, ui| {
-                    ui.enabled_ui(listed, |ui| {
+                    ui.enabled_ui(listed || reading, |ui| {
                         let field = &mut page.filter.search;
                         _ = search(ui, field, "services-search", "services-search");
                     });

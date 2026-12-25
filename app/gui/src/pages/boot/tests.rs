@@ -281,7 +281,7 @@ fn a_queued_change_is_marked() {
 
     harness.run();
 
-    assert!(harness.query_by_label("Changes with Apply").is_some());
+    assert!(harness.query_by_label("Queued: change").is_some());
 }
 
 #[test]

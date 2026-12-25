@@ -19,13 +19,13 @@ fn a_repair_that_wipes_asks_first_and_runs_on_its_danger_button() {
     let mut harness = page(with(programs(), Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    harness.get_by_label("Run, Full reset").click();
+    harness.get_by_label("Run…, Full reset").click();
     harness.run();
 
     assert_eq!(sent(&harness), [], "nothing runs before the answer");
     assert!(
         harness
-            .query_by_role_and_label(Role::Dialog, "Run Full Reset?")
+            .query_by_role_and_label(Role::Dialog, "Full Reset?")
             .is_some()
     );
 
@@ -50,13 +50,13 @@ fn cancel_leaves_a_wiping_repair_unrun() {
     let mut harness = page(with(programs(), Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    harness.get_by_label("Run, Reset Snapper").scroll_to_me();
+    harness.get_by_label("Run…, Reset Snapper").scroll_to_me();
     harness.run();
-    harness.get_by_label("Run, Reset Snapper").click();
+    harness.get_by_label("Run…, Reset Snapper").click();
     harness.run();
     assert!(
         harness
-            .query_by_role_and_label(Role::Dialog, "Run Reset Snapper?")
+            .query_by_role_and_label(Role::Dialog, "Reset Snapper?")
             .is_some()
     );
 
@@ -74,10 +74,12 @@ fn without_garuda_update_its_repairs_show_but_rest() {
     open_tab(&mut harness, "Repairs");
 
     assert!(harness.query_by_label("Reset audio").is_some());
-    assert_eq!(
-        disabled(&harness, "Run"),
-        [false, false, true, true, true, true, true, true]
-    );
+    let waiting: Vec<bool> = ["Run", "Run…"]
+        .into_iter()
+        .flat_map(|run| disabled(&harness, run))
+        .collect();
+
+    assert_eq!(waiting, [false, false, true, true, true, true, true, true]);
 }
 
 #[test]

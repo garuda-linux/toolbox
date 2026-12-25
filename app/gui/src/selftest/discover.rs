@@ -24,7 +24,7 @@ pub fn steps() -> Vec<Step> {
         Step::press(Key::Enter),
         Step::wait("Open Website"),
         Step::button("Install Firefox"),
-        Step::wait("Installs with Apply"),
+        Step::wait("Queued: install"),
         Step::Shot("discover-queued"),
         field_again,
         nothing,

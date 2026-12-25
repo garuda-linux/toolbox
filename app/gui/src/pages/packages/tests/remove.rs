@@ -21,7 +21,7 @@ fn removing_a_package_others_need_names_them() {
     let gimps = harness.query_all_by_label("gimp").count();
 
     super::open_row(&mut harness, "gegl");
-    harness.get_by_label("Remove gegl").click();
+    harness.get_by_label("Remove… gegl").click();
     harness.run();
 
     assert!(
@@ -58,7 +58,7 @@ fn a_user_queued_for_removal_is_not_named() {
     harness.run();
 
     super::open_row(&mut harness, "gegl");
-    harness.get_by_label("Remove gegl").click();
+    harness.get_by_label("Remove… gegl").click();
     harness.run();
 
     assert!(
@@ -74,7 +74,7 @@ fn removing_a_package_nothing_needs_names_no_user() {
     harness.run();
 
     super::open_row(&mut harness, "gimp");
-    harness.get_by_label("Remove gimp").click();
+    harness.get_by_label("Remove… gimp").click();
     harness.run();
 
     assert!(
@@ -115,7 +115,7 @@ fn the_question_lays_out_only_the_packages_in_sight() {
     let mut harness = fixture_with(Arc::new(catalog), None).harness(page);
     harness.run();
     super::open_row(&mut harness, "gimp");
-    harness.get_by_label("Remove gimp").click();
+    harness.get_by_label("Remove… gimp").click();
     harness.run();
 
     assert!(harness.query_by_label("along000").is_some());

@@ -8,7 +8,7 @@
   Arch (`ci/arch/`) runs the release build on stable Rust, the MSRV check,
   the self-test, the helper integration tests and the PKGBUILD.
 - prek hooks (`nix/git-hooks.nix`) run clippy, cargo-shear, `manifests-check`, file sizes, `toolbox-lint`,
-  treefmt, trufflehog and commitizen on every commit.
+  treefmt, trufflehog and convco on every commit.
 - The `jscpd` hook (`scripts/jscpd.sh`) fails on exact clones that the
   changed files add over HEAD. HEAD's clones live in the git-ignored
   `.jscpd-baseline.json`. Without `jscpd` on PATH it skips, so CI does not

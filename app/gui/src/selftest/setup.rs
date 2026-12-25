@@ -19,7 +19,7 @@ pub fn steps() -> Vec<Step> {
         Step::click("1. Audio"),
         Step::WaitContaining("Step 1 of"),
         Step::button("Install Strawberry Player"),
-        Step::WaitContaining("with Apply"),
+        Step::WaitContaining("Queued: install"),
         Step::Shot("setup-step"),
         go_to,
         Step::click("Summary"),
@@ -34,7 +34,7 @@ pub fn steps() -> Vec<Step> {
         // only for its review, which the Console would cover.
         Step::click("Hide the Console"),
         Step::click("Review and Apply"),
-        Step::click("Remove All…"),
+        Step::click("Remove…"),
         Step::click("Remove Change"),
         Step::wait("Done"),
         Step::Shot("setup-success"),

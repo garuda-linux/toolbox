@@ -7,9 +7,11 @@ use std::sync::Arc;
 use chips::{AurChip, ChipCounts, filters, idle_filters};
 use egui::Ui;
 use toolbox_core::features::packages::list::{Catalog, Filter, View};
+use toolbox_core::features::search::Needle;
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, Rows, dimmed, empty_state, no_banner, page_toolbar,
+    ListItem, RowHeights, RowList, Rows, dimmed, empty_state, empty_state_action, no_banner,
+    page_toolbar,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::PackageName;
@@ -59,7 +61,8 @@ where
 pub fn header(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
     let packages = context.service::<Packages>();
     let reading = packages.reading();
-    let listed = matches!(packages.index(), Read::Known(_))
+    let index = packages.index();
+    let searchable = !matches!(index, Read::Unavailable | Read::Failed)
         || (context.shows_aur() && matches!(packages.aur(), Read::Known(_)));
 
     if refresh_header_reading(
@@ -67,12 +70,13 @@ pub fn header(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
         ("page-packages", "page-packages-subtitle"),
         reading,
         |ui| {
-            // The search narrows a list, so it waits for one.
+            // Open while the list is read, so what is typed right after the
+            // page opens narrows it once it is there.
             page_toolbar(
                 ui,
                 page,
                 |page, ui| {
-                    ui.enabled_ui(listed, |ui| {
+                    ui.enabled_ui(searchable, |ui| {
                         _ = search(ui, &mut page.search, "packages-search", "packages-search");
                     });
                 },
@@ -193,6 +197,8 @@ fn known_column(
     if view.rows.is_empty() {
         if view.counts.all > 0 && !page.search.trim().is_empty() {
             hidden_matches(page, ui, view.counts.all);
+        } else if let matches @ 1.. = aur_matches(page, context) {
+            in_aur(page, ui, matches);
         } else {
             nothing(page, ui);
         }
@@ -306,6 +312,31 @@ fn updates_read(ui: &mut Ui, context: &PageContext<'_>, updates: &Updates, compa
             unreadable(ui, context, "packages-updates-failed");
             false
         }
+    }
+}
+
+/// How many packages of the AUR the search finds, 0 while the AUR is off.
+fn aur_matches(page: &PackagesPage, context: &PageContext<'_>) -> usize {
+    let needle = Needle::new(page.search.trim());
+    if needle.is_empty() || !context.shows_aur() {
+        return 0;
+    }
+
+    let aur = context.service::<Packages>().aur().known();
+    aur.map_or(0, |aur| aur.ranked(&needle).count())
+}
+
+/// The empty state of a search that only the AUR has an answer to.
+fn in_aur(page: &mut PackagesPage, ui: &mut Ui, matches: usize) {
+    let ctx = ui.ctx().clone();
+    let echo = echoed(page.search.trim());
+    let search = [("search", Arg::from(&echo))];
+    let title = i18n::text_with(&ctx, "search-nothing-matches", &search);
+    let detail = i18n::text(&ctx, "packages-only-in-aur");
+    let count = [("count", Arg::from(matches))];
+    let show = i18n::text_with(&ctx, "packages-show-in-aur", &count);
+    if empty_state_action(ui, icons::SYSTEM_SEARCH, &title, &detail, &show).clicked() {
+        page.filter = Filter::Aur;
     }
 }
 

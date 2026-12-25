@@ -4,7 +4,8 @@
 use egui::{Label, Sense, Ui, UiBuilder};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    Place, Tone, Wrap, card_row, queued_tag, rich, split_row, status_dot, switch, title_line,
+    Place, Tone, Wrap, card_row, focus_as_keyboard, queued_tag, rich, split_row, status_dot,
+    switch, title_line,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 
@@ -74,6 +75,18 @@ pub struct Switch {
 /// A setting whose control is a switch named by the row's title. A click
 /// anywhere on the row flips it too, so its target is the whole row.
 pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -> bool {
+    focused_switch_row(ui, place, words, state, false)
+}
+
+/// [`switch_row`], whose switch takes the focus and shows it when `focus`
+/// says so, for a link that leads to it.
+pub fn focused_switch_row(
+    ui: &mut Ui,
+    place: Place,
+    words: &Words<'_>,
+    state: Switch,
+    focus: bool,
+) -> bool {
     let Switch { on, enabled } = state;
     let sense = if enabled && ui.is_enabled() {
         Sense::CLICK
@@ -88,7 +101,14 @@ pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -
         let mut flipped = false;
         row(ui, place, words, SWITCH_ROOM, |ui| {
             flipped = ui
-                .enabled_ui(enabled, |ui| switch(ui, on, words.title).clicked())
+                .enabled_ui(enabled, |ui| {
+                    let switch = switch(ui, on, words.title);
+                    if focus {
+                        focus_as_keyboard(ui.ctx(), switch.id);
+                    }
+
+                    switch.clicked()
+                })
                 .inner;
         });
         flipped || row_clicked

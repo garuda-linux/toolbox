@@ -8,12 +8,14 @@ use toolbox_core::features::merges::{choice, edited};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::shows_new_subject;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Tone, banner, focus_as_keyboard, no_banner, pass_focus, pill_button, text_box_at,
+    ButtonKind, Tone, banner, focus_as_keyboard, no_banner, pass_focus, pill_button, pill_width,
+    right_buttons, text_box_at,
 };
 use toolbox_plan::{ConfigText, InvalidConfigTextError, MergeCopy, Resolution};
 use toolbox_system::MergePair;
 
 use super::MergeDialog;
+use super::detail::names;
 use crate::command::HomeCommand;
 use crate::i18n;
 use crate::pages::PageContext;
@@ -83,11 +85,18 @@ pub(super) fn show(
         return;
     };
 
+    names(ui, &pair.copy);
+    ui.add_space(ui.tokens().sizes.control_gap);
+
+    let start = current
+        .as_ref()
+        .map_or(0, |current| first_change(&edit.text, current.as_str()));
+
     let room = (ui.available_height() - edit.footer).max(LEAST_TEXT);
     let left = ui
         .scope(|ui| {
             ui.set_max_height(room);
-            merged_box(ui, &pair.copy, edit, room)
+            merged_box(ui, &pair.copy, edit, (room, start))
         })
         .inner;
 
@@ -112,6 +121,7 @@ pub(super) fn show(
                 choice: Some(choice(queued, copied.as_str())),
             });
             dialog.edits.remove(&pair.copy);
+            dialog.queued(&pair.copy, true);
         }
         None => {}
     }
@@ -134,14 +144,15 @@ fn footer(
         no_banner(ui);
     }
 
-    ui.horizontal(|ui| {
-        let back = i18n::text(&ctx, "home-merges-edit-back");
-        let back = pill_button(ui, &back, ButtonKind::Ghost);
+    let back = i18n::text(&ctx, "home-merges-edit-back");
+    let queue = i18n::text(&ctx, "home-merges-edit-queue");
+    let widths = [pill_width(ui, &back), pill_width(ui, &queue)];
+    right_buttons(ui, &widths, |ui| {
+        let back = pill_button(ui, &back, ButtonKind::Soft);
         if left {
             focus_as_keyboard(&ctx, back.id);
         }
 
-        let queue = i18n::text(&ctx, "home-merges-edit-queue");
         let queued = ui
             .enabled_ui(resolution.is_ok(), |ui| {
                 pill_button(ui, &queue, ButtonKind::Primary)
@@ -155,13 +166,30 @@ fn footer(
 
         resolution.ok().filter(|_| queued).map(Answer::Queue)
     })
-    .inner
+}
+
+/// Where the first line starts that `text` does not share with `current`,
+/// counted in characters, 0 for the same texts.
+fn first_change(text: &str, current: &str) -> usize {
+    let mut lines = current.split_inclusive('\n');
+    let shared: usize = text
+        .split_inclusive('\n')
+        .take_while(|line| lines.next() == Some(line))
+        .map(|line| line.chars().count())
+        .sum();
+
+    if text == current { 0 } else { shared }
 }
 
 /// The box of the merged text. Its scroll place and caret are kept under
-/// one id, so another copy starts at its top with the caret there.
+/// one id, so another copy starts at its first change with the caret there.
 /// Returns whether Shift+Tab left the text, where Tab writes one.
-fn merged_box(ui: &mut Ui, copy: &MergeCopy, edit: &mut Edit, height: f32) -> bool {
+fn merged_box(
+    ui: &mut Ui,
+    copy: &MergeCopy,
+    edit: &mut Edit,
+    (height, start): (f32, usize),
+) -> bool {
     let name = i18n::text(ui.ctx(), "home-merges-edit-name");
     let salt = "toolbox_gui::home::merges::edit";
     let text_id = ui.make_persistent_id((salt, "text"));
@@ -170,13 +198,13 @@ fn merged_box(ui: &mut Ui, copy: &MergeCopy, edit: &mut Edit, height: f32) -> bo
         let mut state = TextEditState::default();
         state
             .cursor
-            .set_char_range(Some(CCursorRange::one(CCursor::new(0))));
+            .set_char_range(Some(CCursorRange::one(CCursor::new(start))));
         state.store(ui.ctx(), text_id);
     }
 
     let resized = core::mem::take(&mut edit.resized);
     let shown = if fresh {
-        Some(0)
+        Some(start)
     } else if resized {
         caret(ui, text_id)
     } else {

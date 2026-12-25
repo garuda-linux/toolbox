@@ -80,12 +80,15 @@ fn a_long_ending_leaves_the_sheet_its_width() {
     harness.run_steps(SETTLE);
     harness.get_by_label("Apply").click();
     harness.step();
-    wait_for(&mut harness, "Not all changes were applied");
+    wait_for(&mut harness, "The changes could not be applied");
     harness.run_steps(SETTLE);
 
     assert_close_in_sheet(&harness, ("Console", "Hide the Console"), "after a failure");
 
-    let status = harness.get_by_label("Not all changes were applied").rect();
+    let status = harness
+        .get_by_label("The changes could not be applied")
+        .rect();
+
     let count = harness.get_by_label("1 change queued").rect();
     assert!(status.right() < count.left(), "{status:?} {count:?}");
 }
@@ -103,7 +106,10 @@ fn the_smallest_window_holds_the_header_in_german() {
     assert_close_in_sheet(&harness, german, "while it runs");
 
     gate.open();
-    wait_for(&mut harness, "Nicht alle Änderungen wurden übernommen");
+    wait_for(
+        &mut harness,
+        "Die Änderungen konnten nicht übernommen werden",
+    );
     assert_close_in_sheet(&harness, german, "after a failure");
 }
 

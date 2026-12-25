@@ -118,7 +118,7 @@ fn groups_sort_by_name_id_or_size_and_a_queued_one_has_no_id_yet() {
     );
     assert_eq!(
         groups("", GroupOrder::Id),
-        ["http", "wheel", "cy", "bob", "ada", "makers", "crafts"]
+        ["crafts", "http", "wheel", "cy", "bob", "ada", "makers"]
     );
     assert_eq!(
         groups("", GroupOrder::Members),
@@ -144,11 +144,11 @@ fn the_group_dialog_knows_id_and_size_of_every_group() {
         shown,
         [
             ("ada", Some(1002), 1),
-            ("bob", Some(1001), 1),
             ("crafts", None, 0),
+            ("makers", Some(1500), 3),
+            ("bob", Some(1001), 1),
             ("cy", Some(1000), 1),
             ("http", Some(33), 1),
-            ("makers", Some(1500), 3),
             ("wheel", Some(998), 2),
         ]
     );

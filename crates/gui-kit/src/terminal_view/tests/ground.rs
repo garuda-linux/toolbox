@@ -101,3 +101,27 @@ fn a_blank_cell_paints_no_text() {
     // The one blank is the character under the block cursor.
     assert_eq!(texts, "failed$ ");
 }
+
+/// journalctl prints its warnings in xterm's entry 185, a light yellow.
+#[test]
+fn a_colour_outside_the_themes_sixteen_reads_in_the_light_theme() {
+    let mut terminal = Terminal::new(TerminalSize {
+        columns: 40,
+        rows: 4,
+    });
+
+    terminal.feed(b"\x1b[0;1;38;5;185mwarned\x1b[0m");
+    let mut harness = harness(400.0, 120.0).build_ui_state(
+        |ui, terminal: &mut Terminal| {
+            ui.ctx().set_theme(egui::Theme::Light);
+            TerminalView::new(terminal, "Console").show(ui);
+        },
+        terminal,
+    );
+
+    harness.run();
+    let ground = tokens::current(&harness.ctx).terminal;
+    let ink = crate::testing::painted_text(&harness, "w").expect("the word is painted");
+    let contrast = tokens::contrast(ink.fallback_color, ground);
+    assert!(contrast >= 4.5, "{contrast}:1");
+}

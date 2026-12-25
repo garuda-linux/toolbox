@@ -74,7 +74,7 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
             confirm_buttons(
                 ui,
                 &i18n::text(ctx, "common-cancel"),
-                &i18n::text(ctx, "packages-remove"),
+                &i18n::text(ctx, "packages-remove-confirm"),
                 ButtonKind::Danger,
             )
         });

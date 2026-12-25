@@ -45,7 +45,7 @@ pub use crate::shell::console_layer;
 const WIDTH: f32 = 1024.0;
 const HEIGHT: f32 = 900.0;
 
-pub const PLAN_RUNNING: &str = "Changes are being applied. This waits until they are done.";
+pub const PLAN_RUNNING: &str = "Changes are being applied. You can go on once they are done.";
 /// The collapsed sidebar's width, its margins included.
 pub const COLLAPSED_SIDEBAR: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.sidebar_collapsed;
 /// Everything a page reads, set by the test. Read and nothing pending

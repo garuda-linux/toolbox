@@ -83,7 +83,7 @@ fn a_page_that_waits_for_the_editor_says_so() {
     assert!(
         harness
             .query_by_label(
-                "A configuration file is open in the editor. This waits until you close the editor."
+                "A configuration file is open in the editor. You can go on once you close the editor."
             )
             .is_some()
     );

@@ -41,13 +41,13 @@ close-edit-keep = Keep Editing
 close-edit-quit = Discard and Quit
 
 # The banner of a page whose switches and menus wait while a plan runs.
-common-plan-running = Changes are being applied. This waits until they are done.
+common-plan-running = Changes are being applied. You can go on once they are done.
 # The same banner while a test such as ping runs.
-common-test-running = A test is running. This waits until it is done.
+common-test-running = A test is running. You can go on once it is done.
 # The same banner while the log of a service is read.
-common-log-running = A log is being read. This waits until it is done.
+common-log-running = A log is being read. You can go on once it is done.
 # The same banner while only the editor of a configuration file runs.
-common-editor-open = A configuration file is open in the editor. This waits until you close the editor.
+common-editor-open = A configuration file is open in the editor. You can go on once you close the editor.
 
 # The button in a page's header, and the action of a banner that tells of a
 # failed read.
@@ -58,6 +58,8 @@ common-reading = Reading
 common-dismiss = Dismiss
 # The answer that closes a question and changes nothing.
 common-cancel = Cancel
+# Closes a dialog in place of Cancel once something was queued from it.
+common-done = Done
 # The note after a row's text was copied.
 common-copied = Copied to the clipboard.
 # A button that copies a row's value. $label is the row's label, such as Version.
@@ -65,9 +67,9 @@ common-copy-value = Copy { $label }
 # The button of a banner whose run has its output in the Console.
 common-show-console = Show Console
 # The tag of a row with a queued change.
-common-changes-with-apply = Changes with Apply
-common-installs-with-apply = Installs with Apply
-common-removes-with-apply = Removes with Apply
+common-changes-with-apply = Queued: change
+common-installs-with-apply = Queued: install
+common-removes-with-apply = Queued: remove
 # A click ran nothing, as other changes are being applied.
 common-busy-not-run = Other changes are still being applied, so this did not run. Try again once they are done.
 # The same for a longer run, such as an update or a repair.

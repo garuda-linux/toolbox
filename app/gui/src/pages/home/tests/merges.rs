@@ -232,7 +232,7 @@ fn the_card_offers_review_and_meld() {
     harness.snapshot("home/merges_card_dark");
     assert!(
         harness
-            .query_by_label("More actions for Configuration Files to Merge")
+            .query_by_label("More actions for Configuration files to merge")
             .is_some()
     );
 }
@@ -302,7 +302,7 @@ fn the_card_offers_no_meld_while_meld_is_missing() {
     assert!(harness.query_by_label("Review…").is_some());
     assert!(
         harness
-            .query_by_label("More actions for Configuration Files to Merge")
+            .query_by_label("More actions for Configuration files to merge")
             .is_none()
     );
 }

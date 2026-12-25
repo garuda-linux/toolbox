@@ -159,7 +159,7 @@ fn the_menu_queues_a_lock() {
 
     harness.get_by_label("More actions for ada").click();
     harness.run();
-    harness.get_by_label("Queue Lock").click();
+    harness.get_by_label("Lock").click();
     harness.run();
 
     assert_eq!(

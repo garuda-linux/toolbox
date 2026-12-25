@@ -23,7 +23,7 @@ users-unavailable = Benutzerkonten sind nicht verfügbar
 users-unavailable-detail = /etc/passwd und /etc/group konnten nicht gelesen werden.
 # $filter is the name of the picked filter, $search what was typed.
 users-nothing-in-filter = Kein Treffer für „{ $search }“ (Filter: { $filter })
-users-nothing-in-filter-detail = In der Liste aller Konten gibt es Treffer.
+users-nothing-in-filter-detail = Andere Konten passen zur Suche.
 users-none-regular = Keine regulären Benutzer
 users-none-regular-detail = Den Filter ausschalten, um auch Systemkonten anzuzeigen.
 users-show-all = Alle Konten anzeigen
@@ -33,10 +33,13 @@ users-keys = Mit den Pfeiltasten ein Konto wählen und mit der Eingabetaste bear
 users-tag-you = Eigenes Konto
 users-tag-locked = Gesperrt
 users-tag-system = System
+users-tag-removal = Vorgemerkt: entfernen
+users-tag-lock = Vorgemerkt: sperren
+users-tag-unlock = Vorgemerkt: entsperren
 users-tag-queued =
     { $count ->
-        [one] 1 Änderung vorgemerkt
-       *[other] { $count } Änderungen vorgemerkt
+        [one] Vorgemerkt: 1 Änderung
+       *[other] Vorgemerkt: { $count } Änderungen
     }
 users-detail = UID { $uid }, Home-Verzeichnis { $home }, Shell { $shell }
 users-groups-line = Gruppen: { $groups }
@@ -46,8 +49,8 @@ users-password = Passwort setzen…
 # What a screen reader hears for the row button above. $user is the account.
 users-edit-named = { $user } bearbeiten…
 users-more = Weitere Aktionen für { $user }
-users-lock = Sperren vormerken
-users-unlock = Entsperren vormerken
+users-lock = Sperren
+users-unlock = Entsperren
 users-unqueue-lock = Nicht sperren
 users-unqueue-unlock = Nicht entsperren
 users-lock-unknown = Sperrstatus unbekannt
@@ -124,6 +127,9 @@ users-password-empty = Ein Passwort eingeben.
 users-password-blank = Das Passwort darf nicht nur aus Leerzeichen bestehen.
 users-password-too-long = Das Passwort ist zu lang.
 users-password-control-character = Das Passwort darf keine Zeilenumbrüche oder anderen Steuerzeichen enthalten.
+# Under the field, while the password is taken but short.
+users-password-short = Dieses Passwort ist kurz. Ab acht Zeichen ist es schwerer zu erraten.
+users-password-unlocks = Das Konto { $user } ist gesperrt. Ein neues Passwort entsperrt es.
 users-password-mismatch = Die Passwörter stimmen nicht überein.
 
 users-add-title = Benutzer hinzufügen
@@ -170,7 +176,7 @@ users-edit-note = Die Änderungen bleiben vorgemerkt, bis sie übernommen werden
 users-queue-changes = Änderungen vormerken
 
 users-password-title = Passwort von { $user } setzen
-users-password-note = Das Passwort wird sofort gesetzt. Dafür wird das eigene Passwort abgefragt. Sobald das neue Passwort gesetzt ist, erscheint auf dieser Seite eine Meldung. Gespeichert wird es weder in den vorgemerkten Änderungen noch in einer Datei von Garuda Toolbox.
+users-password-note = Das Passwort wird sofort gesetzt. Dafür wird das eigene Passwort abgefragt. Eine Meldung erscheint, sobald es gesetzt ist. Gespeichert wird es weder in den vorgemerkten Änderungen noch in einer Datei von Garuda Toolbox.
 users-password-confirm = Passwort jetzt setzen
 
 users-groups-title = Gruppen von { $user }
@@ -183,7 +189,7 @@ users-remove-title = Benutzer { $user } entfernen?
 users-remove-goes = Der Benutzer wird erst beim Übernehmen entfernt. Dabei werden gelöscht:
 users-remove-account = • Das Konto { $user } und sein Passwort
 users-remove-group = • Die Gruppe { $user }, wenn der Benutzer ihr einziges Mitglied ist
-users-remove-memberships = • Die Mitgliedschaft in: { $groups }
+users-remove-memberships = • Die Mitgliedschaft in diesen Gruppen: { $groups }
 users-remove-home-goes = • Das Home-Verzeichnis { $home } mit allen Dateien darin und das Mail-Postfach
 users-remove-home-stays = Das Home-Verzeichnis { $home } bleibt auf dem Datenträger.
 users-remove-delete-home = Auch das Home-Verzeichnis löschen
@@ -193,6 +199,13 @@ groups-search = Gruppen suchen
 groups-search-hint = Suchen
 groups-search-detail = Durchsucht Gruppennamen, GIDs und Mitglieder.
 groups-add = Gruppe hinzufügen…
+groups-hide-system = Systemgruppen ausblenden
+groups-hide-system-detail = Gruppen ausblenden, die zu installierten Programmen gehören.
+groups-nothing-in-filter = Kein Treffer für „{ $search }“ (Filter: { $filter })
+groups-nothing-in-filter-detail = Andere Gruppen passen zur Suche.
+groups-none-regular = Es gibt nur Systemgruppen
+groups-none-regular-detail = Sie erscheinen, sobald Systemgruppen eingeblendet sind.
+groups-show-all = Alle Gruppen anzeigen
 groups-sort = Gruppen sortieren
 groups-order-name = Gruppenname
 groups-order-id = GID
@@ -203,16 +216,16 @@ groups-unavailable = Gruppen sind nicht verfügbar
 groups-detail = GID { $gid }, Mitglieder: { $members }
 groups-detail-empty = GID { $gid }, keine Mitglieder
 groups-detail-new = Noch nicht angelegt
-groups-tag-new = Neu
+groups-tag-new = Vorgemerkt: anlegen
 groups-tag-system = System
-groups-tag-removed = Entfernen vorgemerkt
+groups-tag-removed = Vorgemerkt: entfernen
 groups-remove = Entfernen…
 # What a screen reader hears for the row button above.
 groups-remove-named = { $group } entfernen…
 groups-unqueue-new = Nicht anlegen
 groups-unqueue-new-named = { $group } nicht anlegen
-groups-unqueue-removal = Behalten
-groups-unqueue-removal-named = { $group } behalten
+groups-unqueue-removal = Nicht entfernen
+groups-unqueue-removal-named = { $group } nicht entfernen
 groups-remove-title = Gruppe { $group } entfernen?
 groups-remove-detail = Alle Mitglieder werden aus der Gruppe entfernt. Dateien, die der Gruppe gehören, behalten deren GID. Gelöscht wird die Gruppe erst beim Übernehmen.
 groups-remove-confirm = Entfernen vormerken

@@ -11,7 +11,7 @@ maintenance-operations = Package Care
 maintenance-operations-detail = Queue these to apply them with your other changes, or run one now in the Console.
 maintenance-run-now = Run Now
 maintenance-unqueue = Remove from Queue
-maintenance-queued = Runs with Apply
+maintenance-queued = Queued: run
 maintenance-op-upgrade-system = Update system
 maintenance-op-upgrade-system-detail = Update every package, with snapshots and checks when garuda-update is installed.
 maintenance-op-upgrade-system-queue = Queue Update
@@ -130,6 +130,8 @@ maintenance-repairs-missing =
     }
 maintenance-install-missing = Install { $packages }
 maintenance-run = Run
+# Runs a repair after a question.
+maintenance-run-ask = Run…
 maintenance-repair-health-check = System health check
 maintenance-repair-health-check-detail = Look for common problems with garuda-health.
 maintenance-repair-health-fix = Repair system health
@@ -144,7 +146,7 @@ maintenance-repair-remote-full-fix-answer = Full Reset
 maintenance-repair-remote-full-fix-detail = Reset pacman fully and reinstall every package.
 maintenance-repair-remote-reset-audio = Reset audio
 maintenance-repair-remote-reset-audio-answer = Reset Audio
-maintenance-repair-remote-reset-audio-detail = Reinstall and reset the PipeWire audio configuration.
+maintenance-repair-remote-reset-audio-detail = Reset the sound: reinstall PipeWire and restore its default configuration.
 maintenance-repair-remote-reset-snapper = Reset Snapper
 maintenance-repair-remote-reset-snapper-answer = Reset Snapper
 maintenance-repair-remote-reset-snapper-detail = Reset Snapper fully and create its configurations again.
@@ -154,7 +156,7 @@ maintenance-repair-remote-reinstall-detail = Reinstall every installed package.
 
 # The question before a repair that reinstalls packages or throws away
 # what the user had. $repair is the repair's name, such as Full reset.
-maintenance-repair-question = Run { $repair }?
+maintenance-repair-question = { $repair }?
 maintenance-repair-remote-fix-question = Your pacman.conf and mirror lists are replaced by Garuda's defaults. Repositories you added are gone afterwards.
 maintenance-repair-remote-full-fix-question = Your pacman.conf is replaced by Garuda's default and every installed package is downloaded and installed again. This takes long and needs a working connection.
 maintenance-repair-remote-reset-audio-question = PipeWire and WirePlumber are installed again and your audio settings go back to their defaults.

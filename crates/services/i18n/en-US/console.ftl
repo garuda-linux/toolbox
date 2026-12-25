@@ -19,6 +19,9 @@ console-clear-output = Clear Output
 console-output-copied = Copied the output to the clipboard.
 
 console-status-running = Applying changes…
+# A run that is no queue, such as a system update.
+console-status-running-run = Running…
+console-status-finished = Finished
 # After Stop, until the step that runs has ended.
 console-status-stopping = Stopping…
 console-status-succeeded = All changes applied
@@ -32,6 +35,8 @@ console-status-nothing = Nothing needed to change
 # A dry run: no step ran.
 console-status-tested = Test mode: nothing was changed
 console-status-failed = Not all changes were applied
+# No step ended well. The one that failed may have changed something.
+console-status-none-applied = The changes could not be applied
 console-status-stopped = Stopped, not all changes were applied
 
 # An edit of a config file. $file is the name of the file.
@@ -74,6 +79,14 @@ console-older-unit-file = The unit file of { $unit } changed on disk, and system
 console-cancel-waits = The run stops once the password dialog is answered.
 console-others-run = Other changes are still being applied. This run starts once they are done.
 console-editing = Save and quit the editor to go on.
+console-editing-micro = Press Ctrl+S to save and Ctrl+Q to quit the editor.
+console-editing-nano = Press Ctrl+S to save and Ctrl+X to quit the editor.
+console-editing-vi = Press Esc, type :wq and press Enter to save and quit the editor.
+console-editing-emacs = Press Ctrl+X Ctrl+S to save and Ctrl+X Ctrl+C to quit the editor.
+console-editing-joe = Press Ctrl+K X to save and quit the editor.
+console-editing-mcedit = Press F2 to save and F10 to quit the editor.
+# $unit is the unit that failed.
+console-unit-log = { $unit } failed. Its log says why.
 # $reason is the helper's own words, shown as they are.
 console-rejected = The helper refused the changes: { $reason }
 

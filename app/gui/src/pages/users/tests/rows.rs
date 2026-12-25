@@ -268,10 +268,10 @@ fn a_long_user_name_keeps_the_states_and_the_button_in_its_row() {
             .get_by_role_and_label(Role::ListItem, &format!("{LONG}, {FULL}"))
             .rect();
 
-        let name = format!("Unqueue Removal, {LONG}");
+        let name = format!("Don't Remove, {LONG}");
         let button = harness.get_by_role_and_label(Role::Button, &name).rect();
         assert!(row.contains_rect(button), "{width}: {button:?} in {row:?}");
-        for state in ["Locked", "1 change queued"] {
+        for state in ["Locked", "Queued: remove"] {
             let word = painted_text_within(&harness, state, row).expect("the state is painted");
             assert!(!word.galley.elided, "{width}: {state} is cut");
         }

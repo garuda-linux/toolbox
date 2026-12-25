@@ -131,7 +131,7 @@ pub use removable::{lock_mark, locked_tag, removable_tag};
 pub use row_menu::row_menu;
 pub use search::{SearchTexts, request_search_focus, search_field, search_field_unrequested};
 pub use secret::SecretText;
-pub use secret_field::{SecretTexts, secret_field};
+pub use secret_field::{SecretTexts, secret_field, secret_field_before};
 pub use segmented::{PILL_INSET, segmented, segmented_width, segmented_within};
 pub use select::Select;
 pub use sides::{Side, SidePick, Sides};

@@ -3,6 +3,7 @@ use toolbox_core::features::maintenance::page::{PageTool, installed};
 use toolbox_core::features::maintenance::{
     CLEANUP_OPERATIONS, Operation, RunNow, Tool, cleanup_queued, upgrade_queued,
 };
+use toolbox_core::features::merges::is_queued;
 use toolbox_core::features::status::cleanup_detail_id;
 use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, pill_button, run_now_button, text_button};
 use toolbox_gui_kit::{Loadable, UiExt as _, icons};
@@ -145,7 +146,15 @@ pub(super) fn merges(
     let files: Vec<String> = overview
         .merges
         .iter()
-        .map(|file| file.display().to_string())
+        .map(|file| {
+            let name = file.display().to_string();
+            if is_queued(context.changes, file) {
+                let args = [("file", Arg::from(&name))];
+                i18n::text_with(&ctx, "home-merges-queued-file", &args).into_owned()
+            } else {
+                name
+            }
+        })
         .collect();
 
     ActionRow::new(icons::VCS_DIFF, &title)

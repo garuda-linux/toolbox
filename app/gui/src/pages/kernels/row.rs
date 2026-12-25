@@ -164,7 +164,15 @@ fn default_slot(ui: &mut Ui, row: egui::Id) {
 /// A default kernel's own status comes beside it.
 fn status(ctx: &Context, row: &Row) -> Option<(Cow<'static, str>, Tone)> {
     match row.queued {
-        Some(Toggle::On) => Some((i18n::text(ctx, "common-installs-with-apply"), Tone::Accent)),
+        Some(Toggle::On) => {
+            let id = if row.headers_queued == Some(Toggle::On) {
+                "kernels-queued-with-headers"
+            } else {
+                "common-installs-with-apply"
+            };
+
+            Some((i18n::text(ctx, id), Tone::Accent))
+        }
         Some(Toggle::Off) => Some((i18n::text(ctx, "common-removes-with-apply"), Tone::Accent)),
         None => row
             .running

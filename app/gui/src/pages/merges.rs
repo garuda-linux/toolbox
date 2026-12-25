@@ -5,7 +5,7 @@ mod compared;
 mod detail;
 mod edit;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use edit::Edit;
 use egui::{Context, Id, Label, Layout, ScrollArea, Ui, vec2};
@@ -41,8 +41,12 @@ const SHORT_HEIGHT: f32 = 220.0;
 pub(super) struct MergeDialog {
     shown: usize,
     picks: BTreeMap<MergeCopy, Vec<Pick>>,
+    /// The copies whose picks changed since they were last queued.
+    unqueued: BTreeSet<MergeCopy>,
+    /// The copies whose queued text was edited by hand, which no pick shows.
+    by_hand: BTreeSet<MergeCopy>,
     edits: BTreeMap<MergeCopy, Edit>,
-    /// The user closed the dialog while it holds a text typed by hand.
+    /// The user closed the dialog while it holds choices not queued yet.
     asks_to_discard: bool,
     /// Built again only when a text changed, never once per frame.
     compared: BTreeMap<MergeCopy, CachedComparison>,
@@ -64,6 +68,7 @@ impl MergeDialog {
     }
 
     fn pick(&mut self, copy: &MergeCopy, index: usize, pick: Pick) {
+        self.unqueued.insert(copy.clone());
         let picks = self.picks.entry(copy.clone()).or_default();
         if picks.len() <= index {
             picks.resize(index + 1, Pick::Keep);
@@ -75,7 +80,18 @@ impl MergeDialog {
     }
 
     fn pick_all(&mut self, copy: &MergeCopy, changes: usize, pick: Pick) {
+        self.unqueued.insert(copy.clone());
         self.picks.insert(copy.clone(), vec![pick; changes]);
+    }
+
+    /// The choice for `copy` went into the queue, `by_hand` from the editor.
+    fn queued(&mut self, copy: &MergeCopy, by_hand: bool) {
+        self.unqueued.remove(copy);
+        if by_hand {
+            self.by_hand.insert(copy.clone());
+        } else {
+            self.by_hand.remove(copy);
+        }
     }
 
     /// Opens the editor on the text typed before, or else on `start`.
@@ -104,15 +120,27 @@ impl MergeDialog {
             .map(|(copy, _)| copy.original().as_str())
     }
 
+    /// The files with a typed text or picks that are not in the queue.
+    fn undecided(&self) -> BTreeSet<&str> {
+        let picked = self.unqueued.iter().filter(|copy| {
+            let picks = self.picks.get(*copy);
+            picks.is_some_and(|picks| picks.contains(&Pick::Take))
+        });
+
+        self.typed()
+            .chain(picked.map(|copy| copy.original().as_str()))
+            .collect()
+    }
+
     /// Whether the dialog goes, where `closed` says that the user closed it
-    /// in this frame. A text typed by hand goes only once the user agreed.
+    /// in this frame. Choices not queued yet go only once the user agreed.
     fn leaves(&mut self, ctx: &Context, closed: bool) -> bool {
         self.asks_to_discard |= closed;
         if !self.asks_to_discard {
             return false;
         }
 
-        let files: Vec<&str> = self.typed().collect();
+        let files: Vec<&str> = self.undecided().into_iter().collect();
 
         if files.is_empty() {
             return true;
@@ -148,21 +176,16 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     let pairs = context.service::<Home>().merges().pairs();
 
     let mut modal = Modal::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
-    if !dialog.edits.is_empty() {
+    if !dialog.edits.is_empty() || !dialog.unqueued.is_empty() {
         modal = modal.form();
     }
 
-    // Two files side by side or the editor need the window. A copy that only
-    // has a line and an answer fits beside the list in a medium dialog, a
-    // line that the files are read, or that none is left, in a small one.
+    // One comparison keeps the dialog large for every copy, else the next
+    // click would land beside the shrunken dialog and close it.
     let fills = match pairs.get() {
         Some(pairs) if !pairs.is_empty() => {
             dialog.shown = dialog.shown.min(pairs.len() - 1);
-            Some(
-                pairs
-                    .get(dialog.shown)
-                    .is_some_and(|pair| dialog.fills_window(pair)),
-            )
+            Some(pairs.iter().any(|pair| dialog.fills_window(pair)))
         }
         Some(_) | None => None,
     };
@@ -296,7 +319,13 @@ fn list(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs:
         |ui| {
             for (index, pair) in pairs.iter().enumerate() {
                 let label = entry_label(&ctx, context, &pair.copy);
-                if nav_row(ui, icons::VCS_DIFF, &label, index == dialog.shown, look).clicked() {
+                let icon = if queued(context.changes, &pair.copy).is_some() {
+                    icons::VIEW_PIM_TASKS
+                } else {
+                    icons::VCS_DIFF
+                };
+
+                if nav_row(ui, icon, &label, index == dialog.shown, look).clicked() {
                     dialog.shown = index;
                 }
             }
@@ -308,8 +337,7 @@ fn entry_label(ctx: &Context, context: &PageContext<'_>, copy: &MergeCopy) -> St
     let name = copy.original().as_str();
 
     if queued(context.changes, copy).is_some() {
-        let word = i18n::text(ctx, "home-merges-queued");
-        format!("{name}, {word}")
+        i18n::text_with(ctx, "home-merges-queued-file", &[("file", Arg::from(name))]).into_owned()
     } else {
         name.to_owned()
     }
@@ -330,8 +358,8 @@ const fn take_file_id(kind: CopyKind) -> &'static str {
     }
 }
 
-/// Cancel closes the dialog and keeps the queued changes, as the title's
-/// close does.
+/// Cancel, or Done once a merge waits, closes the dialog and keeps the
+/// queued changes, as the title's close does.
 pub(super) fn cancel() -> Pending<()> {
     Pending::new(Id::unique("toolbox_gui::home::merges::cancel"))
 }

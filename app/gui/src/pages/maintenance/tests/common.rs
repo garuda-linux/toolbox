@@ -25,7 +25,7 @@ fn removing_orphans_asks_first_and_runs_on_its_danger_button() {
     assert_eq!(sent(&harness), [], "nothing runs before the answer");
     assert!(
         harness
-            .query_by_role_and_label(Role::Dialog, "Run Remove Orphans?")
+            .query_by_role_and_label(Role::Dialog, "Remove Orphans?")
             .is_some()
     );
 
@@ -125,7 +125,7 @@ fn a_queued_operation_marks_its_row() {
     let harness = page(with_queued_cleanup());
 
     assert_eq!(
-        harness.query_all_by_label("Runs with Apply").count(),
+        harness.query_all_by_label("Queued: run").count(),
         1,
         "only the queued row carries the mark"
     );

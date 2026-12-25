@@ -28,12 +28,18 @@ packages-no-optional-detail = Kein als Abhängigkeit installiertes Paket ist bei
 packages-nothing-matches-detail = Durchsucht werden die Namen und Beschreibungen im gewählten Filter.
 # A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed.
 packages-nothing-in-filter = Kein Paket unter { $filter } passt zu „{ $search }“
-packages-nothing-in-filter-detail = In der Liste aller Pakete gibt es Treffer.
+packages-nothing-in-filter-detail = Andere Pakete passen zur Suche.
+packages-only-in-aur = Die Paketquellen haben keinen Treffer, das AUR schon.
+packages-show-in-aur =
+    { $count ->
+        [one] Treffer im AUR anzeigen
+       *[other] { $count } Treffer im AUR anzeigen
+    }
 
 # Why a click queued nothing.
 packages-refused-not-offered = { $name } kann nicht installiert werden, weil kein eingerichtetes Repository das Paket anbietet.
 packages-refused-unread = { $name } kann erst vorgemerkt werden, wenn die installierten Pakete eingelesen sind.
-packages-refused-running-unknown = { $name } bleibt installiert. Da der laufende Kernel nicht ermittelt werden konnte, kann kein Kernel entfernt werden. Den Computer neu starten und erneut versuchen.
+packages-refused-running-unknown = { $name } bleibt installiert. Der laufende Kernel gehört zu keinem installierten Paket, daher kann kein Kernel entfernt werden. Wurde dieser Kernel aktualisiert oder entfernt, zuerst den Computer neu starten.
 packages-refused-conflicts = { $name } ist installiert und steht im Konflikt mit dem gewählten Paket. { $name } zuerst entfernen.
 packages-refused-needs-conflicting = { $name } stehen miteinander im Konflikt. Das gewählte Paket benötigt das erste, das zweite bleibt aber installiert.
 packages-refused-conflicts-queued = { $name } ist zur Installation vorgemerkt und steht im Konflikt mit dem gewählten Paket. { $name } zuerst zurücknehmen.
@@ -48,6 +54,9 @@ packages-action-name = { $action }, { $name }
 
 packages-install = Installieren
 packages-remove = Entfernen
+# The buttons that open a question.
+packages-install-ask = Installieren…
+packages-remove-ask = Entfernen…
 packages-take-back = Zurücknehmen
 
 packages-tag-dependency = Abhängigkeit
@@ -69,6 +78,7 @@ packages-no-repository = kein Repository
 packages-repository-unread = Repository unbekannt
 
 packages-remove-title = { $package } entfernen?
+packages-remove-confirm = Entfernen vormerken
 # Installed packages need $package, so it cannot be removed.
 packages-remove-needed-title = { $package } wird noch benötigt
 packages-remove-required =
@@ -158,7 +168,7 @@ packages-aur-note = Stand: { $date }. AUR-Pakete sind Skripte der Community, die
 packages-aur-stale = Die Liste konnte nicht aktualisiert werden und ist vielleicht veraltet.
 packages-tag-aur = AUR
 packages-aur-out-of-date = Als veraltet markiert
-packages-aur-builds = Zu bauen
+packages-aur-builds = Vorgemerkt: bauen und installieren
 packages-aur-votes =
     { $count ->
         [one] 1 Stimme
@@ -168,7 +178,7 @@ packages-aur-votes =
 packages-aur-install-title = { $package } aus dem AUR bauen?
 packages-aur-install-body = Das Paket wird aus einem Skript der Community lokal gebaut. paru zeigt das Build-Skript vorher in der Konsole.
 packages-aur-install-body-split = Das Paket wird aus einem Skript der Community lokal gebaut. Die Konsole zeigt die Build-Dateien vor dem Bauen und Installieren zur Prüfung.
-packages-aur-install-confirm = Bauen und installieren
+packages-aur-queue-build = Build vormerken
 
 packages-aur-maintainer = Betreuer
 packages-aur-orphaned = Keiner (verwaist)

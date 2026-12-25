@@ -277,7 +277,8 @@ fn show_all(ui: &mut Ui, (text_id, name_id): (&str, &str), count: usize, all: &m
 /// whether there are values to draw.
 fn headed(ui: &mut Ui, id: &str, count: usize) -> bool {
     let title = i18n::text(ui.ctx(), id);
-    minor_heading(ui, &title, Some(&count.to_string()));
+    let shown = (count > 0).then(|| count.to_string());
+    minor_heading(ui, &title, shown.as_deref());
     if count > 0 {
         return true;
     }

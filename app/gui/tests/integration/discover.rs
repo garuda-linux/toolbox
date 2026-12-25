@@ -169,7 +169,7 @@ fn install_queues_an_app_and_take_back_drops_it() {
         .click();
     harness.run();
     assert!(queued_shown(&harness));
-    assert!(harness.query_by_label("Installs with Apply").is_some());
+    assert!(harness.query_by_label("Queued: install").is_some());
 
     harness
         .get_by_role_and_label(Role::Button, "Unqueue Firefox")

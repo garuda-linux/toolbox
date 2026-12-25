@@ -2,6 +2,7 @@ mod lock;
 mod notices;
 mod reading;
 mod scroll;
+mod unit_log;
 
 use core::cell::Cell;
 use std::rc::Rc;

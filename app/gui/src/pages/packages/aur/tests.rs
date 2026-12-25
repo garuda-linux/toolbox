@@ -122,7 +122,7 @@ fn asked_to_build_yay() -> egui_kittest::Harness<'static, crate::testing::PageSt
     let mut harness = on(aur_page());
 
     super::super::tests::open_row(&mut harness, "yay-bin");
-    harness.get_by_label("Install yay-bin").click();
+    harness.get_by_label("Install… yay-bin").click();
     harness.run();
     harness
 }
@@ -142,7 +142,7 @@ fn install_asks_about_the_build_script_before_it_queues() {
     );
 
     harness
-        .get_by_role_and_label(Role::Button, "Build and Install")
+        .get_by_role_and_label(Role::Button, "Queue the Build")
         .click();
     harness.run();
 
@@ -162,12 +162,12 @@ fn a_build_that_conflicts_is_refused_without_the_question() {
     let mut harness = on_route(aur_page(), AurRoute::Accepted);
 
     super::super::tests::open_row(&mut harness, "yay-bin");
-    harness.get_by_label("Install yay-bin").click();
+    harness.get_by_label("Install… yay-bin").click();
     harness.run();
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Button, "Build and Install")
+            .query_by_role_and_label(Role::Button, "Queue the Build")
             .is_none()
     );
     assert!(
@@ -195,12 +195,12 @@ fn a_build_is_asked_about_while_the_packages_are_unread() {
     harness.run();
 
     super::super::tests::open_row(&mut harness, "yay-bin");
-    harness.get_by_label("Install yay-bin").click();
+    harness.get_by_label("Install… yay-bin").click();
     harness.run();
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Button, "Build and Install")
+            .query_by_role_and_label(Role::Button, "Queue the Build")
             .is_some()
     );
 }

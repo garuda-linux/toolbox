@@ -191,6 +191,37 @@ impl Toasts {
     }
 }
 
+/// Placeholders added before a frame, so its shadow stays under it. The
+/// shadow is painted only outside the frame: through a translucent fill it
+/// would show as a murky grey.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ShadowSlots([ShapeIdx; 4]);
+
+impl ShadowSlots {
+    pub fn reserve(painter: &Painter) -> Self {
+        Self([(); 4].map(|()| painter.add(Shape::Noop)))
+    }
+
+    /// Paints `shapes` around `rect`, in a strip on each side.
+    pub fn fill(self, painter: &Painter, rect: Rect, corners: CornerRadius, shapes: &[Shape]) {
+        // The arc of a corner leaves this much of its square free.
+        let inner = rect.shrink(corners.average() * (1.0 - core::f32::consts::FRAC_1_SQRT_2));
+        let far = painter.clip_rect();
+        let strips = [
+            Rect::from_min_max(far.min, pos2(far.max.x, inner.min.y)),
+            Rect::from_min_max(pos2(far.min.x, inner.max.y), far.max),
+            Rect::from_min_max(pos2(far.min.x, inner.min.y), pos2(inner.min.x, inner.max.y)),
+            Rect::from_min_max(pos2(inner.max.x, inner.min.y), pos2(far.max.x, inner.max.y)),
+        ];
+
+        for (slot, strip) in self.0.into_iter().zip(strips) {
+            painter
+                .with_clip_rect(strip.intersect(far))
+                .set(slot, Shape::Vec(shapes.to_vec()));
+        }
+    }
+}
+
 /// Counts the note down while the pointer and the keyboard focus are off
 /// it and the window has focus. Returns how long until it leaves, while it
 /// still waits.
@@ -256,20 +287,16 @@ fn popup_shadows(tokens: &Tokens) -> [Shadow; 2] {
     ]
 }
 
-/// Paints the [`popup_shadows`] of `rect` into `slot`, a placeholder added
-/// before the frame so the shadow stays under it.
+/// Paints the [`popup_shadows`] of `rect` into `slots`.
 pub(crate) fn paint_popup_shadow(
     painter: &Painter,
-    slot: ShapeIdx,
+    slots: ShadowSlots,
     rect: Rect,
     corners: CornerRadius,
     tokens: &Tokens,
 ) {
-    let shapes = popup_shadows(tokens)
-        .map(|shadow| Shape::from(shadow.as_shape(rect, corners)))
-        .to_vec();
-
-    painter.set(slot, Shape::Vec(shapes));
+    let shapes = popup_shadows(tokens).map(|shadow| Shape::from(shadow.as_shape(rect, corners)));
+    slots.fill(painter, rect, corners, &shapes);
 }
 
 /// Raises a note from a widget, which [`Toasts::show`] takes in on its
@@ -312,7 +339,7 @@ fn note(ui: &mut Ui, toast: &Toast, widest: f32) -> bool {
         tokens.roles.complementary.gamma_multiply(OPACITY),
     );
 
-    let slot = ui.painter().add(Shape::Noop);
+    let slot = ShadowSlots::reserve(ui.painter());
     let response = glass
         .show(ui, |ui| {
             let (row, _) = ui.allocate_exact_size(vec2(width, text.y), Sense::hover());

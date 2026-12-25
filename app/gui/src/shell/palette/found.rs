@@ -12,7 +12,7 @@ use std::sync::Arc;
 use egui::Context;
 use fluent_templates::LanguageIdentifier;
 use toolbox_core::features::search::Needle;
-use toolbox_core::features::search::ranked::{Ranked, by_best};
+use toolbox_core::features::search::ranked::{Rank, Ranked, by_best};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_plan::PackageName;
 use toolbox_state::Snapshot;
@@ -34,6 +34,7 @@ pub enum Section {
     Pages,
     Commands,
     Maintenance,
+    Guide,
     Apps,
     Packages,
     Aur,
@@ -134,6 +135,7 @@ impl Section {
             Self::Pages => "palette-group-pages",
             Self::Commands => "palette-group-commands",
             Self::Maintenance => PageId::Maintenance.text_id(),
+            Self::Guide => PageId::Guide.text_id(),
             Self::Apps => "palette-group-apps",
             Self::Packages => "palette-group-packages",
             Self::Aur => "palette-group-aur",
@@ -157,6 +159,10 @@ impl Part {
             ranked,
             rest: Rest::Page(page, command),
         }
+    }
+
+    fn section(&self) -> Option<Section> {
+        self.ranked.hits.first().map(|row| row.section)
     }
 
     fn rows(self, ctx: &Context, expanded: &[Section]) -> Vec<Row> {
@@ -239,6 +245,13 @@ pub fn cached(
     rows
 }
 
+fn best_of(parts: &[Part], section: Section) -> Option<Rank> {
+    parts
+        .iter()
+        .find(|part| part.section() == Some(section))
+        .map(|part| part.ranked.best)
+}
+
 fn matches(
     ctx: &Context,
     context: &PageContext<'_>,
@@ -256,6 +269,7 @@ fn matches(
         pages,
         commands,
         shell::maintenance(ctx, &needle),
+        shell::guide(ctx, &needle),
         apps::found(ctx, context, &needle, query),
         repositories,
         aur,
@@ -264,7 +278,13 @@ fn matches(
     .flatten()
     .collect();
 
-    by_best(&mut parts, |part| part.ranked.best);
+    // A package of the AUR never comes before the repositories' ones.
+    let packages = best_of(&parts, Section::Packages);
+    by_best(&mut parts, |part| match part.section() {
+        Some(Section::Aur) => packages.map_or(part.ranked.best, |best| best.max(part.ranked.best)),
+        _ => part.ranked.best,
+    });
+
     parts
         .into_iter()
         .flat_map(|part| part.rows(ctx, expanded))

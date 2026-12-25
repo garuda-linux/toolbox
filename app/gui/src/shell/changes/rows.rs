@@ -114,7 +114,7 @@ fn row(
 }
 
 /// The index of the row whose remove button takes the focus next: the one
-/// that takes the place of a removed row, or the first of a list just opened.
+/// that takes the place of a removed row.
 pub(super) fn focused_id() -> Id {
     Id::unique("toolbox_gui::changes::focused_row")
 }

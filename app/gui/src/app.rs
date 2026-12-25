@@ -72,7 +72,7 @@ use crate::toggle_pages::TogglePages;
 use crate::units::Units;
 use crate::users::Users;
 use crate::window_state::WindowState;
-use crate::{profiling, shell, waking, zoom};
+use crate::{ahead, profiling, shell, waking, zoom};
 
 #[derive(Debug)]
 pub struct App {
@@ -359,6 +359,7 @@ impl eframe::App for App {
         // Only a frame after input runs again by itself, and the commands
         // sent in this one wait for the next `logic`.
         if !self.receiver.is_empty() {
+            ahead::settle(ui.ctx());
             ui.ctx().request_repaint();
         }
     }

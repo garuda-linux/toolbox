@@ -334,3 +334,34 @@ fn a_quiet_system_knows_it_has_no_updates() {
     assert!(known.is_known());
     assert!(!Updates::Failed.is_known());
 }
+
+/// garuda-health finds the failed services too, which have their own row.
+#[test]
+fn failed_services_are_listed_once() {
+    let services = "Failed systemd services found: smb.service";
+    let mut status = quiet();
+    status.health = Ok(vec![issue(HealthLevel::Low, services, false)]);
+    let unread = Overview::of(&status, now());
+    assert_eq!(
+        unread.rows(Reboot::NotPending),
+        [Row::Health(HealthLevel::Low)]
+    );
+
+    let mut facts = facts();
+    facts.failed_units = Ok(vec![UnitName::new("smb.service").unwrap()]);
+    let alone = unread.with_facts(&facts);
+    assert_eq!(alone.rows(Reboot::NotPending), [Row::Services]);
+    assert_eq!(alone.health, Some(HealthLevel::Low), "the figure stays");
+
+    status.health = Ok(vec![
+        issue(HealthLevel::Low, services, false),
+        issue(HealthLevel::High, "broken boot entry", true),
+    ]);
+
+    let both = Overview::of(&status, now()).with_facts(&facts);
+    assert_eq!(both.health_messages, ["broken boot entry"]);
+    assert_eq!(
+        both.rows(Reboot::NotPending),
+        [Row::Services, Row::Health(HealthLevel::High)]
+    );
+}

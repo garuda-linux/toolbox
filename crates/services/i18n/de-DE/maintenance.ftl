@@ -10,7 +10,7 @@ maintenance-operations = Paketpflege
 maintenance-operations-detail = Aufgaben vormerken, um sie zusammen mit den übrigen Änderungen zu übernehmen, oder eine davon sofort in der Konsole ausführen.
 maintenance-run-now = Jetzt ausführen
 maintenance-unqueue = Vormerkung entfernen
-maintenance-queued = Vorgemerkt
+maintenance-queued = Vorgemerkt: ausführen
 maintenance-op-upgrade-system = System aktualisieren
 maintenance-op-upgrade-system-detail = Alle Pakete aktualisieren. Ist garuda-update installiert, werden dabei auch Snapshots erstellt und Prüfungen ausgeführt.
 maintenance-op-upgrade-system-queue = Update vormerken
@@ -127,6 +127,8 @@ maintenance-repairs-missing =
     }
 maintenance-install-missing = { $packages } installieren
 maintenance-run = Ausführen
+# Runs a repair after a question.
+maintenance-run-ask = Ausführen…
 maintenance-repair-health-check = Systemprüfung
 maintenance-repair-health-check-detail = Mit garuda-health nach häufigen Problemen suchen.
 maintenance-repair-health-fix = Systemprobleme beheben
@@ -151,7 +153,7 @@ maintenance-repair-remote-reinstall-detail = Alle installierten Pakete neu insta
 
 # The question before a repair that reinstalls packages or throws away
 # what the user had. $repair is the repair's name, such as Full reset.
-maintenance-repair-question = „{ $repair }“ ausführen?
+maintenance-repair-question = { $repair }?
 maintenance-repair-remote-fix-question = Die pacman.conf und die Mirrorlisten werden durch die Standardversionen von Garuda ersetzt. Selbst hinzugefügte Repositorys gehen dabei verloren.
 maintenance-repair-remote-full-fix-question = Die pacman.conf wird durch die Standardversion von Garuda ersetzt, und alle installierten Pakete werden neu heruntergeladen und installiert. Das dauert lange und setzt eine funktionierende Internetverbindung voraus.
 maintenance-repair-remote-reset-audio-question = PipeWire und WirePlumber werden neu installiert und die Audioeinstellungen auf den Standard zurückgesetzt.

@@ -25,6 +25,8 @@ services-user-unavailable = Die systemd-Instanz des Benutzers ist nicht erreichb
 services-user-denied = Keine Berechtigung, die Benutzerdienste zu lesen.
 services-user-failed = Die Benutzerdienste konnten nicht gelesen werden.
 services-none-detail = Die Suche oder die Filter ändern, um mehr Dienste zu sehen.
+services-nothing-in-filter = Kein Dienst unter { $filter }
+services-nothing-in-filter-detail = Andere Dienste passen zur Suche.
 services-not-listed = { $name } steht nicht mehr in der Liste der Dienste, daher wurde nichts vorgemerkt.
 # Why an action of a unit's menu cannot be picked, shown on hover.
 services-why-busy = Erst möglich, wenn die laufenden Änderungen abgeschlossen sind.
@@ -57,10 +59,10 @@ services-mask = Maskieren
 services-unmask = Demaskieren
 services-disable = Deaktivieren
 
-services-enables = Wird beim Übernehmen aktiviert
-services-disables = Wird beim Übernehmen deaktiviert
-services-masks = Wird beim Übernehmen maskiert
-services-unmasks = Wird beim Übernehmen demaskiert
+services-enables = Vorgemerkt: aktivieren
+services-disables = Vorgemerkt: deaktivieren
+services-masks = Vorgemerkt: maskieren
+services-unmasks = Vorgemerkt: demaskieren
 
 # The unit's state. A detail in brackets says what it does right now.
 services-active-active = Läuft

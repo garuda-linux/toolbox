@@ -22,7 +22,7 @@ use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, check_row,
     confirm_buttons_when, confirm_buttons_why, form_note, form_row, rich, run_now_buttons,
-    secret_field, text_field, value_field,
+    secret_field, secret_field_before, text_field, value_field,
 };
 use toolbox_services::queue::clicked::on_copy;
 
@@ -193,6 +193,19 @@ fn password_field(
     };
 
     field_with(ui, (label, ""), problem, |ui| secret_field(ui, text, texts))
+}
+
+/// The first of two password fields, shown by the button of the second,
+/// `beside`.
+fn first_password_field(
+    ui: &mut Ui,
+    (label, hint): (&str, &str),
+    text: &mut SecretText,
+    (problem, beside): (Option<&str>, Option<Id>),
+) -> Response {
+    field_with(ui, (label, hint), problem, |ui| {
+        secret_field_before(ui, text, label, beside)
+    })
 }
 
 fn field_with(

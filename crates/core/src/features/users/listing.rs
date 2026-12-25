@@ -99,7 +99,7 @@ pub(crate) fn arrange_users(rows: &mut Vec<UserRow>, search: &str, order: UserOr
 
 /// Keeps the groups with `search` in their name, group id or a member's
 /// name (any case), ordered by `order`. A queued group has no id yet and
-/// comes last by id.
+/// comes first by id, where the click that queued it is seen to work.
 pub(crate) fn arrange_groups(rows: &mut Vec<GroupRow>, search: &str, order: GroupOrder) {
     let needle = Needle::new(search);
 
@@ -107,11 +107,7 @@ pub(crate) fn arrange_groups(rows: &mut Vec<GroupRow>, search: &str, order: Grou
     rows.sort_by(|left, right| {
         let first = match order {
             GroupOrder::Name => Ordering::Equal,
-            GroupOrder::Id => left
-                .gid
-                .is_none()
-                .cmp(&right.gid.is_none())
-                .then_with(|| left.gid.cmp(&right.gid)),
+            GroupOrder::Id => left.gid.cmp(&right.gid),
             GroupOrder::Members => right.members.len().cmp(&left.members.len()),
         };
 

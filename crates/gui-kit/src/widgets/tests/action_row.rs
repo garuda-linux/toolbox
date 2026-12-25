@@ -234,7 +234,7 @@ fn row_height(queued: &'static str) -> f32 {
 
 #[test]
 fn a_queued_row_is_as_tall_as_one_at_rest() {
-    let (rest, queued) = (row_height(""), row_height("Runs with Apply"));
+    let (rest, queued) = (row_height(""), row_height("Queued: run"));
 
     assert!(
         (queued - rest).abs() < 0.5,

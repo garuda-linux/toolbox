@@ -165,6 +165,7 @@ impl Default for Setup {
 /// queue without a file.
 pub(super) fn install(cc: &CreationContext<'_>, setup: &Setup) {
     toolbox_gui_kit::install(&cc.egui_ctx);
+    crate::ahead::install(&cc.egui_ctx);
     if let Some(state) = cc.wgpu_render_state.clone() {
         toolbox_gui_kit::frost::install(&cc.egui_ctx, state);
     }

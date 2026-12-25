@@ -95,7 +95,7 @@ fn closing_the_dialog_asks_before_a_typed_text_goes() {
     assert!(dialog(&harness, QUESTION));
     assert!(
         harness
-            .query_by_label_contains("for /etc/pacman.conf is thrown away")
+            .query_by_label_contains("for /etc/pacman.conf are not queued yet")
             .is_some()
     );
 

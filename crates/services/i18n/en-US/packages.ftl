@@ -28,12 +28,18 @@ packages-no-optional-detail = No installed dependency is only optional for anoth
 packages-nothing-matches-detail = The search looks at the names and descriptions of the packages in the chosen filter.
 # A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed.
 packages-nothing-in-filter = No package under { $filter } matches “{ $search }”
-packages-nothing-in-filter-detail = The list of all packages has matches.
+packages-nothing-in-filter-detail = Other packages match the search.
+packages-only-in-aur = The repositories have no match, but the AUR has.
+packages-show-in-aur =
+    { $count ->
+        [one] Show the Match in the AUR
+       *[other] Show { $count } Matches in the AUR
+    }
 
 # Why a click queued nothing.
 packages-refused-not-offered = { $name } cannot be installed: no configured repository offers it.
 packages-refused-unread = { $name } cannot be queued yet: the installed packages are still being read.
-packages-refused-running-unknown = { $name } stays: the kernel that runs right now is not known, so no kernel can be removed. Restart the computer and try again.
+packages-refused-running-unknown = { $name } stays: the running kernel does not belong to an installed package, so no kernel can be removed. If you updated or removed that kernel, restart the computer first.
 packages-refused-conflicts = { $name } is installed and conflicts with the package you chose. Remove { $name } first.
 # $name is two packages, such as "pulseaudio, pipewire-pulse".
 packages-refused-needs-conflicting = { $name } conflict with each other. The package you chose needs the first, and the second stays installed.
@@ -49,6 +55,9 @@ packages-action-name = { $action } { $name }
 
 packages-install = Install
 packages-remove = Remove
+# The buttons that open a question.
+packages-install-ask = Install…
+packages-remove-ask = Remove…
 packages-take-back = Unqueue
 
 packages-tag-dependency = Dependency
@@ -71,6 +80,7 @@ packages-repository-unread = repository not known
 
 # The question before a removal.
 packages-remove-title = Remove { $package }?
+packages-remove-confirm = Queue Removal
 # Installed packages need $package, so it cannot be removed.
 packages-remove-needed-title = { $package } Is Still Needed
 packages-remove-required =
@@ -162,7 +172,7 @@ packages-aur-note = List of { $date }. AUR packages are community scripts that a
 packages-aur-stale = The list could not be updated, so it may be out of date.
 packages-tag-aur = AUR
 packages-aur-out-of-date = Out of date
-packages-aur-builds = Builds with Apply
+packages-aur-builds = Queued: build and install
 packages-aur-votes =
     { $count ->
         [one] 1 vote
@@ -174,7 +184,7 @@ packages-aur-install-title = Build { $package } from the AUR?
 packages-aur-install-body = Built from a community script on your computer. paru shows the build script in the Console before it builds.
 # The same question on the split path, where the app shows the build files.
 packages-aur-install-body-split = Built from a community script on your computer. The Console shows the build files for your review before anything is built or installed.
-packages-aur-install-confirm = Build and Install
+packages-aur-queue-build = Queue the Build
 
 packages-aur-maintainer = Maintainer
 packages-aur-orphaned = Nobody, orphaned

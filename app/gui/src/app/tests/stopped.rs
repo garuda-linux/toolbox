@@ -71,6 +71,6 @@ fn a_step_that_failed_before_the_stop_still_fails_the_run() {
 
     let harness = ended(&events);
 
-    let failure = harness.query_by_label("Not all changes were applied");
+    let failure = harness.query_by_label("The changes could not be applied");
     assert!(failure.is_some());
 }

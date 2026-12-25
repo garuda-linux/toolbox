@@ -65,7 +65,7 @@ fn a_service_that_fails_a_moment_after_its_start_fails_the_step() {
     assert_eq!(looks, 3);
     assert!(said(
         &events,
-        "failed right after the start, the log says why: qemu-guest-agent.service"
+        "failed right after the start: qemu-guest-agent.service"
     ));
 }
 

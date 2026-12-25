@@ -1,7 +1,7 @@
 use egui::epaint::{RectShape, Shadow};
 use egui::{Color32, CornerRadius, Frame, InnerResponse, Margin, Rect, Shape, Stroke, Ui, vec2};
 
-use crate::toasts::paint_popup_shadow;
+use crate::toasts::{ShadowSlots, paint_popup_shadow};
 use crate::tokens;
 use crate::widgets::paint_top_light;
 
@@ -57,7 +57,7 @@ impl Glass {
 
     /// For the inside of [`Glass::frame`].
     pub fn inside<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
-        let shadow = ui.painter().add(Shape::Noop);
+        let shadow = ShadowSlots::reserve(ui.painter());
         let blur = super::reserve(ui.painter());
         let slot = ui.painter().add(Shape::Noop);
         let inner = body(ui);
@@ -74,8 +74,8 @@ impl Glass {
             let tokens = tokens::current(ui.ctx());
             paint_popup_shadow(ui.painter(), shadow, rect, corners, &tokens);
         } else {
-            let plain = self.frame.shadow.as_shape(rect, corners);
-            ui.painter().set(shadow, plain);
+            let plain = Shape::from(self.frame.shadow.as_shape(rect, corners));
+            shadow.fill(ui.painter(), rect, corners, &[plain]);
         }
 
         if let Some(blur) = blur {

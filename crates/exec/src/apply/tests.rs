@@ -15,6 +15,7 @@ mod orphans;
 mod printed;
 mod rebuilt;
 mod regardless;
+mod snapshot;
 mod span;
 mod started;
 mod wifi;

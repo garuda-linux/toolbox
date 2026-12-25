@@ -15,7 +15,7 @@ use crate::page::PageId;
 use crate::shell::HoldReason;
 use crate::waking::{Wake, Waking};
 
-const APPLYING: &str = "Changes are being applied. This waits until they are done.";
+const APPLYING: &str = "Changes are being applied. You can go on once they are done.";
 
 /// The Network page while the ping it started runs.
 pub(super) fn pinging() -> (Harness<'static, App>, Waking<Report>) {
@@ -47,7 +47,7 @@ fn a_running_test_is_named_in_the_console_and_on_the_page() {
     assert!(harness.query_by_label(APPLYING).is_none());
     assert!(
         harness
-            .query_by_label("A test is running. This waits until it is done.")
+            .query_by_label("A test is running. You can go on once it is done.")
             .is_some()
     );
     assert_eq!(harness.state().apply_held(), Some(HoldReason::OtherRun));

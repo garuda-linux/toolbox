@@ -67,7 +67,7 @@ pub fn show(
 }
 
 /// The width the controls take: the button of the row's state (Edit, or
-/// Unqueue Removal for a row queued for removal), the gap and the ⋮ button.
+/// Don't Remove for a row queued for removal), the gap and the ⋮ button.
 /// A reservation for the widest text would push the text under the controls
 /// on a narrow window.
 pub(super) fn controls_width(ui: &Ui, removing: bool) -> f32 {
@@ -87,18 +87,14 @@ fn root_note_width(ui: &Ui) -> f32 {
 fn states(ui: &Ui, context: &PageContext<'_>, row: &UserRow) -> Vec<(Cow<'static, str>, Tone)> {
     let text = |id: &str| i18n::text(ui.ctx(), id);
     let locked = context.service::<Users>().locks().of(&row.user.name) == Some(Toggle::On);
-    let queued = row.queued.count();
+    let queued = texts::queued(ui.ctx(), &row.queued);
 
     [
         // Accent marks a queued change on every page, which this is not.
         row.current.then(|| (text("users-tag-you"), Tone::Neutral)),
         locked.then(|| (text("users-tag-locked"), Tone::Warning)),
         (!row.user.is_regular()).then(|| (text("users-tag-system"), Tone::Neutral)),
-        (queued > 0).then(|| {
-            let count = [("count", Arg::from(queued))];
-            let words = i18n::text_with(ui.ctx(), "users-tag-queued", &count);
-            (words, Tone::Accent)
-        }),
+        queued.map(|words| (words, Tone::Accent)),
     ]
     .into_iter()
     .flatten()

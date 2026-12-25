@@ -160,7 +160,11 @@ pub(crate) fn group_choices(
 
     let mut choices: Vec<GroupChoice> = existing.chain(new).collect();
 
-    choices.sort_by(|left, right| left.group.cmp(&right.group));
+    // A system has some hundred groups, so the few that matter lead.
+    choices.sort_by_cached_key(|choice| {
+        let leads = choice.primary || choice.member || choice.gid.is_none();
+        (!leads, choice.group.clone())
+    });
     choices
 }
 

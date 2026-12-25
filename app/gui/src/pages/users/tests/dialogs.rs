@@ -225,7 +225,7 @@ fn the_add_dialog_asks_the_required_fields_first_and_says_what_holds_it() {
     );
     assert!(
         harness
-            .query_by_label("A field above says what is wrong.")
+            .query_by_label("Correct the field marked above.")
             .is_some()
     );
 }

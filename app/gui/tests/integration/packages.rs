@@ -171,7 +171,7 @@ fn an_install_from_a_search_waits_in_the_queue() {
     harness.get_by_label("Install inkscape").click();
     harness.run();
 
-    assert!(harness.query_all_by_label("Installs with Apply").count() >= 1);
+    assert!(harness.query_all_by_label("Queued: install").count() >= 1);
     assert!(queued_shown(harness));
 }
 
@@ -181,7 +181,7 @@ fn a_removal_names_what_goes_along_and_waits_in_the_queue() {
     let harness = fixture.harness();
     open_package(harness, "gimp", "https://www.gimp.org/");
 
-    harness.get_by_label("Remove gimp").click();
+    harness.get_by_label("Remove… gimp").click();
     harness.run();
     assert!(
         harness
@@ -191,7 +191,7 @@ fn a_removal_names_what_goes_along_and_waits_in_the_queue() {
     harness.snapshot("packages/remove_dark");
 
     harness
-        .get_by_role_and_label(Role::Button, "Remove")
+        .get_by_role_and_label(Role::Button, "Queue Removal")
         .click();
     harness.run();
     assert!(harness.query_by_label("Unqueue gimp").is_some());

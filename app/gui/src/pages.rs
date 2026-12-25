@@ -65,7 +65,7 @@ use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::run::RunName;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{BodyShape, Tone, banner, no_banner};
-use toolbox_plan::UnitScope;
+use toolbox_plan::{Editor, UnitScope};
 use toolbox_state::Snapshot;
 use tweaks::TweaksPage;
 use users::UsersPage;
@@ -307,10 +307,14 @@ pub fn place_of(view: &impl core::hash::Hash) -> u64 {
     BuildHasherDefault::<DefaultHasher>::default().hash_one(view)
 }
 
-/// Whether the editor of a configuration file runs, which applies nothing.
-pub fn editing(context: &PageContext<'_>) -> bool {
-    let configs = context.service::<crate::configs::Configs>();
-    matches!(configs.session(), Session::Editing(_, _))
+/// The editor of a configuration file while it runs, which applies nothing.
+pub fn editing(context: &PageContext<'_>) -> Option<Editor> {
+    let session = context.service::<crate::configs::Configs>().session();
+    let Session::Editing(editing, _) = session else {
+        return None;
+    };
+
+    Some(editing.edit.editor)
 }
 
 /// The one banner of a page whose rows wait while a plan runs, so the
@@ -321,7 +325,7 @@ pub fn plan_running(ui: &mut Ui, context: &PageContext<'_>) {
         return;
     }
 
-    let running = if editing(context) {
+    let running = if editing(context).is_some() {
         Running::Editor
     } else {
         context.plans.running

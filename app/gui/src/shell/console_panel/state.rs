@@ -73,9 +73,33 @@ fn page_run_words(ctx: &Context, console: &Console) -> Option<Words> {
 fn changes_words(ctx: &Context, console: &Console, mode: Mode) -> Words {
     match console.status() {
         Status::Idle => (i18n::text(ctx, "console-idle"), Tone::Neutral),
-        Status::Running => (i18n::text(ctx, "console-status-running"), Tone::Accent),
-        Status::Succeeded => ending_words(ctx, console.ending(mode)),
-        Status::Failed => (i18n::text(ctx, "console-status-failed"), Tone::Error),
+        Status::Running => {
+            // An update may find nothing to do, so it applies no changes yet.
+            let id = if console.run_name() == &RunName::Changes {
+                "console-status-running-run"
+            } else {
+                "console-status-running"
+            };
+
+            (i18n::text(ctx, id), Tone::Accent)
+        }
+        Status::Succeeded => {
+            let ending = console.ending(mode);
+            if ending == Ending::Applied && console.run_name() == &RunName::Changes {
+                (i18n::text(ctx, "console-status-finished"), Tone::Success)
+            } else {
+                ending_words(ctx, ending)
+            }
+        }
+        Status::Failed => {
+            let id = if console.any_succeeded() {
+                "console-status-failed"
+            } else {
+                "console-status-none-applied"
+            };
+
+            (i18n::text(ctx, id), Tone::Error)
+        }
     }
 }
 

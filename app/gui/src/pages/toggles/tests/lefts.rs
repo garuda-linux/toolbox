@@ -92,7 +92,7 @@ fn a_queued_title_starts_where_its_description_does() {
     };
 
     let harness = page(fixture, row.search);
-    assert!(harness.query_by_label("Installs with Apply").is_some());
+    assert!(harness.query_by_label("Queued: install").is_some());
     assert_in_every_state(harness, &row);
 }
 

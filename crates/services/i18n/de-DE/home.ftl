@@ -55,7 +55,10 @@ home-merges-failed = Die Dateien konnten nicht gelesen werden.
 home-merges-none = Es gibt nichts mehr zusammenzuführen.
 home-merges-files = Dateien
 home-merges-pair = { $copy } zu { $file }
-home-merges-queued = vorgemerkt
+home-merges-queued = Vorgemerkt: zusammenführen
+# In the list of files, for a file whose merge waits in the queue.
+home-merges-queued-file = Vorgemerkt: { $file }
+home-merges-queued-edited = Vorgemerkt: der bearbeitete Text
 home-merges-take-back = Zurücknehmen
 home-merges-unreadable = Eine der Dateien konnte nicht gelesen werden. Sie kann stattdessen mit meld zusammengeführt werden.
 home-merges-gone = Die zugehörige Datei existiert nicht mehr. Die Kopie kann an ihre Stelle treten.
@@ -89,8 +92,8 @@ home-merges-edit-name = Zusammengeführter Text
 home-merges-edit-invalid = Der Text ist zu groß oder enthält ein NUL-Zeichen.
 home-merges-edit-back = Zurück
 home-merges-edit-queue = Bearbeiteten Text vormerken
-# The body of the question before edited text goes. $files are the edited files, with commas between them.
-home-merges-discard-question = Der bearbeitete Text für { $files } geht verloren. Vorgemerkte Änderungen bleiben erhalten.
+# The body of the question before choices go that are not queued. $files are the files, with commas between them.
+home-merges-discard-question = Die Auswahl für { $files } ist noch nicht vorgemerkt und geht verloren. Vorgemerkte Änderungen bleiben erhalten.
 home-merges-applied = Die Auswahl wird zusammen mit den übrigen Änderungen übernommen. Ist snapper eingerichtet, wird vorher ein Snapshot erstellt. Die bisherige Datei wird unter /var/lib/garuda-toolbox/backups gesichert.
 home-health-errors = garuda-health hat Probleme gefunden
 home-health-warnings = garuda-health hat Warnungen gefunden

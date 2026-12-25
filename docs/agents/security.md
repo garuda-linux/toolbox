@@ -730,7 +730,9 @@ keeps the mode. A missing file is never created.
 - `fetch` hands out copies and their backup files under the same check
   (`is_fetchable`).
 - `SnapshotBeforeMerges` runs snapper only where it and
-  `/etc/snapper/configs/root` exist.
+  `/etc/snapper/configs/root` exist. A snapper that fails is reported as
+  skipped with a warning and the merges go on, as the backup folder keeps
+  the previous files.
 
 ## User config edits
 

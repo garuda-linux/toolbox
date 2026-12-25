@@ -80,9 +80,40 @@ impl PageRun {
         )
     }
 
+    /// The state once a plan started: this run, or a later one, whose end is
+    /// not told as this one's.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn started(self) -> Self {
-        self.moved(RunPhase::Sent, RunPhase::Running)
+        match self {
+            Self::Run {
+                phase: RunPhase::Done | RunPhase::Failed,
+                kind: _,
+                user: _,
+            } => Self::None,
+            other @ (Self::None
+            | Self::Run {
+                kind: _,
+                user: _,
+                phase: _,
+            }) => other.moved(RunPhase::Sent, RunPhase::Running),
+        }
+    }
+
+    /// The kind and user of a run that went well.
+    pub const fn done(&self) -> Option<(RunKind, &UserName)> {
+        match self {
+            Self::Run {
+                kind,
+                user,
+                phase: RunPhase::Done,
+            } => Some((*kind, user)),
+            Self::None
+            | Self::Run {
+                kind: _,
+                user: _,
+                phase: _,
+            } => None,
+        }
     }
 
     /// The apply service refused the sent run, because another plan runs.

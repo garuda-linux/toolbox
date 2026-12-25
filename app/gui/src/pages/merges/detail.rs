@@ -2,7 +2,7 @@
 //! stands.
 
 use egui::{Label, Ui};
-use toolbox_core::features::merges::{Settled, choice, mark, queued, settled};
+use toolbox_core::features::merges::{Settled, any_queued, choice, mark, queued, settled};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
@@ -22,6 +22,8 @@ pub(super) struct Files<'a> {
     pub current: Option<&'a str>,
     pub copied: &'a str,
     pub context: &'a PageContext<'a>,
+    /// A merge waits in the queue, so the dialog is done and not cancelled.
+    pub done: bool,
 }
 
 impl Files<'_> {
@@ -39,7 +41,7 @@ pub(super) fn show(
     context: &PageContext<'_>,
     pair: &MergePair,
 ) {
-    heading(ui, context, &pair.copy);
+    heading(ui, dialog, context, &pair.copy);
 
     let (copied, current) = match (&pair.copied, &pair.current) {
         (Ok(copied), Ok(current)) => (copied, current.as_ref()),
@@ -55,6 +57,7 @@ pub(super) fn show(
         current: current.map(ConfigText::as_str),
         copied: copied.as_str(),
         context,
+        done: any_queued(context.changes),
     };
 
     // A comparison fills the dialog down to its answers, so what applying
@@ -85,7 +88,8 @@ pub(super) fn compares(pair: &MergePair) -> bool {
     }
 }
 
-fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy) {
+/// The two files the view is about.
+pub(super) fn names(ui: &mut Ui, copy: &MergeCopy) {
     let ctx = ui.ctx().clone();
     let heading = i18n::text_with(
         &ctx,
@@ -97,21 +101,43 @@ fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy) {
     );
 
     ui.add(Label::new(rich(ui, &heading, Weight::Medium, BODY, ui.tokens().text)).wrap());
+}
+
+fn heading(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, copy: &MergeCopy) {
+    let ctx = ui.ctx().clone();
+    names(ui, copy);
 
     if queued(context.changes, copy).is_some() {
         ui.horizontal(|ui| {
-            queued_tag(ui, &i18n::text(&ctx, "home-merges-queued"), Tone::Accent);
+            let id = if dialog.by_hand.contains(copy) {
+                "home-merges-queued-edited"
+            } else {
+                "home-merges-queued"
+            };
+
+            queued_tag(ui, &i18n::text(&ctx, id), Tone::Accent);
             let back = i18n::text(&ctx, "home-merges-take-back");
             if pill_button(ui, &back, ButtonKind::Ghost).clicked() {
                 context.commands.send(HomeCommand::Merge {
                     copy: copy.clone(),
                     choice: None,
                 });
+                dialog.by_hand.remove(copy);
             }
         });
     }
 
     ui.add_space(ui.tokens().sizes.card_gap);
+}
+
+/// The text of the merge that waits in the queue.
+fn typed(files: &Files<'_>) -> Option<String> {
+    let merge = queued(files.context.changes, files.copy)?;
+    let Resolution::Merged { text, current: _ } = &merge.resolution else {
+        return None;
+    };
+
+    Some(text.as_str().to_owned())
 }
 
 fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
@@ -130,7 +156,19 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             match compared::show(ui, files, picks, cached) {
                 Some(Asked::Pick(change, pick)) => dialog.pick(copy, change, pick),
                 Some(Asked::All(pick)) => dialog.pick_all(copy, changes, pick),
-                Some(Asked::Edit(start)) => dialog.edit(copy, start),
+                Some(Asked::Edit(start)) => {
+                    let kept = dialog
+                        .by_hand
+                        .contains(copy)
+                        .then(|| typed(files))
+                        .flatten();
+
+                    dialog.edit(copy, kept.unwrap_or(start));
+                }
+                Some(Asked::Queue(resolution)) => {
+                    files.queue(resolution);
+                    dialog.queued(copy, false);
+                }
                 None => {}
             }
         }

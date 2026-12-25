@@ -100,3 +100,24 @@ fn a_text_nothing_fits_says_so_once_every_list_was_read() {
     harness.run();
     assert!(harness.query_by_label("Nothing found").is_none());
 }
+
+#[test]
+fn a_word_leads_to_the_action_about_it() {
+    let (mut harness, _runtime) = launch(Theme::Dark, None, false, Arc::new(SampleAur));
+
+    palette(&mut harness, "sound");
+    assert!(row(&harness, "Reset audio"));
+}
+
+#[test]
+fn a_word_leads_to_the_page_of_the_guide_about_it() {
+    let (mut harness, _runtime) = launch(Theme::Dark, None, false, Arc::new(SampleAur));
+    palette(&mut harness, "shortcut");
+    harness.key_press(Key::Enter);
+    step_until(&mut harness, "the guide's page", |harness| {
+        harness
+            .query_all_by_role(Role::Heading)
+            .filter_map(|node| node.accesskit_node().label())
+            .any(|label| label.to_lowercase().contains("shortcuts"))
+    });
+}

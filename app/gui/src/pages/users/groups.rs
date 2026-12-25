@@ -4,14 +4,14 @@ use egui::Ui;
 use toolbox_core::features::users::listing::GroupOrder;
 use toolbox_core::features::users::rows::GroupRow;
 use toolbox_core::features::users::view::{self, Shown};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, RowState, Tone, Wrap, named_pill_button,
-    pill_button, pill_width, push_height, rich, row_height, split_row, status_dot,
-    status_dot_width, text_block_height_with, title_beside,
+    ButtonKind, ListItem, RowHeights, RowList, RowState, Tone, Wrap, empty_state_action,
+    named_pill_button, pill_button, pill_width, push_height, rich, row_height, split_row,
+    status_dot, status_dot_width, text_block_height_with, title_beside, toggle_chips,
 };
+use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 
@@ -22,7 +22,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::sort_select_on_tab;
-use crate::pages::search_empty::search_empty_state;
+use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
 
 pub(super) const ORDERS: [(GroupOrder, &str); 3] = [
     (GroupOrder::Name, "groups-order-name"),
@@ -62,8 +62,8 @@ impl GroupAction {
     }
 }
 
-/// Keyed by the order besides the search, the system and the queue.
-pub type Rows = RowCache<(GroupOrder, Same<Snapshot>, u64), Vec<Item>>;
+/// Keyed by the filter and the order besides the search, the system and the queue.
+pub type Rows = RowCache<(bool, GroupOrder, Same<Snapshot>, u64), Vec<Item>>;
 
 pub fn show(
     ui: &mut Ui,
@@ -74,13 +74,14 @@ pub fn show(
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     let known = view::accounts_known(context.snapshot);
-    toolbar(ui, dialog, known);
+    toolbar(ui, shown, dialog, known);
     let ids = ("groups-reading", "groups-unavailable");
     if !accounts_ready(ui, context, ids, group_height(ui)) {
         return;
     }
 
     let rest = (
+        shown.own_groups_only,
         shown.group_order,
         Same::of(context.snapshot),
         context.revision,
@@ -95,10 +96,7 @@ pub fn show(
     });
 
     if rows.is_empty() {
-        if search_empty_state(ui, &shown.group_search, &text("groups-search-detail")) {
-            shown.group_search.clear();
-        }
-
+        nothing(ui, context, shown);
         return;
     }
 
@@ -112,7 +110,41 @@ pub fn show(
     });
 }
 
-fn toolbar(ui: &mut Ui, dialog: &mut Option<Dialog>, known: bool) {
+/// The filter hides the matches or every group, or there is no match.
+fn nothing(ui: &mut Ui, context: &PageContext<'_>, shown: &mut Shown) {
+    let ctx = ui.ctx().clone();
+    let text = |id: &str| i18n::text(&ctx, id);
+    if shown.group_search.is_empty() {
+        let title = text("groups-none-regular");
+        let detail = text("groups-none-regular-detail");
+        let all = text("groups-show-all");
+        if empty_state_action(ui, icons::USER_OTHERS, &title, &detail, &all).clicked() {
+            shown.own_groups_only = false;
+        }
+
+        return;
+    }
+
+    let hidden = view::groups_found(context.snapshot, context.changes, &shown.group_search);
+    if hidden > 0 {
+        let chip = text("groups-hide-system");
+        let echo = echoed(shown.group_search.trim());
+        let named = [("filter", Arg::from(&*chip)), ("search", Arg::from(&echo))];
+        let title = i18n::text_with(&ctx, "groups-nothing-in-filter", &named);
+        let detail = text("groups-nothing-in-filter-detail");
+        if hidden_matches_state(ui, (&title, &detail), hidden) {
+            shown.own_groups_only = false;
+        }
+
+        return;
+    }
+
+    if search_empty_state(ui, &shown.group_search, &text("groups-search-detail")) {
+        shown.group_search.clear();
+    }
+}
+
+fn toolbar(ui: &mut Ui, shown: &mut Shown, dialog: &mut Option<Dialog>, known: bool) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
@@ -124,6 +156,17 @@ fn toolbar(ui: &mut Ui, dialog: &mut Option<Dialog>, known: bool) {
 
         if add.clicked() {
             *dialog = Some(Dialog::AddGroup(AddGroup::default()));
+        }
+
+        ui.add_space(ui.tokens().sizes.card_gap);
+        let label = text("groups-hide-system");
+        let on = shown.own_groups_only;
+        let flipped = toggle_chips(ui, "groups-filters", &[((), &*label)], |()| on);
+        flipped
+            .response
+            .on_hover_text(text("groups-hide-system-detail"));
+        if flipped.value.is_some() {
+            shown.own_groups_only = !on;
         }
     });
 

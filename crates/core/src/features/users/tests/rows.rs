@@ -108,13 +108,13 @@ fn group_choices_show_the_state_after_the_queue() {
     assert_eq!(
         state,
         [
-            ("ada", false, false),
-            ("audio", false, false),
             ("crafts", true, false),
             ("grace", true, true),
+            ("wheel", true, false),
+            ("ada", false, false),
+            ("audio", false, false),
             ("http", false, false),
             ("root", false, false),
-            ("wheel", true, false),
         ]
     );
 }

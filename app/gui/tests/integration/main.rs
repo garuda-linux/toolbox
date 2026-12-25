@@ -57,5 +57,6 @@ mod system;
 mod toasts;
 mod toolbar;
 mod tweaks;
+mod typed_ahead;
 mod users;
 mod zoom;

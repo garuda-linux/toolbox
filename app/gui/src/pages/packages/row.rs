@@ -46,6 +46,9 @@ pub(super) trait PackageRow: ListItem + Copy {
     /// The state word of a queued install, which for the AUR is a build.
     const INSTALLS: &'static str;
 
+    /// Whether Install opens a question.
+    const ASKS: bool;
+
     fn package(&self) -> &PackageName;
 
     fn state(&self, context: &PageContext<'_>) -> list::RowState;
@@ -80,6 +83,7 @@ impl ListItem for Row<'_> {
 
 impl PackageRow for Row<'_> {
     const INSTALLS: &'static str = "common-installs-with-apply";
+    const ASKS: bool = false;
 
     fn package(&self) -> &PackageName {
         &self.entry.name
@@ -148,10 +152,15 @@ pub fn height(ui: &Ui, compact: bool) -> f32 {
     }
 
     let button = push_height(ui);
-    let widest = ["packages-take-back", "packages-remove", "packages-install"]
-        .map(|id| pill_width(ui, &i18n::text(ui.ctx(), id)))
-        .into_iter()
-        .fold(0.0, f32::max);
+    let widest = [
+        "packages-take-back",
+        "packages-remove-ask",
+        "packages-install",
+        "packages-install-ask",
+    ]
+    .map(|id| pill_width(ui, &i18n::text(ui.ctx(), id)))
+    .into_iter()
+    .fold(0.0, f32::max);
 
     split_row_height(
         ui,
@@ -182,13 +191,14 @@ pub(super) fn button_text<R>(
 where
     R: PackageRow,
 {
-    button_of(ui.ctx(), row.state(context))
+    button_of(ui.ctx(), row.state(context), R::ASKS)
 }
 
-fn button_of(ctx: &Context, state: list::RowState) -> (Cow<'static, str>, Act) {
+fn button_of(ctx: &Context, state: list::RowState, asks: bool) -> (Cow<'static, str>, Act) {
     let (id, act) = match state.queued {
         Some(wish) => ("packages-take-back", Act::TakeBack(wish)),
-        None if state.installed => ("packages-remove", Act::Remove),
+        None if state.installed => ("packages-remove-ask", Act::Remove),
+        None if asks => ("packages-install-ask", Act::Install),
         None => ("packages-install", Act::Install),
     };
 
@@ -226,7 +236,7 @@ where
         return state.toggle || state.keyed || enter;
     }
 
-    let button = button_of(ui.ctx(), standing);
+    let button = button_of(ui.ctx(), standing, R::ASKS);
     let width = controls_width(ui, pill_width(ui, &button.0));
     split_row_in(
         ui,

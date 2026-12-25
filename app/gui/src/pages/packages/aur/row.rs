@@ -37,6 +37,7 @@ impl ListItem for AurRow<'_> {
 
 impl PackageRow for AurRow<'_> {
     const INSTALLS: &'static str = "packages-aur-builds";
+    const ASKS: bool = true;
 
     fn package(&self) -> &PackageName {
         &self.entry.name

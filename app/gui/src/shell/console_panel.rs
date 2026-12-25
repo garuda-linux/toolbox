@@ -9,6 +9,7 @@ mod output;
 mod rim;
 mod sheet;
 mod state;
+mod unit_log;
 
 #[cfg(any(test, feature = "testing"))]
 pub use sheet::layer;
@@ -26,8 +27,8 @@ use toolbox_gui_kit::terminal_view::TerminalView;
 use toolbox_gui_kit::theme::CARD_RADIUS;
 use toolbox_gui_kit::widgets::{Tone, banner, selected_focus_line};
 use toolbox_gui_kit::{UiExt as _, tokens};
-use toolbox_plan::StepId;
 use toolbox_plan::protocol::Mode;
+use toolbox_plan::{Editor, StepId};
 use toolbox_system::pkexec::Refusal;
 
 use crate::apply::Problem;
@@ -55,7 +56,7 @@ pub struct At {
     pub place: Place,
     /// A config file's editor runs. The page that tells how to go on lies
     /// under the sheet.
-    pub editing: bool,
+    pub editing: Option<Editor>,
     /// Whether pacman's database is locked, as last read.
     pub locked: bool,
 }
@@ -102,6 +103,7 @@ pub fn show(
         steps(ui, console.steps(), sheet.mode);
         mirror::offer(ui, console, commands);
         lock::hint(ui, console, locked, commands);
+        unit_log::offer(ui, console, commands);
         terminal(ui, console, commands);
     })?;
 
@@ -110,6 +112,19 @@ pub fn show(
     }
 
     Some(shown.rect)
+}
+
+/// How to save and quit in `editor`, with its default keys.
+const fn editing_id(editor: Editor) -> &'static str {
+    match editor {
+        Editor::Micro => "console-editing-micro",
+        Editor::Nano => "console-editing-nano",
+        Editor::Vim | Editor::Neovim | Editor::Vi | Editor::Helix => "console-editing-vi",
+        Editor::Emacs => "console-editing-emacs",
+        Editor::Joe => "console-editing-joe",
+        Editor::Mcedit => "console-editing-mcedit",
+        Editor::Ne => "console-editing",
+    }
 }
 
 const fn refusal_id(refusal: Refusal) -> &'static str {
@@ -134,15 +149,15 @@ const fn helper_id(kind: HelperFailure) -> &'static str {
     }
 }
 
-fn notices(ui: &mut Ui, console: &Console, editing: bool) {
+fn notices(ui: &mut Ui, console: &Console, editing: Option<Editor>) {
     let ctx = ui.ctx().clone();
     let mut notice = |tone: Tone, text: &str| {
         banner(ui, tone, text, &[]);
         ui.add_space(ui.tokens().sizes.control_gap);
     };
 
-    if editing {
-        notice(Tone::Neutral, &i18n::text(&ctx, "console-editing"));
+    if let Some(editor) = editing {
+        notice(Tone::Neutral, &i18n::text(&ctx, editing_id(editor)));
     }
 
     if let Some(refusal) = console.refusal() {

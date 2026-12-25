@@ -197,7 +197,7 @@ fn the_helper_is_asked_once_and_a_locked_account_offers_its_unlock() {
     harness.get_by_label("More actions for ada").click();
     harness.run();
 
-    assert!(harness.query_by_label("Queue Unlock").is_some());
+    assert!(harness.query_by_label("Unlock").is_some());
     assert_eq!(fixture.helper.0.load(Ordering::SeqCst), 1);
 }
 
@@ -208,14 +208,10 @@ fn a_queued_lock_waits_in_the_queue_and_shows_on_the_row() {
 
     harness.get_by_label("More actions for grace").click();
     harness.run();
-    harness.get_by_label("Queue Lock").click();
+    harness.get_by_label("Lock").click();
     harness.run();
 
-    assert_eq!(
-        harness.query_all_by_label("1 change queued").count(),
-        2,
-        "the row tag and the footer"
-    );
+    assert!(harness.query_by_label("Queued: lock").is_some());
     assert!(queued_shown(harness));
 }
 
@@ -235,7 +231,7 @@ fn a_new_group_shows_as_new_before_it_is_applied() {
     harness.get_by_label("Queue Group").click();
     harness.run();
 
-    assert!(harness.query_by_label("New").is_some());
+    assert!(harness.query_by_label("Queued: add").is_some());
     assert!(harness.query_by_label("Don't Add games").is_some());
 }
 

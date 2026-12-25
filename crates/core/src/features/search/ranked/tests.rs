@@ -81,3 +81,15 @@ fn a_mapped_section_keeps_its_rank_and_count() {
         }
     );
 }
+
+#[test]
+fn an_action_is_found_by_a_whole_word_of_its_description_as_by_its_name() {
+    let rank = |search: &str| {
+        Needle::new(search).rank_action("Reset audio", "Reset the sound: reinstall PipeWire.")
+    };
+
+    assert_eq!(rank("sound"), Some(Rank::Prefix));
+    assert_eq!(rank("soun"), Some(Rank::InText));
+    assert_eq!(rank("reset audio"), Some(Rank::Exact));
+    assert_eq!(rank("mirror"), None);
+}

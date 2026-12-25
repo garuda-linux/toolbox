@@ -111,7 +111,7 @@ fn a_pick_reaches_the_queue_and_the_summary() {
     pick_strawberry(harness);
     assert!(
         harness
-            .query_all_by_label_contains("with Apply")
+            .query_all_by_label_contains("Queued: ")
             .next()
             .is_some()
     );

@@ -11,7 +11,7 @@ pub fn steps() -> Vec<Step> {
         Step::WaitGone("Reading the system…"),
         Step::menu_refuses("Review and Apply…"),
         Step::menu_click("Kernels"),
-        Step::WaitContaining("A kernel you install is used after the next restart"),
+        Step::WaitContaining("A new kernel appears in the boot menu at the next restart"),
         Step::Shot("appmenu-kernels"),
         Step::menu_click("Expanded Sidebar"),
         Step::wait("Expand sidebar"),

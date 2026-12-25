@@ -32,6 +32,19 @@ impl Needle {
         name_rank(self.as_str(), &folded(name))
     }
 
+    /// [`Self::rank`] of an action of the app that a `text` describes. A
+    /// whole word of the text counts as the start of the name, so "sound"
+    /// leads to the reset of the audio before the packages with that word.
+    pub fn rank_action(&self, name: &str, text: &str) -> Option<Rank> {
+        let text = folded(text);
+        let rank = self.rank_folded(&folded(name), &text)?;
+        let word = text
+            .split(|letter: char| !letter.is_alphanumeric())
+            .any(|word| word == self.as_str());
+
+        Some(if word { rank.min(Rank::Prefix) } else { rank })
+    }
+
     /// For texts folded once with [`folded`], the other texts in one string.
     pub(crate) fn rank_folded(&self, name: &str, text: &str) -> Option<Rank> {
         if self.is_empty() {

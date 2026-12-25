@@ -72,8 +72,8 @@ fn a_long_name_gives_way_to_what_waits_for_apply() {
     harness.state_mut().page.filter.shown = Shown::All;
 
     for (language, words) in [
-        ("en-US", "Enables with Apply"),
-        ("de-DE", "Wird beim Übernehmen aktiviert"),
+        ("en-US", "Queued: enable"),
+        ("de-DE", "Vorgemerkt: aktivieren"),
     ] {
         crate::i18n::set_language(&harness.ctx, &language.parse().unwrap());
         for width in (380_u16..=1000).step_by(20).map(f32::from) {

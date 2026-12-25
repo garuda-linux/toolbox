@@ -58,6 +58,8 @@ common-reading = Wird eingelesen
 common-dismiss = Ausblenden
 # The answer that closes a question and changes nothing.
 common-cancel = Abbrechen
+# Closes a dialog in place of Cancel once something was queued from it.
+common-done = Fertig
 # The note after a row's text was copied.
 common-copied = In die Zwischenablage kopiert.
 # A button that copies a row's value. $label is the row's label, such as Version.
@@ -65,9 +67,9 @@ common-copy-value = { $label } kopieren
 # The button of a banner whose run has its output in the Console.
 common-show-console = Konsole anzeigen
 # The tag of a row with a queued change.
-common-changes-with-apply = Wird beim Übernehmen geändert
-common-installs-with-apply = Wird beim Übernehmen installiert
-common-removes-with-apply = Wird beim Übernehmen entfernt
+common-changes-with-apply = Vorgemerkt: ändern
+common-installs-with-apply = Vorgemerkt: installieren
+common-removes-with-apply = Vorgemerkt: entfernen
 # A click ran nothing, as other changes are being applied.
 common-busy-not-run = Es werden gerade andere Änderungen übernommen, daher wurde der Vorgang nicht gestartet. Erneut versuchen, sobald sie abgeschlossen sind.
 # The same for a longer run, such as an update or a repair.

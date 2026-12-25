@@ -19,6 +19,9 @@ console-clear-output = Ausgabe leeren
 console-output-copied = Ausgabe in die Zwischenablage kopiert.
 
 console-status-running = Änderungen werden übernommen…
+# A run that is no queue, such as a system update.
+console-status-running-run = Läuft…
+console-status-finished = Abgeschlossen
 # After Stop, until the step that runs has ended.
 console-status-stopping = Wird gestoppt…
 console-status-succeeded = Alle Änderungen übernommen
@@ -32,6 +35,8 @@ console-status-nothing = Keine Änderungen nötig
 # A dry run: no step ran.
 console-status-tested = Testmodus: Es wurde nichts geändert
 console-status-failed = Nicht alle Änderungen wurden übernommen
+# No step ended well. The one that failed may have changed something.
+console-status-none-applied = Die Änderungen konnten nicht übernommen werden
 console-status-stopped = Vorzeitig gestoppt
 
 # An edit of a config file. $file is the name of the file.
@@ -74,6 +79,14 @@ console-older-unit-file = Die Unit-Datei von { $unit } wurde geändert, systemd 
 console-cancel-waits = Der Vorgang wird gestoppt, sobald die Passwortabfrage beantwortet ist.
 console-others-run = Es werden noch andere Änderungen übernommen. Danach startet dieser Vorgang.
 console-editing = Zum Fortfahren die Datei im Editor speichern und den Editor beenden.
+console-editing-micro = Mit Strg+S speichern und mit Strg+Q den Editor beenden.
+console-editing-nano = Mit Strg+S speichern und mit Strg+X den Editor beenden.
+console-editing-vi = Esc drücken, :wq eingeben und mit der Eingabetaste speichern und den Editor beenden.
+console-editing-emacs = Mit Strg+X Strg+S speichern und mit Strg+X Strg+C den Editor beenden.
+console-editing-joe = Mit Strg+K X speichern und den Editor beenden.
+console-editing-mcedit = Mit F2 speichern und mit F10 den Editor beenden.
+# $unit is the unit that failed.
+console-unit-log = { $unit } ist fehlgeschlagen. Das Protokoll nennt den Grund.
 # $reason is the helper's own words, shown as they are.
 console-rejected = Das Hilfsprogramm hat die Änderungen abgelehnt: { $reason }
 

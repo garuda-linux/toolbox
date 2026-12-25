@@ -1,5 +1,6 @@
 //! A library beside `main.rs`, so the tests build the same [`App`] the binary runs.
 
+mod ahead;
 mod app;
 pub mod appmenu;
 mod artwork;

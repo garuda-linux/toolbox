@@ -10,7 +10,7 @@ use toolbox_gui_kit::icons;
 use toolbox_plan::VariantArray as _;
 
 use super::{Look, Part, Pick, Row, Section, queue_shown};
-use crate::command::{MaintenanceCommand, UiCommand};
+use crate::command::{MaintenanceCommand, Reveal, UiCommand};
 use crate::i18n;
 use crate::page::PageId;
 use crate::page_ui::{PageLook as _, listed};
@@ -95,19 +95,53 @@ pub fn found(ctx: &Context, context: &PageContext<'_>, needle: &Needle) -> [Opti
     <[Vec<Row>; 2]>::from((pages, commands)).map(|rows| ranked(rows, needle))
 }
 
-pub fn maintenance(ctx: &Context, needle: &Needle) -> Option<Part> {
-    let rows = maintenance::palette::entries()
-        .into_iter()
-        .map(|(id, tab)| Row {
-            name: i18n::text(ctx, id).into_owned(),
-            detail: i18n::text(ctx, tab.text_id()).into_owned(),
+/// The guide's pages, but not one named as the page of the app it is about,
+/// which leads there with its Help.
+pub fn guide(ctx: &Context, needle: &Needle) -> Option<Part> {
+    let named: Vec<String> = PageId::VARIANTS
+        .iter()
+        .map(|page| i18n::text(ctx, page.text_id()).into_owned())
+        .collect();
+
+    let rows = toolbox_guide::embedded()
+        .pages()
+        .iter()
+        .filter(|page| !named.contains(&page.title))
+        .map(|page| Row {
+            name: page.title.clone(),
+            detail: String::new(),
             shortcut: None,
-            section: Section::Maintenance,
-            look: page_look(PageId::Maintenance),
-            pick: Pick::Run(MaintenanceCommand::Reveal(tab).into()),
+            section: Section::Guide,
+            look: page_look(PageId::Guide),
+            pick: Pick::Run(Reveal::Guide(page.file.clone()).into()),
         });
 
     ranked(rows, needle)
+}
+
+pub fn maintenance(ctx: &Context, needle: &Needle) -> Option<Part> {
+    let rows = maintenance::palette::entries()
+        .into_iter()
+        .filter_map(|(id, detail, tab)| {
+            let name = i18n::text(ctx, id).into_owned();
+            let text = detail
+                .map(|text_id| i18n::text(ctx, text_id))
+                .unwrap_or_default();
+
+            let rank = needle.rank_action(&name, &text)?;
+            let row = Row {
+                name,
+                detail: i18n::text(ctx, tab.text_id()).into_owned(),
+                shortcut: None,
+                section: Section::Maintenance,
+                look: page_look(PageId::Maintenance),
+                pick: Pick::Run(MaintenanceCommand::Reveal(tab).into()),
+            };
+
+            Some((rank, row))
+        });
+
+    top(rows, usize::MAX).map(Part::here)
 }
 
 fn ranked(rows: impl IntoIterator<Item = Row>, needle: &Needle) -> Option<Part> {

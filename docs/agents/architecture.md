@@ -591,8 +591,8 @@ Rules a page keeps that its code does not show at a glance:
   as the others are builds that conflict with it. Entry ids come from that
   package and are unique across the files. Only `--write` writes. Without
   sync databases it fails unless `--unfiltered`.
-- The descriptions of a catalog are full sentences. Those of `setup.toml`
-  and `config-files.toml` are phrases without a full stop.
+- The descriptions of a catalog end with a full stop. Those of
+  `config-files.toml` are phrases without one.
 - A toggle page hides a package entry that is neither installed nor in
   `SyncPackages`, unless a change of it is queued (`features::toggles::is_offered`).
 

@@ -281,13 +281,15 @@ fn popover(
     ui.set_width(tokens.sizes.popover_width);
     ui.name_pane(&i18n::text(&ctx, "pane-changes"));
     ui.horizontal(|ui| {
-        ui.label(rich(
+        let title = ui.label(rich(
             ui,
             &i18n::text(&ctx, "changes-title"),
             Weight::Bold,
             PANE_TITLE,
             tokens.text,
         ));
+
+        apply_focus::hold(ui, &title);
 
         // One change has nothing to be applied together with.
         if changes.len() < 2 {

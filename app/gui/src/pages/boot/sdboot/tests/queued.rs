@@ -41,7 +41,7 @@ fn queued(default: Option<LoaderDefault>) -> Shown {
 /// Both rows write `default`: the queued value says which of them
 /// changed.
 fn marked(harness: &Shown) -> &'static str {
-    let tags: Vec<_> = harness.query_all_by_label("Changes with Apply").collect();
+    let tags: Vec<_> = harness.query_all_by_label("Queued: change").collect();
     assert_eq!(tags.len(), 1, "one row carries the mark");
 
     let at = tags[0].rect().center().y;

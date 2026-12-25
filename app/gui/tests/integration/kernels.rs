@@ -188,7 +188,11 @@ fn a_click_queues_a_kernel_with_its_headers_and_takes_it_back() {
     harness.run();
     button(&harness, "Install linux-zen").click();
     harness.run();
-    assert!(harness.query_by_label("Installs with Apply").is_some());
+    assert!(
+        harness
+            .query_by_label("Queued: install with headers")
+            .is_some()
+    );
     assert!(queued_shown(&harness));
 
     // The Changes band covers the page's foot, where the row lies.
@@ -196,7 +200,7 @@ fn a_click_queues_a_kernel_with_its_headers_and_takes_it_back() {
     harness.run();
     button(&harness, "Unqueue linux-zen").click();
     harness.run();
-    assert!(harness.query_by_label("Installs with Apply").is_none());
+    assert!(harness.query_by_label("Queued: install").is_none());
 }
 
 #[test]
@@ -207,16 +211,16 @@ fn a_removal_without_a_known_running_kernel_is_refused_until_dismissed() {
     harness.run();
     assert!(
         harness
-            .query_by_label_contains("The kernel that runs right now is not known")
+            .query_by_label_contains("The running kernel does not belong to an installed package")
             .is_some()
     );
-    assert!(harness.query_by_label("Removes with Apply").is_none());
+    assert!(harness.query_by_label("Queued: remove").is_none());
 
     harness.get_by_label("Dismiss").click();
     harness.run();
     assert!(
         harness
-            .query_by_label_contains("The kernel that runs right now is not known")
+            .query_by_label_contains("The running kernel does not belong to an installed package")
             .is_none()
     );
 }
@@ -229,11 +233,7 @@ fn missing_headers_are_offered_and_queue() {
     harness.get_by_label("Queue All Headers").click();
     harness.run();
 
-    assert!(
-        harness
-            .query_by_label("Headers install with Apply")
-            .is_some()
-    );
+    assert!(harness.query_by_label("Queued: install headers").is_some());
     assert!(harness.query_by_label("Queue All Headers").is_none());
 
     harness
@@ -259,7 +259,7 @@ fn a_missing_module_build_queues_from_its_kernel() {
 
     assert!(
         harness
-            .query_by_label("vboxhost 7.1.6_OSE: build queued")
+            .query_by_label("Queued: build vboxhost 7.1.6_OSE")
             .is_some()
     );
     assert!(harness.query_by_label("Queue All Builds").is_none());

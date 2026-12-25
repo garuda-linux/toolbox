@@ -216,7 +216,7 @@ fn the_switch_queues_the_boot_state() {
         .click();
     harness.run();
 
-    assert!(harness.query_by_label("Disables with Apply").is_some());
+    assert!(harness.query_by_label("Queued: disable").is_some());
     assert!(queued_shown(&harness));
 }
 
@@ -239,7 +239,7 @@ fn the_menu_restarts_at_once_and_queues_a_mask() {
         .get_by_role_and_label(Role::MenuItem, "Mask")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Masks with Apply").is_some());
+    assert!(harness.query_by_label("Queued: mask").is_some());
 }
 
 #[test]

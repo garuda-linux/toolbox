@@ -5,18 +5,22 @@ use std::fmt;
 
 use egui::{Context, Id, TextBuffer, Ui};
 use toolbox_gui_kit::widgets::{ButtonKind, SecretText, forget_text};
-use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, Password, UserName};
+use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, Password, Toggle, UserName};
 
-use super::{DialogKind, Next, busy_why, dialog, note, password_field};
+use super::{DialogKind, Next, busy_why, dialog, first_password_field, note, password_field};
 use crate::command::UsersCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::users::texts;
+use crate::users::Users;
 
 /// One byte past the longest password, so a longer paste is cut to a text
 /// the check calls too long instead of to a valid password.
 const ROOM: usize = MAX_PASSWORD_BYTES + 1;
+
+/// The dialog warns about a password with fewer characters.
+const SHORT: usize = 8;
 
 pub struct PasswordForm {
     user: UserName,
@@ -45,6 +49,7 @@ impl PasswordForm {
         let confirm = i18n::text(ctx, "users-password-confirm");
         let ready = self.pair.agreed() && !context.busy;
         let why = busy_why(ctx, context);
+        let locked = context.service::<Users>().locks().of(&self.user) == Some(Toggle::On);
         let pair = &mut self.pair;
         let (next, confirmed) = dialog(
             ctx,
@@ -53,6 +58,11 @@ impl PasswordForm {
             (why.as_deref(), ready),
             |ui| {
                 note(ui, &i18n::text(ctx, "users-password-note"));
+                if locked {
+                    let named = [("user", Arg::from(user))];
+                    note(ui, &i18n::text_with(ctx, "users-password-unlocks", &named));
+                }
+
                 ui.add_space(ui.spacing().item_spacing.y);
                 pair.show(ui, ctx);
             },
@@ -86,6 +96,7 @@ struct Check {
     agreed: bool,
     first: Option<InvalidPasswordError>,
     second: bool,
+    short: bool,
 }
 
 impl PasswordPair {
@@ -98,7 +109,19 @@ impl PasswordPair {
             .map(|problem| texts::password_problem(ctx, problem));
 
         let second_problem = self.check.second.then(|| texts::mismatch(ctx));
-        let first = password_field(ui, &first_label, &mut self.first, first_problem.as_deref());
+        let short = if self.check.short {
+            i18n::text(ctx, "users-password-short")
+        } else {
+            "".into()
+        };
+
+        let first = first_password_field(
+            ui,
+            (&first_label, &short),
+            &mut self.first,
+            (first_problem.as_deref(), self.fields.last().copied()),
+        );
+
         let second = password_field(
             ui,
             &second_label,
@@ -162,5 +185,6 @@ fn check(first: &str, second: &str) -> Check {
         agreed: valid.is_ok() && !differ,
         first: valid.err().filter(|_| !first.is_empty()),
         second: differ && !second.is_empty(),
+        short: (1..SHORT).contains(&first.chars().count()),
     }
 }

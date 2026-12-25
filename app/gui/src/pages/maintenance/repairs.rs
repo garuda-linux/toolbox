@@ -153,7 +153,13 @@ fn repair_row(ui: &mut Ui, context: &PageContext<'_>, repair: &RepairRow) -> boo
                     ui.add_space(sizes.text_to_control - sizes.control_gap);
                 }
 
-                let text = i18n::text(ui.ctx(), "maintenance-run");
+                let run = if repair.repair.asks_first() {
+                    "maintenance-run-ask"
+                } else {
+                    "maintenance-run"
+                };
+
+                let text = i18n::text(ui.ctx(), run);
                 let title = i18n::text(ui.ctx(), repair.repair.text_id());
 
                 // Inside the greyed row a second disable would fade it twice.

@@ -185,7 +185,7 @@ fn a_status_dot_is_centred_on_its_title() {
                 ui.spacing_mut().interact_size.y = 30.0;
                 *placed = title_line(ui, wrap, |ui| {
                     let title = ui.label("PipeWire").rect;
-                    let dot = status_dot(ui, "Turns on with Apply", Tone::Accent).rect;
+                    let dot = status_dot(ui, "Queued: turn on", Tone::Accent).rect;
                     (title, dot)
                 });
             },

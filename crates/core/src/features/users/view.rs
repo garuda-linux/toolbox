@@ -30,6 +30,8 @@ pub struct Shown {
     pub regular_only: bool,
     pub user_search: String,
     pub user_order: UserOrder,
+    /// The groups of installed programs are left out.
+    pub own_groups_only: bool,
     pub group_search: String,
     pub group_order: GroupOrder,
 }
@@ -38,6 +40,7 @@ impl Shown {
     pub fn people() -> Self {
         Self {
             regular_only: true,
+            own_groups_only: true,
             ..Self::default()
         }
     }
@@ -137,8 +140,19 @@ pub fn groups(snapshot: &Snapshot, changes: &ChangeSet, shown: &Shown) -> Vec<Gr
     };
 
     let mut rows = group_rows(accounts, changes);
+    rows.retain(|row| !(shown.own_groups_only && row.system));
     arrange_groups(&mut rows, &shown.group_search, shown.group_order);
     rows
+}
+
+/// How many groups `search` finds with no filter on.
+pub fn groups_found(snapshot: &Snapshot, changes: &ChangeSet, search: &str) -> usize {
+    let every = Shown {
+        group_search: search.to_owned(),
+        ..Shown::default()
+    };
+
+    groups(snapshot, changes, &every).len()
 }
 
 pub fn shells(snapshot: &Snapshot) -> &[ShellPath] {

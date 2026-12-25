@@ -22,10 +22,10 @@ toggles-state-unknown-tag = Zustand unbekannt
 # $names lists the titles of the entries, joined by commas.
 toggles-needs = Benötigt { $names }
 toggles-needs-any = Benötigt eines davon: { $names }
-toggles-turns-on = Wird beim Übernehmen eingeschaltet
+toggles-turns-on = Vorgemerkt: einschalten
 toggles-enable = Aktivieren
 toggles-disable = Deaktivieren
-toggles-turns-off = Wird beim Übernehmen ausgeschaltet
+toggles-turns-off = Vorgemerkt: ausschalten
 # A note after a click: $entry was turned on, its rival $name could not be turned off. $why is the sentence with the reason.
 toggles-rival-stays-on = { $name } ist nicht mit { $entry } vereinbar, bleibt aber eingeschaltet. { $why }
 # Beside the title of a setting that is on, as "Installed" is beside a package.

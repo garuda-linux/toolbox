@@ -90,7 +90,8 @@ impl PageView for LocalesPage {
         let now = (self.tab, reading);
         let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
             // One search for both tabs, so the toolbar keeps its shape.
-            // The toolbar waits for a list to search and sort, as the chips do.
+            // The sort waits for a list, as the chips do. The search does not,
+            // so what is typed right after the page opens is kept.
             let listed = context.probed
                 && list_unread(context.snapshot).is_none()
                 && match self.tab {
@@ -102,7 +103,7 @@ impl PageView for LocalesPage {
                 ui,
                 self,
                 |page, ui| {
-                    ui.enabled_ui(listed, |ui| {
+                    ui.enabled_ui(listed || reading, |ui| {
                         _ = search(
                             ui,
                             &mut page.filter.search,
@@ -245,16 +246,9 @@ impl LocalesPage {
             i18n::text(&ctx, "locales-packs-intro-plain")
         };
 
-        // Missing packs warn as the Kernels page's missing headers do.
-        let tone = if missing > 0 {
-            Tone::Warning
-        } else {
-            Tone::Neutral
-        };
-
         let add = i18n::text(&ctx, "locales-packs-add-missing");
         let action = (missing > 0 && !context.busy).then_some(&*add);
-        if banner(ui, tone, &intro, action.as_slice()).value == Some(0) {
+        if banner(ui, Tone::Neutral, &intro, action.as_slice()).value == Some(0) {
             context.commands.send(LocaleCommand::AddMissingPacks {
                 search: self.filter.search.clone(),
             });

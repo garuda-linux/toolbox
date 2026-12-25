@@ -182,6 +182,14 @@ impl Catalog {
             }
         }
 
+        if !needle.is_empty() {
+            view.rows.sort_by_cached_key(|&place| {
+                let text = self.folded.get(place).map_or("", String::as_str);
+                let (name, description) = text.split_once('\n').unwrap_or((text, ""));
+                needle.rank_folded(name, description)
+            });
+        }
+
         view
     }
 }
