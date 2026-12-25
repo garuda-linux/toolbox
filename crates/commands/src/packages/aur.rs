@@ -4,7 +4,7 @@
 
 mod install;
 
-pub use install::{filled, old_path_note, plan_install, warn_old_path};
+pub use install::{filled, old_path_note, queue_install, warn_old_path};
 #[cfg(test)]
 mod tests;
 

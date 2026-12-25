@@ -26,7 +26,7 @@ use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
-    DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout,
+    DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout, MenuEntry,
     PackageName, Plan, Toggle,
 };
 use toolbox_services::boot_menu::kept::Keeping;
@@ -204,22 +204,51 @@ pub fn default_kernel(
     menu: &GrubMenu,
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
-    let Some(entry) = menu.kernel_entry(kernel) else {
-        let text = format!("the boot menu has no entry of `{kernel}`, see `boot entries`");
-        return Err(unknown_kernel(text, kernel, snapshot));
-    };
+    let entry = kernel_entry(kernel, menu, snapshot)?;
 
     // The id holds the disk's UUID. The menu shows the entry's title.
-    boot_edit(Edit::Default(entry.id.as_str().to_owned()), snapshot).map_err(|refused| {
-        if matches!(refused, Refused::NothingToDo(_)) {
-            Refused::nothing(format_args!(
-                "`{}` is the default entry already",
-                entry.title.as_str()
-            ))
-        } else {
-            refused
-        }
+    fresh(
+        || format!("`{}` is the default entry already", entry.title.as_str()),
+        |changes| default_onto(entry, snapshot, changes),
+    )
+}
+
+/// [`default_kernel`] onto `changes`.
+///
+/// # Errors
+///
+/// As [`default_kernel`], or [`Refused::Unavailable`] without a `menu`.
+pub fn default_kernel_onto(
+    kernel: &PackageName,
+    menu: Option<GrubMenu>,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    let menu = menu.ok_or_else(|| Refused::unread(MENU_UNREAD))?;
+    default_onto(kernel_entry(kernel, &menu, snapshot)?, snapshot, changes)
+}
+
+fn kernel_entry<'a>(
+    kernel: &PackageName,
+    menu: &'a GrubMenu,
+    snapshot: &Snapshot,
+) -> Result<&'a MenuEntry, Refused> {
+    menu.kernel_entry(kernel).ok_or_else(|| {
+        let text = format!("the boot menu has no entry of `{kernel}`, see `boot entries`");
+        unknown_kernel(text, kernel, snapshot)
     })
+}
+
+fn default_onto(
+    entry: &MenuEntry,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    edit_onto(
+        Edit::Default(entry.id.as_str().to_owned()),
+        snapshot,
+        changes,
+    )
 }
 
 pub fn unknown_kernel(text: String, kernel: &PackageName, snapshot: &Snapshot) -> Refused {

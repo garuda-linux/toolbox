@@ -11,6 +11,7 @@ use std::sync::Arc;
 use toolbox_aur::AurSource;
 use toolbox_cli::Exit;
 use toolbox_core::domains::{AurPackages, AurWish};
+use toolbox_core::features::boot::leaving_beside_default;
 use toolbox_core::features::packages::aur::{AurCatalog, AurNames, may_run, needing_orders};
 use toolbox_core::features::packages::queue;
 use toolbox_core::features::toggles::Subject;
@@ -55,7 +56,7 @@ impl UnprobedReads for HelperReads<'_> {
     }
 
     fn loader(&self) -> Option<CurrentLoader> {
-        crate::boot::sdboot::read_menu(self.settings).map(|menu| CurrentLoader(menu.settings))
+        crate::boot::sdboot::read_menu(self.settings).map(|menu| CurrentLoader::from(&menu))
     }
 }
 
@@ -85,9 +86,19 @@ pub(super) fn checked(
 ) -> Result<Checked, Refusal> {
     let mut changes = restored;
     let mut unchecked = Unchecked::all();
+
+    // The kernels' guard never waits for the menu, so it is read before.
+    let menu = Needs {
+        loader: !leaving_beside_default(&changes, system).is_empty(),
+        ..Needs::default()
+    };
+
+    let with_menu = joined(system, menu, reads);
+    let system = with_menu.as_ref().unwrap_or(system);
     let mut rejected = unchecked.recheck(&mut changes, system);
 
-    // No guard checks the loader. `after` reads it once the run changed it.
+    // No guard compares with loader.conf. `after` reads it once the run
+    // changed it.
     let needs = Needs {
         loader: false,
         ..Needs::of(&changes, unchecked.holding(&changes))
@@ -273,9 +284,11 @@ const fn guard_words(guard: Guard) -> (&'static str, &'static str) {
             "a queued AUR build waits for the package list of the AUR",
             "the list could not be read: try again later, or take the build back with garuda-toolbox queue remove",
         ),
-        Guard::Users
-        | Guard::Memberships
-        | Guard::Kernels
+        Guard::Users | Guard::Memberships => (
+            "a queued account change waits, as the accounts of this system could not be read",
+            "try again, or take the change back with garuda-toolbox queue remove",
+        ),
+        Guard::Kernels
         | Guard::Locales
         | Guard::LanguagePacks
         | Guard::PackageRemovals

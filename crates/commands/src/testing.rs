@@ -1,5 +1,7 @@
 //! What the tests of several commands share.
 
+mod system;
+
 use core::cell::Cell;
 use core::time::Duration;
 use std::time::Instant;
@@ -12,6 +14,7 @@ use toolbox_plan::{GroupName, HomeDirectory, Plan, UserName};
 use toolbox_state::accounts::{Group, User};
 use toolbox_state::aur::{AurIndex, AurPackage};
 
+pub use self::system::{FakeSystem, kernel_system};
 use crate::change::Refused;
 use crate::out::{Json, Out, OutputSettings, Said, kept_errors};
 

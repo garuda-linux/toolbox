@@ -2,20 +2,23 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, GroupArgs, QueueAdd};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::Edit;
-use toolbox_plan::{GrubState, Toggle};
+use toolbox_core::features::boot::set_loader;
+use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings};
+use toolbox_plan::{GrubState, LoaderDefault, Toggle};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::Accounts;
-use toolbox_state::boot::{BootLoader, CurrentGrub};
+use toolbox_state::boot::{BootLoader, CurrentGrub, CurrentLoader};
 use toolbox_state::parts::InstalledPackages;
 
-use super::super::added::add_change;
-use super::super::{Context, Failed, add};
+use super::super::added::{add_change, links_left};
+use super::super::{Context, Failed, add, queueable};
 use super::Kept;
 use crate::accounts::group_onto;
 use crate::boot::edit_onto;
+use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
-use crate::testing::{NoAur, under_json};
+use crate::testing::{FakeSystem, NoAur, command, under_json};
 
 /// The help of the command after `queue add` is asked for as any help is.
 #[test]
@@ -118,4 +121,63 @@ fn a_kernel_parameter_the_queue_holds_among_others_is_the_queues() {
 
     let met = add("quiet").unwrap_err();
     assert!(!matches!(met, Failed::Nothing), "{met:?}");
+}
+
+/// The default entry is refused on an empty queue, as the file remembers
+/// the last one. The queue switches that off, so a repeat is the queue's.
+#[test]
+fn a_default_entry_behind_a_queued_remember_off_is_queued_once() {
+    let mut system = Snapshot::default();
+    system.insert(CurrentLoader {
+        settings: LoaderSettings {
+            default: Some(LoaderDefault::saved()),
+            ..LoaderSettings::default()
+        },
+        ..CurrentLoader::default()
+    });
+
+    let store = Kept::new(&[]);
+    let add = |default: Option<&str>| {
+        let default = default.map(|entry| LoaderDefault::new(entry).unwrap());
+
+        add_change(&store, &system, |changes| {
+            set_loader(LoaderSetting::Default(default.clone()), changes, &system)
+                .map_err(|refusal| Refused::Rule(format!("{refusal:?}")))
+        })
+    };
+
+    let refused = add(Some("garuda-*-garuda.efi")).unwrap_err();
+    assert!(matches!(refused, Failed::Refused(_)), "{refused:?}");
+
+    add(None).unwrap();
+    add(Some("garuda-*-garuda.efi")).unwrap();
+
+    let queued = add(Some("garuda-*-garuda.efi")).unwrap_err();
+    assert!(matches!(queued, Failed::Nothing), "{queued:?}");
+}
+
+/// systemd still lists the unit by the link its deleted file left, so the
+/// queue finds nothing to switch off.
+#[test]
+fn a_switch_off_the_system_meets_names_the_links_left() {
+    let linked = FakeSystem {
+        links: vec!["/etc/systemd/system/multi-user.target.wants/gone.service".into()],
+        ..FakeSystem::default()
+    };
+
+    let met = |change: &str, system: &FakeSystem| {
+        let command = command(&["services", change, "gone.service"]);
+        links_left(Failed::Met, &queueable(&command).unwrap(), system)
+    };
+
+    let refused = met("disable", &linked);
+    assert!(
+        matches!(&refused, Failed::Refused(Refused::Rule(why)) if why.contains("sudo rm")),
+        "{refused:?}"
+    );
+
+    for (change, reads) in [("enable", &linked), ("disable", &FakeSystem::default())] {
+        let kept = met(change, reads);
+        assert!(matches!(kept, Failed::Met), "{change}: {kept:?}");
+    }
 }

@@ -6,34 +6,30 @@
 #[cfg(test)]
 mod tests;
 
-use core::slice;
-
 use toolbox_cli::args::{
-    AppsCommand, BootCommand, BootSet, Command, DkmsBuild, DkmsCommand, DriversCommand, EditUser,
-    EntryArgs, Group, GroupArgs, GroupsCommand, KernelArgs, KernelsCommand, LocaleArgs,
-    LocalesCommand, MaintenanceCommand, MergeResolveArgs, MergesCommand, ModuleArgs,
-    NetworkCommand, PackageArgs, PackageInstall, PackagesCommand, ParamAdd, ParamArgs,
-    ParamCommand, RemoveUser, ServicesAction, ServicesRead, ToggleCommand, TweaksCommand, UnitArgs,
-    UnitChange, UserArgs, UsersCommand,
+    AppsCommand, BootCommand, BootRepairCommand, BootSet, Command, ConfigsCommand, DkmsBuild,
+    DkmsCommand, DriversCommand, EditUser, EntryArgs, Group, GroupArgs, GroupsCommand, KernelArgs,
+    KernelsCommand, LocaleArgs, LocalesCommand, MaintenanceCommand, MergeResolveArgs,
+    MergesCommand, ModuleArgs, NetworkCommand, PackArgs, PackageArgs, PackageInstall,
+    PackagesCommand, PacksCommand, ParamAdd, ParamArgs, ParamCommand, QueueCommand, RemoveUser,
+    ServicesAction, ServicesRead, SettingsCommand, SetupCommand, ToggleCommand, TweaksCommand,
+    UnitArgs, UnitChange, UserArgs, UsersCommand,
 };
 use toolbox_cli::confirm::Typed;
-use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::{Operation, RunTask};
 use toolbox_plan::{Toggle, UnitScope};
-use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 
-use crate::accounts;
-use crate::act::toggle_pages;
-use crate::change::{KernelChange, session_unit, staying};
+use crate::change::{KernelChange, session_unit};
 
 #[derive(Debug)]
-pub(super) enum Queueable<'a> {
+pub enum Queueable<'a> {
     Toggle(&'a EntryArgs, Toggle),
     App(&'a EntryArgs, Toggle),
     Unit(UnitChange, &'a UnitArgs),
     Kernel(&'a KernelArgs, KernelChange),
+    DefaultKernel(&'a KernelArgs),
     Package(&'a PackageArgs, Toggle),
     /// Repository installs, or AUR builds with `--aur`.
     Install(&'a PackageInstall),
@@ -41,6 +37,7 @@ pub(super) enum Queueable<'a> {
     Dkms(&'a DkmsBuild),
     Locale(&'a LocaleArgs, Toggle),
     SystemLocale(&'a LocaleArgs),
+    Pack(&'a PackArgs, Toggle),
     EditUser(&'a EditUser),
     Lock(&'a UserArgs, Toggle),
     RemoveUser(&'a RemoveUser),
@@ -78,12 +75,14 @@ impl Queueable<'_> {
             Self::Toggle(..)
             | Self::App(..)
             | Self::Kernel(..)
+            | Self::DefaultKernel(_)
             | Self::Package(..)
             | Self::Install(_)
             | Self::Task(_)
             | Self::Dkms(_)
             | Self::Locale(..)
             | Self::SystemLocale(_)
+            | Self::Pack(..)
             | Self::EditUser(_)
             | Self::Lock(..)
             | Self::RemoveUser(_)
@@ -99,52 +98,10 @@ impl Queueable<'_> {
 
     /// Whether a repository that could not be read may hold what it names.
     pub const fn names_packages(&self) -> bool {
-        matches!(self, Self::App(..) | Self::Package(..) | Self::Install(_))
-    }
-
-    /// The notes on the packages the change leaves out as they are as
-    /// asked already, as `packages install` and `packages remove` give, and
-    /// the one on a home folder that is missing.
-    /// `queued` is the queue before the change.
-    pub fn left_out(&self, system: &Snapshot, queued: &ChangeSet) -> Vec<String> {
-        let (packages, want) = match self {
-            Self::Package(args, want) => (&args.packages, *want),
-            Self::Install(args) => (&args.packages, Toggle::On),
-            Self::EditUser(args) => return accounts::home_note(args).into_iter().collect(),
-            Self::Toggle(..)
-            | Self::App(..)
-            | Self::Unit(..)
-            | Self::Kernel(..)
-            | Self::Task(_)
-            | Self::Dkms(_)
-            | Self::Locale(..)
-            | Self::SystemLocale(_)
-            | Self::Lock(..)
-            | Self::RemoveUser(_)
-            | Self::Group(..)
-            | Self::BootSet(_)
-            | Self::AddParameter(_)
-            | Self::RemoveParameter(_)
-            | Self::Driver(..)
-            | Self::Tweak(_)
-            | Self::Merge(_) => return Vec::new(),
-        };
-
-        crate::packages::left_out(packages, want, system, queued)
-    }
-
-    pub fn rivals_staying(
-        &self,
-        catalogs: &Catalogs,
-        system: &Snapshot,
-        queued: &ChangeSet,
-    ) -> Vec<String> {
-        let Self::Toggle(args, want) = self else {
-            return Vec::new();
-        };
-
-        let pages = toggle_pages(catalogs);
-        staying(&pages, slice::from_ref(&args.id), *want, system, queued)
+        matches!(
+            self,
+            Self::App(..) | Self::Package(..) | Self::Install(_) | Self::Pack(..)
+        )
     }
 }
 
@@ -174,9 +131,9 @@ impl NotQueued {
 /// reads, or one with the flags of a change run now.
 #[expect(
     clippy::too_many_lines,
-    reason = "one arm per change command, a new command fails to compile until it is sorted in"
+    reason = "one arm per command, a new command or subcommand fails to compile until it is sorted in"
 )]
-pub(super) fn queueable(command: &Command) -> Result<Queueable<'_>, NotQueued> {
+pub fn queueable(command: &Command) -> Result<Queueable<'_>, NotQueued> {
     let confirm = command.confirm().ok_or(NotQueued::Reads)?;
     if confirm.yes || confirm.dry_run || confirm.json {
         return Err(NotQueued::Flag);
@@ -216,6 +173,7 @@ pub(super) fn queueable(command: &Command) -> Result<Queueable<'_>, NotQueued> {
         Command::Kernels(KernelsCommand::Headers(args)) => {
             Ok(Queueable::Kernel(args, KernelChange::Headers))
         }
+        Command::Kernels(KernelsCommand::Default(args)) => Ok(Queueable::DefaultKernel(args)),
         Command::Maintenance(MaintenanceCommand::Run(args))
             if let Some(RunTask::Operation(operation)) = RunTask::from_key(args.task.as_str()) =>
         {
@@ -225,6 +183,12 @@ pub(super) fn queueable(command: &Command) -> Result<Queueable<'_>, NotQueued> {
         Command::Locales(LocalesCommand::Enable(args)) => Ok(Queueable::Locale(args, Toggle::On)),
         Command::Locales(LocalesCommand::Disable(args)) => Ok(Queueable::Locale(args, Toggle::Off)),
         Command::Locales(LocalesCommand::System(args)) => Ok(Queueable::SystemLocale(args)),
+        Command::Locales(LocalesCommand::Packs(PacksCommand::Install(args))) => {
+            Ok(Queueable::Pack(args, Toggle::On))
+        }
+        Command::Locales(LocalesCommand::Packs(PacksCommand::Remove(args))) => {
+            Ok(Queueable::Pack(args, Toggle::Off))
+        }
         Command::Users(UsersCommand::Edit(args)) => Ok(Queueable::EditUser(args)),
         Command::Users(UsersCommand::Lock(args)) => Ok(Queueable::Lock(args, Toggle::On)),
         Command::Users(UsersCommand::Unlock(args)) => Ok(Queueable::Lock(args, Toggle::Off)),
@@ -256,25 +220,54 @@ pub(super) fn queueable(command: &Command) -> Result<Queueable<'_>, NotQueued> {
         | Command::Pages(_)
         | Command::Guide(_)
         | Command::Diagnostics(_)
-        | Command::Toggle(_)
-        | Command::Apps(_)
-        | Command::Packages(_)
-        | Command::Kernels(_)
-        | Command::Maintenance(_)
-        | Command::Dkms(_)
-        | Command::Locales(_)
-        | Command::Users(_)
-        | Command::Groups(_)
-        | Command::Boot(_)
-        | Command::Configs(_)
-        | Command::Merges(_)
-        | Command::Network(_)
-        | Command::Tweaks(_)
-        | Command::BootRepair(_)
-        | Command::Setup(_)
-        | Command::Settings(_)
+        | Command::Toggle(ToggleCommand::List(_) | ToggleCommand::Show(_))
+        | Command::Apps(AppsCommand::List(_))
+        | Command::Packages(PackagesCommand::Search(_) | PackagesCommand::Show(_))
+        | Command::Kernels(KernelsCommand::List(_))
+        | Command::Maintenance(
+            MaintenanceCommand::List(_) | MaintenanceCommand::Run(_) | MaintenanceCommand::Reset(_),
+        )
+        | Command::Dkms(DkmsCommand::List(_))
+        | Command::Locales(
+            LocalesCommand::List(_) | LocalesCommand::Packs(PacksCommand::List(_)),
+        )
+        | Command::Users(
+            UsersCommand::List(_) | UsersCommand::Add(_) | UsersCommand::Password(_),
+        )
+        | Command::Groups(GroupsCommand::List(_))
+        | Command::Boot(Group(BootCommand::Show(_) | BootCommand::Entries(_)))
+        | Command::Configs(
+            ConfigsCommand::List(_) | ConfigsCommand::Show(_) | ConfigsCommand::Edit(_),
+        )
+        | Command::Merges(MergesCommand::List(_) | MergesCommand::Show(_))
+        | Command::Network(Group(
+            NetworkCommand::Show(_)
+            | NetworkCommand::Radio(_)
+            | NetworkCommand::Drivers(
+                DriversCommand::List(_) | DriversCommand::Load(_) | DriversCommand::Unload(_),
+            )
+            | NetworkCommand::PublicAddress(_)
+            | NetworkCommand::Ping(_)
+            | NetworkCommand::Traceroute(_),
+        ))
+        | Command::Tweaks(Group(TweaksCommand::List(_)))
+        | Command::BootRepair(
+            BootRepairCommand::Show(_)
+            | BootRepairCommand::Regenerate(_)
+            | BootRepairCommand::Reinstall(_),
+        )
+        | Command::Setup(SetupCommand::List(_) | SetupCommand::Apply(_))
+        | Command::Settings(Group(
+            SettingsCommand::List(_) | SettingsCommand::Get(_) | SettingsCommand::Set(_),
+        ))
         | Command::Update(_)
-        | Command::Queue(_)
+        | Command::Queue(Group(
+            QueueCommand::Show(_)
+            | QueueCommand::Add(_)
+            | QueueCommand::Remove(_)
+            | QueueCommand::Clear(_)
+            | QueueCommand::Apply(_),
+        ))
         | Command::Completions(_)
         | Command::Help(_) => Err(NotQueued::AtOnce),
     }

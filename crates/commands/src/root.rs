@@ -82,7 +82,7 @@ impl Launcher for Root {
 
 impl HelperReads for Root {
     fn read_command(&self, kind: ReadKind) -> std::process::Command {
-        // Logged there, and a desktop agent may still ask.
+        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
         self.agent().ok();
         self.helper.read_command(kind)
     }
@@ -90,6 +90,7 @@ impl HelperReads for Root {
 
 impl HelperFetch for Root {
     fn fetch_command(&self, path: &ConfigFilePath) -> std::process::Command {
+        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
         self.agent().ok();
         self.helper.fetch_command(path)
     }

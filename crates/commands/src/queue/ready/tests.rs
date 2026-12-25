@@ -1,4 +1,5 @@
 mod swap;
+mod unread_accounts;
 
 use core::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,14 +12,15 @@ use toolbox_core::features::packages::aur::{AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, SavedChanges};
-use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings};
+use toolbox_plan::sdboot::LoaderSetting;
 use toolbox_plan::{PackageName, Toggle, UserName};
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
 use toolbox_state::aur::AurRoute;
-use toolbox_state::boot::CurrentLoader;
+use toolbox_state::boot::{BootLoader, CurrentLoader};
 use toolbox_state::parts::InstalledPackages;
+use toolbox_state::probes::FailedProbes;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
@@ -61,7 +63,8 @@ fn loader_change() -> ChangeSet {
         LoaderSetting::Timeout(None),
         &mut changes,
         &Snapshot::default(),
-    );
+    )
+    .unwrap();
     changes
 }
 
@@ -145,21 +148,29 @@ fn a_restored_build_reads_the_names_of_the_aur() {
     assert_eq!(reads.asked_locks.get(), 0);
 }
 
-/// No guard checks the loader, so `checked` leaves the helper alone.
+/// Its guard asks only which boot loader starts the system, so `checked`
+/// leaves the helper alone.
 #[test]
-fn a_restored_loader_change_reads_nothing_before_the_run() {
-    let reads = Reads::default();
+fn a_restored_loader_change_runs_on_systemd_boot_alone_and_reads_nothing() {
+    for (loader, stays) in [(BootLoader::SystemdBoot, 1), (BootLoader::Grub, 0)] {
+        let reads = Reads::default();
+        let mut system = system();
+        system.insert(FailedProbes::default());
+        system.insert(loader);
 
-    let changes = checked_saved(&loader_change().to_saved(), &reads).unwrap();
+        let restored = restore(&loader_change().to_saved(), &system).unwrap();
+        let checked = checked(restored, &system, &reads).unwrap();
 
-    assert_eq!(changes.len(), 1);
-    assert_eq!(reads.asked_loader.get(), 0);
+        assert_eq!(checked.changes.len(), stays, "{loader:?}");
+        assert_eq!(checked.rejected.len(), 1 - stays, "{loader:?}");
+        assert_eq!(reads.asked_loader.get(), 0);
+    }
 }
 
 #[test]
 fn after_a_run_of_a_loader_change_the_loader_joins_the_snapshot() {
     let reads = Reads {
-        loader: Some(CurrentLoader(LoaderSettings::default())),
+        loader: Some(CurrentLoader::default()),
         ..Reads::default()
     };
 

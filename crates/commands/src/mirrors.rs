@@ -16,12 +16,12 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_core::features::maintenance::RATE_MIRRORS_PACKAGE;
 use toolbox_core::features::maintenance::page::{RATE_MIRRORS_PROGRAM, install};
-use toolbox_plan::{Mirrorlist, Plan, RootAction, SAMPLE_MIRRORS};
-use toolbox_system::mirrors::{MirrorRanking, RankError, RateMirrors};
+use toolbox_plan::{Mirrorlist, Plan, RootAction};
+use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use crate::act::run;
 use crate::out::{Out, failure, warn};
-use crate::{interrupt, spinner};
+use crate::{interrupt, ports, spinner};
 
 const RANKING: &str = "Ranking the Chaotic-AUR mirrors, this takes a few minutes…";
 
@@ -31,7 +31,7 @@ pub fn rank(confirm: Confirm, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     steps(
         installed,
         confirm,
-        &RateMirrors::system(),
+        ports::mirrors(ports::mode_of(confirm)).as_ref(),
         out,
         |plan, out| run(Ok(plan), confirm, None, runtime, out),
     )
@@ -58,13 +58,7 @@ fn steps(
         }
     }
 
-    // The plan tests keep the sample valid, so its error arm is the ranking's.
-    let ranked = if confirm.dry_run {
-        Mirrorlist::new(SAMPLE_MIRRORS).map_err(|problem| problem.to_string())
-    } else {
-        spinner::while_working(out.spin(), RANKING, || until_stopped(ranking))
-            .map_err(|problem| problem.to_string())
-    };
+    let ranked = spinner::while_working(out.spin(), RANKING, || until_stopped(ranking));
 
     // The install counts signals from its own start, so it would miss this one.
     if let Some(signal) = interrupt::heard() {
@@ -81,7 +75,7 @@ fn steps(
             failure(
                 out,
                 "the Chaotic-AUR mirrors could not be ranked",
-                Some(&problem),
+                Some(&problem.to_string()),
             );
             Exit::Failure
         }

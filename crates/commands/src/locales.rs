@@ -62,21 +62,24 @@ pub fn command(command: LocalesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
             out,
         ),
         LocalesCommand::Packs(PacksCommand::List(read)) => packs(&read, &snapshot, out),
-        LocalesCommand::Packs(PacksCommand::Install(args)) => run(
-            pack(&args, Toggle::On, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
-        LocalesCommand::Packs(PacksCommand::Remove(args)) => run(
-            pack(&args, Toggle::Off, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        LocalesCommand::Packs(PacksCommand::Install(args)) => {
+            run_pack(&args, Toggle::On, &snapshot, runtime, out)
+        }
+        LocalesCommand::Packs(PacksCommand::Remove(args)) => {
+            run_pack(&args, Toggle::Off, &snapshot, runtime, out)
+        }
     }
+}
+
+fn run_pack(
+    args: &PackArgs,
+    want: Toggle,
+    snapshot: &Snapshot,
+    runtime: &Runtime,
+    out: &mut Out<'_>,
+) -> Exit {
+    crate::packages::warn_unread_of(out.settings(), snapshot);
+    run(pack(args, want, snapshot), args.confirm, None, runtime, out)
 }
 
 fn print(list: &LocalesList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
@@ -107,9 +110,7 @@ fn print(list: &LocalesList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
 /// read, so what is enabled is not known.
 fn list_read(snapshot: &Snapshot) -> Result<(), Refused> {
     if let Some(path) = list_unread(snapshot) {
-        return Err(Refused::Unavailable(format!(
-            "not available: {path} could not be read"
-        )));
+        return Err(Refused::unread(&format!("{path} could not be read")));
     }
 
     Ok(())
@@ -121,9 +122,7 @@ fn list_read(snapshot: &Snapshot) -> Result<(), Refused> {
 /// what the system uses is not known.
 fn system_read(snapshot: &Snapshot) -> Result<(), Refused> {
     if system_unread(snapshot) {
-        return Err(Refused::Unavailable(format!(
-            "not available: {CONF_UNREAD}"
-        )));
+        return Err(Refused::unread(CONF_UNREAD));
     }
 
     Ok(())
@@ -221,22 +220,8 @@ pub fn system_locale_onto(
 
 /// # Errors
 ///
-/// [`Refused::Unknown`] for a package that is no pack of an enabled
-/// locale, [`Refused::Unavailable`] while those are not known.
+/// As [`pack_onto`].
 pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    list_read(snapshot)?;
-    let package = &args.package;
-    let rows = pack_rows(snapshot).unwrap_or_default();
-    if !rows.iter().any(|row| row.package == *package) {
-        return Err(Refused::Unknown(format!(
-            "`{package}` is no language pack here, see `locales packs list`"
-        ))
-        .hinted(
-            package.as_str(),
-            rows.iter().map(|row| row.package.as_str()),
-        ));
-    }
-
     let state = if want.is_on() {
         "installed already"
     } else {
@@ -244,30 +229,56 @@ pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, 
     };
 
     fresh(
-        || format!("{package} is {state}"),
-        |changes| {
-            toggle_pack(package, want, changes, snapshot).map_err(|refused| match refused.refusal {
-                LocaleRefusal::Package(kept) => crate::packages::kept_package(
-                    package.as_str(),
-                    kept,
-                    Some(refused.subject.as_str()),
-                ),
-                LocaleRefusal::SystemLocale
-                | LocaleRefusal::Category(_)
-                | LocaleRefusal::LastLocale
-                | LocaleRefusal::NotEnabled
-                | LocaleRefusal::SystemUnread
-                | LocaleRefusal::PackNotListed => Refused::page_rule(why::locale(refused.refusal)),
-            })
-        },
+        || format!("{} is {state}", args.package),
+        |changes| pack_onto(args, want, snapshot, changes),
     )
 }
 
-/// The packs of the enabled locales, `None` without pacman's databases.
-pub fn pack_rows(snapshot: &Snapshot) -> Option<Vec<PackRow>> {
+/// # Errors
+///
+/// [`Refused::Unknown`] for a package that is no pack of a locale enabled
+/// after `changes`, [`Refused::Unavailable`] while those or the packages are
+/// not known.
+pub fn pack_onto(
+    args: &PackArgs,
+    want: Toggle,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    list_read(snapshot)?;
+    let package = &args.package;
+
+    toggle_pack(package, want, changes, snapshot).map_err(|refused| match refused.refusal {
+        LocaleRefusal::PackNotListed => no_pack(package, snapshot, changes),
+        LocaleRefusal::Package(kept) => {
+            let along = Some(refused.subject.as_str());
+            crate::packages::kept_package(package.as_str(), kept, along)
+        }
+        LocaleRefusal::SystemLocale
+        | LocaleRefusal::Category(_)
+        | LocaleRefusal::LastLocale
+        | LocaleRefusal::NotEnabled
+        | LocaleRefusal::SystemUnread => Refused::page_rule(why::locale(refused.refusal)),
+    })
+}
+
+fn no_pack(package: &PackageName, snapshot: &Snapshot, changes: &ChangeSet) -> Refused {
+    let Some(rows) = pack_rows(snapshot, changes) else {
+        return Refused::databases_unread();
+    };
+
+    let known = rows.iter().map(|row| row.package.as_str());
+    let text = format!("`{package}` is no language pack here, see `locales packs list`");
+
+    Refused::Unknown(text).hinted(package.as_str(), known)
+}
+
+/// The packs of the locales enabled after `changes`, `None` without
+/// pacman's databases.
+pub fn pack_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Vec<PackRow>> {
     let offered = snapshot.part::<SyncPackages>()?;
     let installed = snapshot.part::<InstalledPackages>()?;
-    let enabled = wanted_enabled(snapshot, &ChangeSet::default());
+    let enabled = wanted_enabled(snapshot, changes);
 
     Some(
         language_packs(&enabled, offered, installed)
@@ -287,7 +298,7 @@ fn packs(read: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
         return refused.say(out);
     }
 
-    match pack_rows(snapshot) {
+    match pack_rows(snapshot, &ChangeSet::default()) {
         Some(rows) => filter::print_all(read, &rows, out, pack_listing),
         None => unavailable(DATABASES_UNREAD, out),
     }

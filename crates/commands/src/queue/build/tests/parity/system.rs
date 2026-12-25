@@ -24,8 +24,7 @@ use toolbox_state::parts::{AvailableShells, InstalledPackages, MergeCopies, Sync
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::{Host, MergePair};
 
-use super::super::FakeSystem;
-use crate::testing::{group_of, user};
+use crate::testing::{FakeSystem, group_of, user};
 
 const DEFAULT_GRUB: &str = toolbox_plan::testing::grub::INSTALLED_DEFAULT_GRUB;
 /// v4l2loopback is built for linux-garuda only.
@@ -203,6 +202,7 @@ pub(super) fn reads() -> FakeSystem {
             ..SdBootMenu::default()
         }),
         merges: vec![pacnew()],
+        ..FakeSystem::default()
     }
 }
 

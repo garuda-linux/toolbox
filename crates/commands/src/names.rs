@@ -127,7 +127,7 @@ fn read(names: Names) -> Vec<String> {
             .unwrap_or_default(),
         Names::AurPackages => aur::of(),
         Names::LanguagePacks(state) => {
-            let rows = pack_rows(&with_locales(offered::packages()));
+            let rows = pack_rows(&with_locales(offered::packages()), &ChangeSet::default());
             pack_names(&rows.unwrap_or_default(), state)
         }
         Names::GuidePages => guide_pages(),

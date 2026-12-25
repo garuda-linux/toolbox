@@ -19,8 +19,8 @@ struct NoCommand {
     hint: Option<String>,
 }
 
-/// A failed write is left to the end of the run, which says it once.
 pub fn completions(args: &Completions, out: &mut Out<'_>) -> Exit {
+    // toolbox-lint: allow(discarded-result) `Out` keeps the failed write, and the end of the run says it once.
     toolbox_cli::complete::registration(args.shell, out).ok();
     Exit::Success
 }

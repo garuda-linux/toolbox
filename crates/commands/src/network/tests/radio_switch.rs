@@ -7,19 +7,22 @@ use parking_lot::Mutex;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, OnOff, Radio, RadioArgs};
 use toolbox_cli::confirm::Prompt;
+use toolbox_plan::protocol::Mode;
+use toolbox_services::dry_run::DryRunActions;
 use toolbox_state::network::hardware::Device;
 use toolbox_state::network::{DefaultRoute, RadioAccess, RadioSwitch, RadioTarget};
 use toolbox_system::{NetworkSource, ProbeError};
 
-use super::super::radio;
 use super::super::radio::label;
+use super::super::{Rfkill, radio};
 use crate::out::{Json, Out, OutputSettings};
+use crate::ports;
 
 /// Radios the session may switch, each switch remembered.
 #[derive(Default)]
-struct Switches(Mutex<Vec<(RadioTarget, RadioSwitch)>>);
+struct Remembered(Mutex<Vec<(RadioTarget, RadioSwitch)>>);
 
-impl NetworkSource for Switches {
+impl NetworkSource for Remembered {
     fn default_route(&self) -> Result<DefaultRoute, ProbeError> {
         Err(ProbeError::Unavailable)
     }
@@ -73,12 +76,13 @@ impl Prompt for Answer {
     }
 }
 
-fn switched(
+fn switched_in(
+    mode: Mode,
     radio_args: &RadioArgs,
     answer: &'static str,
     json: Json,
 ) -> (Exit, String, Vec<(RadioTarget, RadioSwitch)>) {
-    let source = Arc::new(Switches::default());
+    let source = Arc::new(Remembered::default());
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut sink = Vec::new();
     let settings = OutputSettings {
@@ -86,10 +90,13 @@ fn switched(
         ..OutputSettings::default()
     };
 
-    let shared: Arc<dyn NetworkSource> = Arc::<Switches>::clone(&source);
+    let shared: Arc<dyn NetworkSource> = Arc::<Remembered>::clone(&source);
     let exit = radio(
         radio_args,
-        shared,
+        &Rfkill {
+            access: source.radio_access(),
+            actions: ports::radios(mode, shared),
+        },
         &mut Answer(answer),
         runtime.handle(),
         &mut Out::new(&mut sink, settings),
@@ -97,6 +104,14 @@ fn switched(
 
     let calls = source.0.lock().clone();
     (exit, String::from_utf8(sink).unwrap(), calls)
+}
+
+fn switched(
+    radio_args: &RadioArgs,
+    answer: &'static str,
+    json: Json,
+) -> (Exit, String, Vec<(RadioTarget, RadioSwitch)>) {
+    switched_in(Mode::Run, radio_args, answer, json)
 }
 
 fn wifi_off(confirm: Confirm) -> RadioArgs {
@@ -139,6 +154,15 @@ fn a_dry_run_under_json_prints_the_plan_line_alone() {
         out,
         "{\"schema\":1,\"event\":\"plan\",\"steps\":[{\"step\":1,\"command\":[\"rfkill block wifi\"]}]}\n"
     );
+    assert_eq!(calls, []);
+}
+
+/// `GARUDA_TOOLBOX_HELPER=dry-run` alone, as the window under test runs.
+#[test]
+fn the_dry_run_mode_reaches_no_radio() {
+    let (exit, _, calls) = switched_in(Mode::DryRun, &wifi_off(Confirm::default()), "y", Json::Off);
+
+    assert_eq!(exit, Exit::Success);
     assert_eq!(calls, []);
 }
 
@@ -205,7 +229,10 @@ fn the_switch_asks_as_every_change_does() {
 
     radio(
         &wifi_off(Confirm::default()),
-        Arc::new(Switches::default()),
+        &Rfkill {
+            access: RadioAccess::Allowed,
+            actions: Arc::new(DryRunActions),
+        },
         &mut heard,
         runtime.handle(),
         &mut Out::new(&mut sink, OutputSettings::default()),

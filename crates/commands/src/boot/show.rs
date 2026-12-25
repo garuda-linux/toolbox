@@ -6,8 +6,8 @@ use toolbox_cli::output::Paint;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::shown;
 use toolbox_state::Snapshot;
-use toolbox_state::boot::PlymouthState;
-use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::boot::{CurrentGrub, PlymouthState};
+use toolbox_state::probes::{self, Probe};
 
 use super::listing::entry_listing;
 use super::{BootView, read_menu};
@@ -26,11 +26,9 @@ pub(super) fn show(read: Read, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
 
 /// A file that is there and is not understood is no other boot loader.
 pub(super) fn without_settings(snapshot: &Snapshot) -> &'static str {
-    let failed = snapshot
-        .part::<FailedProbes>()
-        .is_some_and(|failed| failed.contains(Probe::Grub));
+    let grub = snapshot.part::<CurrentGrub>();
 
-    if failed {
+    if probes::Read::of(snapshot, grub, &[Probe::Grub]) == probes::Read::Failed {
         "the GRUB settings in /etc/default/grub could not be read"
     } else {
         "GRUB is not the boot loader here"

@@ -207,17 +207,29 @@ fn already(change: UnitChange, scope: UnitScope, unit: &UnitName) -> String {
     }
 }
 
-/// What a switch-off that has nothing to do says instead while a deleted
-/// unit file left `links` behind. systemd names no such unit, so nothing here
-/// can switch it off, and a file put back would start with them.
+/// `refused` of `change`, or [`dead_link`] for a switch-off that has nothing
+/// to do.
 pub fn left_links(
     refused: Refused,
-    scope: UnitScope,
-    unit: &UnitName,
-    links: &[PathBuf],
+    change: UnitChange,
+    (scope, unit): (UnitScope, &UnitName),
+    links: impl FnOnce() -> Vec<PathBuf>,
 ) -> Refused {
-    if links.is_empty() || !matches!(refused, Refused::NothingToDo(_) | Refused::Unknown(_)) {
+    if change != UnitChange::Disable
+        || !matches!(refused, Refused::NothingToDo(_) | Refused::Unknown(_))
+    {
         return refused;
+    }
+
+    dead_link(scope, unit, &links()).unwrap_or(refused)
+}
+
+/// Says that a deleted unit file left `links` behind. systemd names no such
+/// unit, so nothing here can switch it off, and a file put back would start
+/// with them.
+pub fn dead_link(scope: UnitScope, unit: &UnitName, links: &[PathBuf]) -> Option<Refused> {
+    if links.is_empty() {
+        return None;
     }
 
     let left = format!(
@@ -236,7 +248,7 @@ pub fn left_links(
     });
 
     let message: Vec<String> = core::iter::once(left).chain(commands).collect();
-    Refused::Rule(message.join("\n"))
+    Some(Refused::Rule(message.join("\n")))
 }
 
 /// `systemctl enable` and `disable` leave such a unit as it is.

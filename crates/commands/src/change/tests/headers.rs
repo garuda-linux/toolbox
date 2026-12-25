@@ -4,13 +4,13 @@ use toolbox_plan::PackageName;
 use toolbox_state::kernels::LinuxPackages;
 
 use super::super::{KernelChange, kernel};
-use super::kernel_system;
+use crate::testing::kernel_system;
 
 fn headers_of(name: &str, snapshot: &toolbox_state::Snapshot) -> (Exit, String) {
     let (kernels, _) = kernels_of(snapshot).unwrap();
     let name = PackageName::new(name).unwrap();
-    let (planned, _) = kernel(&kernels, &name, KernelChange::Headers, snapshot, || None);
-    let refused = planned.unwrap_err();
+    let queued = kernel(&kernels, &name, KernelChange::Headers, snapshot);
+    let refused = queued.unwrap_err();
 
     (refused.exit(), refused.message().to_owned())
 }

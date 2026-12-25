@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use interfaces::{InterfaceView, interface_views};
-use radio::radio;
+use radio::{Rfkill, radio};
 use serde::Serialize;
 use services::ServiceView;
 #[cfg(test)]
@@ -26,7 +26,7 @@ use toolbox_core::features::network::{
     plan_traceroute, radio_summary, set_blacklisted,
 };
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle, UnitScope};
-use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
+use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
 use toolbox_state::Snapshot;
 use toolbox_state::network::drivers::ModuleFacts;
 use toolbox_state::network::{RadioAccess, RadioKind};
@@ -40,6 +40,7 @@ use super::out::{Listing, failure};
 use super::terminal::Terminal;
 use super::{json, system, unavailable};
 use crate::out::Out;
+use crate::ports;
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct StatusView {
@@ -117,17 +118,17 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
             status(read, &SystemNetwork::system(), interfaces, services, out)
         }
         NetworkCommand::Radio(args) => {
+            let source: Arc<dyn NetworkSource> = Arc::new(SystemNetwork::system());
+            let rfkill = Rfkill {
+                access: source.radio_access(),
+                actions: ports::radios(ports::mode_of(args.confirm), source),
+            };
+
             let mut terminal = Terminal {
                 color: out.settings().color,
             };
 
-            radio(
-                &args,
-                Arc::new(SystemNetwork::system()),
-                &mut terminal,
-                runtime.handle(),
-                out,
-            )
+            radio(&args, &rfkill, &mut terminal, runtime.handle(), out)
         }
         NetworkCommand::Drivers(DriversCommand::List(read)) => drivers(&read, out),
         NetworkCommand::Drivers(DriversCommand::Blacklist(args)) => {
@@ -146,7 +147,9 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
             let planned = switch(&args, Toggle::Off, &system());
             run(planned, args.confirm, None, runtime, out)
         }
-        NetworkCommand::PublicAddress(read) => public_address(read, out),
+        NetworkCommand::PublicAddress(read) => {
+            public_address(read, ports::address(ports::mode()).as_ref(), out)
+        }
         NetworkCommand::Ping(args) => {
             let planned = ping(args.host, args.count, args.timeout);
             tests(planned, runtime, out)
@@ -334,8 +337,8 @@ pub fn driver_listing<'a>(rows: &[&'a DriverLine]) -> Listing<'a> {
     }
 }
 
-fn public_address(read: Read, out: &mut Out<'_>) -> Exit {
-    match lookup_address(&KdeGeoIp::new()) {
+fn public_address(read: Read, source: &dyn AddressSource, out: &mut Out<'_>) -> Exit {
+    match lookup_address(source) {
         Ok(address) => {
             write!(out, "{}", address_shown(address, read.json));
             Exit::Success

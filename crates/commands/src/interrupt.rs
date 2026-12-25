@@ -101,10 +101,9 @@ impl Presses {
         // Released after `first` is set, so whoever reads the count reads
         // the first signal too.
         self.count
-            .try_update(Ordering::Release, Ordering::Relaxed, |count| {
-                Some(count.saturating_add(1))
-            })
-            .ok();
+            .update(Ordering::Release, Ordering::Relaxed, |count| {
+                count.saturating_add(1)
+            });
 
         match self.wake.try_send(()) {
             Ok(()) | Err(TrySendError::Full(())) => {}

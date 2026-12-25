@@ -8,6 +8,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, KernelArgs, Read};
 use toolbox_cli::output::Paint;
 use toolbox_core::ChangeSet;
+use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::boot::view::{BootEntryId, EntryRow};
 use toolbox_core::features::boot::{self as boot, kernel, set_loader};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderTimeout, SdBootMenu};
@@ -19,7 +20,7 @@ use super::setting::toggle;
 use super::{entry_listing, unknown_kernel};
 use crate::act::run;
 use crate::boot::MAX_TIMEOUT;
-use crate::change::{Refused, fresh};
+use crate::change::{Refused, fresh, why};
 use crate::out::{Out, OutputSettings, print_one};
 use crate::settings::on_off_text;
 use crate::{print, unavailable};
@@ -217,25 +218,40 @@ pub fn set_onto(
         return super::edit_onto(super::setting(args, || None)?, snapshot, changes);
     }
 
-    let menu =
-        menu().ok_or_else(|| Refused::Unavailable(format!("not available: {MENU_UNREAD}")))?;
+    let menu = menu().ok_or_else(|| Refused::unread(MENU_UNREAD))?;
 
     want_onto(
         loader_setting(args.key, &args.value, &menu)?,
         &menu,
         snapshot,
         changes,
-    );
-    Ok(())
+    )
+}
+
+/// The default set to the image of `kernel`, onto `changes`.
+///
+/// # Errors
+///
+/// As [`default_kernel`], or [`Refused::Unavailable`] without a `menu`.
+pub fn default_kernel_onto(
+    kernel: &PackageName,
+    menu: Option<SdBootMenu>,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    let menu = menu.ok_or_else(|| Refused::unread(MENU_UNREAD))?;
+    want_onto(
+        default_kernel(kernel, &menu, snapshot)?,
+        &menu,
+        snapshot,
+        changes,
+    )
 }
 
 fn queue(setting: LoaderSetting, menu: &SdBootMenu, snapshot: &Snapshot) -> Result<Plan, Refused> {
     fresh(
         || "loader.conf has this setting already".to_owned(),
-        |changes| {
-            want_onto(setting, menu, snapshot, changes);
-            Ok(())
-        },
+        |changes| want_onto(setting, menu, snapshot, changes),
     )
 }
 
@@ -244,11 +260,12 @@ fn want_onto(
     menu: &SdBootMenu,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
-) {
+) -> Result<(), Refused> {
     let mut state = snapshot.clone();
 
-    state.insert(CurrentLoader(menu.settings.clone()));
-    set_loader(setting, changes, &state);
+    state.insert(CurrentLoader::from(menu));
+    set_loader(setting, changes, &state)
+        .map_err(|refusal| Refused::Rule(why::boot_edit(&BootEditError::Refused(refusal), "")))
 }
 
 /// # Errors

@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, PackageArgs, PackageShow, PackagesOnly, PackagesSearch, Read};
-use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
+use toolbox_core::plan;
+use toolbox_plan::{PackageName, Plan, PlannedAction, RootAction, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageGraph,
@@ -19,7 +20,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_system::{PackageIndexSource, ProbeError};
 
 use super::rows::OptionalRow;
-use super::{PackageInfo, change, found, info_text, listing};
+use super::{PackageInfo, found, info_text, listing};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
 
@@ -67,6 +68,11 @@ impl PackageIndexSource for Index {
     fn details(&self, _package: &PackageName) -> Result<Option<PackageDetails>, ProbeError> {
         Ok(None)
     }
+}
+
+/// [`super::change`] as the plan that runs.
+fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+    super::change(args, want, snapshot).map(|queued| plan(&queued))
 }
 
 fn name(text: &str) -> PackageName {

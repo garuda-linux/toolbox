@@ -6,7 +6,7 @@ mod reads;
 mod tests;
 
 use toolbox_aur::AurSource;
-use toolbox_cli::args::{DkmsBuild, KernelArgs, PackageArgs, PackageInstall};
+use toolbox_cli::args::{DkmsBuild, KernelArgs, PackageArgs, PackageInstall, UnitArgs, UnitChange};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::maintenance;
@@ -61,14 +61,14 @@ pub fn build(
             let id = args.id.as_str();
             change::app_onto(&catalogs.apps.apps, id, want, snapshot, changes)
         }
-        Queueable::Unit(unit_change, args) => {
-            let scope = UnitScope::from_user(args.user);
-            let listed = system.units(scope);
-            let (unit, lookup, known) = unit_lookup(args, &listed)?;
-            change::service_onto(unit_change, scope, unit, lookup, snapshot, changes)
-                .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)))
-        }
+        Queueable::Unit(unit_change, args) => unit(args, (unit_change, system), snapshot, changes),
         Queueable::Kernel(args, kernel_change) => kernel(args, kernel_change, snapshot, changes),
+        Queueable::DefaultKernel(args) if BootLoader::is_sdboot(snapshot) => {
+            boot::sdboot::default_kernel_onto(&args.kernel, system.boot_menu(), snapshot, changes)
+        }
+        Queueable::DefaultKernel(args) => {
+            boot::default_kernel_onto(&args.kernel, system.grub_menu(), snapshot, changes)
+        }
         Queueable::Package(args, want) => package(args, (want, system), snapshot, changes),
         Queueable::Install(args) => install(args, (system, aur), snapshot, changes),
         Queueable::Task(operation) => {
@@ -79,6 +79,7 @@ pub fn build(
         Queueable::Dkms(args) => dkms(args, system, snapshot, changes),
         Queueable::Locale(args, want) => locales::switch_onto(args, want, snapshot, changes),
         Queueable::SystemLocale(args) => locales::system_locale_onto(args, snapshot, changes),
+        Queueable::Pack(args, want) => locales::pack_onto(args, want, snapshot, changes),
         Queueable::EditUser(args) => accounts::edit_onto(args, snapshot, changes),
         Queueable::Lock(args, locked) => {
             let joined =
@@ -100,6 +101,24 @@ pub fn build(
         }
         Queueable::Driver(args, on) => network::blacklist_onto(args, on, snapshot, changes),
     }
+}
+
+fn unit(
+    args: &UnitArgs,
+    (change, system): (UnitChange, &dyn SystemReads),
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    let scope = UnitScope::from_user(args.user);
+    let listed = system.units(scope);
+    let (unit, lookup, known) = unit_lookup(args, &listed)?;
+
+    change::service_onto(change, scope, unit, lookup, snapshot, changes).map_err(|refused| {
+        change::left_links(refused, change, (scope, unit), || {
+            system.links_left(scope, unit)
+        })
+        .hinted(unit.as_str(), known.iter().map(String::as_str))
+    })
 }
 
 fn package(
@@ -147,9 +166,8 @@ fn dkms(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let answer = dkms_answer(system.dkms()).map_err(|_logged| {
-        Refused::Unavailable("not available: dkms could not list its modules".to_owned())
-    })?;
+    let answer = dkms_answer(system.dkms())
+        .map_err(|_logged| Refused::unread("dkms could not list its modules"))?;
 
     boot::build_onto(args, answer.entries(), snapshot, changes)
 }

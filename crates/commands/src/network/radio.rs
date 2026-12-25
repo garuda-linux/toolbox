@@ -9,22 +9,28 @@ use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Glyphs;
 use toolbox_plan::Area;
 use toolbox_state::network::{RadioAccess, RadioSwitch, RadioTarget, rfkill_arguments};
-use toolbox_system::{NetworkActions as _, NetworkSource, SystemActions};
+use toolbox_system::NetworkActions;
 
 use crate::apply::Branch;
 use crate::interrupt::Ask;
 use crate::out::{Out, failure, say_error, unavailable};
 
+/// Whether this session may switch radios, and what switches them.
+pub(super) struct Rfkill {
+    pub(super) access: RadioAccess,
+    pub(super) actions: Arc<dyn NetworkActions>,
+}
+
 /// The switch runs at once, as on the page. It is shown and asked first
 /// like every change.
 pub(super) fn radio(
     args: &RadioArgs,
-    source: Arc<dyn NetworkSource>,
+    rfkill: &Rfkill,
     prompt: &mut dyn Prompt,
     runtime: &Handle,
     out: &mut Out<'_>,
 ) -> Exit {
-    match source.radio_access() {
+    match rfkill.access {
         RadioAccess::Allowed => {}
         RadioAccess::Denied => {
             say_error(
@@ -62,7 +68,7 @@ pub(super) fn radio(
         return ended;
     }
 
-    let switched = SystemActions::new(source).set_radio(target, switch);
+    let switched = rfkill.actions.set_radio(target, switch);
     if let Err(error) = &switched {
         failure(out, "the radio was not switched", Some(&error.to_string()));
     }

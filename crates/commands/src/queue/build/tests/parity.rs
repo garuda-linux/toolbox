@@ -1,7 +1,9 @@
 //! Every domain's command, typed after `queue add`, lands a change in
 //! that domain, so the command line keeps up with the window.
 
+mod default_leaves;
 mod opposites;
+mod pages;
 mod system;
 
 use std::path::Path;

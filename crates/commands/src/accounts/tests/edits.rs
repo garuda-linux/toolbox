@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, EditUser};
-use toolbox_core::ChangeSet;
+use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{PlannedAction, RootAction};
 use toolbox_state::parts::CurrentShells;
 
@@ -186,7 +186,7 @@ fn a_mixed_edit_plans_only_what_changes() {
         ..edit_args("hopper")
     };
 
-    let plan = edit(&mixed, &system).unwrap();
+    let plan = plan(&edit(&mixed, &system).unwrap());
 
     assert!(matches!(
         plan.steps()

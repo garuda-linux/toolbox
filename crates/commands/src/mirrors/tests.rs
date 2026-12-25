@@ -9,8 +9,8 @@ use toolbox_plan::{Mirrorlist, Plan, PlannedAction, RootAction, SAMPLE_MIRRORS};
 use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::steps;
-use crate::interrupt;
 use crate::out::{Out, OutputSettings};
+use crate::{interrupt, ports};
 
 /// The list `rate-mirrors` saved for Chaotic-AUR.
 const RANKED: &str = toolbox_plan::testing::mirrorlist::RATE_MIRRORS_CHAOTIC;
@@ -118,8 +118,7 @@ fn a_dry_run_without_the_tool_stops_after_its_install() {
     assert_eq!(kinds(&plans), ["install-packages"]);
 }
 
-/// A dry run plans the placeholder list and never asks the ranking, here one
-/// that would fail.
+/// `--dry-run` plans the placeholder list and asks no mirror.
 #[test]
 fn a_dry_run_plans_the_placeholder_without_ranking() {
     let confirm = Confirm {
@@ -127,7 +126,8 @@ fn a_dry_run_plans_the_placeholder_without_ranking() {
         ..Confirm::default()
     };
 
-    let (exit, plans) = ranked_with(true, confirm, &Offline);
+    let ranking = ports::mirrors(ports::mode_of(confirm));
+    let (exit, plans) = ranked_with(true, confirm, ranking.as_ref());
     let planned = plans
         .iter()
         .flat_map(Plan::steps)

@@ -6,6 +6,8 @@ use toolbox_plan::sdboot::LoaderSetting;
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
+use toolbox_state::boot::BootLoader;
+use toolbox_state::probes::FailedProbes;
 
 use super::{done_actions, empty, held_alone, runnable, settled, settles};
 use crate::apply::Ended;
@@ -128,12 +130,16 @@ fn a_signal_while_the_queue_is_read_runs_nothing() {
     interrupt::listen(runtime.handle()).press();
     let mut queued = ChangeSet::default();
     let timeout = LoaderSetting::Timeout(None);
-    set_loader(timeout, &mut queued, &Snapshot::default());
+    set_loader(timeout, &mut queued, &Snapshot::default()).unwrap();
+
+    let mut system = Snapshot::default();
+    system.insert(FailedProbes::default());
+    system.insert(BootLoader::SystemdBoot);
 
     let context = Context {
         store: &Kept::new(&[]),
         catalogs: &Catalogs::default(),
-        system: &Snapshot::default(),
+        system: &system,
         runtime: &runtime,
         aur: &NoAur,
     };

@@ -3,19 +3,20 @@
 
 use core::sync::atomic::AtomicBool;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Program;
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{GrubMenu, MergeCopy, PackageName, UnitScope};
+use toolbox_plan::{GrubMenu, MergeCopy, PackageName, UnitName, UnitScope};
 use toolbox_services::programs::Programs;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::kernels::DkmsEntry;
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 use toolbox_system::{Dkms, MergePair, ProbeError, SystemConfigFiles, read_pair};
 
-use crate::out::OutputSettings;
+use crate::out::{Out, OutputSettings};
 
 pub trait SystemReads {
     /// The desktops of the session, which some switches belong on.
@@ -23,6 +24,9 @@ pub trait SystemReads {
 
     /// The units of `scope`, for the lookup a service change starts from.
     fn units(&self, scope: UnitScope) -> UnitList;
+
+    /// The links in `scope` that start `unit`, whose file was deleted.
+    fn links_left(&self, scope: UnitScope, unit: &UnitName) -> Vec<PathBuf>;
 
     /// # Errors
     ///
@@ -57,6 +61,15 @@ pub struct LiveReads<'a> {
     pub settings: OutputSettings,
 }
 
+impl<'a> LiveReads<'a> {
+    pub const fn of(runtime: &'a Runtime, out: &Out<'_>) -> Self {
+        Self {
+            runtime,
+            settings: out.settings(),
+        }
+    }
+}
+
 impl SystemReads for LiveReads<'_> {
     fn desktops(&self) -> Vec<String> {
         crate::switches::session_desktops()
@@ -64,6 +77,10 @@ impl SystemReads for LiveReads<'_> {
 
     fn units(&self, scope: UnitScope) -> UnitList {
         self.runtime.block_on(Systemd.list(scope))
+    }
+
+    fn links_left(&self, scope: UnitScope, unit: &UnitName) -> Vec<PathBuf> {
+        crate::act::links_left(scope, unit)
     }
 
     fn dkms(&self) -> Result<Vec<DkmsEntry>, ProbeError> {

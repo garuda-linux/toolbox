@@ -24,11 +24,13 @@ mod merges;
 mod mirrors;
 mod names;
 mod network;
+mod notes;
 mod out;
 mod packages;
 mod pager;
 #[cfg(test)]
 mod parity;
+mod ports;
 mod probed;
 mod queue;
 mod reads;
@@ -65,12 +67,9 @@ use toolbox_cli::args::{
 };
 use toolbox_cli::output::{ColorMode, GlyphEnv, Mark, Row, json};
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_plan::protocol::Mode;
 use toolbox_plan::{Plan, PlannedAction, Toggle, VariantArray as _};
-use toolbox_privatebin::{PrivateBinTransport, Transport};
 use toolbox_services::apply::Launcher as _;
 use toolbox_services::catalogs::Catalogs;
-use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::i18n;
 use toolbox_services::page::PageId;
 use toolbox_services::programs::Programs;
@@ -324,11 +323,7 @@ fn pages(list: &ReadList, out: &mut Out<'_>) -> Exit {
 
 fn diagnose(args: &Diagnostics, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let launcher = Arc::new(root::helper(out.settings()));
-    let transport: Arc<dyn Transport> = if launcher.mode() == Mode::DryRun {
-        Arc::new(DryRunTransport)
-    } else {
-        Arc::new(PrivateBinTransport::new())
-    };
+    let transport = ports::upload(launcher.mode());
 
     diagnostics::collect(
         args.report.0,

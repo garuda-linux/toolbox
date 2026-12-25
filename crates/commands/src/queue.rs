@@ -26,17 +26,23 @@ use toolbox_core::domains::Packages;
 use toolbox_core::features::Unchecked;
 use toolbox_core::features::together::take_back;
 use toolbox_core::{ChangeSet, ChangeView, Domain as _, Owners, SavedChanges, StepEnd, domains};
-use toolbox_plan::{PlannedAction, StepId, Toggle};
+use toolbox_plan::{PlannedAction, StepId};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::queue::edit::QueueEdit;
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::Snapshot;
 
+pub use self::add::{Queueable, queueable};
 use self::added::{Added, queue_change};
+pub use self::build::{LiveReads, SystemReads};
+#[cfg(test)]
+pub use self::build::{Sources, build};
 use self::said::{changes, done, say, waiting, words};
 use self::show::Unpicked;
 use self::store::{Store, StoreError};
+use super::act::toggle_pages;
 use super::change::Refused;
+use super::notes::Notes;
 use super::out::warn;
 use super::terminal::Terminal;
 use super::{catalogs, packages, root, snapshot, spinner};
@@ -311,7 +317,7 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         Err(error) => return crate::start::parse_failed(error),
     };
 
-    let change = match add::queueable(&command) {
+    let change = match queueable(&command) {
         Ok(change) => change,
         Err(not) => {
             let (error, hint) = not.words();
@@ -332,24 +338,25 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
     }
 
     let Added {
-        waiting: left,
         taken_back,
         before,
+        after,
     } = match queue_change(&change, context, out.settings()) {
         Ok(added) => added,
         Err(failed) => return failed.say(out),
     };
 
-    for note in change
-        .left_out(system, &before)
-        .into_iter()
-        .chain(needed_notes(&change, system, &before))
-        .chain(aur_note(&change, system))
-        .chain(change.rivals_staying(catalogs, system, &before))
-    {
+    let notes = Notes {
+        pages: &toggle_pages(catalogs),
+        snapshot: system,
+        system: &LiveReads::of(runtime, out),
+    };
+
+    for note in notes.of(&change, &before, &after) {
         warn(out.settings(), &note);
     }
 
+    let left = after.len();
     let said = if taken_back.is_empty() {
         format!("Queued, {}", waiting(left))
     } else {
@@ -372,28 +379,4 @@ fn name_typed(typed: &Typed, runtime: &Runtime, out: &mut Out<'_>) -> Option<Exi
         runtime.handle(),
         out,
     )
-}
-
-/// What still needs the packages of a removal, unless it is queued to go.
-fn needed_notes(change: &add::Queueable<'_>, system: &Snapshot, before: &ChangeSet) -> Vec<String> {
-    let add::Queueable::Package(args, Toggle::Off) = change else {
-        return Vec::new();
-    };
-
-    packages::still_needed(&args.packages, system, before)
-}
-
-/// The note of an AUR install queued on the old paru path, with the reason.
-fn aur_note(change: &add::Queueable<'_>, system: &Snapshot) -> Option<String> {
-    let add::Queueable::Install(args) = change else {
-        return None;
-    };
-
-    if !args.aur {
-        return None;
-    }
-
-    system
-        .part::<toolbox_state::aur::AurRoute>()
-        .and_then(packages::aur::old_path_note)
 }

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_cli::Exit;
-use toolbox_core::ChangeSet;
+use toolbox_core::{ChangeSet, plan};
 use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::{PackageName, Plan, PlannedAction, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
@@ -17,7 +17,7 @@ use toolbox_state::testing::aur::refused_route;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{
-    aur_info, aur_info_text, aur_listing, found, install_onto, plan_install, waiting_text,
+    aur_info, aur_info_text, aur_listing, found, install_onto, queue_install, waiting_text,
 };
 use crate::change::{Refused, fresh};
 
@@ -228,13 +228,14 @@ fn snapshot_with(route: AurRoute) -> Snapshot {
 }
 
 fn split_plan(route: AurRoute, copy: &Copy, orders: &FakeAurOrders) -> Result<Plan, Refused> {
-    plan_install(
+    queue_install(
         &[name("octopi-git")],
         copy,
         &snapshot_with(route),
         orders,
         Ok(()),
     )
+    .map(|queued| plan(&queued))
 }
 
 #[test]
@@ -290,7 +291,7 @@ fn a_build_without_its_order_stops_before_any_plan_with_its_reason() {
 
 #[test]
 fn a_route_the_helper_refuses_names_the_build_folder_for_the_missing_order() {
-    let plan = plan_install(
+    let queued = queue_install(
         &[name("octopi-git")],
         &octopi_copy(&[]),
         &snapshot_with(AurRoute::Accepted),
@@ -299,7 +300,7 @@ fn a_route_the_helper_refuses_names_the_build_folder_for_the_missing_order() {
     );
 
     assert_eq!(
-        plan.unwrap_err().message(),
+        queued.unwrap_err().message(),
         "`octopi-git` has no build order: its build folder cannot be used\nuser id 1000 has no account in /etc/passwd"
     );
 }
@@ -325,7 +326,7 @@ fn under_sudo_an_aur_install_takes_the_old_path_even_on_an_accepted_route() {
     let mut snapshot = snapshot_with(AurRoute::Accepted);
     crate::root::mark_sudo_route(&mut snapshot);
 
-    let plan = plan_install(
+    let queued = queue_install(
         &[name("octopi-git")],
         &octopi_copy(&[]),
         &snapshot,
@@ -335,7 +336,7 @@ fn under_sudo_an_aur_install_takes_the_old_path_even_on_an_accepted_route() {
     .unwrap();
 
     assert!(matches!(
-        &plan.steps()[0].action,
+        &plan(&queued).steps()[0].action,
         PlannedAction::User(UserAction::InstallAur { packages: _ })
     ));
 }

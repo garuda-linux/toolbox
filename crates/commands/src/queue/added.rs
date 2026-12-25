@@ -1,28 +1,31 @@
 //! A change built onto the queue, as `queue add` puts it there.
 
+use toolbox_cli::args::UnitChange;
 use toolbox_core::domains::Packages;
+use toolbox_core::features::boot::leaving_beside_default;
+use toolbox_core::features::packages::aur::needing_orders;
 use toolbox_core::features::together::settle;
 use toolbox_core::{ChangeSet, ChangeView};
+use toolbox_plan::UnitScope;
 use toolbox_services::queue::edit::QueueEdit;
-use toolbox_services::unprobed::UnprobedReads;
+use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
 use toolbox_state::Snapshot;
 
 use super::add::Queueable;
-use super::build::{LiveReads, Sources, build};
+use super::build::{LiveReads, Sources, SystemReads, build};
 use super::ready::HelperReads;
 use super::store::Store;
-use super::{Context, Failed, edit, ready, restored};
-use crate::change::Refused;
+use super::{Context, Failed, edit, restored};
+use crate::change::{Refused, dead_link};
 use crate::out::OutputSettings;
 
 #[derive(Debug)]
 pub(super) struct Added {
-    /// How many changes wait after it.
-    pub waiting: usize,
     /// The queued changes it took back without one of its own, as a
     /// change opposite to a queued one does.
     pub taken_back: Vec<ChangeView>,
     pub before: ChangeSet,
+    pub after: ChangeSet,
 }
 
 /// `change` built onto the queue of `context`, with what comes along.
@@ -44,20 +47,39 @@ pub(super) fn queue_change(
     } = *context;
 
     let reads = HelperReads { settings, aur };
+    let live = LiveReads { runtime, settings };
     let sources = Sources {
         catalogs,
-        system: &LiveReads { runtime, settings },
+        system: &live,
         aur,
     };
 
     add_change(store, system, |changes| {
-        beside_builds(system, &reads, changes, |system, changes| {
+        beside_queue(system, &reads, changes, |system, changes| {
             let before = changes.clone();
             build(change, &sources, system, changes)?;
             settle(&before, changes, &catalogs.switches(), system);
             Ok(())
         })
     })
+    .map_err(|failed| links_left(failed, change, &live))
+}
+
+/// `failed`, or the links a deleted unit file left behind when `change`
+/// switches a unit off that is off already.
+pub(super) fn links_left(
+    failed: Failed,
+    change: &Queueable<'_>,
+    system: &dyn SystemReads,
+) -> Failed {
+    match (failed, change) {
+        (Failed::Met, Queueable::Unit(UnitChange::Disable, args)) => {
+            let scope = UnitScope::from_user(args.user);
+            let links = system.links_left(scope, &args.unit);
+            dead_link(scope, &args.unit, &links).map_or(Failed::Met, Failed::Refused)
+        }
+        (failed, _) => failed,
+    }
 }
 
 /// # Errors
@@ -83,7 +105,7 @@ pub(super) fn add_change(
     }
 
     let change = QueueEdit::between(&before, &after);
-    if change.is_empty() && alone(build).is_none() {
+    if change.is_empty() && is_met(build) {
         return Err(Failed::Met);
     }
 
@@ -105,20 +127,22 @@ pub(super) fn add_change(
     };
 
     Ok(Added {
-        waiting: after.len(),
         taken_back,
         before,
+        after,
     })
 }
 
-/// Builds onto `changes`, a second time with the AUR's names when the
-/// first one touched a package beside a queued AUR build. Only the names
-/// tell what that build conflicts with, and reading them may download.
+/// Builds onto `changes`, a second time with what no probe reads when the
+/// first one touched a package and a queued change may forbid it. Only the
+/// AUR's names tell what a queued build conflicts with, and only the
+/// systemd-boot menu whether a queued default entry is a removed kernel's.
+/// The first may download, the second may ask for a password.
 ///
 /// # Errors
 ///
 /// As `build`.
-fn beside_builds(
+pub(super) fn beside_queue(
     snapshot: &Snapshot,
     reads: &dyn UnprobedReads,
     changes: &mut ChangeSet,
@@ -130,12 +154,19 @@ fn beside_builds(
         return Ok(());
     }
 
-    let Some(named) = ready::beside_builds(&before, snapshot, reads) else {
+    let leaving = leaving_beside_default(changes, snapshot);
+    let needs = Needs {
+        aur: !needing_orders(&before).is_empty(),
+        loader: !leaving.is_subset(&leaving_beside_default(&before, snapshot)),
+        ..Needs::default()
+    };
+
+    let Some(read) = joined(snapshot, needs, reads) else {
         return Ok(());
     };
 
     *changes = before;
-    build(&named, changes)
+    build(&read, changes)
 }
 
 /// What `build` queues onto an empty queue. `None` when it is refused or
@@ -143,6 +174,14 @@ fn beside_builds(
 fn alone(build: impl Fn(&mut ChangeSet) -> Result<(), Refused>) -> Option<ChangeSet> {
     let mut alone = ChangeSet::default();
     (build(&mut alone).is_ok() && !alone.is_empty()).then_some(alone)
+}
+
+/// Whether `build` finds nothing to do on an empty queue. One refused there
+/// rests on what the queue holds, such as a default entry on a queued
+/// `remember off`.
+fn is_met(build: impl Fn(&mut ChangeSet) -> Result<(), Refused>) -> bool {
+    let mut alone = ChangeSet::default();
+    build(&mut alone).is_ok() && alone.is_empty()
 }
 
 /// Whether `queue` holds all that `build` queues, which an empty queue

@@ -171,6 +171,7 @@ const fn account_id(refusal: AccountRefusal) -> &'static str {
         AccountRefusal::Root => "cli-account-root",
         AccountRefusal::CurrentUser => "cli-account-current-user",
         AccountRefusal::CurrentUserHome => "cli-account-current-user-home",
+        AccountRefusal::OwnAccountUnknown => "cli-account-own-account-unknown",
         AccountRefusal::SystemAccount => "cli-account-system-account",
         AccountRefusal::OutsideUserRange => "cli-account-outside-user-range",
         AccountRefusal::LastAdmin => "cli-account-last-admin",

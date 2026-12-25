@@ -39,10 +39,12 @@ use toolbox_plan::{
 use toolbox_state::Snapshot;
 
 use super::act::run;
-use super::change::{Refused, fresh, why};
+use super::change::{Refused, fresh, fresh_queue, why};
+use super::notes::Notes;
+use super::queue::{LiveReads, Queueable};
 use super::terminal::Terminal;
 use super::{groups, system, users};
-use crate::out::{Out, warn};
+use crate::out::Out;
 
 pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let snapshot = system();
@@ -58,13 +60,12 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
             run(planned, args.confirm, None, runtime, out)
         }
         UsersCommand::Edit(args) => {
-            let planned = edit(&args, &snapshot);
-
-            if planned.is_ok()
-                && let Some(note) = home_note(&args)
-            {
-                warn(out.settings(), &note);
-            }
+            let queued = edit(&args, &snapshot);
+            let planned = Notes::new(&snapshot, &LiveReads::of(runtime, out)).planned(
+                &Queueable::EditUser(&args),
+                queued,
+                out.settings(),
+            );
 
             run(planned, args.confirm, None, runtime, out)
         }
@@ -161,8 +162,8 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
 /// # Errors
 ///
 /// [`Refused`] for an unknown user, a bad value or what the page refuses.
-pub fn edit(args: &EditUser, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(
+pub fn edit(args: &EditUser, snapshot: &Snapshot) -> Result<ChangeSet, Refused> {
+    fresh_queue(
         || format!("{} has these settings already", args.user),
         |changes| edit_onto(args, snapshot, changes),
     )

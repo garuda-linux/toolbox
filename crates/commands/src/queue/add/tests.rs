@@ -2,7 +2,6 @@ use clap::Parser as _;
 use toolbox_cli::args::{Cli, Command};
 use toolbox_cli::confirm::Typed;
 use toolbox_cli::queued;
-use toolbox_core::ChangeSet;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::EnabledUnits;
 
@@ -40,6 +39,7 @@ fn the_completion_offers_what_can_be_queued() {
             ["maintenance", _] => &["clean-package-cache"],
             ["dkms", _] => &[],
             ["locales", _] => &["de_DE.UTF-8"],
+            ["locales", "packs", _] => &["firefox-i18n-de"],
             ["users", "edit"] => &["hopper", "--full-name", "Grace Hopper"],
             ["users", _] => &["hopper"],
             ["groups", _] => &["makers"],
@@ -184,32 +184,20 @@ fn disabling_what_does_not_start_at_boot_wants_no_name() {
     assert!(queueable(&disable).unwrap().typed(&system).is_some());
 }
 
-/// `queue add` leaves out a package that is as asked already, and says so
-/// as `packages install` and `packages remove` do.
+/// A repository that could not be read may hold any of these.
 #[test]
-fn a_package_that_is_as_asked_already_is_named_as_left_out() {
-    let mut system = Snapshot::default();
-    system.insert(toolbox_state::parts::InstalledPackages(
-        [toolbox_plan::PackageName::new("gimp").unwrap()].into(),
-    ));
+fn what_a_repository_holds_warns_about_an_unread_one() {
+    let names = |words: &[&str]| queueable(&command(words)).unwrap().names_packages();
 
-    let remove = command(&["packages", "remove", "inkscape", "gimp"]);
-    let install = command(&["packages", "install", "inkscape", "gimp"]);
-    let aur = command(&["packages", "install", "--aur", "inkscape", "gimp"]);
-
-    assert_eq!(
-        queueable(&remove)
-            .unwrap()
-            .left_out(&system, &ChangeSet::default()),
-        ["`inkscape` is not installed, it is left out"]
-    );
-
-    for typed in [install, aur] {
-        assert_eq!(
-            queueable(&typed)
-                .unwrap()
-                .left_out(&system, &ChangeSet::default()),
-            ["`gimp` is installed, it is left out"]
-        );
+    for words in [
+        ["packages", "install", "gimp"].as_slice(),
+        &["packages", "remove", "gimp"],
+        &["apps", "install", "gimp"],
+        &["locales", "packs", "install", "firefox-i18n-de"],
+        &["locales", "packs", "remove", "firefox-i18n-de"],
+    ] {
+        assert!(names(words), "{words:?}");
     }
+
+    assert!(!names(&["locales", "enable", "de_DE.UTF-8"]));
 }

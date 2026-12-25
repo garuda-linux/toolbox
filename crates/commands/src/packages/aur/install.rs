@@ -3,8 +3,8 @@
 //! takes paru's own way.
 
 use toolbox_aur::AurSource;
-use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{PackageName, Plan};
+use toolbox_core::ChangeSet;
+use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{NoOrder, RouteProblemError, read_into, run_counter};
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -15,25 +15,25 @@ use super::install_onto;
 use crate::change::Refused;
 use crate::out::{OutputSettings, warn};
 
-/// The plan of `packages install --aur`: the builds queued as the route
-/// allows, their build orders read and filled, then the plan.
+/// The queue of `packages install --aur`: the builds as the route allows,
+/// their build orders read and filled.
 ///
 /// # Errors
 ///
 /// As [`install_onto`], and [`Refused::Unavailable`] for the first build
 /// that has no build order. Nothing runs then.
-pub fn plan_install(
+pub fn queue_install(
     packages: &[PackageName],
     aur: &dyn AurSource,
     snapshot: &Snapshot,
     orders: &dyn AurOrderSource,
     route: Result<(), RouteProblemError>,
-) -> Result<Plan, Refused> {
+) -> Result<ChangeSet, Refused> {
     let mut changes = ChangeSet::default();
     install_onto(packages, aur, snapshot, &mut changes)?;
 
     filled(&mut changes, snapshot, orders, route, run_counter())?;
-    Ok(plan(&changes))
+    Ok(changes)
 }
 
 /// Reads and fills the build orders of the queued AUR builds, the step every

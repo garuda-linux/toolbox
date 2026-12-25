@@ -8,7 +8,7 @@ use toolbox_core::features::maintenance::{Operation, RunTask};
 use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo, UnitMask};
 
-use super::{TaskRow, about, links_left, task_listing, unit_lookup};
+use super::{TaskRow, about, links_below, task_listing, unit_lookup};
 use crate::change::{FoundUnit, Refused, UnitLookup};
 use crate::out::{Out, OutputSettings};
 use crate::testing::run_json;
@@ -274,7 +274,7 @@ fn the_link_of_a_deleted_unit_is_found_by_the_name_the_lists_show() {
         r"app-garuda\x2dupdate@autostart.service",
     ] {
         assert_eq!(
-            links_left(&[root.path().to_owned()], &UnitName::new(typed).unwrap()),
+            links_below(&[root.path().to_owned()], &UnitName::new(typed).unwrap()),
             core::slice::from_ref(&link),
             "{typed}"
         );

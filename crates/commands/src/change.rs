@@ -22,7 +22,7 @@ use toolbox_state::Snapshot;
 pub use self::kernel::{kernel, kernel_onto, not_installed};
 pub use self::rivals::staying;
 pub use self::service::{
-    FoundUnit, UnitLookup, left_links, service, service_onto, session_unit, started,
+    FoundUnit, UnitLookup, dead_link, left_links, service, service_onto, session_unit, started,
 };
 
 /// What a read of pacman's databases that failed is called on the command
@@ -82,7 +82,12 @@ pub enum KernelChange {
 impl Refused {
     /// The change needs pacman's databases, which could not be read.
     pub(crate) fn databases_unread() -> Self {
-        Self::Unavailable(format!("not available: {DATABASES_UNREAD}"))
+        Self::unread(DATABASES_UNREAD)
+    }
+
+    /// In the words of [`crate::out::unavailable`].
+    pub(crate) fn unread(what: &str) -> Self {
+        Self::Unavailable(format!("not available: {what}"))
     }
 
     pub const fn exit(&self) -> Exit {
@@ -149,9 +154,9 @@ pub fn toggle(
     id: &str,
     want: Toggle,
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
+) -> Result<ChangeSet, Refused> {
     let state: &str = want.into();
-    fresh(
+    fresh_queue(
         || format!("`{id}` is {state} already"),
         |changes| toggle_onto(switches, id, want, snapshot, changes),
     )
@@ -345,13 +350,24 @@ pub fn fresh(
     nothing: impl FnOnce() -> String,
     build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
 ) -> Result<Plan, Refused> {
+    fresh_queue(nothing, build).map(|queued| plan(&queued))
+}
+
+/// [`fresh`] as the queue its plan comes from, for a change with notes.
+///
+/// # Errors
+///
+/// As [`fresh`].
+pub fn fresh_queue(
+    nothing: impl FnOnce() -> String,
+    build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
+) -> Result<ChangeSet, Refused> {
     let mut changes = ChangeSet::default();
     build(&mut changes)?;
 
-    let plan = plan(&changes);
-    if plan.is_empty() {
+    if plan(&changes).is_empty() {
         return Err(Refused::nothing(nothing()));
     }
 
-    Ok(plan)
+    Ok(changes)
 }

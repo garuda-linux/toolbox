@@ -5,13 +5,14 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::output::Mark;
 use toolbox_plan::Toggle;
+use toolbox_services::dry_run::DryRunActions;
 use toolbox_state::network::hardware::Device;
 use toolbox_state::network::{
     DefaultRoute, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
 };
 use toolbox_system::{NetworkSource, ProbeError};
 
-use super::super::{StatusView, radio, radio_listing, view};
+use super::super::{Rfkill, StatusView, radio, radio_listing, view};
 use super::radio_switch;
 use crate::out::{Out, OutputSettings};
 
@@ -146,7 +147,10 @@ fn a_radio_without_access_to_its_switch_is_refused_before_rfkill() {
 
     let exit = radio(
         &args,
-        std::sync::Arc::new(Radios(Vec::new(), RadioAccess::Missing)),
+        &Rfkill {
+            access: RadioAccess::Missing,
+            actions: std::sync::Arc::new(DryRunActions),
+        },
         &mut radio_switch::Answer("y"),
         runtime.handle(),
         &mut Out::new(&mut out, OutputSettings::default()),

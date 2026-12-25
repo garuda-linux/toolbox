@@ -11,7 +11,8 @@ use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 use toolbox_state::services::ActiveState;
 
 use super::super::{KernelChange, Refused, kernel, left_links, needless, service, toggle};
-use super::{SWITCHES, found, kernel_system, shown, unit};
+use super::{SWITCHES, found, shown, unit};
+use crate::testing::kernel_system;
 
 #[test]
 fn a_switch_that_is_off_already_says_why_there_is_nothing_to_do() {
@@ -82,8 +83,8 @@ fn installing_an_installed_kernel_says_it_is_installed_already() {
     let (kernels, _) = kernels_of(&snapshot).unwrap();
     let lts = PackageName::new("linux-lts").unwrap();
 
-    let (planned, _) = kernel(&kernels, &lts, KernelChange::Install, &snapshot, || None);
-    let refused = planned.unwrap_err();
+    let queued = kernel(&kernels, &lts, KernelChange::Install, &snapshot);
+    let refused = queued.unwrap_err();
 
     assert_eq!(refused.exit(), Exit::Success);
     assert_eq!(
@@ -118,7 +119,15 @@ fn a_clean_up_the_system_gives_nothing_to_do_says_so() {
 fn a_link_left_by_a_deleted_unit_file_is_named_in_place_of_nothing_to_do() {
     let link = "/home/ada/.config/systemd/user/default.target.wants/sshd.service";
     let nothing = Refused::nothing("sshd.service does not start at login");
-    let left = |refused, links: &[PathBuf]| left_links(refused, UnitScope::User, &unit(), links);
+    let left = |refused, links: &[PathBuf]| {
+        let unit = unit();
+        left_links(
+            refused,
+            UnitChange::Disable,
+            (UnitScope::User, &unit),
+            || links.to_vec(),
+        )
+    };
 
     let named = left(nothing.clone(), &[PathBuf::from(link)]);
     assert_eq!(named.exit(), Exit::PageRule);

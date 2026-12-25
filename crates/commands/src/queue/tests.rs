@@ -106,7 +106,8 @@ fn an_added_change_joins_the_queue_beside_the_others() {
         want("vlc", Toggle::On, &Snapshot::default()),
     )
     .unwrap()
-    .waiting;
+    .after
+    .len();
 
     assert_eq!(waiting, 2);
     assert_eq!(kept.keys(), ["firefox", "vlc"]);
@@ -126,7 +127,8 @@ fn an_add_while_an_apply_runs_counts_the_queue_the_apply_left() {
         want("vlc", Toggle::On, &Snapshot::default()),
     )
     .unwrap()
-    .waiting;
+    .after
+    .len();
 
     assert_eq!(waiting, 1);
     assert_eq!(kept.keys(), ["vlc"]);
@@ -141,7 +143,7 @@ fn switching_a_queued_change_back_takes_it_out_as_a_click_would() {
     let added = add_change(&kept, &nothing, want("firefox", Toggle::Off, &nothing)).unwrap();
 
     assert_eq!(kept.keys(), Vec::<String>::new());
-    assert_eq!(added.waiting, 0);
+    assert!(added.after.is_empty());
     assert_eq!(added.taken_back[0].key, "firefox");
 }
 
@@ -292,9 +294,10 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
 
         fn loader(&self) -> Option<toolbox_state::boot::CurrentLoader> {
             let text = toolbox_plan::testing::sdboot::LOADER_CONF;
-            Some(toolbox_state::boot::CurrentLoader(LoaderSettings::parse(
-                text,
-            )))
+            Some(toolbox_state::boot::CurrentLoader {
+                settings: LoaderSettings::parse(text),
+                ..toolbox_state::boot::CurrentLoader::default()
+            })
         }
     }
 
@@ -303,7 +306,8 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
         LoaderSetting::Timeout(None),
         &mut queued,
         &Snapshot::default(),
-    );
+    )
+    .unwrap();
     let kept = Kept::new(&[]);
     *kept.saved.borrow_mut() = queued.to_saved();
     let changes = restored(&kept.saved().unwrap(), &Snapshot::default()).unwrap();

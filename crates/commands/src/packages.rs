@@ -36,7 +36,9 @@ pub use wish::{
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused};
+use super::notes::Notes;
 use super::out::{failure, print, print_one, warn};
+use super::queue::{LiveReads, Queueable};
 use super::{root, spinner, system, unavailable};
 use crate::out::{Out, OutputSettings};
 
@@ -51,11 +53,16 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
             let system = system();
             warn_unread_of(out.settings(), &system);
             let packages = &args.packages;
-            let planned = no_group_removed(packages, &group_packages, &system)
+            let queued = no_group_removed(packages, &group_packages, &system)
                 .and_then(|()| change(&args, Toggle::Off, &system))
-                .and_then(|plan| none_needed(packages, &system).map(|()| plan));
+                .and_then(|queued| none_needed(packages, &system).map(|()| queued));
 
-            wish::warn_left_out(&planned, packages, Toggle::Off, &system, out.settings());
+            let planned = Notes::new(&system, &LiveReads::of(runtime, out)).planned(
+                &Queueable::Package(&args, Toggle::Off),
+                queued,
+                out.settings(),
+            );
+
             run(planned, args.confirm, None, runtime, out)
         }
     }
@@ -66,12 +73,9 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
     let mut system = system();
     root::sudo_route(out.settings(), &mut system);
     warn_unread_of(out.settings(), &system);
-    if args.aur {
-        aur::warn_old_path(out.settings(), &system);
-    }
 
-    let planned = if args.aur {
-        aur::plan_install(
+    let queued = if args.aur {
+        aur::queue_install(
             &args.packages,
             &aur,
             &system,
@@ -87,11 +91,9 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
         install(args, reads, &system)
     };
 
-    wish::warn_left_out(
-        &planned,
-        &args.packages,
-        Toggle::On,
-        &system,
+    let planned = Notes::new(&system, &LiveReads::of(runtime, out)).planned(
+        &Queueable::Install(args),
+        queued,
         out.settings(),
     );
 

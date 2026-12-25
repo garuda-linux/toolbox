@@ -7,14 +7,14 @@ use toolbox_core::domains::{AurPackages, Packages, drop_build};
 use toolbox_core::features::Refused as CoreRefused;
 use toolbox_core::features::packages::queue::{Refusal, toggle};
 use toolbox_core::features::toggles::Subject;
-use toolbox_plan::{PackageName, Plan, Toggle};
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_system::PacmanGroups;
 
 use super::{aur, kept_package};
-use crate::change::{Refused, fresh};
-use crate::out::{OutputSettings, quoted, warn};
+use crate::change::{Refused, fresh_queue};
+use crate::out::quoted;
 
 /// What an install asks besides the snapshot.
 #[derive(Clone, Copy)]
@@ -45,8 +45,8 @@ pub fn install(
     args: &PackageInstall,
     reads: InstallReads<'_>,
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    fresh(
+) -> Result<ChangeSet, Refused> {
+    fresh_queue(
         || "every package is installed already".to_owned(),
         |changes| install_onto(args, reads, snapshot, changes),
     )
@@ -143,39 +143,11 @@ pub fn no_group_removed(
 ///
 /// [`Refused`] for a package no repository offers, one installed or
 /// missing already, or a system whose packages could not be read.
-pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(
+pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<ChangeSet, Refused> {
+    fresh_queue(
         || format!("every package is {}", state(want)),
         |changes| change_onto(&args.packages, want, snapshot, changes),
     )
-}
-
-/// A warning for each of `packages` that [`left_out_of`] names.
-pub fn warn_left_out(
-    planned: &Result<Plan, Refused>,
-    packages: &[PackageName],
-    want: Toggle,
-    snapshot: &Snapshot,
-    settings: OutputSettings,
-) {
-    for note in left_out_of(planned, packages, want, snapshot) {
-        warn(settings, &note);
-    }
-}
-
-/// [`left_out`] of a change that `planned`. A refusal says what is wrong,
-/// so it names none.
-pub fn left_out_of(
-    planned: &Result<Plan, Refused>,
-    packages: &[PackageName],
-    want: Toggle,
-    snapshot: &Snapshot,
-) -> Vec<String> {
-    if planned.is_err() {
-        return Vec::new();
-    }
-
-    left_out(packages, want, snapshot, &ChangeSet::default())
 }
 
 /// A note for each of `packages` that is as `want` asks already, while

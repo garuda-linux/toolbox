@@ -7,6 +7,7 @@ use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,
 };
 use toolbox_cli::confirm::{Interrupted, NoLine, Prompt, Signal};
+use toolbox_core::plan;
 use toolbox_plan::{GroupName, PlannedAction, RootAction, ShellPath, Toggle, UserName};
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::{Accounts, CurrentUser};
@@ -215,7 +216,7 @@ fn an_edit_joins_and_leaves_groups_and_changes_the_shell() {
         confirm: Confirm::default(),
     };
 
-    let plan = edit(&args, &snapshot()).unwrap();
+    let plan = plan(&edit(&args, &snapshot()).unwrap());
     let text = format!("{:?}", plan.steps());
     assert!(text.contains("wheel"), "joins wheel: {text}");
     assert!(text.contains("audio"), "leaves audio: {text}");

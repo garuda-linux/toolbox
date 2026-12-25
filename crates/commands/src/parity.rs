@@ -83,9 +83,4 @@ pub const AT_ONCE: &[(&str, &[&str])] = &[
     ("grub reinstall", &["bootrepair", "reinstall", "/dev/sda2"]),
     ("setup summary", &["setup", "apply", "firefox", "steam"]),
     ("settings", &["settings", "set", "copy-reports", "off"]),
-    ("default kernel", &["kernels", "default", "linux-lts"]),
-    (
-        "language pack",
-        &["locales", "packs", "install", "firefox-i18n-de"],
-    ),
 ];

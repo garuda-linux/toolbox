@@ -68,6 +68,10 @@ pub struct UpdateFlagArgs {
     pub confirm: Confirm,
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("no value is called `{0}`")]
+struct UnknownValue(String);
+
 /// One of the values of `T`, by the name its `FromStr` reads. The possible
 /// values are checked first, so the error stays a fallback.
 pub(super) fn named<T>() -> impl TypedValueParser<Value = T>
@@ -75,8 +79,6 @@ where
     T: VariantArray + FromStr + Clone + Send + Sync + 'static,
     &'static str: From<&'static T>,
 {
-    PossibleValuesParser::new(T::VARIANTS.iter().map(<&str>::from)).try_map(|name: String| {
-        name.parse::<T>()
-            .map_err(|_unknown| format!("no value is called `{name}`"))
-    })
+    PossibleValuesParser::new(T::VARIANTS.iter().map(<&str>::from))
+        .try_map(|name: String| name.parse::<T>().map_err(|_unknown| UnknownValue(name)))
 }

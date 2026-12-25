@@ -3,6 +3,7 @@ use toolbox_core::ChangeSet;
 use toolbox_plan::{Toggle, UserName};
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::{AccountLockFlags, Accounts};
+use toolbox_state::probes::FailedProbes;
 
 use super::super::locks::{lock, lock_onto, with_lock_flags};
 use super::{group_of, snapshot, user};
@@ -50,6 +51,26 @@ fn a_lock_of_the_own_account_is_refused_before_the_flags_are_read() {
     .unwrap_err();
 
     assert_eq!(refused.exit(), toolbox_cli::Exit::PageRule);
+}
+
+#[test]
+fn a_lock_with_the_own_account_unknown_is_refused_before_the_flags_are_read() {
+    let mut system = Snapshot::default();
+    system.insert(snapshot().part::<Accounts>().unwrap().clone());
+    system.insert(FailedProbes::default());
+
+    let changes = ChangeSet::default();
+    let refused = with_lock_flags(&user_args("ada"), Toggle::On, &system, &changes, || {
+        panic!("the flags were read")
+    })
+    .unwrap_err();
+
+    assert_eq!(refused.exit(), toolbox_cli::Exit::PageRule);
+    assert!(
+        refused
+            .message()
+            .contains("which account you are logged in with")
+    );
 }
 
 #[test]

@@ -53,3 +53,38 @@ fn a_template_itself_is_no_unit_to_change() {
     let typo = queued(UnitChange::Enable, "dhclient_.service").unwrap_err();
     assert!(!typo.contains("dhclient@."), "{typo}");
 }
+
+/// systemd lists no deleted unit, so `queue add` names its link as the
+/// command that runs now does.
+#[test]
+fn a_switch_off_of_a_deleted_unit_names_the_link_it_left() {
+    let link = "/etc/systemd/system/multi-user.target.wants/gone.service";
+    let args = UnitArgs {
+        unit: UnitName::new("gone.service").unwrap(),
+        user: false,
+        confirm: Confirm::default(),
+    };
+
+    let sources = Sources {
+        catalogs: &Catalogs::default(),
+        system: &FakeSystem {
+            units: captured_unit_infos().unwrap(),
+            links: vec![link.into()],
+            ..FakeSystem::default()
+        },
+        aur: &Copy::default(),
+    };
+
+    let refused = |change| {
+        let change = Queueable::Unit(change, &args);
+        build(&change, &sources, &system(), &mut ChangeSet::default()).unwrap_err()
+    };
+
+    assert_eq!(
+        refused(UnitChange::Disable).message(),
+        format!(
+            "gone.service has no unit file any more, but the link that started it at boot is still there\nremove it with: sudo rm '{link}'"
+        )
+    );
+    assert!(matches!(refused(UnitChange::Enable), Refused::Unknown(_)));
+}

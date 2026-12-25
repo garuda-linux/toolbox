@@ -1,18 +1,29 @@
+use std::collections::BTreeSet;
+use std::process::Command;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, LocaleArgs, LocalesList, PackArgs, ReadList};
 use toolbox_plan::testing::locales::SUPPORTED;
 use toolbox_plan::{LocaleEntry, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::locales::{EnabledLocales, SupportedLocales, parse_supported};
+use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_state::probes::{FailedProbes, Probe};
 
-use super::{pack, print, switch, system_locale};
-use crate::change::Refused;
+use super::{pack, print, run_pack, switch, system_locale};
+use crate::change::{DATABASES_UNREAD, Refused};
 use crate::out::{Out, OutputSettings};
 
 fn locale(name: &str) -> LocaleArgs {
     LocaleArgs {
         locale: name.parse().unwrap(),
+        confirm: Confirm::default(),
+    }
+}
+
+fn pack_args(name: &str) -> PackArgs {
+    PackArgs {
+        package: name.parse().unwrap(),
         confirm: Confirm::default(),
     }
 }
@@ -55,18 +66,23 @@ fn a_system_language_that_is_not_enabled_asks_to_enable_it_first() {
 }
 
 #[test]
-fn a_package_that_is_no_pack_is_not_installed() {
-    let args = PackArgs {
-        package: "firefox".parse().unwrap(),
-        confirm: Confirm::default(),
-    };
+fn a_package_that_is_no_pack_is_named_as_unknown() {
+    let mut snapshot = installed();
+    snapshot.insert(SyncPackages(BTreeSet::new()));
+    snapshot.insert(InstalledPackages(BTreeSet::new()));
 
-    assert_eq!(
-        pack(&args, Toggle::On, &Snapshot::default())
-            .unwrap_err()
-            .exit(),
-        Exit::Unavailable
-    );
+    let refused = pack(&pack_args("firefox"), Toggle::On, &snapshot).unwrap_err();
+
+    assert!(matches!(refused, Refused::Unknown(_)), "{refused:?}");
+}
+
+/// `locales packs list` says the same, so the name is not blamed.
+#[test]
+fn a_pack_without_the_package_lists_is_refused_as_unread() {
+    let refused = pack(&pack_args("firefox-i18n-de"), Toggle::On, &installed()).unwrap_err();
+
+    assert!(matches!(refused, Refused::Unavailable(_)), "{refused:?}");
+    assert!(refused.message().contains(DATABASES_UNREAD), "{refused:?}");
 }
 
 /// The package, program and locale are plain names in JSON.
@@ -155,7 +171,11 @@ fn enabling_an_enabled_locale_says_why_there_is_nothing_to_do() {
 
 fn unread(probe: Probe) -> Snapshot {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
+
+    if probe != Probe::SupportedLocales {
+        snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
+    }
+
     snapshot.insert(FailedProbes::new([probe]));
     snapshot
 }
@@ -216,4 +236,39 @@ fn the_list_is_not_shown_while_a_file_of_it_could_not_be_read() {
         drop(out);
         assert_eq!(stdout, b"");
     }
+}
+
+/// The note goes straight to standard error, so a copy of this test binary
+/// runs the command.
+#[test]
+fn a_direct_pack_command_names_the_unread_repositories() {
+    let copy = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "locales::tests::a_pack_command_without_a_repository",
+            "--ignored",
+            "--nocapture",
+        ])
+        .output()
+        .unwrap();
+
+    let said = String::from_utf8(copy.stderr).unwrap();
+
+    assert!(copy.status.success(), "{said}");
+    assert!(said.contains("missing or broken for: extra"), "{said}");
+}
+
+#[test]
+#[ignore = "run by a_direct_pack_command_names_the_unread_repositories"]
+fn a_pack_command_without_a_repository() {
+    let mut snapshot = installed();
+    snapshot.insert(UnreadRepositories(vec!["extra".to_owned()]));
+
+    let args = pack_args("firefox-i18n-de");
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut stdout = Vec::new();
+    let mut out = Out::new(&mut stdout, OutputSettings::default());
+    let exit = run_pack(&args, Toggle::On, &snapshot, &runtime, &mut out);
+
+    assert_eq!(exit, Exit::Unavailable);
 }

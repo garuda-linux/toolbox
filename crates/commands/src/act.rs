@@ -5,7 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::slice;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +15,6 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, EntryArgs, KernelArgs, ReadList, TaskArgs, UnitArgs, UnitChange};
 use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::ChangeSet;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::live::plan_chroot;
 use toolbox_core::features::maintenance::page::upgrader;
@@ -35,7 +33,9 @@ use toolbox_system::{
 
 use super::change::{self, FoundUnit, KernelChange, Refused, Switches, UnitLookup};
 use super::lists::listing::{shown_units, typed_unit, unescaped};
+use super::notes::Notes;
 use super::out::Listing;
+use super::queue::{LiveReads, Queueable};
 use super::terminal::Terminal;
 use super::{apply, catalogs, snapshot, switches, system, unavailable};
 use crate::out::Out;
@@ -90,7 +90,7 @@ pub fn toggle(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'
     switches::warn_unread(out.settings(), switches::unread(&catalogs, None));
     let pages = toggle_pages(&catalogs);
     let snapshot = snapshot(&catalogs);
-    let planned = change::toggle(
+    let queued = change::toggle(
         Switches {
             catalogs: &pages,
             desktops: &switches::session_desktops(),
@@ -100,13 +100,13 @@ pub fn toggle(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'
         &snapshot,
     );
 
-    if planned.is_ok() {
-        let ids = slice::from_ref(&args.id);
-        for note in change::staying(&pages, ids, want, &snapshot, &ChangeSet::default()) {
-            super::out::warn(out.settings(), &note);
-        }
-    }
+    let notes = Notes {
+        pages: &pages,
+        snapshot: &snapshot,
+        system: &LiveReads::of(runtime, out),
+    };
 
+    let planned = notes.planned(&Queueable::Toggle(args, want), queued, out.settings());
     run(planned, args.confirm, None, runtime, out)
 }
 
@@ -135,13 +135,7 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
     };
 
     let planned = change::service(change, scope, unit, lookup, &system()).map_err(|refused| {
-        let links = if change == UnitChange::Disable {
-            links_left(&link_roots(scope), unit)
-        } else {
-            Vec::new()
-        };
-
-        change::left_links(refused, scope, unit, &links)
+        change::left_links(refused, change, (scope, unit), || links_left(scope, unit))
             .hinted(unit.as_str(), known.iter().map(String::as_str))
     });
 
@@ -154,9 +148,14 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
     )
 }
 
+/// The dead links of `unit` that start it in `scope`.
+pub fn links_left(scope: UnitScope, unit: &UnitName) -> Vec<PathBuf> {
+    links_below(&link_roots(scope), unit)
+}
+
 /// The dead links of `unit`, also of one whose name the lists show as
 /// `unit`: systemd lists no deleted unit, so [`typed_unit`] cannot tell.
-fn links_left(roots: &[PathBuf], unit: &UnitName) -> Vec<PathBuf> {
+fn links_below(roots: &[PathBuf], unit: &UnitName) -> Vec<PathBuf> {
     dead_links(roots, |name| {
         name == unit.as_str() || unescaped(name) == unit.as_str()
     })
@@ -233,14 +232,12 @@ pub fn kernel(
         return unavailable(change::DATABASES_UNREAD, out);
     };
 
-    let settings = out.settings();
-    let (planned, warning) = change::kernel(&kernels, &args.kernel, change, &snapshot, || {
-        super::boot::read_menu(settings)
-    });
-
-    if let Some(text) = warning {
-        super::out::warn(settings, &text);
-    }
+    let queued = change::kernel(&kernels, &args.kernel, change, &snapshot);
+    let planned = Notes::new(&snapshot, &LiveReads::of(runtime, out)).planned(
+        &Queueable::Kernel(args, change),
+        queued,
+        out.settings(),
+    );
 
     run(planned, args.confirm, None, runtime, out)
 }

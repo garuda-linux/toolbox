@@ -6,7 +6,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::boot::{CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_state::kernels::KernelReleases;
 
-use super::{default_kernel, is_kernel_key, loader_setting, rows, view};
+use super::{default_kernel, is_kernel_key, loader_setting, queue, rows, view};
 use crate::change::Refused;
 
 /// Files of the Garuda Lima image.
@@ -244,4 +244,34 @@ fn the_loader_switches_keep_their_boolean_or_null_json() {
         serde_json::to_string(&view).unwrap(),
         r#"{"loader":"systemd-boot","timeout":null,"default":null,"editor":false,"auto_entries":null,"auto_firmware":true,"parameters":null,"plymouth":null}"#
     );
+}
+
+/// The image's `loader.conf` with the last entry remembered.
+fn remembering() -> SdBootMenu {
+    image_menu(&format!("{LOADER_CONF}\ndefault @saved\n"))
+}
+
+#[test]
+fn a_kernels_default_is_refused_while_the_last_entry_is_remembered() {
+    let menu = remembering();
+    let kernel = PackageName::new("linux-garuda").unwrap();
+
+    let refused = default_kernel(&kernel, &menu, &releases())
+        .and_then(|setting| queue(setting, &menu, &releases()))
+        .unwrap_err();
+
+    assert!(
+        matches!(&refused, Refused::Rule(text) if text.contains("`boot set remember off`")),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn remember_off_and_default_none_are_taken_while_it_is_on() {
+    let menu = remembering();
+
+    for (setting, value) in [(BootKey::Remember, "off"), (BootKey::Default, "none")] {
+        let setting = loader_setting(setting, value, &menu).unwrap();
+        queue(setting, &menu, &Snapshot::default()).unwrap();
+    }
 }
