@@ -178,10 +178,12 @@ fn collect_disks(
 /// One property udev keeps for `device`, such as `ID_FS_TYPE`. `None`
 /// when udev has no record or the record lacks the property.
 pub(super) fn property(root: &Path, device: DeviceNumber, key: &str) -> Option<String> {
-    let record = lossy(
-        std::fs::read(root.join(format!("run/udev/data/b{}:{}", device.major, device.minor)))
-            .ok()?,
-    );
+    let path = root.join(format!("run/udev/data/b{}:{}", device.major, device.minor));
+    let record = absent_as_none(std::fs::read(&path))
+        .inspect_err(|error| tracing::warn!("{} counts as missing: {error}", path.display()))
+        .ok()??;
+
+    let record = lossy(record);
 
     record.lines().find_map(|line| {
         let (name, value) = line.strip_prefix("E:")?.split_once('=')?;

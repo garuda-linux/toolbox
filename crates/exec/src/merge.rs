@@ -19,7 +19,7 @@ use toolbox_plan::{
 use crate::apply::EventSink;
 use crate::config_file::{ReadError, Replaced, WriteError, open_folder, read_text, write_real};
 use crate::report::{failure, note};
-use crate::secure;
+use crate::secure::{self, Regular, UnreadableError};
 
 /// Far above the longest list a package has, `linux-firmware`'s.
 const MAX_FILES_LIST_BYTES: usize = 64 << 20;
@@ -58,7 +58,7 @@ impl From<ReadError> for MergeError {
 }
 
 /// Whether a package's `files` list below `root` names `original` as a
-/// backup file. A package folder that cannot be read counts as not naming it.
+/// backup file. A package whose list cannot be read counts as not naming it.
 ///
 /// # Errors
 ///
@@ -71,12 +71,13 @@ pub fn is_backup(root: &Path, original: &ConfigFilePath) -> io::Result<bool> {
             continue;
         };
 
-        let Ok(package) = secure::open_dir(root, &Path::new(PACMAN_LOCAL).join(name)) else {
-            continue;
-        };
-
-        let Ok(files) = secure::read_regular(&package, PACKAGE_FILES, MAX_FILES_LIST_BYTES) else {
-            continue;
+        let files = match files_list(root, name) {
+            Ok(files) => files,
+            Err(UnreadableError::Missing) => continue,
+            Err(error) => {
+                tracing::warn!("the backup files of {name} are not known: {error}");
+                continue;
+            }
         };
 
         if lists_backup(&String::from_utf8_lossy(&files.content), original) {
@@ -85,6 +86,21 @@ pub fn is_backup(root: &Path, original: &ConfigFilePath) -> io::Result<bool> {
     }
 
     Ok(false)
+}
+
+/// Missing also for `ALPM_DB_VERSION`, the one entry that is no folder.
+fn files_list(root: &Path, package: &str) -> Result<Regular, UnreadableError> {
+    let absent = [io::ErrorKind::NotFound, io::ErrorKind::NotADirectory];
+    let folder =
+        secure::open_dir(root, &Path::new(PACMAN_LOCAL).join(package)).map_err(|error| {
+            if absent.contains(&error.kind()) {
+                UnreadableError::Missing
+            } else {
+                UnreadableError::Failed(error)
+            }
+        })?;
+
+    secure::read_regular(&folder, PACKAGE_FILES, MAX_FILES_LIST_BYTES)
 }
 
 /// Whether `fetch` may hand out `path` although no catalog entry names

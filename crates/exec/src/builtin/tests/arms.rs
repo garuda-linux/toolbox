@@ -1,6 +1,12 @@
 mod locale;
 
+use std::fs::File;
+use std::os::fd::{AsRawFd as _, OwnedFd};
+
+use rustix::fs::Mode;
+use rustix::io::Errno;
 use toolbox_plan::procedure::AccountRemoval;
+use toolbox_plan::testing::accounts::PASSWD;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, DefaultEntry, Fingerprint, GroupMark, GroupName,
     GrubSetting, GrubSettings, GrubTimeout, HomeDirectory, HomePath, KernelModule, UserConfigEdit,
@@ -8,6 +14,8 @@ use toolbox_plan::{
 };
 
 use super::*;
+use crate::builtin::has_open;
+use crate::secure::DIR_FLAGS;
 
 #[test]
 fn installing_the_mirrorlist_is_one_step() {
@@ -42,11 +50,7 @@ fn a_missing_mirrorlist_folder_fails_the_step() {
 fn accounts_and_homes_are_checked_as_steps() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("etc")).unwrap();
-    fs::write(
-        root.path().join("etc/passwd"),
-        toolbox_plan::testing::accounts::PASSWD,
-    )
-    .unwrap();
+    fs::write(root.path().join("etc/passwd"), PASSWD).unwrap();
     fs::write(
         root.path().join("etc/group"),
         toolbox_plan::testing::accounts::GROUP,
@@ -194,6 +198,43 @@ fn a_process_without_readable_descriptors_is_no_holder() {
     );
 }
 
+/// A file in place of the folder or of a link fails for root too.
+#[test]
+fn a_process_whose_descriptors_cannot_be_read_keeps_the_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let lock = dir.path().join("db.lck");
+    fs::write(&lock, "").unwrap();
+
+    for (case, file) in [("folder", "5/fd"), ("link", "5/fd/3")] {
+        let proc_root = dir.path().join(case);
+        let file = proc_root.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "").unwrap();
+
+        let error = remove_database_lock(&proc_root, &lock).unwrap_err();
+        assert!(error.to_string().contains("process 5"), "{case}: {error}");
+        assert!(lock.exists(), "{case}");
+    }
+}
+
+/// The kernel names no path above 4096 bytes, which any user can make.
+#[test]
+fn a_file_with_a_path_too_long_to_name_is_not_the_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let name = "d".repeat(255);
+    let mut deepest = OwnedFd::from(File::open(dir.path()).unwrap());
+    for _ in 0..17_u8 {
+        rustix::fs::mkdirat(&deepest, &name, Mode::RWXU).unwrap();
+        deepest = rustix::fs::openat(&deepest, &name, DIR_FLAGS, Mode::empty()).unwrap();
+    }
+
+    let link = format!("/proc/self/fd/{}", deepest.as_raw_fd());
+    let error = fs::read_link(link).unwrap_err();
+    assert_eq!(Errno::from_io_error(&error), Some(Errno::NAMETOOLONG));
+
+    assert!(!has_open(Path::new("/proc/self"), |_| false).unwrap());
+}
+
 #[test]
 fn a_held_lock_fails_its_step_with_the_holder() {
     let dir = tempfile::tempdir().unwrap();
@@ -218,12 +259,17 @@ fn a_held_lock_fails_its_step_with_the_holder() {
 fn an_uncheckable_home_fails_its_step() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("srv"), "").unwrap();
+    fs::create_dir_all(root.path().join("etc")).unwrap();
+    fs::write(root.path().join("etc/passwd"), PASSWD).unwrap();
     let builtin = Builtin::RequireFreeHome(
         UserName::new("user").unwrap(),
         HomeDirectory::new("/srv/taken").unwrap(),
     );
 
-    assert_failed(outcome_of(root.path(), &builtin));
+    let (outcome, text) = run_builtin(root.path(), &builtin);
+
+    assert_failed(outcome);
+    assert!(text.contains("cannot check"), "{text}");
 }
 
 #[test]

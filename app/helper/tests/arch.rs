@@ -33,6 +33,8 @@ mod homes;
 mod loader;
 #[path = "arch/locales.rs"]
 mod locales;
+#[path = "arch/lock.rs"]
+mod lock;
 #[path = "arch/make_dependencies.rs"]
 mod make_dependencies;
 #[path = "arch/merges.rs"]
@@ -334,24 +336,6 @@ fn a_conflict_answered_no_fails_the_step_and_stops_the_plan() -> TestResult {
         "pacman's question reaches the console:\n{text}"
     );
     assert!(installed("toolbox-test-a") && !installed("toolbox-test-conflict"));
-    Ok(())
-}
-
-#[test]
-#[ignore = "needs the Arch container"]
-fn the_database_lock_is_removed_when_pacman_does_not_run() -> TestResult {
-    std::fs::write("/var/lib/pacman/db.lck", "")?;
-
-    assert_eq!(
-        apply(vec![RootAction::RemoveDatabaseLock])?,
-        [Outcome::Succeeded]
-    );
-    assert!(!Path::new("/var/lib/pacman/db.lck").exists());
-    assert_eq!(
-        apply(vec![RootAction::RemoveDatabaseLock])?,
-        [Outcome::Skipped],
-        "no lock left"
-    );
     Ok(())
 }
 

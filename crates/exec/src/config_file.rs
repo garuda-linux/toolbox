@@ -92,10 +92,8 @@ pub fn inspect(root: &Path, path: &ConfigFilePath) -> Found {
     let real = match resolve(root, path) {
         Ok(real) => real,
         Err(UnresolvedError::Refused { reason, target }) => return Found::Link { target, reason },
-        Err(UnresolvedError::Failed(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
-            return Found::Hidden;
-        }
-        Err(UnresolvedError::Missing | UnresolvedError::Failed(_)) => return Found::Missing,
+        Err(UnresolvedError::Missing) => return Found::Missing,
+        Err(UnresolvedError::Failed(error)) => return unseen(path, &error),
     };
 
     let link = real.linked.then(|| real.path.clone());
@@ -123,14 +121,13 @@ fn look(root: &Path, path: &ConfigFilePath) -> Found {
     let (folder, name) = path.split();
     let dir = match open_folder(root, folder) {
         Ok(dir) => dir,
-        Err(ReadError::Failed(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
-            return Found::Hidden;
-        }
-        Err(ReadError::Refused(_) | ReadError::Failed(_)) => return Found::Missing,
+        Err(ReadError::Refused(_)) => return Found::Missing,
+        Err(ReadError::Failed(error)) => return unseen(path, &error),
     };
 
-    let Ok(stat) = rustix::fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW) else {
-        return Found::Missing;
+    let stat = match rustix::fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(stat) => stat,
+        Err(error) => return unseen(path, &error.into()),
     };
 
     match FileType::from_raw_mode(stat.st_mode) {
@@ -152,6 +149,19 @@ fn look(root: &Path, path: &ConfigFilePath) -> Found {
         | FileType::BlockDevice
         | FileType::Unknown => Found::Other,
     }
+}
+
+/// What a `path` that cannot be looked at counts as.
+fn unseen(path: &ConfigFilePath, error: &io::Error) -> Found {
+    if error.kind() == io::ErrorKind::PermissionDenied {
+        return Found::Hidden;
+    }
+
+    if error.kind() != io::ErrorKind::NotFound {
+        tracing::warn!("{path} counts as missing: {error}");
+    }
+
+    Found::Missing
 }
 
 /// # Errors

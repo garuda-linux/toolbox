@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rustix::fs::Mode;
+use toolbox_fs::absent_as_none;
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::{AccountRemoval, FIRST_USER_ID, PASSWD};
 use toolbox_plan::protocol::Outcome;
@@ -112,19 +113,34 @@ pub(super) fn require_free_home(
 ) -> Outcome {
     let path = below(root, home.as_str());
 
-    // A user that is not listed (or cannot be read) leaves only root's
-    // folders on the way.
-    let account = account(root, user).unwrap_or_default();
+    // A user that is not listed leaves only root's folders on the way.
+    let account = match account(root, user) {
+        Ok(account) => account,
+        Err(error) => return failure(step, sink, format!("cannot read /{PASSWD}: {error}")),
+    };
+
     let home_now = account.as_ref().map(|account| account.home.as_str());
 
-    if home_now.is_some_and(|now| lies_in_home(root, &path, now)) {
-        return failure(
-            step,
-            sink,
-            format!(
-                "{home} lies inside the home folder of {user}, so the files are not moved into it"
-            ),
-        );
+    match home_now.map_or(Ok(false), |now| lies_in_home(root, &path, now)) {
+        Ok(false) => {}
+        Ok(true) => {
+            return failure(
+                step,
+                sink,
+                format!(
+                    "{home} lies inside the home folder of {user}, so the files are not moved into it"
+                ),
+            );
+        }
+        Err(error) => {
+            return failure(
+                step,
+                sink,
+                format!(
+                    "cannot check whether {home} lies inside the home folder of {user}: {error}"
+                ),
+            );
+        }
     }
 
     if let Err(refusal) = shared_ancestor(root, &path, account.as_ref().map(|account| account.uid))
@@ -150,26 +166,34 @@ pub(super) fn require_free_home(
 
 /// Whether `path` lies below `home`, a field of `/etc/passwd`, by its name
 /// or through a link on the way.
-fn lies_in_home(root: &Path, path: &Path, home: &str) -> bool {
+///
+/// # Errors
+///
+/// When a folder on the way cannot be looked up.
+fn lies_in_home(root: &Path, path: &Path, home: &str) -> io::Result<bool> {
     if home.is_empty() {
-        return false;
+        return Ok(false);
     }
 
     let home = below(root, home);
     let above = || path.ancestors().skip(1);
 
     if above().any(|folder| folder == home) {
-        return true;
+        return Ok(true);
     }
 
     // A home that is not there has no links to follow.
-    let Ok(real_home) = fs::canonicalize(home) else {
-        return false;
+    let Some(real_home) = absent_as_none(fs::canonicalize(home))? else {
+        return Ok(false);
     };
 
-    above()
-        .find_map(|folder| fs::canonicalize(folder).ok())
-        .is_some_and(|folder| folder.starts_with(real_home))
+    for folder in above() {
+        if let Some(folder) = absent_as_none(fs::canonicalize(folder))? {
+            return Ok(folder.starts_with(real_home));
+        }
+    }
+
+    Ok(false)
 }
 
 /// Fails below a folder everyone may write, where `useradd -m` would make

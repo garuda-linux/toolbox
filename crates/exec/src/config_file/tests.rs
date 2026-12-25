@@ -269,3 +269,20 @@ fn unreadable_folders_hide_their_files() {
 
     fs::set_permissions(root.path().join("etc"), fs::Permissions::from_mode(0o755)).unwrap();
 }
+
+/// Such a folder opens, but nothing in it can be looked at.
+#[test]
+fn a_folder_without_search_permission_hides_its_files() {
+    let root = system();
+    let folder = root.path().join("etc");
+
+    fs::set_permissions(root.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert_eq!(
+        as_person(|| look(root.path(), &path("/etc/fstab"))),
+        Found::Hidden
+    );
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+}

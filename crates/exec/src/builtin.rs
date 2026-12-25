@@ -23,6 +23,7 @@ pub use home_file::write_home_file;
 pub use locale::{SystemLocaleChange, edit_locale_gen, set_system_locale};
 use mirrorlist::mirrorlist_written;
 pub use modules::edit_modprobe_blacklist;
+use rustix::io::Errno;
 pub use settings::{
     FileChange, set_garuda_update_flag, shell_is_listed, write_dns_config, write_wifi_backend,
 };
@@ -220,21 +221,46 @@ fn process_with(proc_root: &Path, wanted: impl Fn(&Path) -> bool) -> io::Result<
             continue;
         };
 
-        // A process may exit between listing and reading: no holder then.
-        let Ok(open) = std::fs::read_dir(entry.path().join("fd")) else {
-            continue;
-        };
-
-        let holds = open
-            .flatten()
-            .any(|file| std::fs::read_link(file.path()).is_ok_and(|target| wanted(&target)));
-
-        if holds {
-            return Ok(Some(pid));
+        let process = entry.path();
+        match has_open(&process, &wanted) {
+            Ok(true) => return Ok(Some(pid)),
+            Ok(false) => {}
+            // Once a process has ended, every look at it fails, with
+            // `ENOENT` or with `ESRCH`.
+            Err(error) => {
+                if process.try_exists()? {
+                    let said = format!("cannot read the open files of process {pid}: {error}");
+                    return Err(io::Error::new(error.kind(), said));
+                }
+            }
         }
     }
 
     Ok(None)
+}
+
+/// # Errors
+///
+/// When the open files of `process` cannot be read.
+fn has_open(process: &Path, wanted: impl Fn(&Path) -> bool) -> io::Result<bool> {
+    let Some(open) = absent_as_none(std::fs::read_dir(process.join("fd")))? else {
+        return Ok(false);
+    };
+
+    for file in open {
+        // `None` for a file closed since the listing, and for a path of more
+        // than 4096 bytes, which is none of pacman's.
+        let target = match absent_as_none(std::fs::read_link(file?.path())) {
+            Err(error) if Errno::from_io_error(&error) == Some(Errno::NAMETOOLONG) => None,
+            read => read?,
+        };
+
+        if target.is_some_and(|target| wanted(&target)) {
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
 }
 
 fn database_lock(root: &Path, step: StepId, sink: &mut dyn EventSink) -> Outcome {

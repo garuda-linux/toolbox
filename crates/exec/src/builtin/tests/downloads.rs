@@ -91,6 +91,21 @@ fn a_running_download_without_the_lock_keeps_every_folder() {
 }
 
 #[test]
+fn a_process_whose_open_files_cannot_be_read_keeps_every_folder() {
+    let (root, cache) = root(&[]);
+    fs::write(root.path().join("proc/777/fd/0"), "").unwrap();
+
+    let (outcome, said) = run(root.path());
+
+    assert_failed(outcome);
+    assert!(
+        said.contains("cannot tell whether a download runs"),
+        "{said}"
+    );
+    assert!(cache.join(LEFT).exists());
+}
+
+#[test]
 fn a_folder_that_holds_another_folder_stays_and_is_named() {
     let (root, cache) = root(&[]);
     fs::create_dir_all(cache.join(LEFT).join("deeper")).unwrap();

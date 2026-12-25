@@ -211,5 +211,6 @@ fn require_unshared(
 /// `path`, or the part of it that is there, once its links are followed.
 fn nearest(path: &Path) -> Option<PathBuf> {
     path.ancestors()
+        // toolbox-lint: allow(lost-read-error) The folder above stands for a part that cannot be resolved, for whatever reason.
         .find_map(|part| fs::canonicalize(part).ok())
 }

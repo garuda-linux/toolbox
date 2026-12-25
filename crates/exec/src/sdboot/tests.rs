@@ -1,12 +1,13 @@
 use std::fs;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use toolbox_fs::testing::as_person;
 use toolbox_plan::KernelRelease;
-use toolbox_plan::sdboot::{LoaderSettings, LoaderTimeout, MAX_ENTRIES};
+use toolbox_plan::sdboot::{HEADER_BYTES, LoaderSettings, LoaderTimeout, MAX_ENTRIES};
 
-use super::{SdBootError, sdboot_menu as menu};
+use super::{SdBootError, sdboot_menu as menu, uki};
 
 /// Files of the Garuda Lima image. A UKI is cut after `.uname`, the last
 /// part the read takes.
@@ -14,6 +15,25 @@ const MOUNTINFO: &[u8] = toolbox_plan::testing::sdboot::MOUNTINFO.as_bytes();
 const LOADER_CONF: &[u8] = toolbox_plan::testing::sdboot::LOADER_CONF.as_bytes();
 const UKI: &[u8] = toolbox_plan::testing::sdboot::GARUDA_7_3_1_1_GARUDA_EFI_HEAD;
 const FALLBACK: &[u8] = toolbox_plan::testing::sdboot::GARUDA_7_3_1_1_GARUDA_FALLBACK_EFI_HEAD;
+
+/// A file on a disk that cannot be read past the UKI's header.
+struct DamagedFile(Cursor<&'static [u8]>);
+
+impl Read for DamagedFile {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.0.position() < u64::try_from(HEADER_BYTES).unwrap() {
+            self.0.read(buf)
+        } else {
+            Err(io::Error::other("bad sector"))
+        }
+    }
+}
+
+impl Seek for DamagedFile {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.0.seek(pos)
+    }
+}
 
 fn write(root: &Path, path: &str, content: &[u8]) {
     let path = root.join(path);
@@ -128,6 +148,16 @@ fn a_uki_whose_header_cannot_be_read_keeps_its_name_as_title() {
     assert_eq!(cut.uname, None);
 }
 
+#[test]
+fn a_uki_whose_sections_cannot_be_read_keeps_its_name_as_title() {
+    let name = "garuda-7.3.1-1-garuda.efi";
+
+    let entry = uki(name, DamagedFile(Cursor::new(UKI))).unwrap().unwrap();
+
+    assert_eq!(entry.title, name);
+    assert_eq!(entry.uname, None);
+}
+
 /// The image's mount table with one more disk before the ESP, mounted at a
 /// Latin-1 name.
 #[test]
@@ -187,7 +217,7 @@ fn an_esp_far_down_a_long_mount_table_is_found() {
     assert!(matches!(
         menu(dir.path()),
         Err(SdBootError::Io(error))
-            if error.kind() == std::io::ErrorKind::FileTooLarge
+            if error.kind() == io::ErrorKind::FileTooLarge
     ));
 }
 

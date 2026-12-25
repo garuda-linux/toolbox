@@ -6,7 +6,7 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Output, Stdio};
 
-use rustix::process::{Uid, geteuid};
+use rustix::process::{DumpableBehavior, Uid, geteuid, set_dumpable_behavior};
 use rustix::thread::set_thread_res_uid;
 
 /// A person's uid, as the app runs under. The Arch image need not have
@@ -51,6 +51,10 @@ pub fn socket_of(uid: u32) -> io::Result<(UnixStream, OwnedFd)> {
 
     if root {
         set_thread_res_uid(None, Some(Uid::ROOT), None)?;
+
+        // The change of the uid took it, and without it root in a container
+        // may not look at the open files of this process.
+        set_dumpable_behavior(DumpableBehavior::Dumpable)?;
     }
 
     let (app, helper) = pair?;

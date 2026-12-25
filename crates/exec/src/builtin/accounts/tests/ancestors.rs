@@ -27,6 +27,7 @@ fn shared_folder(root: &Path, mode: u32) {
 #[test]
 fn a_shared_folder_two_levels_up_refuses_the_move() {
     let dir = tempfile::tempdir().unwrap();
+    super::etc(dir.path());
 
     shared_folder(dir.path(), 0o1777);
 
@@ -44,6 +45,7 @@ fn a_shared_folder_two_levels_up_refuses_the_move() {
 #[test]
 fn a_group_writable_folder_two_levels_up_refuses_the_move() {
     let dir = tempfile::tempdir().unwrap();
+    super::etc(dir.path());
 
     shared_folder(dir.path(), 0o770);
 
@@ -94,6 +96,7 @@ fn a_new_account_s_existing_home_is_no_reason_to_refuse() {
 #[test]
 fn a_shared_folder_behind_a_link_refuses_the_move() {
     let dir = tempfile::tempdir().unwrap();
+    super::etc(dir.path());
     let elsewhere = dir.path().join("elsewhere");
 
     fs::create_dir_all(elsewhere.join("shared/people")).unwrap();

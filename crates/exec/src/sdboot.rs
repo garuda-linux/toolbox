@@ -2,7 +2,7 @@
 mod tests;
 
 use std::fs::{self, File};
-use std::io::{self, Read as _, Seek as _, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use toolbox_fs::{absent_as_none, read_whole};
@@ -74,13 +74,19 @@ pub fn sdboot_menu(root: &Path) -> Result<SdBootMenu, SdBootError> {
     let entries: Vec<LoaderEntry> = ukis
         .found
         .iter()
-        .filter_map(|(name, path)| uki(name, path))
-        .chain(
-            type_one
-                .found
-                .iter()
-                .filter_map(|(name, path)| LoaderEntry::type_one(name, &text(path).ok()?)),
-        )
+        .map(|(name, path)| {
+            let entry = File::open(path).and_then(|file| uki(name, file));
+            (path, entry.map_err(SdBootError::from))
+        })
+        .chain(type_one.found.iter().map(|(name, path)| {
+            let entry = text(path).map(|text| LoaderEntry::type_one(name, &text));
+            (path, entry)
+        }))
+        .filter_map(|(path, entry)| {
+            entry
+                .inspect_err(|error| tracing::warn!("{} is left out: {error}", path.display()))
+                .ok()?
+        })
         .collect();
 
     let mut menu = SdBootMenu {
@@ -157,37 +163,39 @@ fn files(folder: &Path, suffix: &str) -> io::Result<Listing> {
 }
 
 /// A UKI the header reader cannot make out still boots, so it keeps its
-/// place with its name as title.
-fn uki(name: &str, path: &Path) -> Option<LoaderEntry> {
-    let mut file = File::open(path).ok()?;
+/// place with its name as title. So does one with a damaged section.
+fn uki(name: &str, mut file: impl Read + Seek) -> io::Result<Option<LoaderEntry>> {
     let mut header = Vec::new();
 
     (&mut file)
         .take(u64::try_from(HEADER_BYTES).unwrap_or(u64::MAX))
-        .read_to_end(&mut header)
-        .ok()?;
+        .read_to_end(&mut header)?;
 
     let found = sections(&header);
     let mut section = |wanted: &str, max: u32| {
         let section = found.iter().find(|section| section.name == wanted)?;
-
-        file.seek(SeekFrom::Start(section.offset.into())).ok()?;
-
         let mut content = Vec::new();
 
-        (&mut file)
-            .take(section.size.min(max).into())
-            .read_to_end(&mut content)
+        file.seek(SeekFrom::Start(section.offset.into()))
+            .and_then(|_| {
+                (&mut file)
+                    .take(section.size.min(max).into())
+                    .read_to_end(&mut content)
+            })
+            .inspect_err(|error| tracing::warn!("{wanted} of {name} counts as missing: {error}"))
             .ok()?;
 
         Some(String::from_utf8_lossy(&content).into_owned())
     };
 
     let os_release = section(".osrel", MAX_OS_RELEASE_BYTES);
-
     let uname = section(".uname", MAX_UNAME_BYTES);
 
-    LoaderEntry::uki(name, os_release.as_deref().unwrap_or(""), uname.as_deref())
+    Ok(LoaderEntry::uki(
+        name,
+        os_release.as_deref().unwrap_or(""),
+        uname.as_deref(),
+    ))
 }
 
 fn text(path: &Path) -> Result<String, SdBootError> {

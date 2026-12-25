@@ -76,8 +76,8 @@ pub(super) fn repeated(
     }
 }
 
-/// The request named its packages only. What `-s` takes along is known
-/// here, at the moment of the removal.
+/// The request named its packages only. What `-s` takes along, and the
+/// members of a group it named, are known here, at the moment of the removal.
 pub(super) fn unless_protected(
     step: StepId,
     preview: &Command,
@@ -119,8 +119,15 @@ fn unprotected(
     sink: &mut dyn EventSink,
 ) -> Result<Vec<PackageName>, Outcome> {
     let targets = targets(step, preview, QueryKind::Listing, runner, sink)?;
-    let protected = protected_names(&targets);
+    if targets.is_empty() {
+        return Err(failure(
+            step,
+            sink,
+            format!("nothing was removed, as {preview} named no package"),
+        ));
+    }
 
+    let protected = protected_names(&targets);
     if protected.is_empty() {
         return Ok(targets);
     }

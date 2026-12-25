@@ -214,6 +214,7 @@ fn missing_account_files_fail_the_guard() {
 #[test]
 fn a_home_move_needs_a_folder_that_does_not_exist_yet() {
     let dir = tempfile::tempdir().unwrap();
+    etc(dir.path());
     let free =
         Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/people/ada").unwrap());
 
@@ -232,11 +233,24 @@ fn a_home_move_needs_a_folder_that_does_not_exist_yet() {
     assert!(text.contains("/srv/people/taken exists already"), "{text}");
 }
 
+#[test]
+fn a_home_move_without_a_readable_passwd_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("srv")).unwrap();
+    let home = Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/ada").unwrap());
+
+    let (outcome, text) = run(dir.path(), &home);
+
+    assert_failed(outcome);
+    assert!(text.contains("cannot read /etc/passwd"), "{text}");
+}
+
 /// The sticky bit of `/tmp` keeps others from removing a link, never from
 /// placing one before usermod moves the files.
 #[test]
 fn a_home_move_below_a_folder_everyone_may_write_is_refused() {
     let dir = tempfile::tempdir().unwrap();
+    etc(dir.path());
     let home =
         Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/shared/ada").unwrap());
 
@@ -312,4 +326,24 @@ fn a_home_never_moves_into_itself_through_a_link() {
 
     assert_failed(outcome);
     assert!(text.contains("inside the home folder of user"), "{text}");
+}
+
+/// The link in the way of the home leads to itself, so nobody can tell
+/// where the home lies.
+#[test]
+fn a_home_that_cannot_be_looked_up_stops_the_move() {
+    let dir = tempfile::tempdir().unwrap();
+    etc_with_home(dir.path(), "/home/loop/user");
+    fs::create_dir_all(dir.path().join("home")).unwrap();
+    fs::create_dir_all(dir.path().join("srv")).unwrap();
+    std::os::unix::fs::symlink("loop", dir.path().join("home/loop")).unwrap();
+    let home = HomeDirectory::new("/srv/new").unwrap();
+
+    let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+
+    assert_failed(outcome);
+    assert!(
+        text.contains("cannot check whether /srv/new lies inside"),
+        "{text}"
+    );
 }
