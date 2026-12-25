@@ -129,7 +129,7 @@ fn password() -> Password {
     clippy::too_many_lines,
     reason = "one sample per variant, so a new variant adds its sample here"
 )]
-pub(super) fn every_root_action() -> Vec<RootAction> {
+pub fn every_root_action() -> Vec<RootAction> {
     let user = || UserName::new("ada").unwrap();
     let group = || GroupName::new("docker").unwrap();
     let units = || TargetList::new([UnitName::new("cups.socket").unwrap()]).unwrap();

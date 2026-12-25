@@ -35,8 +35,11 @@ pub(super) fn remove_orphans() -> Invocation {
     }
 }
 
-pub(super) fn make_room(packages: &TargetList<PackageName>) -> Command {
-    pacman(["-Rn", "--noconfirm", "--"]).args(names(packages))
+pub(super) fn make_room(packages: &TargetList<PackageName>) -> Invocation {
+    Invocation::RunUnlessItRemovesProtected {
+        preview: removal_preview("-R", packages),
+        run: pacman(["-Rn", "--noconfirm", "--"]).args(names(packages)),
+    }
 }
 
 pub(super) fn mark_dependencies(packages: &TargetList<PackageName>) -> Command {
@@ -58,7 +61,7 @@ pub(super) fn download(
     removed: &TargetList<PackageName>,
 ) -> Invocation {
     Invocation::DownloadBeforeRemoval {
-        preview: removal_preview(removed),
+        preview: removal_preview("-Rs", removed),
         run: pacman(["-Sw", "--needed", "--noconfirm"])
             .arg("--dbpath")
             .arg(format!("/{STAYING_PACKAGES}"))
@@ -68,13 +71,13 @@ pub(super) fn download(
 }
 
 /// pacman refuses `--print` with `--nosave`, which changes no target.
-fn removal_preview(packages: &TargetList<PackageName>) -> Command {
-    pacman(["-Rs", "--print", "--print-format", "%n", "--"]).args(names(packages))
+fn removal_preview(removal: &str, packages: &TargetList<PackageName>) -> Command {
+    pacman([removal, "--print", "--print-format", "%n", "--"]).args(names(packages))
 }
 
 pub(super) fn remove(packages: &TargetList<PackageName>) -> Invocation {
     Invocation::RunUnlessItRemovesProtected {
-        preview: removal_preview(packages),
+        preview: removal_preview("-Rs", packages),
         run: pacman(["-Rns", "--noconfirm", "--"]).args(names(packages)),
     }
 }

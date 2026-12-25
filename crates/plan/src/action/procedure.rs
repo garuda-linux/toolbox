@@ -20,7 +20,7 @@ impl RootAction {
             Self::InstallPackages { packages } => vec![run(install(packages))],
             Self::RemovePackages { packages } => vec![remove(packages)],
             Self::DownloadPackages { packages, removed } => vec![download(packages, removed)],
-            Self::MakeRoom { packages } => vec![run(make_room(packages))],
+            Self::MakeRoom { packages } => vec![make_room(packages)],
             Self::InstallDependencies { packages } => vec![install_dependencies(packages)],
             Self::InstallBuilt {
                 run: built,

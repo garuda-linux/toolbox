@@ -5,7 +5,7 @@
 mod tests;
 
 use super::rules::{check_characters, check_shape};
-use super::{Name, NameKind, Reason, Rule};
+use super::{KernelRelease, Name, NameKind, Reason, Rule};
 
 const ENTRY_MARKS: &str = "._+-@~";
 
@@ -69,5 +69,36 @@ impl Name<LoaderDefaultRule> {
 
     pub fn is_saved(&self) -> bool {
         self.value == "@saved"
+    }
+
+    /// Whether the entry it names belongs to the kernel of `release`, which
+    /// its id holds. A pattern of [`crate::sdboot::LoaderEntry::default_pattern`]
+    /// holds the flavour alone.
+    pub fn goes_with(&self, release: &KernelRelease) -> bool {
+        let file = self.as_str();
+        let Some(stem) = file
+            .strip_suffix(".efi")
+            .or_else(|| file.strip_suffix(".conf"))
+        else {
+            return false;
+        };
+
+        let stem = stem.strip_suffix("-fallback").unwrap_or(stem);
+        let ends = |ending: &str, before: &str| {
+            stem.strip_suffix(ending)
+                .is_some_and(|start| start.ends_with(before))
+        };
+
+        ends(release.as_str(), "-") || release.flavour().is_some_and(|flavour| ends(flavour, "*-"))
+    }
+}
+
+impl KernelRelease {
+    /// `garuda` of `7.3.1-1-garuda`, which an update keeps.
+    pub(crate) fn flavour(&self) -> Option<&str> {
+        self.as_str()
+            .rsplit_once('-')
+            .map(|(_, last)| last)
+            .filter(|last| last.starts_with(|first: char| first.is_ascii_alphabetic()))
     }
 }

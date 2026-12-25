@@ -79,19 +79,10 @@ impl Request {
 }
 
 fn refuse_protected(step: &Step<RootAction>) -> Result<(), RequestError> {
-    let (RootAction::RemovePackages { packages }
-    | RootAction::DownloadPackages {
-        packages: _,
-        removed: packages,
-    }
-    | RootAction::MakeRoom { packages }
-    | RootAction::RemoveMakeDependencies { packages }) = &step.action
-    else {
-        return Ok(());
-    };
-
-    packages
-        .iter()
+    step.action
+        .removed_packages()
+        .into_iter()
+        .flatten()
         .find(|package| protection(package).is_some())
         .map_or(Ok(()), |package| {
             Err(RequestError::Protected {

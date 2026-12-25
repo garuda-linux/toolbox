@@ -38,6 +38,20 @@ fn what_a_build_replaces_goes_without_its_dependencies() {
     };
 
     assert_eq!(shown(&action), ["pacman -Rn --noconfirm -- pfetch"]);
+    assert_eq!(
+        action.procedure(),
+        [Invocation::RunUnlessItRemovesProtected {
+            preview: Command::new(Program::Pacman).args([
+                "-R",
+                "--print",
+                "--print-format",
+                "%n",
+                "--",
+                "pfetch"
+            ]),
+            run: Command::new(Program::Pacman).args(["-Rn", "--noconfirm", "--", "pfetch"]),
+        }]
+    );
 }
 
 /// New packages of a build are explicit after `pacman -U` without a reason,

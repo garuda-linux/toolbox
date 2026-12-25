@@ -9,7 +9,7 @@ mod notes;
 mod program;
 mod removal;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod uki;
 
 use core::fmt::{self, Write as _};

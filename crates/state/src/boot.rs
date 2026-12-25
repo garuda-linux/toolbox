@@ -1,8 +1,10 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::sdboot::{LoaderSettings, is_uki_layout};
-use toolbox_plan::{GrubState, KernelParameters, PlymouthTheme};
+use std::collections::BTreeMap;
+
+use toolbox_plan::sdboot::{LoaderSettings, SdBootMenu, is_uki_layout};
+use toolbox_plan::{GrubState, KernelParameters, KernelRelease, LoaderEntryId, PlymouthTheme};
 
 use crate::Snapshot;
 
@@ -89,10 +91,15 @@ pub struct SdBootKernel {
     pub theme: Option<PlymouthTheme>,
 }
 
-/// Only root may read the ESP, so this joins the snapshot once the Boot
-/// page's menu read brings it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CurrentLoader(pub LoaderSettings);
+/// The menu of systemd-boot as far as a change compares with it. Only root
+/// may read the ESP, so this joins the snapshot once the Boot page's menu
+/// read brings it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CurrentLoader {
+    pub settings: LoaderSettings,
+    /// The kernel release each image holds, which its file name may lack.
+    pub releases: BTreeMap<LoaderEntryId, KernelRelease>,
+}
 
 /// What `/etc/default/grub` says. Missing from the snapshot on a system
 /// without the file: GRUB is not its boot loader.
@@ -114,6 +121,19 @@ pub struct PlymouthState {
 pub enum Machine {
     Virtual,
     Physical,
+}
+
+impl From<&SdBootMenu> for CurrentLoader {
+    fn from(menu: &SdBootMenu) -> Self {
+        Self {
+            settings: menu.settings.clone(),
+            releases: menu
+                .entries
+                .iter()
+                .filter_map(|entry| Some((entry.id.clone(), entry.uname.clone()?)))
+                .collect(),
+        }
+    }
 }
 
 impl crate::Part for CurrentGrub {}

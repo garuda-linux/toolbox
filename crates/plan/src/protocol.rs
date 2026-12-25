@@ -22,6 +22,9 @@ use crate::{Password, RootAction, Step, StepId};
 
 /// Bumped whenever a message changes shape. App and helper ship together,
 /// so a mismatch means a broken install or a stale helper.
+///
+/// `messages.txt` holds the messages of this version. A test fails when
+/// they change without it.
 pub const PROTOCOL_VERSION: u32 = 37;
 
 /// The most text one [`Answer::Input`] carries. The sender splits a

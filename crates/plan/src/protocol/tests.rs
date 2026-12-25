@@ -1,5 +1,6 @@
 mod answers;
 mod gates;
+mod messages;
 mod protected;
 mod unknown_fields;
 

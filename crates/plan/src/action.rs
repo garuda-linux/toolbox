@@ -8,6 +8,7 @@ mod label;
 mod network;
 mod packages;
 mod procedure;
+mod removed;
 mod repair;
 mod settings;
 mod targets;

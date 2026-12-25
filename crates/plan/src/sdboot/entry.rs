@@ -84,15 +84,9 @@ impl LoaderEntry {
             return exact();
         };
 
-        let flavour = release
-            .as_str()
-            .rsplit_once('-')
-            .map(|(_, last)| last)
-            .filter(|last| last.starts_with(|first: char| first.is_ascii_alphabetic()));
-
         let around = self.id.as_str().split_once(release.as_str());
 
-        match (flavour, around) {
+        match (release.flavour(), around) {
             (Some(flavour), Some((before, after))) => {
                 LoaderDefault::new(format!("{before}*-{flavour}{after}"))
                     .unwrap_or_else(|_| exact())

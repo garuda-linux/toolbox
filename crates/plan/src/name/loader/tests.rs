@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use crate::{LoaderDefault, LoaderEntryId};
+use crate::{KernelRelease, LoaderDefault, LoaderEntryId};
 
 /// As `bootctl list` showed them on the Garuda Lima image, and the name
 /// snapper-sdboot gives its entries.
@@ -38,4 +38,23 @@ proptest! {
             prop_assert!(LoaderDefault::new(&value).is_ok(), "{value:?}");
         }
     }
+}
+
+#[test]
+fn a_default_goes_with_the_kernel_whose_release_it_holds() {
+    let goes = |default: &str, release: &str| {
+        LoaderDefault::new(default)
+            .unwrap()
+            .goes_with(&KernelRelease::new(release).unwrap())
+    };
+
+    assert!(goes("garuda-*-garuda.efi", "7.3.1-1-garuda"));
+    assert!(goes("garuda-*-garuda-fallback.efi", "7.3.1-1-garuda"));
+    assert!(goes("garuda-7.3.1-arch1-1.efi", "7.3.1-arch1-1"));
+    assert!(goes("ab12-6.18.60-1-lts.conf", "6.18.60-1-lts"));
+
+    assert!(!goes("garuda-*-garuda.efi", "6.18.60-1-lts"));
+    assert!(!goes("garuda-17.3.1-arch1-1.efi", "7.3.1-arch1-1"));
+    assert!(!goes("@saved", "7.3.1-1-garuda"));
+    assert!(!goes("auto-windows", "7.3.1-1-garuda"));
 }

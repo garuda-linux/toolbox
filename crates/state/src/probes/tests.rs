@@ -4,7 +4,9 @@ use std::collections::BTreeSet;
 
 use strum::IntoEnumIterator as _;
 
-use super::{FailedProbes, Probe};
+use super::{FailedProbes, Probe, Read};
+use crate::Snapshot;
+use crate::accounts::Accounts;
 
 #[test]
 fn a_listed_probe_failed_and_the_rest_did_not() {
@@ -14,6 +16,28 @@ fn a_listed_probe_failed_and_the_rest_did_not() {
     assert!(failed.contains(Probe::Accounts));
     assert!(!failed.contains(Probe::WifiBackend));
     assert!(!FailedProbes::default().contains(Probe::Hblock));
+}
+
+#[test]
+fn a_missing_part_is_told_apart_by_its_probes() {
+    let read = |snapshot: &Snapshot| {
+        let accounts = snapshot.part::<Accounts>();
+
+        Read::of(snapshot, accounts, &[Probe::User, Probe::Accounts])
+    };
+
+    let mut snapshot = Snapshot::default();
+
+    assert_eq!(read(&snapshot), Read::NotYet);
+
+    snapshot.insert(FailedProbes::new([Probe::Hblock]));
+    assert_eq!(read(&snapshot), Read::Absent);
+
+    snapshot.insert(FailedProbes::new([Probe::Accounts]));
+    assert_eq!(read(&snapshot), Read::Failed);
+
+    snapshot.insert(Accounts::default());
+    assert_eq!(read(&snapshot), Read::Known);
 }
 
 #[test]

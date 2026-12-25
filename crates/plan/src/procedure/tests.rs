@@ -1,5 +1,6 @@
 mod root_action_programs;
-mod root_actions;
+mod root_action_removals;
+pub mod root_actions;
 
 use std::path::Path;
 
