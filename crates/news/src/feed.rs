@@ -188,7 +188,12 @@ pub fn parse(feed: &[u8], source: Source) -> Result<Vec<Post>, FeedError> {
 }
 
 fn post(item: &Item, source: Source) -> Option<Post> {
-    let title = toolbox_text::plain_up_to(item.title.trim(), TITLE_CHARS);
+    let title = match source {
+        Source::Garuda => &without_emoji_codes(&item.title),
+        Source::Arch => item.title.trim(),
+    };
+
+    let title = toolbox_text::plain_up_to(title, TITLE_CHARS);
     if title.trim().is_empty() {
         return None;
     }
@@ -212,4 +217,26 @@ fn post(item: &Item, source: Source) -> Option<Post> {
         source,
         manual,
     })
+}
+
+/// The forum's feed names some emoji by their code, `:christmas_tree:`.
+fn without_emoji_codes(title: &str) -> String {
+    let words: Vec<&str> = title
+        .split_whitespace()
+        .filter(|word| !is_emoji_code(word))
+        .collect();
+
+    words.join(" ")
+}
+
+/// Codes may follow each other without a space, `:tada::+1:`.
+fn is_emoji_code(word: &str) -> bool {
+    word.len() > 2
+        && word.starts_with(':')
+        && word.ends_with(':')
+        && word.chars().all(|character| {
+            character.is_ascii_lowercase()
+                || character.is_ascii_digit()
+                || matches!(character, ':' | '_' | '+' | '-')
+        })
 }

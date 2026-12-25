@@ -46,6 +46,20 @@ fn every_item_gives_its_title_link_and_date() {
     );
 }
 
+/// The forum's feed names some emoji by their code.
+#[test]
+fn emoji_codes_are_left_out_of_forum_titles() {
+    let feed = ANNOUNCEMENTS.replacen(
+        "Testing backups the hard way",
+        "Merry Christmas 2026 :christmas_tree: at 10:30:00 :tada::+1:",
+        1,
+    );
+
+    let shown = titles(&feed, Source::Garuda);
+
+    assert_eq!(shown[1], "Merry Christmas 2026 at 10:30:00");
+}
+
 #[test]
 fn the_channel_title_is_no_post() {
     for (feed, source) in [
