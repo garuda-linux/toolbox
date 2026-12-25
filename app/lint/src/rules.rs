@@ -16,6 +16,7 @@ mod getter_prefix;
 mod glob_reexport;
 mod no_shell_command;
 mod program_path;
+mod refused;
 mod restating;
 mod scroll_bars;
 mod semicolon;
@@ -37,7 +38,8 @@ use tree_sitter::Tree;
 use crate::finding::{Finding, apply_allows};
 use crate::source::{Place, Source, parse};
 
-/// Every rule that checks a parsed file, under the name it reports.
+/// Every rule with a check of its own, under the name it reports. [`refused`]
+/// holds the others.
 const RULES: [(&str, Check); 25] = [
     (artifacts::RULE, |input, found| {
         artifacts::check(input.source, found);
@@ -186,12 +188,17 @@ fn lint_tree(
         );
     }
 
+    refused::check(&source, place, &mut findings);
     apply_allows(&source, findings)
 }
 
 /// Every name an allow directive may give.
 pub fn names() -> impl Iterator<Item = &'static str> {
-    RULES.iter().map(|(name, _)| *name).chain(OTHER_NAMES)
+    RULES
+        .iter()
+        .map(|(name, _)| *name)
+        .chain(refused::names())
+        .chain(OTHER_NAMES)
 }
 
 /// Comment text on one line, every run of blanks one space.

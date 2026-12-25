@@ -38,6 +38,11 @@ impl<'p> Place<'p> {
         self.path.ends_with(file)
     }
 
+    /// Whether this lies in `folder`, given from the repository root.
+    pub fn is_below(&self, folder: &str) -> bool {
+        self.path.starts_with(folder)
+    }
+
     fn has_component(&self, name: &str) -> bool {
         self.path
             .components()

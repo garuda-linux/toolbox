@@ -34,7 +34,6 @@ const BLOCKING_METHODS: [(&str, &[&str]); 3] = [
 struct Names<'a, 't> {
     source: &'a Source<'t>,
     imports: Imports,
-    bindings: Vec<Node<'t>>,
 }
 
 impl<'t> Names<'_, 't> {
@@ -82,31 +81,10 @@ impl<'t> Names<'_, 't> {
                     function.child_by_field_name("value")?
                 }
                 "try_expression" | "parenthesized_expression" => node.named_child(0)?,
-                "identifier" => self.bound_value(node)?,
+                "identifier" => self.source.bound_value(node)?,
                 _ => return None,
             };
         }
-    }
-
-    /// The value of the last `let` that binds the local `name` where it is
-    /// used.
-    fn bound_value(&self, name: Node<'t>) -> Option<Node<'t>> {
-        let local = self.source.node_text(name);
-        self.bindings
-            .iter()
-            .rfind(|binding| {
-                let in_scope = binding.end_byte() <= name.start_byte()
-                    && binding
-                        .parent()
-                        .is_some_and(|block| block.byte_range().contains(&name.start_byte()));
-
-                let named = binding
-                    .child_by_field_name("pattern")
-                    .is_some_and(|pattern| self.source.node_text(pattern) == local);
-
-                in_scope && named
-            })?
-            .child_by_field_name("value")
     }
 }
 
@@ -114,7 +92,6 @@ pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>
     let names = Names {
         source,
         imports: Imports::new(source),
-        bindings: source.nodes_of_kind("let_declaration"),
     };
 
     for call in source.shipped_nodes(place, "call_expression") {

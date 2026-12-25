@@ -12,6 +12,14 @@ pub struct Imports {
     paths: BTreeMap<String, Option<String>>,
 }
 
+/// One path a `use` item imports.
+pub struct Imported<'t> {
+    pub at: Node<'t>,
+    /// `None` for a glob.
+    pub name: Option<String>,
+    pub path: String,
+}
+
 impl Imports {
     pub fn new(source: &Source<'_>) -> Self {
         let mut imports = Self {
@@ -19,8 +27,10 @@ impl Imports {
         };
 
         for item in source.nodes_of_kind("use_declaration") {
-            if let Some(argument) = item.child_by_field_name("argument") {
-                imports.collect(source, argument, "");
+            for imported in imported(source, item) {
+                if let Some(name) = imported.name {
+                    imports.bind(&name, &imported.path);
+                }
             }
         }
 
@@ -42,7 +52,8 @@ impl Imports {
         self.resolve(source.node_text(function))
     }
 
-    fn resolve(&self, path: &str) -> Option<String> {
+    /// `path` in full. `None` where two `use` items bind its first name.
+    pub fn resolve(&self, path: &str) -> Option<String> {
         if let Some(rooted) = path.strip_prefix("::") {
             return Some(rooted.to_owned());
         }
@@ -56,33 +67,6 @@ impl Imports {
         bound.as_ref().map(|bound| format!("{bound}{rest}"))
     }
 
-    fn collect(&mut self, source: &Source<'_>, node: Node<'_>, prefix: &str) {
-        let text = |name| {
-            node.child_by_field_name(name)
-                .map_or("", |field| source.node_text(field))
-        };
-
-        match node.kind() {
-            "use_list" => {
-                let mut cursor = node.walk();
-                for child in node.named_children(&mut cursor) {
-                    self.collect(source, child, prefix);
-                }
-            }
-            "scoped_use_list" => {
-                if let Some(list) = node.child_by_field_name("list") {
-                    self.collect(source, list, &join(prefix, text("path")));
-                }
-            }
-            "use_as_clause" => self.bind(text("alias"), &join(prefix, text("path"))),
-            "identifier" | "scoped_identifier" | "self" => {
-                let full = join(prefix, source.node_text(node));
-                self.bind(last_segment(&full), &full);
-            }
-            _ => {}
-        }
-    }
-
     fn bind(&mut self, name: &str, full: &str) {
         let bound = self
             .paths
@@ -92,6 +76,60 @@ impl Imports {
         if bound.as_deref() != Some(full) {
             *bound = None;
         }
+    }
+}
+
+/// Every path the `use_declaration` `item` imports.
+pub fn imported<'t>(source: &Source<'t>, item: Node<'t>) -> Vec<Imported<'t>> {
+    let mut found = Vec::new();
+    if let Some(argument) = item.child_by_field_name("argument") {
+        collect(source, argument, "", &mut found);
+    }
+
+    found
+}
+
+fn collect<'t>(source: &Source<'t>, node: Node<'t>, prefix: &str, found: &mut Vec<Imported<'t>>) {
+    let text = |name| {
+        node.child_by_field_name(name)
+            .map_or("", |field| source.node_text(field))
+    };
+
+    match node.kind() {
+        "use_list" => {
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) {
+                collect(source, child, prefix, found);
+            }
+        }
+        "scoped_use_list" => {
+            if let Some(list) = node.child_by_field_name("list") {
+                collect(source, list, &join(prefix, text("path")), found);
+            }
+        }
+        "use_as_clause" => found.push(Imported {
+            at: node,
+            name: Some(text("alias").to_owned()),
+            path: join(prefix, text("path")),
+        }),
+        "use_wildcard" => found.push(Imported {
+            at: node,
+            name: None,
+            path: node.named_child(0).map_or_else(
+                || prefix.to_owned(),
+                |path| join(prefix, source.node_text(path)),
+            ),
+        }),
+        "identifier" | "scoped_identifier" | "self" => {
+            let path = join(prefix, source.node_text(node));
+
+            found.push(Imported {
+                at: node,
+                name: Some(last_segment(&path).to_owned()),
+                path,
+            });
+        }
+        _ => {}
     }
 }
 

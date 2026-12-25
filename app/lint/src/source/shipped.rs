@@ -6,8 +6,10 @@ use std::sync::LazyLock;
 use regex::Regex;
 use tree_sitter::Node;
 
-use super::{Imports, Place, Source, is_comment};
+use super::{Imports, Place, Source, ancestors, imported, is_comment};
 use crate::pattern::re;
+
+const PATHS: [&str; 2] = ["scoped_identifier", "scoped_type_identifier"];
 
 /// A `cfg` that names test builds alone. One with `not` or another
 /// condition may hold in the shipped program.
@@ -36,6 +38,17 @@ impl<'t> Source<'t> {
         nodes
     }
 
+    /// The shipped calls of the method `name`, each with its receiver.
+    pub fn method_calls(&self, place: &Place<'_>, name: &str) -> Vec<(Node<'t>, Node<'t>)> {
+        self.shipped_nodes(place, "call_expression")
+            .into_iter()
+            .filter_map(|call| {
+                let (method, receiver) = self.method_call(call)?;
+                (method == name).then_some((call, receiver))
+            })
+            .collect()
+    }
+
     /// The shipped calls of a function whose full path is one of `paths`.
     pub fn shipped_calls(&self, place: &Place<'_>, paths: &[&str]) -> Vec<Node<'t>> {
         let imports = Imports::new(self);
@@ -47,6 +60,28 @@ impl<'t> Source<'t> {
         });
 
         calls
+    }
+
+    /// Every path of shipped code in full: the ones its `use` items import,
+    /// and the ones the code writes, `std::fs::read` for `fs::read`.
+    pub fn shipped_paths(&self, place: &Place<'_>) -> Vec<(Node<'t>, String)> {
+        let imports = Imports::new(self);
+        let written = PATHS
+            .iter()
+            .flat_map(|kind| self.shipped_nodes(place, kind))
+            .filter(|node| {
+                node.parent()
+                    .is_none_or(|parent| !PATHS.contains(&parent.kind()))
+                    && ancestors(*node).all(|around| around.kind() != "use_declaration")
+            })
+            .filter_map(|node| Some((node, imports.resolve(self.node_text(node))?)));
+
+        self.shipped_nodes(place, "use_declaration")
+            .into_iter()
+            .flat_map(|item| imported(self, item))
+            .map(|imported| (imported.at, imported.path))
+            .chain(written)
+            .collect()
     }
 
     /// The attributes above `item`, past the comments between them.

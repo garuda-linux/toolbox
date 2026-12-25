@@ -15,7 +15,7 @@ use std::path::Path;
 
 pub use code::looks_like_code;
 pub use comment::{Comment, Kind, Unit};
-pub use imports::{Imports, last_segment};
+pub use imports::{Imports, imported, last_segment};
 pub use place::Place;
 pub use spawn::{spawned_literals, string_literals};
 use tree_sitter::{Language, Node, Parser, Point, Tree};
@@ -122,6 +122,43 @@ impl<'t> Source<'t> {
     /// Every named node of `kind` outside comments, in source order.
     pub fn nodes_of_kind(&self, kind: &str) -> Vec<Node<'t>> {
         self.nodes.get(kind).cloned().unwrap_or_default()
+    }
+
+    /// The value of the last `let` that binds the local `name` where it is
+    /// used.
+    pub fn bound_value(&self, name: Node<'_>) -> Option<Node<'t>> {
+        let local = self.node_text(name);
+
+        self.nodes
+            .get("let_declaration")?
+            .iter()
+            .rfind(|binding| {
+                let in_scope = binding.end_byte() <= name.start_byte()
+                    && binding
+                        .parent()
+                        .is_some_and(|block| block.byte_range().contains(&name.start_byte()));
+
+                let named = binding
+                    .child_by_field_name("pattern")
+                    .is_some_and(|pattern| self.node_text(pattern) == local);
+
+                in_scope && named
+            })?
+            .child_by_field_name("value")
+    }
+
+    /// The method and the receiver of a method call.
+    pub fn method_call(&self, node: Node<'t>) -> Option<(&'t str, Node<'t>)> {
+        let mut function = node.child_by_field_name("function")?;
+        if function.kind() == "generic_function" {
+            function = function.child_by_field_name("function")?;
+        }
+
+        let method = function.child_by_field_name("field")?;
+        Some((
+            self.node_text(method),
+            function.child_by_field_name("value")?,
+        ))
     }
 
     fn leaves_on_row(&self, row: usize, before_column: usize) -> Vec<Leaf<'t>> {
