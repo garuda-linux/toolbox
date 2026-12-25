@@ -2,7 +2,7 @@
 //! stands.
 
 use egui::{Label, Ui};
-use toolbox_core::features::merges::{Settled, any_queued, choice, mark, queued, settled};
+use toolbox_core::features::merges::{Settled, choice, mark, queued, settled};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
@@ -22,8 +22,6 @@ pub(super) struct Files<'a> {
     pub current: Option<&'a str>,
     pub copied: &'a str,
     pub context: &'a PageContext<'a>,
-    /// A merge waits in the queue, so the dialog is done and not cancelled.
-    pub done: bool,
 }
 
 impl Files<'_> {
@@ -57,7 +55,6 @@ pub(super) fn show(
         current: current.map(ConfigText::as_str),
         copied: copied.as_str(),
         context,
-        done: any_queued(context.changes),
     };
 
     // A comparison fills the dialog down to its answers, so what applying
@@ -157,12 +154,7 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
                 Some(Asked::Pick(change, pick)) => dialog.pick(copy, change, pick),
                 Some(Asked::All(pick)) => dialog.pick_all(copy, changes, pick),
                 Some(Asked::Edit(start)) => {
-                    let kept = dialog
-                        .by_hand
-                        .contains(copy)
-                        .then(|| typed(files))
-                        .flatten();
-
+                    let kept = typed(files).filter(|_| dialog.by_hand.contains(copy));
                     dialog.edit(copy, kept.unwrap_or(start));
                 }
                 Some(Asked::Queue(resolution)) => {

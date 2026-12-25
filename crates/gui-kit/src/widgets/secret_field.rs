@@ -35,20 +35,12 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
         }
     };
 
-    keep_line_breaks(ui, id);
-    let edit = TextEdit::singleline(text)
-        .id(id)
-        .password(!revealed)
-        .desired_width(f32::INFINITY)
-        .align(Align2::LEFT_CENTER);
-
     let parts = Parts {
         end: End::Button(button),
         ..Parts::default()
     };
 
-    let (response, toggled) = field(ui, edit, parts);
-    dialog_focus::field_shown(ui, response.id);
+    let (response, toggled) = edit_field(ui, text, id, revealed, parts);
     let response = response.accessible_name(texts.name);
 
     if toggled {
@@ -58,9 +50,8 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
     response
 }
 
-/// A field for the same `text` once more, without a button of its own: it
-/// shows its text with `beside`, the [`secret_field`] after it. So Tab goes
-/// from one field to the other, and one button shows both.
+/// A second field for the same `text`, without a button. It shows the text
+/// while `beside`, a [`secret_field`], does, so one button reveals both.
 pub fn secret_field_before(
     ui: &mut Ui,
     text: &mut SecretText,
@@ -72,6 +63,17 @@ pub fn secret_field_before(
         ui.data(|data| data.get_temp::<bool>(revealed_id(field))) == Some(true)
     });
 
+    let (response, _) = edit_field(ui, text, id, revealed, Parts::default());
+    response.accessible_name(name)
+}
+
+fn edit_field(
+    ui: &mut Ui,
+    text: &mut SecretText,
+    id: Id,
+    revealed: bool,
+    parts: Parts<'_>,
+) -> (Response, bool) {
     keep_line_breaks(ui, id);
     let edit = TextEdit::singleline(text)
         .id(id)
@@ -79,9 +81,9 @@ pub fn secret_field_before(
         .desired_width(f32::INFINITY)
         .align(Align2::LEFT_CENTER);
 
-    let (response, _) = field(ui, edit, Parts::default());
+    let (response, toggled) = field(ui, edit, parts);
     dialog_focus::field_shown(ui, response.id);
-    response.accessible_name(name)
+    (response, toggled)
 }
 
 /// Where egui keeps whether the field `field` shows its text.

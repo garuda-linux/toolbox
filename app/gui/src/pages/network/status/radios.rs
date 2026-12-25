@@ -96,9 +96,8 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
             enabled: allowed,
         });
 
-        let missing = unread.unwrap_or("network-flight-missing");
         let detail = match switch {
-            None => Some(missing),
+            None => Some(unread.unwrap_or("network-flight-missing")),
             Some(_) if access == RadioAccess::Missing => Some("network-radio-unknown"),
             Some(_) => None,
         };

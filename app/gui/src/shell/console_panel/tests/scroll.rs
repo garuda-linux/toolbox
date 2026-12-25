@@ -3,11 +3,11 @@ use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Failure, Mode};
 
-/// The step list of a window 400 px tall.
-const SHOWN: f32 = 160.0;
-
 use super::super::list::steps;
 use crate::console::{StepRow, StepState};
+
+/// The step list of a window 400 px tall.
+const SHOWN: f32 = 160.0;
 
 fn twelve_steps(state: impl Fn(u32) -> StepState) -> Vec<StepRow> {
     (1..=12)

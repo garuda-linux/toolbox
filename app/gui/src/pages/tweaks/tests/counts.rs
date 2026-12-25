@@ -66,12 +66,12 @@ fn before_the_first_probe_the_pickers_rest_and_say_their_state_is_not_known() {
 /// its one switch would stand over rows it does not count.
 #[test]
 fn a_section_of_pickers_has_no_count() {
-    for harness in [unread(), shipped().harness(TweaksPage::default())] {
-        assert_eq!(heading_count(&harness), None);
-        assert!(
-            !chip_label(&harness).contains('/'),
-            "{}",
-            chip_label(&harness)
-        );
-    }
+    let uncounted = |shown: &Shown| {
+        let chip = chip_label(shown);
+        assert_eq!(heading_count(shown), None);
+        assert!(!chip.contains('/'), "{chip}");
+    };
+
+    uncounted(&unread());
+    uncounted(&shipped().harness(TweaksPage::default()));
 }

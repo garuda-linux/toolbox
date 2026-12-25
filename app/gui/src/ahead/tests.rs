@@ -16,9 +16,8 @@ fn text(text: &str) -> Event {
     Event::Text(text.to_owned())
 }
 
-fn frames(events: Vec<Event>) -> Vec<Vec<Event>> {
+fn frames(mut events: Vec<Event>) -> Vec<Vec<Event>> {
     let mut ahead = Ahead::default();
-    let mut events = events;
     let mut frames = Vec::new();
     loop {
         ahead.pass(&mut events, false);

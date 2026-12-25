@@ -80,8 +80,8 @@ impl PageRun {
         )
     }
 
-    /// The state once a plan started: this run, or a later one, whose end is
-    /// not told as this one's.
+    /// The state once a plan started. A run that already ended gives way to
+    /// the new plan.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn started(self) -> Self {
         match self {

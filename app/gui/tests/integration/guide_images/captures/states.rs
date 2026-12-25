@@ -189,13 +189,9 @@ fn users_add(theme: Theme) -> RgbaImage {
 fn users_groups(theme: Theme) -> RgbaImage {
     let mut fixture = crate::users::users_on(theme);
     let harness = fixture.harness();
-    open_user_groups(harness);
-    dialog(harness, "Groups of ada")
-}
-
-fn open_user_groups(harness: &mut Harness<'static, App>) {
     harness.get_by_label("More actions for ada").click();
     harness.run();
     harness.get_by_label("Groups…").click();
     harness.run();
+    dialog(harness, "Groups of ada")
 }

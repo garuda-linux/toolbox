@@ -8,7 +8,7 @@ gitHooksLib.${pkgs.stdenv.hostPlatform.system}.run {
   inherit src;
   package = pkgs.prek;
   hooks = {
-    commitizen.enable = true;
+    convco.enable = true;
     trufflehog.enable = true;
 
     treefmt = {

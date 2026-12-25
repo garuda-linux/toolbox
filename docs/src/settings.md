@@ -7,19 +7,19 @@
 Open **Settings** at the bottom of the sidebar. Every change takes effect at
 once.
 
-| Setting                                       | What it does                                                            |
-| --------------------------------------------- | ----------------------------------------------------------------------- |
-| **Language**                                  | The language of the app                                                 |
-| **Theme**                                     | Dark, light or the same as your desktop                                 |
-| **Dark color scheme**, **Light color scheme** | The colours of the app, see [Pick a color scheme](#pick-a-color-scheme) |
-| **Reduced motion**                            | Turns off animations                                                    |
-| **Start at login**                            | Opens the app each time you log in                                      |
-| **Check for updates automatically**           | Looks for updates in the background                                     |
-| **Services page opens on**                    | Shows the services of the system or of your account first               |
-| **Show AUR packages**                         | Adds packages from the [AUR](packages.md#packages-from-the-aur)         |
-| **Blur the desktop behind the window**        | Makes the window translucent, if your desktop supports it               |
-| **Copy reports to the clipboard**             | Copies every finished [report](diagnostics.md)                          |
-| **Log file detail**                           | How much the app writes to its log                                      |
+| Setting                                       | What it does                                                           |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| **Language**                                  | The language of the app                                                |
+| **Theme**                                     | Dark, light or the same as your desktop                                |
+| **Dark color scheme**, **Light color scheme** | The colors of the app, see [Pick a color scheme](#pick-a-color-scheme) |
+| **Reduced motion**                            | Turns off animations                                                   |
+| **Start at login**                            | Opens the app each time you log in                                     |
+| **Check for updates automatically**           | Looks for updates in the background                                    |
+| **Services page opens on**                    | Shows the services of the system or of your account first              |
+| **Show AUR packages**                         | Adds packages from the [AUR](packages.md#packages-from-the-aur)        |
+| **Blur the desktop behind the window**        | Makes the window translucent, if your desktop supports it              |
+| **Copy reports to the clipboard**             | Copies every finished [report](diagnostics.md)                         |
+| **Log file detail**                           | How much the app writes to its log                                     |
 
 ### Change the language
 
@@ -32,10 +32,10 @@ your desktop. Text that is not translated yet shows in English.
 
 ### Pick a color scheme
 
-By default, the app uses the colours of your desktop. To use another scheme,
+By default, the app uses the colors of your desktop. To use another scheme,
 such as Catppuccin or Nord, choose it under **Dark color scheme** or **Light
 color scheme**. **Theme** decides which of the two is used. **System** goes back
-to the colours of your desktop.
+to the colors of your desktop.
 
 ### Check for updates less or more often
 

@@ -3,7 +3,9 @@
 //! the answers at the dialog's foot.
 
 use egui::{ScrollArea, Sense, Ui, vec2};
-use toolbox_core::features::merges::{CachedComparison, Comparison, Pick, Row, edit_start};
+use toolbox_core::features::merges::{
+    CachedComparison, Comparison, Pick, Row, any_queued, edit_start,
+};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
@@ -43,7 +45,7 @@ pub(super) fn show(
     let all = every_change(ui, files, (comparison, picks), merged);
     ui.add_space(ui.tokens().sizes.control_gap);
     let one = columns(ui, files.copy, picks, comparison);
-    let queued = answers(ui, files.done, merged);
+    let queued = answers(ui, any_queued(files.context.changes), merged);
 
     all.or(one).or(queued)
 }
@@ -197,8 +199,6 @@ fn answers_height(ui: &Ui) -> f32 {
 }
 
 /// Queue the Merge and Cancel, or Done once a merge waits, under a rule.
-/// Both close the dialog and keep the queued changes, as the title's Close
-/// does.
 fn answers(ui: &mut Ui, done: bool, merged: &Merged) -> Option<Asked> {
     let ctx = ui.ctx().clone();
     let (rule, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());

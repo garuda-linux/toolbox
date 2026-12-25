@@ -7,7 +7,6 @@ use std::sync::Arc;
 use chips::{AurChip, ChipCounts, filters, idle_filters};
 use egui::Ui;
 use toolbox_core::features::packages::list::{Catalog, Filter, View};
-use toolbox_core::features::search::Needle;
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
     ListItem, RowHeights, RowList, Rows, dimmed, empty_state, empty_state_action, no_banner,
@@ -316,14 +315,12 @@ fn updates_read(ui: &mut Ui, context: &PageContext<'_>, updates: &Updates, compa
 }
 
 /// How many packages of the AUR the search finds, 0 while the AUR is off.
-fn aur_matches(page: &PackagesPage, context: &PageContext<'_>) -> usize {
-    let needle = Needle::new(page.search.trim());
-    if needle.is_empty() || !context.shows_aur() {
+fn aur_matches(page: &mut PackagesPage, context: &PageContext<'_>) -> usize {
+    if page.search.trim().is_empty() || !context.shows_aur() {
         return 0;
     }
 
-    let aur = context.service::<Packages>().aur().known();
-    aur.map_or(0, |aur| aur.ranked(&needle).count())
+    aur::rows_of(page, context).map_or(0, |rows| rows.len())
 }
 
 /// The empty state of a search that only the AUR has an answer to.

@@ -11,8 +11,8 @@ $ garuda-toolbox update --yes
 ```
 
 > [!TIP]
-> This page is an overview. For all options and limits of a command, add
-> `--help` or open its man page, such as `man garuda-toolbox-services-list`.
+> For all options and limits of a command, add `--help` or open its man page,
+> such as `man garuda-toolbox-services-list`.
 
 The package installs completion for
 [bash](https://wiki.archlinux.org/title/Bash),
@@ -154,7 +154,7 @@ $ garuda-toolbox queue apply
 `queue remove` takes the name or the number `queue show` prints. `queue clear`
 empties the queue. Adding the opposite of a queued change takes that change
 back. A change that can no longer run is left out of `queue apply` with a
-warning that names the reason. See [Applying changes](applying.md).
+warning that names the reason. See [Review and apply changes](applying.md).
 
 ### Services
 
@@ -355,7 +355,7 @@ window uses a changed setting after its next start. See [Settings](settings.md).
 | `language`                                                               | A language such as `de-DE`, or `system`     |
 | `update-check`                                                           | 5 to 1440 minutes, or `never`               |
 | `log-level`                                                              | `error`, `warn`, `info`, `debug` or `trace` |
-| `dark-scheme`, `light-scheme`                                            | A colour scheme such as `nord`, or `system` |
+| `dark-scheme`, `light-scheme`                                            | A color scheme such as `nord`, or `system`  |
 | `start-at-login`, `user-services`, `copy-reports`, `aur`, `blur-desktop` | `on` or `off`                               |
 
 ## Output options
@@ -363,7 +363,7 @@ window uses a changed setting after its next start. See [Settings](settings.md).
 | Option                        | What it does                                          |
 | ----------------------------- | ----------------------------------------------------- |
 | `--json`                      | Prints JSON, see [For scripts](#for-scripts).         |
-| `--color auto\|always\|never` | Colour. `auto` colours a terminal only.               |
+| `--color auto\|always\|never` | Color. `auto` colors a terminal only.                 |
 | `--width <columns>`           | Cuts long cells to this width.                        |
 | `--no-pager`                  | Prints directly instead of in a pager.                |
 | `-q`, `--quiet`               | Leaves out the spinner and the `hint:` lines.         |
@@ -374,8 +374,8 @@ window uses a changed setting after its next start. See [Settings](settings.md).
 | Variable                        | What it does                                                                  |
 | ------------------------------- | ----------------------------------------------------------------------------- |
 | `GARUDA_TOOLBOX_PAGER`, `PAGER` | The pager, `less -FRX` without either. `cat` prints directly.                 |
-| `NO_COLOR`, `CLICOLOR`          | Leave colour out, `CLICOLOR` when it is `0`.                                  |
-| `CLICOLOR_FORCE`, `FORCE_COLOR` | Colour a pipe too, and win over the two above.                                |
+| `NO_COLOR`, `CLICOLOR`          | Leave color out, `CLICOLOR` when it is `0`.                                   |
+| `CLICOLOR_FORCE`, `FORCE_COLOR` | Color a pipe too, and win over the two above.                                 |
 | `GARUDA_TOOLBOX_GLYPHS`         | The signs of plans and lists: `nerd`, `unicode` or `ascii`.                   |
 | `VISUAL`, `EDITOR`              | The editor of `configs edit`.                                                 |
 | `GARUDA_TOOLBOX_LOG`            | The log level, such as `debug`. The window then logs to the terminal as well. |
@@ -487,7 +487,7 @@ part, it ends with 9.
 
 ## See also
 
-- [Applying changes](applying.md)
+- [Review and apply changes](applying.md)
 - [Console](console.md)
 - [Troubleshooting](troubleshooting.md)
 - In the ArchWiki: [pacman](https://wiki.archlinux.org/title/Pacman),

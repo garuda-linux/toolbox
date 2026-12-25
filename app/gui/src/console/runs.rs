@@ -8,7 +8,7 @@ use toolbox_core::features::console::run::RunName;
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{Plan, PlannedAction, StepId, UnitName, UnitOperation, UnitScope};
 
-use super::{Console, Status, StepRow, StepState};
+use super::{Console, Status, StepState};
 use crate::apply::{PlanId, Problem};
 use crate::units::older_file::OlderFile;
 
@@ -111,11 +111,9 @@ impl Console {
 
     /// The run was stopped in a step or before one, and none had failed.
     pub fn stopped(&self) -> bool {
-        let failed = |row: &StepRow| matches!(row.state, StepState::Failed(_));
-
         self.status == Status::Failed
             && (self.runs.stopped_early || self.cancelled())
-            && !self.steps.iter().any(failed)
+            && !self.any_failed()
     }
 
     /// The run was stopped before any step of it started.
@@ -168,9 +166,14 @@ impl Console {
             return None;
         };
 
-        let failed = |row: &StepRow| matches!(row.state, StepState::Failed(_));
-        (*operation != UnitOperation::Stop && self.steps.iter().any(failed))
+        (*operation != UnitOperation::Stop && self.any_failed())
             .then_some((unit, self.runs.shown.scope?))
+    }
+
+    fn any_failed(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|row| matches!(row.state, StepState::Failed(_)))
     }
 
     pub fn ending(&self, mode: Mode) -> Ending {

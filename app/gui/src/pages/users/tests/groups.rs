@@ -126,8 +126,8 @@ fn the_header_keeps_its_height_on_the_other_tab() {
 #[test]
 fn the_groups_of_programs_wait_behind_the_filter() {
     let mut harness = groups_tab();
-    let listed = |harness: &super::Shown, group: &str| {
-        harness
+    let listed = |shown: &super::Shown, group: &str| {
+        shown
             .query_by_role_and_label(Role::ListItem, group)
             .is_some()
     };

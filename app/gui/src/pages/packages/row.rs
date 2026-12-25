@@ -191,14 +191,17 @@ pub(super) fn button_text<R>(
 where
     R: PackageRow,
 {
-    button_of(ui.ctx(), row.state(context), R::ASKS)
+    button_of::<R>(ui.ctx(), row.state(context))
 }
 
-fn button_of(ctx: &Context, state: list::RowState, asks: bool) -> (Cow<'static, str>, Act) {
+fn button_of<R>(ctx: &Context, state: list::RowState) -> (Cow<'static, str>, Act)
+where
+    R: PackageRow,
+{
     let (id, act) = match state.queued {
         Some(wish) => ("packages-take-back", Act::TakeBack(wish)),
         None if state.installed => ("packages-remove-ask", Act::Remove),
-        None if asks => ("packages-install-ask", Act::Install),
+        None if R::ASKS => ("packages-install-ask", Act::Install),
         None => ("packages-install", Act::Install),
     };
 
@@ -236,7 +239,7 @@ where
         return state.toggle || state.keyed || enter;
     }
 
-    let button = button_of(ui.ctx(), standing, R::ASKS);
+    let button = button_of::<R>(ui.ctx(), standing);
     let width = controls_width(ui, pill_width(ui, &button.0));
     split_row_in(
         ui,

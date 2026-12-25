@@ -71,9 +71,8 @@ impl LeadChip {
     pub const fn uncounted(
         id: &'static str,
         title: Cow<'static, str>,
-        tally: (Tally, bool),
+        (tally, read): (Tally, bool),
     ) -> Self {
-        let (tally, read) = tally;
         Self {
             id,
             title,

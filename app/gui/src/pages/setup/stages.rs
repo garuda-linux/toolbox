@@ -95,7 +95,7 @@ impl Picks {
     }
 }
 
-fn title(ui: &mut Ui, text: &str) {
+pub(super) fn title(ui: &mut Ui, text: &str) {
     large_heading(ui, text, 2);
     ui.add_space(ui.tokens().sizes.heading_gap);
 }
@@ -139,11 +139,6 @@ pub fn welcome(ui: &mut Ui) {
             });
         }
     });
-}
-
-/// The step's name alone, as its number stands over the progress bar.
-pub(super) fn step_heading(ui: &mut Ui, name: &str) {
-    title(ui, name);
 }
 
 pub fn summary(ui: &mut Ui, picks: Option<&Picks>) {

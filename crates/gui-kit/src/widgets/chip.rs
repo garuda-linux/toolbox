@@ -6,7 +6,6 @@ use egui::{
     Align, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
     pos2, vec2,
 };
-
 pub use line::{Chip, counted_chips, named_chips, toggle_chips};
 pub(super) use tag::{TAG_HEIGHT, TAG_SCALE, cut_tag, parameter_width};
 pub use tag::{tag, tag_in_line, tag_on_row, tag_width};

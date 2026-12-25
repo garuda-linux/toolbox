@@ -23,9 +23,9 @@ password.
 If you want the computer to start what you used last, turn on **Remember the
 last entry** instead.
 
-To start another kernel by default, you can also use **Set as Default…** on
-[Kernels](kernels.md#boot-a-kernel-by-default). A note on this page then asks
-you to confirm with **Queue as Default**.
+To start another kernel by default, use **Set as Default…** on
+[Kernels](kernels.md#boot-a-kernel-by-default). A note here then asks you to
+confirm with **Queue as Default**.
 
 ## Change how long the menu waits
 

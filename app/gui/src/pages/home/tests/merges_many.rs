@@ -296,7 +296,7 @@ fn the_dialog_keeps_its_size_for_a_copy_without_a_comparison() {
     ]);
 
     // The close button stands in the corner of the dialog.
-    let corner = |harness: &Shown| harness.get_by_label("Close").rect();
+    let corner = |shown: &Shown| shown.get_by_label("Close").rect();
     let compared = corner(&harness);
     show(&mut harness, "/etc/locale.gen");
     assert!(harness.query_by_label_contains("the same as").is_some());

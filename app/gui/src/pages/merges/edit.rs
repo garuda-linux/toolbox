@@ -88,9 +88,8 @@ pub(super) fn show(
     names(ui, &pair.copy);
     ui.add_space(ui.tokens().sizes.control_gap);
 
-    let start = current
-        .as_ref()
-        .map_or(0, |current| first_change(&edit.text, current.as_str()));
+    let current = current.as_ref().map(ConfigText::as_str);
+    let start = current.map_or(0, |current| first_change(&edit.text, current));
 
     let room = (ui.available_height() - edit.footer).max(LEAST_TEXT);
     let left = ui
@@ -100,7 +99,6 @@ pub(super) fn show(
         })
         .inner;
 
-    let current = current.as_ref().map(ConfigText::as_str);
     let resolution = edited(&edit.text, current.unwrap_or_default(), copied.as_str());
     let shown = ui.scope(|ui| footer(ui, resolution, left));
 

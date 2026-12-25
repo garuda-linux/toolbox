@@ -1,6 +1,5 @@
 //! The app's identity in the shape of libadwaita's About window: its icon,
-//! name and version, and the system details to paste into a
-//! forum post.
+//! name and version, and the system details to paste into a forum post.
 
 use egui::{Label, Ui, vec2};
 use toolbox_gui_kit::fonts::{TITLE, Weight};

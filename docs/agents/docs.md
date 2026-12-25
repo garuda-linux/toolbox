@@ -37,7 +37,8 @@ their `docs/src/SUMMARY.md` entries stay in sync.
 
 - A page covers what a user does in its area of `app/gui/src/pages/**`. A
   message is listed only when the reader has to act on it. Every behaviour
-  claim is backed by the code. Every bold UI label matches an `en-US` Fluent text exactly.
+  claim is backed by the code. Every bold UI label matches an `en-US` Fluent
+  text exactly.
 - Grep `docs/src` for `page.md#anchor` before renaming a heading.
 - Wrap at 80 columns, `-` bullets, `1.` lists, no semicolons outside code.
 - Plain second person, goal first ("To add a package, search for it and

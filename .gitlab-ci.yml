@@ -1,7 +1,6 @@
 stages: [auto, test, build, release]
 include:
   - project: garuda-linux/tools/gitlab-ci-commons
-    ref: f43494a3996ef9ed04880f1e307cfad5af757b35
     file:
       - templates/commitizen.gitlab-ci.yml
       - templates/flake-check.gitlab-ci.yml

@@ -130,8 +130,8 @@ fn without_charset(locale: &str) -> String {
     format!("{code}@{variant}").to_lowercase()
 }
 
-/// Every row, enabled locales first, then the rest, each group in the
-/// order of `SUPPORTED`. A page keeps these and lets [`pick`] choose.
+/// Every row, enabled locales first, then the rest, each group by its
+/// language's name.
 pub fn all_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
     let system = view::system_shown(snapshot, changes);
     let names = snapshot.part::<LocaleNames>();

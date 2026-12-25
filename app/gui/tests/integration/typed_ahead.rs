@@ -45,7 +45,6 @@ fn click(at: Pos2) -> [Event; 3] {
     [Event::PointerMoved(at), button(true), button(false)]
 }
 
-/// All of `events` in one frame.
 fn at_once(harness: &mut Harness<'static, App>, events: impl IntoIterator<Item = Event>) {
     harness.input_mut().events.extend(events);
     harness.run_steps(FRAMES);

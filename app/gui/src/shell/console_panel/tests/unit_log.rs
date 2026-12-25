@@ -3,7 +3,7 @@ use toolbox_core::features::console::StepKind;
 use toolbox_core::features::console::run::RunName;
 use toolbox_core::features::services::plan_control;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
-use toolbox_plan::{Area, Plan, UnitName, UnitOperation, UnitScope};
+use toolbox_plan::{Area, UnitName, UnitOperation, UnitScope};
 
 use crate::apply::{Listed, Report};
 use crate::command::{Command, ServiceCommand, channel};
@@ -11,7 +11,7 @@ use crate::console::Console;
 
 fn ended(operation: UnitOperation, scope: UnitScope, outcome: Outcome) -> Console {
     let unit = UnitName::new("smb.service").unwrap();
-    let plan: Plan = plan_control(operation, scope, unit);
+    let plan = plan_control(operation, scope, unit);
     let step = plan.steps()[0].id;
     let mut console = Console::new();
     let id = console.plan_sent(&plan, RunName::of(&plan));

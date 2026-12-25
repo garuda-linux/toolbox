@@ -88,7 +88,7 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
 }
 
 /// The list takes up to two fifths of a tall sheet, the output the rest.
-pub(super) fn steps_height(ui: &Ui) -> f32 {
+fn steps_height(ui: &Ui) -> f32 {
     (ui.available_height().min(ui.clip_rect().height()) * STEPS_SHARE).max(STEPS_HEIGHT)
 }
 

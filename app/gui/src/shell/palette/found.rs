@@ -166,11 +166,11 @@ impl Part {
     }
 
     fn rows(self, ctx: &Context, expanded: &[Section]) -> Vec<Row> {
-        let Self { ranked, rest } = self;
-        let Some(section) = ranked.hits.first().map(|row| row.section) else {
+        let Some(section) = self.section() else {
             return Vec::new();
         };
 
+        let Self { ranked, rest } = self;
         let total = ranked.total;
         let (cap, more) = match rest {
             Rest::Here if expanded.contains(&section) => (total, None),

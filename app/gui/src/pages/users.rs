@@ -243,8 +243,10 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
 
     // A run that went well is told once, by the message at the top right.
     let run = context.service::<Users>().run();
-    let told = tab != Tab::Users || run.done().is_some();
-    if let Some(text) = texts::run(&ctx, run).filter(|_| !told) {
+    if tab == Tab::Users
+        && run.done().is_none()
+        && let Some(text) = texts::run(&ctx, run)
+    {
         let tone = match run {
             PageRun::Run {
                 phase,
