@@ -19,6 +19,14 @@ The app refuses to start as root.
   the polkit actions.
 - It refuses to run when it is not root, when stdin is a terminal, or when
   the protocol version differs (read before the rest is decoded).
+- `crates/plan/src/protocol/messages.txt` holds a sample of every request,
+  root action, event and answer under its `PROTOCOL_VERSION`. A test fails
+  when a message changes and the version does not. After a wanted change
+  raise the version and run
+  `UPDATE_SNAPSHOTS=1 cargo nextest run -p toolbox-plan protocol`. Not
+  seen: a new optional field no sample sets, a nested value no sample uses,
+  the secret lines, and the answers of `read`, `logs` and `fetch`, which
+  carry no version.
 - It starts in `/` and marks every inherited descriptor from 3 up
   close-on-exec (`app/helper/src/fds.rs`), so no program it starts gets a
   file or socket the caller left open.
@@ -224,17 +232,24 @@ missing file can empty it.
   which drops it with a note.
 - The helper refuses a `RemovePackages`, `DownloadPackages`, `MakeRoom` or `RemoveMakeDependencies` step
   that names a protected package (`Request::validate`). Before `-Rns` it asks
-  `pacman -Rs --print` what goes along and fails the step when that
-  holds a protected package (`apply/targets.rs`). pacman refuses
-  `--print` with `--nosave`.
+  `pacman -Rs --print` what goes, before the `-Rn` of `MakeRoom`
+  `pacman -R --print`. The step fails when the answer holds a protected
+  package or names none (`apply/targets.rs`). pacman refuses `--print` with
+  `--nosave`.
+- `RootAction::removed_packages` is the list `Request::validate` reads. A new
+  action does not compile until it is named there, and
+  `every_pacman_removal_runs_behind_a_check` fails for a `pacman -R` in an
+  invocation without a check.
 - `RemoveOrphans` runs `-Rn` in rounds until `-Qtdq` lists nothing new.
   Without `-s` each round removes only names the helper checked, so a
   protected package an orphan alone needed stays and is named in the
   Console.
 - `cargo xtask catalog-validate` refuses a protected `also` package. A
   protected main package is allowed: its switch stays on.
-- A pacman group name expands in the helper. The app blocks it only
-  because it is no installed package.
+- A pacman group name reads as a `PackageName`, and `pacman -R` takes every
+  installed member. The app blocks it only because it is no installed
+  package. In the helper only the previews above see the members, so a
+  removal by asked names never runs without one.
 
 ## Swaps of repository packages
 
@@ -503,8 +518,9 @@ plan: fetch all, show all, ask once.
   Each line must be a `PackageName` it was asked about. Only this query
   takes exit 127 with names as an answer (`QueryKind::Deptest`).
 - `MakeRoom` runs `pacman -Rn` for what a finished build replaces, right before
-  its `InstallBuilt`. Without `-s` nothing goes along, so the protected list
-  is the only check, and a dependency both packages need stays. What the old
+  its `InstallBuilt`. Without `-s` a dependency both packages need stays. A
+  name may still be a group, so the names `pacman -R --print` resolves are
+  checked first ([Protected packages](#protected-packages)). What the old
   package alone needed joins the names of `RemoveMakeDependencies`.
 - `RemoveMakeDependencies` removes the make dependencies of a build after
   it. It runs `pacman -Qdtq -- <names>`, then `pacman -Rn --noconfirm --`
@@ -561,6 +577,8 @@ symlinked `~/.cache` on a terminal, by the Lima `aur` suite.
   a symlink. It unlinks what lies directly in them, links included, and
   never goes deeper. While a process has pacman's lock or a file in such a
   folder open, all stay (`checkupdates --download` holds another lock).
+  When the open files of a running process cannot be read, this step and
+  `RemoveDatabaseLock` fail.
 - A file that is not UTF-8 fails the step untouched. A missing
   `/etc/default/grub` is never created.
 - `SetWifiBackend` and module load or unload restart NetworkManager as

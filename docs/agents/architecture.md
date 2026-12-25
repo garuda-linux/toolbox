@@ -178,7 +178,9 @@ toolbox-helper (bin, root) ─ toolbox-plan, toolbox-exec
 dev only: toolbox-lint, toolbox-xtask
 ```
 
-Link rules (check with `cargo tree -p <crate> --edges normal`):
+Link rules (`cargo xtask manifests-check` checks them and the links of the
+"Must not" column, a new crate gets its row in
+`app/xtask/src/manifests/links.rs`):
 
 - Only `toolbox-gui` and `toolbox-gui-kit` link egui, so
   `cargo nextest run -p toolbox-commands` builds without it.
@@ -278,6 +280,10 @@ value parser returns a typed error too, clap prints its message as the
 usage error. The binaries `toolbox-xtask` and `toolbox-lint` may return
 `anyhow::Error`.
 
+Only `NotFound` says that a file is not there. Every other failed read is
+passed on or logged. The rules `lost-read-error`, `discarded-result` and
+`error-as-text` of `toolbox-lint` check it.
+
 ## Concurrency
 
 ```
@@ -324,7 +330,7 @@ usage error. The binaries `toolbox-xtask` and `toolbox-lint` may return
 4. `app/gui/src/pages.rs`: its field and its line in `Pages::view`.
    `PageId::VARIANTS` (declaration order) drives the sidebar, the palette and the start options.
 5. A service in `app/gui/src/<name>.rs` for reads outside the snapshot and
-   for the page's clicks, and its dry-run stand-in in `ports.rs` when the
+   for the page's clicks, and its dry-run stand-in in `app/gui/src/ports.rs` when the
    read changes or leaves the machine. It implements `PageService`
    (`app/gui/src/page_service.rs`) and answers with `AppCommand`s. Its
    field in `Services`, its line in `Services::all_mut` and its line in
@@ -351,9 +357,18 @@ answers }` when the service ran the command, so `App` leaves it, also
      `PageService::receive` clears in the service's `refusal_slot`. A
      toggle page has no banner: the reason stands in the entry's row, and
      `TogglePages::recheck` drops it once the click would be taken.
-   - A click that needs `App` state (a run at once, a dialog, the
-     preferences) stays in `app/gui/src/app/<name>.rs` and sets the
-     refusal with the service's `set_refusal`. A page whose part is a
+   - A click that runs a plan at once is the service's too. It builds the
+     plan and answers with `Answer::Run(Run)`: the plan, its `Owner` and
+     whether the Console opens. While another plan runs, `App` refuses it at
+     once or the apply service refuses it later. Both reach the owner's
+     `plan_refused`, which sets the page's refusal. A plan may hold a
+     password, which its `Debug` never shows, as commands are logged.
+     Maintenance's `RunRepair`, `RunOperation` and `InstallMissing` are the
+     exception. `App` runs them without an `Owner`, as they open the
+     Console, which shows a later refusal.
+   - A click that needs the launcher, the navigation, the preferences or
+     what Home's service found (its tools, garuda-update) stays in
+     `app/gui/src/app/<name>.rs`. A page whose part is a
      single short match keeps it in `app/commands.rs` instead, an answer
      in `app/answers.rs`. Its command enum lives in
      `app/gui/src/command/<name>.rs`, or in `command.rs` with its `From`
@@ -363,6 +378,9 @@ answers }` when the service ran the command, so `App` leaves it, also
 6. Texts in `crates/services/i18n/en-US/<name>.ftl` and `de-DE/<name>.ftl`.
 7. CLI commands (`crates/cli/src/args/*`, `crates/commands/src/*`).
    `crates/commands/src/parity.rs` fails for a queue domain without one.
+   What a change says beside its plan is a note of
+   `crates/commands/src/notes.rs`, which the command that runs it now and
+   `queue add` both print.
 8. Integration tests and snapshots (`app/gui/tests/integration/<name>.rs`)
    in dark and light.
 9. Self-test steps in `app/gui/src/selftest/<name>.rs`, listed in `SUITES`.
@@ -371,8 +389,12 @@ answers }` when the service ran the command, so `App` leaves it, also
 ### Dry run
 
 `GARUDA_TOOLBOX_HELPER=dry-run` makes the helper only check plans. Every
-other effect is a port that `app/gui/src/ports.rs` picks at start (`DryRunTransport`, `DryRunAddress`, `DryRunActions`,
-`DryRunLauncher`).
+other effect is a port picked by the mode, in the window at start
+(`app/gui/src/ports.rs`), on the command line by the command
+(`crates/commands/src/ports.rs`). The stand-ins both need live in
+`toolbox_services::dry_run` (`DryRunAddress`, `DryRunActions`,
+`SampleMirrors`) and `toolbox_services::diagnostics` (`DryRunTransport`),
+those of the window alone in `toolbox-gui` (`DryRunLauncher`, `DryRunPower`).
 Pages never see the mode. The apply service skips user steps.
 
 Sample data never ships. `DryRunRepair`, `SampleAur` and `SampleNews`
@@ -461,6 +483,15 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   `Refusal::OrderWaits` while an AUR build waits for its order (the
   `changes-wait-orders` hold). Both come from `features::may_plan`, so
   `Queue::ready` and the CLI's `ready::checked` share one rule.
+- A guard waits for the first probe only. Once that is over and its part is
+  missing it drops what it cannot check, with a reason
+  (`missing::part_or_why`). `AurPackages` waits for its read on demand, and
+  `Services` drops nothing without a listing. `Users`, `Memberships` and
+  `UserLocks` drop only where the system lacks the part. After a failed read
+  of the accounts or of the own account they wait again
+  (`Unchecked::recheck_deletable`), and the hold names it. An own account
+  nobody can name (LDAP, sssd) drops the removals, admin leaves, home folder
+  changes and locks.
 - No probe reads `AccountLockFlags`, the AUR names or `CurrentLoader`.
   `toolbox_services::unprobed` joins them: `Needs::of` names what a queue
   waits for (a held guard's part, the loader while a loader change is
@@ -470,7 +501,9 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   itself once the queue needs it (`read_held_parts`). `queue apply` reads
   them through the helper (`crates/commands/src/queue/ready.rs`), exits 5
   when a guard still waits and settles against `ready::after`, so a loader
-  change that applied leaves the queue.
+  change that applied leaves the queue. `queue add` and `queue apply` also
+  read the menu when a kernel is queued to go beside a default entry whose
+  name tells no kernel (`leaving_beside_default`).
 
 ### Stages
 
@@ -553,8 +586,9 @@ Rules a page keeps that its code does not show at a glance:
   stay.
 - Users and Groups: regular users are ids 1000 to 60000. Guards in
   `core/src/features/users.rs`: root accounts stay, the own account cannot
-  be locked or removed, the last member of `wheel` stays, system and
-  primary groups stay.
+  be locked or removed, nor any account while the probe is over and the own
+  one unknown (`Refusal::OwnAccountUnknown`), the last member of `wheel`
+  stays, system and primary groups stay.
 - Network: read on page open and after each plan, never in the snapshot
   except the app's own blacklist file.
 - Boot Options: the kernel command line is one variable, so each

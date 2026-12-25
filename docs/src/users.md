@@ -134,6 +134,11 @@ why:
 If it says **Lock: state not known**, the app was not allowed to read which
 accounts are locked. Click **Read Again** and enter your password.
 
+If the app cannot tell which account you are logged in with, it does not remove
+or lock an account, take away administrator rights or change a home folder, as
+that could be your own account. This happens with accounts from a server, such
+as LDAP.
+
 ## See also
 
 - [Components](components.md), which adds your account to groups such as

@@ -41,7 +41,9 @@
   `[workspace.dependencies]` has `default-features = false`. A crate that
   keeps them has the comment ``# `default-features`: <reason>`` right above
   its entry. `once_cell`, `lazy_static` and `async-trait` are refused
-  without exception, the language has its own by now.
+  without exception, the language has its own by now. It also holds each
+  crate to the [link rules](architecture.md#crates), dev-dependencies
+  aside.
 - A crate a dependency also links takes a requirement of the same minor
   (`0.49.0` for epaint's skrifa), so Cargo keeps one copy in the binary.
   Its comment names the dependency, and `bans.deny` in `deny.toml`
@@ -84,16 +86,25 @@ the rules, in `app/lint/src/rules/`, are on comments, spacing and programs.
 Each rule's module says what it cannot see, since the linter reads syntax
 without types.
 
-| Rule                | Refuses                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `string-error`      | a `Result<_, String>` type                                                                      |
-| `blocking-in-async` | a `std::fs` call, `thread::sleep` or a std `Command` run directly in an `async fn` or block     |
-| `glob-reexport`     | `pub use path::*`                                                                               |
-| `getter-prefix`     | a method `get_<name>`, unless a trait or a D-Bus interface names it                             |
-| `bounds-on-type`    | `Clone`, `Debug` and the like as a bound on a `struct` or `enum`                                |
-| `unbounded-channel` | tokio's `unbounded_channel`, crossbeam's `unbounded` and std's `mpsc::channel` without a reason |
-| `catch-unwind`      | `std::panic::catch_unwind` without a reason                                                     |
-| `deref-inheritance` | an `impl Deref` without a reason                                                                |
+| Rule                    | Refuses                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `string-error`          | a `Result<_, String>` type                                                                               |
+| `blocking-in-async`     | a `std::fs` call, `thread::sleep` or a std `Command` run directly in an `async fn` or block              |
+| `glob-reexport`         | `pub use path::*`                                                                                        |
+| `getter-prefix`         | a method `get_<name>`, unless a trait or a D-Bus interface names it                                      |
+| `bounds-on-type`        | `Clone`, `Debug` and the like as a bound on a `struct` or `enum`                                         |
+| `unbounded-channel`     | tokio's `unbounded_channel`, crossbeam's `unbounded` and std's `mpsc::channel` without a reason          |
+| `catch-unwind`          | `std::panic::catch_unwind` without a reason                                                              |
+| `deref-inheritance`     | an `impl Deref` without a reason                                                                         |
+| `io-in-pure-crate`      | `std::fs`, `process`, `env`, `net`, `thread` and the clocks of std in `plan`, `text`, `state` and `core` |
+| `adapter-outside-ports` | building `SystemActions`, `RateMirrors`, `KdeGeoIp` or `PrivateBinTransport` outside the two `ports.rs`  |
+| `guard-without-reason`  | a queue guard in `core` that leaves with `None` on a missing part, without `part_or_why` or a reason     |
+| `exists-hides-failure`  | `Path::exists` in `system`, which hides a failed lookup. `try_exists` tells it                           |
+| `lost-read-error`       | a read that fails in a crate that reads the system, with nothing logged and no error passed on           |
+| `error-as-text`         | a `map_err` whose whole result is text                                                                   |
+| `discarded-result`      | a statement that ends in `.ok()`, except on a channel, a `OnceLock` or the terminal                      |
+| `dialog-answers`        | a kit `Modal` in the app whose answers stand right below a body that does not scroll                     |
+| `raw-focus`             | `request_focus` in the app, where `focus_as_keyboard` and `pass_focus` show the mark after a key         |
 
 The reason goes into `// toolbox-lint: allow(<rule>) <reason>` on the line
 above.

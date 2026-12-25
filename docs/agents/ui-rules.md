@@ -133,9 +133,11 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`UiCommand::pressed_over_dialog`), over the palette also Ctrl+K, which
   closes it. A shortcut runs once while its keys stay down, only the zoom
   steps repeat.
-- What opens by itself or takes the focus from a pressed button calls
-  `widgets::wait_for_release`, as egui presses again for each repeat of a
-  held Enter or Space. `Modal` does.
+- egui presses again for each repeat of a held Enter or Space. A focus
+  that moves on from a pressed button goes through `focus_as_keyboard` or
+  `pass_focus`, which drop the repeats. What opens by itself, or takes the
+  focus with `request_focus`, calls `widgets::wait_for_release`. `Modal`
+  does.
 - A push button and a remove cross take the first click of a double click
   alone (`widgets::first_click`), as that click may have changed what the
   button does or moved the next row under the pointer.
@@ -145,7 +147,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   question names one (a service's Restart, Stop or Mask).
 - A question's buttons follow KDE's button layout (`QDialogButtonBox`
   KdeLayout): the answer left, Cancel at the far right, each with its
-  standard icon (`dialog-ok`, `dialog-cancel`). Tab reaches the answer
+  standard icon (`dialog-ok`, `dialog-cancel`). Answers too wide for one
+  row wrap from the left, the answer above Cancel. Tab reaches the answer
   first (`widgets::confirm_buttons`).
 
 ## Look
@@ -177,7 +180,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   text stands alone, and under the pointer it takes `item_hover` in the
   same inset pill, never the whole tab rect. No base line runs under the
   tabs (`widgets/tests/selection.rs`).
-- Keyboard focus is a fill or a line, never a ring, as Darkly draws it.
+- Keyboard focus is a fill or a line, not a ring, as Darkly draws it.
   Only a key shows it. A click focuses without showing it
   (`press::Pointer::of_keyboard`, `focus::focus_from_keyboard`). A focused
   push button, tool button, tab, chip or removable cross fills with
@@ -185,14 +188,18 @@ Rules for pages, gui-kit widgets and the command line's output.
   line along its bottom edge. A selected row, sidebar entry or guide
   contents entry, whose fill hides that line, shows a 1 px line in its
   text colour along its fill's bottom, inside its corners
-  (`focus::selected_focus_line`), with and without the glass. A stat or
-  link tile keeps its hover fill and adds the `accent_tint` line along
-  its bottom, inside its corners (`focus::tile_line`). Under the pointer
+  (`focus::selected_focus_line`), with and without the glass. A box of
+  a page's own content that takes a click is a `ClickSurface`: a stat
+  tile, a guide search hit, a guide picture. It and a link tile keep
+  their hover fill and add the `accent_tint` line along their bottom,
+  inside their corners (`focus::tile_line`). Under the pointer
   the line is the weaker `accent_soft`, and focus wins when both apply. Sidebar
-  and menu items take their hover fill. The one ring is on the Console
-  sheet's drag bar: a 2 px `accent_ring` inside its own edge (`focus::edge_ring`), meant for a box
-  that fills its room to the edge, where a ring outside would leave the
-  room.
+  and menu items take their hover fill. Two
+  boxes show a ring inside their own edge, 2 px wide. The Console sheet's
+  drag bar has it in `accent_ring` (`focus::edge_ring`), as it fills its
+  room to the edge and a ring outside would leave the room. A guide picture
+  has it in `decoration_focus` (`ClickSurface`), as a picture taller than
+  the view hides a line at its bottom edge.
 - A focused text field shows a halo, as Darkly's focused line edit does:
   a ring of `accent_tint` at 60 % 1 px out from the fill and a shadow of
   blur 7, 1 px down, in `control_shadow` (`focus::field_halo`). It shows
@@ -264,7 +271,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   4, `LARGE_SPACING` 8), see `tokens::Sizes`. A card row pads by large plus
   small spacing on both axes, a card header by large plus small above and
   small below, and a page keeps one grid unit around its content. They
-  draw no light along their top (`widgets::light_rim`).
+  draw no light along their top (`card::light_rim`).
   Stat tiles and link tiles keep their rim. The raised menus,
   popovers, notes and dialogs keep the 1 px `top_light` line along their
   top edge in dark themes (`widgets::paint_top_light`).
@@ -413,6 +420,13 @@ Rules for pages, gui-kit widgets and the command line's output.
   frame between the card and the text colour, Darkly's two popup shadow
   layers as menus have them (`toasts::paint_popup_shadow`), and a rule
   under the title.
+  A dialog with a long body draws its answers apart
+  (`Modal::show_answered`, `widgets::above_answers` inside a column), and
+  the body scrolls in the room they leave, by the wheel and by the page
+  keys. What scrolls on its own in there takes the page keys once all of it
+  shows or its top has reached the top of the room (`widgets::show_paged`,
+  `show_paged_rows`), and comes back into sight as it moves. A list of names
+  (`TextRows`) keeps five rows there, so the words around it scroll.
 - Tab order: sidebar, header, page body, status bar last. Controls inside
   a row in visual order.
 - A list, a chip group and the sidebar's entries take one Tab stop

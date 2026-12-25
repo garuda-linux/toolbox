@@ -146,6 +146,7 @@ instead of running it at once:
 ```console
 $ garuda-toolbox queue add packages install gimp
 $ garuda-toolbox queue add services enable sshd.service
+$ garuda-toolbox queue add kernels default linux-lts
 $ garuda-toolbox queue show
 $ garuda-toolbox queue remove gimp
 $ garuda-toolbox queue apply
@@ -278,8 +279,9 @@ $ garuda-toolbox boot param remove nowatchdog
 | `background`, `theme` (GRUB only)                             | A full path or `none`                  |
 | `editor`, `auto-entries`, `auto-firmware` (systemd-boot only) | `on`, `off` or `none`                  |
 
-While `remember` is on, the last entry boots again and `default` cannot be
-changed. See [Boot Options](boot-options.md).
+While `remember` is on, the last entry boots again, and `boot set default` and
+`kernels default` are refused. `boot set remember off` lifts that. See
+[Boot Options](boot-options.md).
 
 ### Configuration files
 

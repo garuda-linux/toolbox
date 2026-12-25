@@ -64,6 +64,8 @@ Point at **Apply** to see what it waits for:
 - Another task runs in the Console. Wait until it has finished.
 - The app has just started and still checks the saved changes. This takes a
   moment.
+- The accounts of the system could not be read, and an account change is queued.
+  Click **Read Again**.
 - A queued AUR package has no build order yet. See [Apply waits for a build
   order](troubleshooting.md#apply-waits-for-a-build-order).
 - `garuda-toolbox queue apply` runs in a terminal. See [The queued changes are

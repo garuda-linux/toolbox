@@ -47,7 +47,7 @@ These keys work on every page:
 | `Ctrl++`, `Ctrl+-`                    | Makes everything larger or smaller                      |
 | `Ctrl+0`                              | Goes back to the normal size                            |
 | `Ctrl+q`                              | Quits the app. Queued changes are kept.                 |
-| `Page Up`, `Page Down`, `Home`, `End` | Scrolls the page                                        |
+| `Page Up`, `Page Down`, `Home`, `End` | Scrolls the page, or the dialog over it                 |
 | `Esc`                                 | Closes a dialog, the details of an entry or the Console |
 
 The [Setup Assistant](setup-assistant.md) has two more keys, `Alt+Right` for the
