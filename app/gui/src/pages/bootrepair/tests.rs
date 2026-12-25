@@ -112,7 +112,7 @@ fn the_first_free_system_shows_with_what_was_found() {
         ("Root partition", "/dev/nvme1n1p2"),
         ("EFI system partition", "/dev/nvme1n1p1"),
         (
-            "Where the system lies",
+            "Location of the system",
             "In the subvolume @ (Garuda's layout)",
         ),
     ] {
@@ -325,7 +325,7 @@ fn a_sections_sentence_sits_under_its_heading_like_on_maintenance() {
         .rect();
 
     let purpose = harness
-        .get_by_label("Install the boot loader of a system that does not start again, or build its boot files again.")
+        .get_by_label("Repair the boot loader or the boot files of a system that no longer starts.")
         .rect();
 
     let section = harness.get_by_label("Installed system").rect();
@@ -356,7 +356,7 @@ fn no_intro_repeats_the_header() {
         let harness = page(repair, BootRepairPage::default());
 
         let said = harness
-            .query_all_by_label_contains("does not start again")
+            .query_all_by_label_contains("no longer starts")
             .count();
 
         assert_eq!(said, 1);

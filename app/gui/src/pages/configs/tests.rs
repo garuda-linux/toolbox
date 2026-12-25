@@ -203,7 +203,7 @@ fn the_files_show_by_section_with_their_status() {
     ));
     assert!(shows(
         &harness,
-        "Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one"
+        "Not edited here: the link leads out of the system's configuration folders, to a file of a package or a generated one"
     ));
 }
 
@@ -254,9 +254,11 @@ fn a_folder_shows_its_files_once_opened() {
 
 fn searching(text: &str) -> Shown {
     let mut harness = page(listed());
-    harness.get_by_label("Search config files").click();
+    harness.get_by_label("Search configuration files").click();
     harness.run();
-    harness.get_by_label("Search config files").type_text(text);
+    harness
+        .get_by_label("Search configuration files")
+        .type_text(text);
     harness.run();
     harness
 }
@@ -298,7 +300,7 @@ fn before_the_first_look_placeholder_rows_wait() {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::ProgressIndicator, "Looking for config files…")
+            .query_by_role_and_label(Role::ProgressIndicator, "Looking for configuration files…")
             .is_some()
     );
 }

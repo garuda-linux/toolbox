@@ -5,7 +5,7 @@ use egui_kittest::kittest::Queryable as _;
 use super::super::TweaksPage;
 use super::shipped;
 
-const WIFI: &str = "iwd is a lighter alternative to wpa_supplicant. It often connects faster and handles roaming better.";
+const WIFI: &str = "The program that connects to Wi-Fi. iwd often connects faster than wpa_supplicant and switches better between access points.";
 
 /// How often the page says the Wi-Fi description while the pointer rests
 /// on it: once in the row and once in each tooltip.

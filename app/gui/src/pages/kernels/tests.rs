@@ -63,7 +63,7 @@ fn without_dkms_the_page_says_there_is_nothing_to_build() {
 
     assert!(
         harness
-            .query_by_label("dkms is not installed, so there are no modules to build.")
+            .query_by_label("DKMS is not installed, so there are no driver modules to build.")
             .is_some()
     );
 }
@@ -217,7 +217,7 @@ fn the_first_banner_follows_the_header_without_an_extra_gap() {
 
     let purpose = harness
         .get_by_label(
-            "A kernel you install is used after the next restart, chosen in the boot menu.",
+            "Install and remove kernels. A new kernel appears in the boot menu at the next restart.",
         )
         .rect();
 
@@ -320,15 +320,9 @@ fn the_headers_tag_and_its_button_share_one_centre_line() {
 }
 
 #[test]
-fn a_tall_kernel_row_keeps_set_as_default_and_remove_on_its_title_line() {
+fn a_tall_kernel_row_keeps_set_as_default_and_remove_on_its_middle() {
     let mut harness = with_dkms(dkms()).harness(KernelsPage::default());
     harness.run();
-
-    // The actions centre on the middle of the title's capitals.
-    let capitals = toolbox_gui_kit::testing::capitals_top(&harness, "linux")
-        .zip(toolbox_gui_kit::testing::baseline(&harness, "linux"))
-        .map(|(top, baseline)| f32::midpoint(top, baseline))
-        .expect("the title is painted");
 
     let default = harness
         .get_by_role_and_label(Role::Button, "Set linux as the default boot entry")
@@ -338,11 +332,12 @@ fn a_tall_kernel_row_keeps_set_as_default_and_remove_on_its_title_line() {
         .get_by_role_and_label(Role::Button, "Remove linux")
         .rect();
 
+    let title =
+        toolbox_gui_kit::testing::baseline(&harness, "linux").expect("the title is painted");
+
     assert!(
-        (default.center().y - capitals).abs() < 1.0 && (remove.center().y - capitals).abs() < 1.0,
-        "the title's capitals centre at {capitals} and its actions at {} and {}",
-        default.center().y,
-        remove.center().y,
+        (default.center().y - remove.center().y).abs() < 1.0 && default.top() > title,
+        "the title is at {title:?} and its actions at {default:?} and {remove:?}"
     );
 }
 

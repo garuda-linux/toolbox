@@ -1,9 +1,15 @@
 page-setup-subtitle = Select the software you would like to install.
 setup-welcome = Welcome
-setup-welcome-text = Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away.
+setup-welcome-title = Set Up Your Apps
+setup-welcome-text = The assistant goes through the kinds of apps one by one, from audio to virtualization.
+setup-welcome-pick = Pick your apps
+setup-welcome-pick-detail = Each step shows one kind of app. Skip a step you do not need with Next.
+setup-welcome-check = Check the summary
+setup-welcome-check-detail = The last step lists everything you picked.
+setup-welcome-apply = Apply
+setup-welcome-apply-detail = Nothing is installed until you apply. Apps you already have are marked Installed, and Remove on their row uninstalls them.
 setup-unavailable = The Setup Assistant's list of apps could not be read
 setup-none = No app of the list can be installed on this system
-setup-step = Step { $number } of { $count }: { $title }
 setup-step-item = { $number }. { $title }
 setup-summary = Summary
 setup-back = Back

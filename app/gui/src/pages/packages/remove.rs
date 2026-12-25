@@ -1,7 +1,7 @@
-//! The question before a removal: the installed packages that need it,
-//! which make pacman refuse, and what `pacman -Rns` takes along, the
+//! The question before a removal: what `pacman -Rns` takes along, the
 //! dependencies nothing else needs. pacman lists the real set in the
-//! Console.
+//! Console. A package that installed ones need gets no question, as pacman
+//! refuses its removal: the dialog names those instead.
 
 use egui::{Context, Id, Label, ScrollArea, Ui};
 use toolbox_core::ChangeSet;
@@ -10,7 +10,8 @@ use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{BODY, Weight, font};
 use toolbox_gui_kit::theme::show_scroll_rows;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons, rich,
+    ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons, pill_button, pill_width, rich,
+    right_buttons,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::{PackageName, Toggle};
@@ -37,22 +38,21 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
     let tokens = tokens::current(ctx);
     let name = removal.package.as_str();
     let package = [("package", Arg::from(name))];
-    let title = i18n::text_with(ctx, "packages-remove-title", &package);
+    let needed = !removal.required.is_empty();
+    let title_id = if needed {
+        "packages-remove-needed-title"
+    } else {
+        "packages-remove-title"
+    };
+
+    let title = i18n::text_with(ctx, title_id, &package);
     let close = i18n::text(ctx, "dialog-close");
     let modal = Modal::new(Id::unique("toolbox_gui::packages::remove"), &title)
         .title_bar(&close)
         .width(DialogWidth::Small)
         .show(ctx, |ui| {
-            if !removal.required.is_empty() {
-                let count = [("count", Arg::from(removal.required.len()))];
-                let intro = i18n::text_with(ctx, "packages-remove-required", &count);
-                names(
-                    ui,
-                    &intro,
-                    &removal.required,
-                    "packages-remove-required-list",
-                );
-                ui.add_space(ui.tokens().sizes.card_gap);
+            if needed {
+                return still_needed(ui, removal, &close);
             }
 
             if removal.along.is_empty() {
@@ -91,6 +91,25 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
         None if modal.closed => page.removing = None,
         None => {}
     }
+}
+
+/// Who needs the package, with Close as the only answer.
+fn still_needed(ui: &mut Ui, removal: &Removal, close: &str) -> Option<Confirmation> {
+    let count = [("count", Arg::from(removal.required.len()))];
+    let intro = i18n::text_with(ui.ctx(), "packages-remove-required", &count);
+    names(
+        ui,
+        &intro,
+        &removal.required,
+        "packages-remove-required-list",
+    );
+    ui.add_space(ui.tokens().sizes.card_gap);
+    let width = pill_width(ui, close);
+    let closed = right_buttons(ui, &[width], |ui| {
+        pill_button(ui, close, ButtonKind::Primary).clicked()
+    });
+
+    closed.then_some(Confirmation::Cancelled)
 }
 
 /// `intro`, then `packages` in a box that scrolls once they are many and

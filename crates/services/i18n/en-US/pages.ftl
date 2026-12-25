@@ -26,6 +26,6 @@ group-care = Care
 
 page-components-subtitle = Add hardware support and system features. Changes wait in the queue until you apply them.
 page-gaming-subtitle = Launchers, tools and emulators for playing on Linux. Pick what you want, then apply.
-page-discover-subtitle = Apps from the Arch wiki, sorted into categories. Changes wait in the queue until you apply them.
+page-discover-subtitle = Apps from the Arch Linux wiki, sorted into categories. Changes wait in the queue until you apply them.
 page-packages-subtitle = The packages of the repositories and every installed one. Installs and removals wait in the queue until you apply them.
 page-system-settings-subtitle = Shell, network, performance and desktop settings for the whole system. Changes wait in the queue until you apply them.

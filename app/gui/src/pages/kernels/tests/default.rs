@@ -101,7 +101,7 @@ fn a_running_default_kernel_shows_running_and_default_side_by_side() {
 /// warning says that GRUB then starts the first entry.
 #[test]
 fn removing_the_kernel_grub_default_names_shows_a_warning() {
-    let warning = "GRUB_DEFAULT names the boot entry of linux-lts. Once linux-lts is removed, GRUB starts the first entry of the boot menu.";
+    let warning = "linux-lts is the default boot entry. Once it is removed, GRUB starts the first entry of the boot menu.";
 
     let mut untouched = with_grub_default_on(system(), LTS_ENTRY).harness(KernelsPage::default());
     untouched.run();

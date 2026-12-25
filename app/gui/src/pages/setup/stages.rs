@@ -105,19 +105,45 @@ fn paragraph(ui: &mut Ui, text: &str) {
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 
+/// What the assistant does, in the order it does it.
 pub fn welcome(ui: &mut Ui) {
-    paragraph(ui, &i18n::text(ui.ctx(), "setup-welcome-text"));
-}
-
-pub(super) fn step_heading(ui: &mut Ui, (number, count): (usize, usize), name: &str) {
     let ctx = ui.ctx().clone();
-    let words = [
-        ("number", Arg::from(number)),
-        ("count", Arg::from(count)),
-        ("title", Arg::from(name)),
+    let text = |id: &str| i18n::text(&ctx, id);
+    title(ui, &text("setup-welcome-title"));
+    paragraph(ui, &text("setup-welcome-text"));
+
+    let parts = [
+        (
+            icons::VIEW_LIST_DETAILS,
+            "setup-welcome-pick",
+            "setup-welcome-pick-detail",
+        ),
+        (
+            icons::CHECKMARK,
+            "setup-welcome-check",
+            "setup-welcome-check-detail",
+        ),
+        (
+            icons::RUN_INSTALL,
+            "setup-welcome-apply",
+            "setup-welcome-apply-detail",
+        ),
     ];
 
-    title(ui, &i18n::text_with(&ctx, "setup-step", &words));
+    card(ui, |ui| {
+        for (index, (icon, heading, detail)) in parts.into_iter().enumerate() {
+            card_row(ui, Place::at(index), |ui| {
+                ActionRow::new(icon, &text(heading))
+                    .detail(&text(detail))
+                    .show_without_actions(ui);
+            });
+        }
+    });
+}
+
+/// The step's name alone, as its number stands over the progress bar.
+pub(super) fn step_heading(ui: &mut Ui, name: &str) {
+    title(ui, name);
 }
 
 pub fn summary(ui: &mut Ui, picks: Option<&Picks>) {

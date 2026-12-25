@@ -132,7 +132,7 @@ fn the_search_finds_a_locale_by_its_language_and_its_territory() {
     assert_eq!(found("kingdom"), ["en_GB.UTF-8", "en_GB"]);
     assert_eq!(
         found("english"),
-        ["en_US.UTF-8", "en_GB.UTF-8", "en_GB", "en_US"]
+        ["en_US.UTF-8", "en_US", "en_GB.UTF-8", "en_GB"]
     );
     assert_eq!(found("de_de@"), ["de_DE@euro"]);
     assert_eq!(found("serbian"), Vec::<String>::new());

@@ -51,7 +51,7 @@ fn a_grub_menu_that_could_not_be_read_says_so_in_a_banner() {
 
     assert!(
         harness
-            .query_by_label_contains("the password dialog was closed")
+            .query_by_label_contains("the password was not entered")
             .is_some()
     );
     assert!(
@@ -74,7 +74,7 @@ fn a_grub_menu_no_read_can_reach_has_no_second_read_again() {
 
     assert!(
         harness
-            .query_by_label_contains("no polkit authentication agent")
+            .query_by_label_contains("It needs a polkit agent")
             .is_some()
     );
     assert_eq!(
@@ -91,7 +91,7 @@ fn a_grub_menu_pkexec_cannot_read_says_so() {
 
     assert!(
         harness
-            .query_by_label_contains("pkexec cannot run on this system")
+            .query_by_label_contains("pkexec, the program that asks for your password, cannot run")
             .is_some()
     );
 }

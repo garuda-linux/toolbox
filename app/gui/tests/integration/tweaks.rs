@@ -100,8 +100,8 @@ fn the_choices_lead_the_catalog() {
 
     assert_eq!(
         harness.query_all_by_label("Shell and Network").count(),
-        2,
-        "the heading and the list it heads, the chip adds its count"
+        3,
+        "the chip, the heading and the list it heads"
     );
     assert_eq!(
         harness.query_all_by_label("Garuda Update").count(),

@@ -45,10 +45,10 @@ fn clear(harness: &Shown) -> Node<'_> {
 #[test]
 fn the_status_line_keeps_the_focus_below_as_it_comes_changes_and_goes() {
     let mut harness = page(listed());
-    harness.get_by_label("Search config files").click();
+    harness.get_by_label("Search configuration files").click();
     harness.run();
     harness
-        .get_by_label("Search config files")
+        .get_by_label("Search configuration files")
         .type_text("klingon");
     harness.run();
 

@@ -8,7 +8,7 @@ repair-test-mode = Testmodus: Diese Seite ist für das Live-System gedacht und e
 
 repair-reading = Datenträger werden gelesen…
 repair-failed = Datenträger konnten nicht gelesen werden
-repair-failed-detail = Der Grund steht im Log. Mit „Neu einlesen“ erneut versuchen.
+repair-failed-detail = Der Grund steht in der Logdatei.
 repair-missing = Die Boot-Reparatur ist auf diesem System nicht möglich
 repair-missing-detail = Diese Programme fehlen: { $tools }. Nach der Installation „Neu einlesen“ wählen.
 repair-none = Kein installiertes System gefunden

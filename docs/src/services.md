@@ -74,7 +74,7 @@ A word beside the state tells you why:
 
 | Word                  | Meaning                                                          |
 | --------------------- | ---------------------------------------------------------------- |
-| **Static**            | The service starts when another one needs it. It has no switch.  |
+| **Starts on demand**  | The service starts when another one needs it. It has no switch.  |
 | **Masked**            | The service is blocked. Choose **Unmask** first.                 |
 | **Masked at runtime** | Another program blocks the service, usually until the next boot. |
 | **Temporary**         | A program made the service. It is gone after a restart.          |

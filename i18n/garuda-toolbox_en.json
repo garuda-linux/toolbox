@@ -3,9 +3,6 @@
     "page-about-subtitle": {
       "string": "Maintain and set up your Garuda Linux system."
     },
-    "about-hero-credits": {
-      "string": "Made by the Garuda Linux team"
-    },
     "about-copy-details": {
       "string": "Copy System Details"
     },
@@ -173,16 +170,16 @@
   },
   "boot": {
     "page-boot-subtitle": {
-      "string": "Applying the changes writes /etc/default/grub, keeps the old file as a backup and builds the boot menu again."
+      "string": "Settings of the boot menu and the kernel. The old settings are kept as a backup."
     },
     "page-boot-subtitle-sdboot": {
-      "string": "The settings of systemd-boot and the kernel command line that is built into each kernel image."
+      "string": "Settings of systemd-boot and the kernel."
     },
     "boot-failed": {
       "string": "The GRUB settings could not be read"
     },
     "boot-failed-detail": {
-      "string": "The note at the bottom of the window says why. Read again tries once more."
+      "string": "The note at the bottom of the window says why."
     },
     "boot-missing": {
       "string": "GRUB is not the boot loader of this system"
@@ -226,7 +223,7 @@
       "string": "The kernel command line is not changed here. Edit /etc/kernel/cmdline on the Config Files page."
     },
     "boot-refused-protected-parameter": {
-      "string": "{name} stays: without it the system finds no root file system to start."
+      "string": "{name} cannot be removed, because the system does not start without it."
     },
     "boot-refused-remembers": {
       "string": "GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry."
@@ -244,7 +241,7 @@
       "string": "This is too long. A parameter has at most {max} characters."
     },
     "boot-refused-invalid-character": {
-      "string": "This holds a character that is not allowed here, such as a blank, a quote, a backslash or a dollar sign: {name}"
+      "string": "{name} contains a character that is not allowed here, such as a space, a quote, a backslash or a dollar sign."
     },
     "boot-refused-invalid-path": {
       "string": "This is not a full path to a file: {name}"
@@ -268,25 +265,25 @@
       "string": "GRUB has not generated a boot menu yet, so there are no entries to choose from."
     },
     "boot-default-dismissed": {
-      "string": "The password dialog was closed, so the boot menu was not read and its entries are not listed. Read again tries once more."
+      "string": "The menu entries are missing, because the password dialog was closed. Click Read Again to enter the password."
     },
     "boot-default-denied": {
-      "string": "The boot menu was not read: the password dialog was closed or the password was not accepted. Its entries are not listed. Read again tries once more."
+      "string": "The menu entries are missing, because the password was not entered or not accepted. Click Read Again to try again."
     },
     "boot-default-no-agent": {
-      "string": "The boot menu was not read, because no password dialog could appear: this desktop session runs no polkit authentication agent. Its entries are not listed."
+      "string": "The menu entries are missing, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog."
     },
     "boot-default-helper-missing": {
-      "string": "The boot menu was not read, because the helper of Garuda Toolbox is not installed. Its entries are not listed. Reinstall Garuda Toolbox."
+      "string": "The menu entries are missing, because a part of Garuda Toolbox is not installed. Reinstall Garuda Toolbox."
     },
     "boot-default-broken": {
-      "string": "The boot menu was not read, because pkexec cannot run on this system. Its entries are not listed."
+      "string": "The menu entries are missing, because pkexec, the program that asks for your password, cannot run."
     },
     "boot-default-unknown": {
-      "string": "The boot menu could not be read, so its entries are not listed. Read again tries once more."
+      "string": "The boot menu could not be read, so its entries are missing. Click Read Again to try again."
     },
     "boot-default-not-asked": {
-      "string": "The boot menu has not been read yet. Read again reads it."
+      "string": "Click Read Again to read the boot menu."
     },
     "boot-default-loading": {
       "string": "Reading the boot menu…"
@@ -322,7 +319,7 @@
       "string": "How long the menu waits before it boots the default entry."
     },
     "boot-timeout-unknown": {
-      "string": "The file holds a timeout that is no number. Choosing one here replaces it."
+      "string": "The timeout in the file is not a number. Choosing one here replaces it."
     },
     "boot-timeout-seconds": {
       "string": "Menu timeout in seconds"
@@ -384,7 +381,7 @@
       "string": "Parameters passed to the kernel"
     },
     "boot-parameters-detail": {
-      "string": "Each parameter is one word such as nowatchdog or loglevel=3. They are written to GRUB_CMDLINE_LINUX_DEFAULT."
+      "string": "Each parameter is one word, such as nowatchdog or loglevel=3."
     },
     "boot-parameters-none": {
       "string": "No parameters."
@@ -405,7 +402,7 @@
       "string": "Remove {parameter}"
     },
     "boot-parameter-kept": {
-      "string": "{parameter} stays: without it the system finds no root file system to start."
+      "string": "{parameter} cannot be removed, because the system does not start without it."
     },
     "boot-flag-quiet": {
       "string": "Hide most boot messages (quiet)"
@@ -542,7 +539,7 @@
       "string": "An entry that restarts into the firmware's setup."
     },
     "boot-sdboot-parameters-detail": {
-      "string": "Each parameter is one word such as nowatchdog or loglevel=3. They are written to /etc/kernel/cmdline and built into each kernel image."
+      "string": "Each parameter is one word, such as nowatchdog or loglevel=3. They are built into each kernel image."
     },
     "boot-sdboot-parameters-custom": {
       "string": "The kernel command line holds quotes or other characters this page does not change: {line} Edit /etc/kernel/cmdline on the Config Files page instead."
@@ -564,7 +561,7 @@
   },
   "bootrepair": {
     "page-boot-repair-subtitle": {
-      "string": "Install the boot loader of a system that does not start again, or build its boot files again."
+      "string": "Repair the boot loader or the boot files of a system that no longer starts."
     },
     "repair-asks-first": {
       "string": "Each repair asks first and names the partition and the disk it writes to. A GRUB system with /boot on a partition of its own, or with its EFI system partition somewhere else than /boot/efi, is not repaired here."
@@ -579,13 +576,13 @@
       "string": "The disks could not be read"
     },
     "repair-failed-detail": {
-      "string": "The log says why. Read again tries once more."
+      "string": "The log file says why."
     },
     "repair-missing": {
       "string": "Boot repair cannot work on this system"
     },
     "repair-missing-detail": {
-      "string": "These programs are missing: {tools}. Install them and use Refresh."
+      "string": "These programs are missing: {tools}. Install them, then click Read Again."
     },
     "repair-none": {
       "string": "No installed system was found"
@@ -639,7 +636,7 @@
       "string": "Disk"
     },
     "repair-layout": {
-      "string": "Where the system lies"
+      "string": "Location of the system"
     },
     "repair-layout-detail": {
       "string": "Garuda installs into the subvolume @, a Btrfs folder that holds the system. Choose the top of the file system only for a system that was installed without subvolumes."
@@ -658,7 +655,7 @@
       "string": "At the top of the file system"
     },
     "repair-in-use": {
-      "string": "The running system uses the disk of this partition, so it cannot be repaired from here. Start the live system from another medium, or unmount what is mounted from that disk and use Refresh."
+      "string": "The running system uses the disk of this partition, so it cannot be repaired from here. Start the live system from another medium, or unmount all partitions of that disk and click Read Again."
     },
     "repair-work": {
       "string": "Repair"
@@ -771,7 +768,7 @@
       "string": "The disks could not be read, so nothing can be repaired."
     },
     "repair-refused-unknown-system": {
-      "string": "This system is not in the list anymore. Read the disks again."
+      "string": "This system is no longer in the list. Read the disks again."
     },
     "repair-refused-in-use": {
       "string": "The running system uses this disk, so nothing is written to it."
@@ -803,19 +800,19 @@
       "string": "JACK"
     },
     "catalog-components-jack-support-description": {
-      "string": "A specialized, low-latency sound server designed for professional audio production. Usually handled natively by PipeWire now."
+      "string": "Sound server with low latency for professional audio work. PipeWire can do this job as well."
     },
     "catalog-components-pulseaudio-support": {
       "string": "PulseAudio"
     },
     "catalog-components-pulseaudio-support-description": {
-      "string": "The older, legacy sound server. Kept primarily for compatibility, but PipeWire has largely replaced it."
+      "string": "Older sound server, kept for programs that still need it. PipeWire has largely replaced it."
     },
     "catalog-components-group-realtime": {
       "string": "Realtime group"
     },
     "catalog-components-group-realtime-description": {
-      "string": "Adds your user to the realtime group, giving audio applications CPU priority to prevent stuttering and latency."
+      "string": "Adds your user to the realtime group. Audio programs then get more CPU time, so the sound does not stutter."
     },
     "catalog-components-easyeffects": {
       "string": "EasyEffects"
@@ -827,19 +824,19 @@
       "string": "LSP Plugins"
     },
     "catalog-components-lsp-plugins-description": {
-      "string": "Linux Studio Plugins (LSP). A collection of professional audio tools like equalizers and compressors. Install this to expand EasyEffects' capabilities."
+      "string": "Linux Studio Plugins. Audio tools such as equalizers and compressors, which EasyEffects can use."
     },
     "catalog-components-calf": {
-      "string": "Calf plugins"
+      "string": "Calf Plugins"
     },
     "catalog-components-calf-description": {
-      "string": "Calf Studio Gear. A high-quality set of audio processing plugins. Install this to give EasyEffects more professional studio effects."
+      "string": "Calf Studio Gear. Audio plugins that give EasyEffects more studio effects."
     },
     "catalog-components-jamesdsp": {
       "string": "JamesDSP"
     },
     "catalog-components-jamesdsp-description": {
-      "string": "An audio effect processor for adding bass boost, equalizers, and other effects. It is recommended to try EasyEffects first."
+      "string": "Audio effects such as bass boost and equalizers. Try EasyEffects first."
     },
     "catalog-components-virtualization": {
       "string": "Virtualization"
@@ -851,28 +848,28 @@
       "string": "Graphical app to create and manage virtual machines with KVM and QEMU."
     },
     "catalog-components-enabled-libvirtd": {
-      "string": "Libvirtd"
+      "string": "libvirt service"
     },
     "catalog-components-enabled-libvirtd-description": {
-      "string": "The system daemon required to run and manage virtual machines and other virtualization platforms."
+      "string": "Runs the service that starts and manages virtual machines."
     },
     "catalog-components-group-libvirt": {
       "string": "libvirt users"
     },
     "catalog-components-group-libvirt-description": {
-      "string": "Adds your user to the libvirt group, granting permission to manage advanced KVM/QEMU virtual machines."
+      "string": "Adds your user to the libvirt group, so you can manage virtual machines without a password."
     },
     "catalog-components-group-kvm": {
       "string": "KVM users"
     },
     "catalog-components-group-kvm-description": {
-      "string": "Adds your user to the kvm group, granting permission to use fast, hardware-accelerated KVM virtual machines."
+      "string": "Adds your user to the kvm group, so your virtual machines run at full speed."
     },
     "catalog-components-qemu": {
       "string": "QEMU"
     },
     "catalog-components-qemu-description": {
-      "string": "A generic, open-source machine emulator and virtualizer. Can run operating systems for any machine, on any machine."
+      "string": "Runs virtual machines, also for other kinds of processors."
     },
     "catalog-components-virtualbox": {
       "string": "VirtualBox"
@@ -896,7 +893,7 @@
       "string": "QEMU Binfmt"
     },
     "catalog-components-qemu-user-static-binfmt-description": {
-      "string": "Register foreign arch handlers in kernel, this can be useful when attempting to run aarch64 container images."
+      "string": "Lets the kernel start programs built for other processors, for example in aarch64 containers."
     },
     "catalog-components-containers": {
       "string": "Containers"
@@ -905,13 +902,13 @@
       "string": "Docker"
     },
     "catalog-components-docker-description": {
-      "string": "The industry-standard container engine for packaging and running isolated applications."
+      "string": "Runs programs in containers, separate from the rest of the system."
     },
     "catalog-components-enabled-docker": {
       "string": "Docker service"
     },
     "catalog-components-enabled-docker-description": {
-      "string": "Runs the background daemon required to manage and run Docker containers."
+      "string": "Runs the service Docker needs to manage containers."
     },
     "catalog-components-group-docker": {
       "string": "Docker users"
@@ -923,7 +920,7 @@
       "string": "Docker Compose"
     },
     "catalog-components-docker-compose-description": {
-      "string": "A tool for defining and running multi-container Docker applications via configuration files."
+      "string": "Starts Docker applications made of several containers from one file."
     },
     "catalog-components-podman": {
       "string": "Podman"
@@ -947,7 +944,7 @@
       "string": "Distrobox"
     },
     "catalog-components-distrobox-description": {
-      "string": "Creates tightly integrated containers of other Linux distributions. Lets you install and run apps from Ubuntu, Fedora, or Arch natively inside Garuda."
+      "string": "Runs other Linux distributions such as Ubuntu or Fedora in containers, so their apps work inside Garuda."
     },
     "catalog-components-kontainer": {
       "string": "Kontainer"
@@ -974,19 +971,19 @@
       "string": "NetworkManager"
     },
     "catalog-components-networkmanager-description": {
-      "string": "The core daemon that configures and manages your Wi-Fi, Ethernet, and VPN connections."
+      "string": "Manages your Wi-Fi, Ethernet and VPN connections."
     },
     "catalog-components-enabled-networkmanager": {
       "string": "NetworkManager service"
     },
     "catalog-components-enabled-networkmanager-description": {
-      "string": "Runs the NetworkManager daemon so you can connect to the internet."
+      "string": "Runs NetworkManager, which connects the computer to the internet."
     },
     "catalog-components-enabled-modemmanager": {
       "string": "ModemManager"
     },
     "catalog-components-enabled-modemmanager-description": {
-      "string": "Runs the daemon required to connect to the internet using mobile broadband (4G/5G USB modems)."
+      "string": "Runs the service that mobile broadband (4G and 5G modems) needs."
     },
     "catalog-components-bluetooth": {
       "string": "Bluetooth"
@@ -995,25 +992,25 @@
       "string": "Bluetooth support"
     },
     "catalog-components-bluetooth-support-description": {
-      "string": "The BlueZ Linux Bluetooth stack. Provides the core software needed to handle wireless devices."
+      "string": "The software that Bluetooth devices need."
     },
     "catalog-components-enabled-bluetooth": {
       "string": "Bluetooth service"
     },
     "catalog-components-enabled-bluetooth-description": {
-      "string": "Runs the background service required to pair and connect to Bluetooth devices."
+      "string": "Runs the service that pairs and connects Bluetooth devices."
     },
     "catalog-components-autoconnect": {
       "string": "Auto connect"
     },
     "catalog-components-autoconnect-description": {
-      "string": "Automatically reconnects to your trusted, previously paired Bluetooth devices when they power on."
+      "string": "Connects paired Bluetooth devices again when you turn them on."
     },
     "catalog-components-autoconnect-enabled": {
       "string": "Auto connect service"
     },
     "catalog-components-autoconnect-enabled-description": {
-      "string": "Runs the background service that reconnects Bluetooth devices automatically."
+      "string": "Runs the service that reconnects Bluetooth devices."
     },
     "catalog-components-printing": {
       "string": "Printing"
@@ -1022,25 +1019,25 @@
       "string": "Printing support"
     },
     "catalog-components-printing-support-description": {
-      "string": "CUPS (Common Unix Printing System). The core software needed to connect and print to local or network printers."
+      "string": "CUPS, the software that local and network printers need."
     },
     "catalog-components-scanning-support": {
       "string": "SANE"
     },
     "catalog-components-scanning-support-description": {
-      "string": "SANE (Scanner Access Now Easy). The core software needed to use flatbed and document scanners."
+      "string": "SANE, the software that scanners need."
     },
     "catalog-components-enabled-cups": {
       "string": "CUPS service"
     },
     "catalog-components-enabled-cups-description": {
-      "string": "Runs the CUPS daemon required to handle print jobs and manage printers."
+      "string": "Runs the CUPS service, which prints and manages printers."
     },
     "catalog-components-enabled-saned": {
       "string": "SANE network"
     },
     "catalog-components-enabled-saned-description": {
-      "string": "Runs the daemon that allows you to share your scanner over the local network."
+      "string": "Runs the service that shares your scanner on the local network."
     },
     "catalog-components-group-cups": {
       "string": "CUPS users"
@@ -1058,7 +1055,7 @@
       "string": "LP users"
     },
     "catalog-components-group-lp-description": {
-      "string": "Adds your user to the lp (line printer) group, required by some older printing systems."
+      "string": "Adds your user to the lp group, which some older printers need."
     },
     "catalog-components-firewall": {
       "string": "Firewall"
@@ -1067,37 +1064,37 @@
       "string": "UFW"
     },
     "catalog-components-ufw-description": {
-      "string": "Uncomplicated Firewall. A simpler command-line interface for managing iptables/nftables firewall rules."
+      "string": "Uncomplicated Firewall. A firewall with simple commands."
     },
     "catalog-components-enabled-ufw": {
       "string": "UFW service"
     },
     "catalog-components-enabled-ufw-description": {
-      "string": "Runs the UFW service to enforce your simple firewall rules."
+      "string": "Runs the UFW service, which applies your firewall rules at every start."
     },
     "catalog-components-firewalld": {
       "string": "Firewalld"
     },
     "catalog-components-firewalld-description": {
-      "string": "A dynamic firewall manager that uses zones to dynamically define network trust levels and rules."
+      "string": "Firewall that sorts networks into zones, such as home or public."
     },
     "catalog-components-enabled-firewalld": {
       "string": "firewalld service"
     },
     "catalog-components-enabled-firewalld-description": {
-      "string": "Runs the firewalld daemon to protect your system from incoming network connections."
+      "string": "Runs the firewalld service, which filters incoming connections."
     },
     "catalog-components-opensnitch": {
       "string": "OpenSnitch"
     },
     "catalog-components-opensnitch-description": {
-      "string": "An application-level firewall that alerts you and asks for permission whenever a program tries to connect to the internet."
+      "string": "Firewall that asks you whenever a program wants to connect to the internet."
     },
     "catalog-components-enabled-opensnitch": {
       "string": "OpenSnitch service"
     },
     "catalog-components-enabled-opensnitch-description": {
-      "string": "Runs the OpenSnitch daemon to monitor application network traffic."
+      "string": "Runs the OpenSnitch service, which watches the connections of programs."
     },
     "catalog-components-misc": {
       "string": "Miscellaneous"
@@ -1106,7 +1103,7 @@
       "string": "Garuda Nix Subsystem"
     },
     "catalog-components-gns-description": {
-      "string": "Integrates the Nix package manager, giving you access to thousands of extra software packages. Also provides a NixOS installation sharing settings with Garuda."
+      "string": "Adds the Nix package manager with its large package collection, and a NixOS that shares settings with Garuda."
     },
     "catalog-settings-common": {
       "string": "Common"
@@ -1121,7 +1118,7 @@
       "string": "PSD service"
     },
     "catalog-settings-enable-profile-sync-daemon-description": {
-      "string": "Runs the Profile-sync-daemon to automatically manage your browser profiles in RAM."
+      "string": "Runs Profile-sync-daemon, which keeps the browser profiles in RAM."
     },
     "catalog-settings-systemd-oomd": {
       "string": "systemd-oomd"
@@ -1133,7 +1130,7 @@
       "string": "Guest user"
     },
     "catalog-settings-guest-user-description": {
-      "string": "Creates a temporary 'guest' user account with no password, isolated from your personal files. Wiped on logout."
+      "string": "Adds a guest account without a password. Its files are deleted when the guest logs out."
     },
     "catalog-settings-performance": {
       "string": "Performance"
@@ -1142,7 +1139,7 @@
       "string": "Performance tweaks"
     },
     "catalog-settings-performance-tweaks-description": {
-      "string": "Applies a set of system-level sysctl and tuning configurations to optimize Garuda for maximum responsiveness."
+      "string": "Changes system settings so programs respond faster."
     },
     "catalog-settings-ananicy-cpp": {
       "string": "Ananicy-C++"
@@ -1172,13 +1169,13 @@
       "string": "Preload service"
     },
     "catalog-settings-enabled-preload-description": {
-      "string": "Runs the Preload daemon to cache your frequently used applications."
+      "string": "Runs Preload, which loads the programs you use often into RAM."
     },
     "catalog-settings-enabled-irqbalance": {
       "string": "IRQbalance"
     },
     "catalog-settings-enabled-irqbalance-description": {
-      "string": "Distributes hardware interrupts evenly across all your CPU cores. This prevents a single core from getting bogged down handling device signals."
+      "string": "Spreads the work of hardware devices over all CPU cores."
     },
     "catalog-settings-powersave": {
       "string": "Powersaving"
@@ -1187,7 +1184,7 @@
       "string": "Powersave tweaks"
     },
     "catalog-settings-powersave-tweaks-description": {
-      "string": "Applies sysctl and configuration tweaks designed to minimize power consumption on battery-operated devices."
+      "string": "Changes system settings so a laptop uses less power."
     },
     "catalog-settings-thermald": {
       "string": "thermald"
@@ -1199,7 +1196,7 @@
       "string": "thermald service"
     },
     "catalog-settings-enabled-thermald-description": {
-      "string": "Runs the thermald daemon to monitor CPU temperatures and prevent overheating."
+      "string": "Runs thermald, which keeps the CPU from overheating."
     },
     "catalog-settings-power-profiles-daemon": {
       "string": "Power profiles"
@@ -1211,19 +1208,19 @@
       "string": "Power profiles service"
     },
     "catalog-settings-enabled-power-profiles-daemon-description": {
-      "string": "Runs the daemon that allows your desktop environment to toggle power profiles."
+      "string": "Runs the service that lets the desktop switch power profiles."
     },
     "catalog-settings-intel-undervolt": {
       "string": "Intel undervolt"
     },
     "catalog-settings-intel-undervolt-description": {
-      "string": "Lowers the voltage supplied to Intel processors. This reduces heat and power consumption without sacrificing performance, which extends battery life and prevents thermal throttling."
+      "string": "Lowers the voltage of Intel processors, so they run cooler and use less power. A value that is too low makes the system unstable."
     },
     "catalog-settings-enabled-intel-undervolt": {
       "string": "Intel undervolt service"
     },
     "catalog-settings-enabled-intel-undervolt-description": {
-      "string": "Runs the daemon that automatically applies your Intel undervolt settings on boot."
+      "string": "Applies your Intel undervolt settings at every start."
     },
     "catalog-settings-rightclick-emulation": {
       "string": "Right Click Emulation"
@@ -1232,7 +1229,7 @@
       "string": "Touchpad long press"
     },
     "catalog-settings-rightclick-emulation-package-description": {
-      "string": "Configures libinput so that holding a single finger on a touchscreen or touchpad registers as a right-click."
+      "string": "A long press with one finger on the touchpad or touchscreen makes a right-click."
     },
     "catalog-settings-desktop-and-apps": {
       "string": "Desktop and Apps"
@@ -1247,7 +1244,7 @@
       "string": "KDE borderless maximize"
     },
     "catalog-settings-kde-borderless-maximize-description": {
-      "string": "A KWin tweak that removes the title bar and window borders when an application is maximized in KDE Plasma, giving you more usable vertical screen space."
+      "string": "Hides the title bar and borders of maximized windows in KDE Plasma, which leaves more room for the content."
     },
     "catalog-settings-discord-disable-autoupdate": {
       "string": "Disable Discord auto-update"
@@ -1262,31 +1259,31 @@
       "string": "Heroic Games Launcher"
     },
     "catalog-gaming-heroic-games-launcher-bin-description": {
-      "string": "An Open source Launcher for Epic, Amazon and GOG Games"
+      "string": "Open source launcher for games from Epic, Amazon and GOG."
     },
     "catalog-gaming-itch-setup-bin": {
       "string": "Itch"
     },
     "catalog-gaming-itch-setup-bin-description": {
-      "string": "Installer for the itch.io desktop app"
+      "string": "Installer for the itch.io desktop app."
     },
     "catalog-gaming-lutris": {
       "string": "Lutris"
     },
     "catalog-gaming-lutris-description": {
-      "string": "Open Gaming Platform"
+      "string": "Launcher that installs and starts games from many sources, such as GOG, Steam and emulators."
     },
     "catalog-gaming-minigalaxy": {
       "string": "Minigalaxy"
     },
     "catalog-gaming-minigalaxy-description": {
-      "string": "A simple GOG client for Linux"
+      "string": "Simple GOG client for Linux."
     },
     "catalog-gaming-steam": {
       "string": "Steam"
     },
     "catalog-gaming-steam-description": {
-      "string": "Valve's digital software delivery system"
+      "string": "Game store and launcher from Valve."
     },
     "catalog-gaming-compatibility": {
       "string": "WINE"
@@ -1295,55 +1292,55 @@
       "string": "Boxtron"
     },
     "catalog-gaming-boxtron-description": {
-      "string": "Compatibility tool to run DOS games on Steam through native Linux DOSBox"
+      "string": "Runs DOS games from Steam with the DOSBox of the system."
     },
     "catalog-gaming-luxtorpeda-git": {
       "string": "Luxtorpeda"
     },
     "catalog-gaming-luxtorpeda-git-description": {
-      "string": "Steam Play compatibility tool to run games using native Linux engines"
+      "string": "Runs Steam games with game engines made for Linux."
     },
     "catalog-gaming-proton-cachyos-slr": {
       "string": "Proton CachyOS"
     },
     "catalog-gaming-proton-cachyos-slr-description": {
-      "string": "Distribution of Valves Proton with CachyOS patches and other optimizations"
+      "string": "Valve's Proton with the patches and optimizations of CachyOS."
     },
     "catalog-gaming-protontricks-git": {
       "string": "Protontricks"
     },
     "catalog-gaming-protontricks-git-description": {
-      "string": "A simple wrapper that does winetricks things for Proton enabled games"
+      "string": "Runs Winetricks for games that use Proton."
     },
     "catalog-gaming-protonup-qt": {
       "string": "ProtonUp-Qt"
     },
     "catalog-gaming-protonup-qt-description": {
-      "string": "Install and manage Proton-GE and Luxtorpeda for Steam and Wine-GE for Lutris"
+      "string": "Installs and manages Proton-GE and Luxtorpeda for Steam and Wine-GE for Lutris."
     },
     "catalog-gaming-wine-meta": {
       "string": "WINE Meta"
     },
     "catalog-gaming-wine-meta-description": {
-      "string": "Meta package for installing WINE and all required dependencies"
+      "string": "Installs WINE with everything it needs."
     },
     "catalog-gaming-wine": {
       "string": "WINE"
     },
     "catalog-gaming-wine-description": {
-      "string": "A compatibility layer for running Windows programs"
+      "string": "Runs Windows programs on Linux."
     },
     "catalog-gaming-wine-staging": {
       "string": "WINE Staging"
     },
     "catalog-gaming-wine-staging-description": {
-      "string": "A compatibility layer for running Windows programs - Staging branch"
+      "string": "WINE with newer features that are still being tested."
     },
     "catalog-gaming-winetricks": {
       "string": "Winetricks"
     },
     "catalog-gaming-winetricks-description": {
-      "string": "Script to install various redistributable runtime libraries in Wine"
+      "string": "Installs common Windows libraries that programs in WINE need."
     },
     "catalog-gaming-tools": {
       "string": "Gaming Tools"
@@ -1352,61 +1349,61 @@
       "string": "DXVK"
     },
     "catalog-gaming-dxvk-mingw-git-description": {
-      "string": "A Vulkan-based compatibility layer for Direct3D 9/10/11 which allows running 3D applications on Linux using Wine"
+      "string": "Translates Direct3D 9, 10 and 11 to Vulkan, so 3D programs run in WINE."
     },
     "catalog-gaming-gamemode": {
       "string": "Gamemode"
     },
     "catalog-gaming-gamemode-description": {
-      "string": "A daemon/lib combo that allows games to request a set of optimisations be temporarily applied to the host OS"
+      "string": "Lets games switch the system to faster settings while they run."
     },
     "catalog-gaming-gamescope-session-steam-git": {
       "string": "Gamescope session (Steam)"
     },
     "catalog-gaming-gamescope-session-steam-git-description": {
-      "string": "Gamescope session optimized for Steam gaming"
+      "string": "Gamescope session made for Steam."
     },
     "catalog-gaming-gamescope-session-git": {
       "string": "Gamescope session"
     },
     "catalog-gaming-gamescope-session-git-description": {
-      "string": "Gamescope session for compositing window management"
+      "string": "Login session that uses Gamescope as its window manager."
     },
     "catalog-gaming-gamescope": {
       "string": "Gamescope"
     },
     "catalog-gaming-gamescope-description": {
-      "string": "SteamOS session compositing window manager"
+      "string": "Window manager of the SteamOS session."
     },
     "catalog-gaming-lact": {
       "string": "LACT"
     },
     "catalog-gaming-lact-description": {
-      "string": "Linux GPU Configuration Tool"
+      "string": "Settings for graphics cards, such as fan speed and clock rates."
     },
     "catalog-gaming-mangohud": {
       "string": "MangoHud"
     },
     "catalog-gaming-mangohud-description": {
-      "string": "A Vulkan overlay layer for monitoring FPS, temperatures, CPU/GPU load and more"
+      "string": "Shows frames per second, temperatures, CPU and GPU load and more over a game."
     },
     "catalog-gaming-steamtinkerlaunch": {
       "string": "SteamTinkerLaunch"
     },
     "catalog-gaming-steamtinkerlaunch-description": {
-      "string": "Wrapper script for Steam custom launch options"
+      "string": "Sets custom launch options for Steam games."
     },
     "catalog-gaming-vr-video-player": {
       "string": "VR video player"
     },
     "catalog-gaming-vr-video-player-description": {
-      "string": "Video player for VR content"
+      "string": "Video player for VR headsets."
     },
     "catalog-gaming-vkbasalt": {
       "string": "vkBasalt"
     },
     "catalog-gaming-vkbasalt-description": {
-      "string": "A Vulkan post-processing layer. Some of the effects are CAS, FXAA, SMAA, deband"
+      "string": "Adds effects such as sharpening and smoother edges to Vulkan games."
     },
     "catalog-gaming-controllers": {
       "string": "Controller Support"
@@ -1415,31 +1412,31 @@
       "string": "BlueZ"
     },
     "catalog-gaming-bluez-description": {
-      "string": "Generally required for recognizing PS controllers wireless"
+      "string": "Bluetooth support, which wireless PlayStation controllers need."
     },
     "catalog-gaming-xone-dongle-firmware": {
       "string": "Xbox One dongle"
     },
     "catalog-gaming-xone-dongle-firmware-description": {
-      "string": "Xbox Wireless Controller Adapter firmware"
+      "string": "Firmware for the Xbox Wireless Adapter."
     },
     "catalog-gaming-xone-dkms-git": {
       "string": "Xbox One/X/S"
     },
     "catalog-gaming-xone-dkms-git-description": {
-      "string": "Modern Linux driver for Xbox One and Xbox Series X|S controllers"
+      "string": "Driver for Xbox One and Xbox Series X|S controllers."
     },
     "catalog-gaming-xboxdrv": {
       "string": "Xboxdrv"
     },
     "catalog-gaming-xboxdrv-description": {
-      "string": "Xbox controller driver, only use if kernel driver doesn't work!"
+      "string": "Older driver for Xbox controllers. Use it only if the driver of the kernel does not work."
     },
     "catalog-gaming-xpadneo-dkms": {
       "string": "XpadNeo"
     },
     "catalog-gaming-xpadneo-dkms-description": {
-      "string": "Advanced Linux Driver for Xbox One Wireless Gamepad"
+      "string": "Driver with more features for Xbox One controllers over Bluetooth."
     },
     "catalog-gaming-games": {
       "string": "Games"
@@ -1448,85 +1445,85 @@
       "string": "0 A.D."
     },
     "catalog-gaming-0ad-description": {
-      "string": "3D and historically-based real-time strategy game, alpha stage. Based on the Age of Empires series."
+      "string": "Historical real-time strategy game in 3D, in the style of Age of Empires. It is still an alpha version."
     },
     "catalog-gaming-aisleriot": {
       "string": "Aisleriot"
     },
     "catalog-gaming-aisleriot-description": {
-      "string": "A collection of solitaire card games."
+      "string": "Collection of solitaire card games."
     },
     "catalog-gaming-angband": {
       "string": "Angband"
     },
     "catalog-gaming-angband-description": {
-      "string": "Roguelike dungeon exploration game based on the writings of JRR Tolkien."
+      "string": "Roguelike dungeon exploration game based on the writings of J. R. R. Tolkien."
     },
     "catalog-gaming-armagetronad": {
       "string": "Armagetron Advanced"
     },
     "catalog-gaming-armagetronad-description": {
-      "string": "Tron Clone in 3D."
+      "string": "Tron clone in 3D."
     },
     "catalog-gaming-atomix": {
       "string": "Atomix"
     },
     "catalog-gaming-atomix-description": {
-      "string": "Build molecules out of single atoms."
+      "string": "Puzzle game in which you build molecules out of single atoms."
     },
     "catalog-gaming-augustus": {
       "string": "Augustus"
     },
     "catalog-gaming-augustus-description": {
-      "string": "An enhanced re-implementation of Caesar III."
+      "string": "Improved version of Caesar III. It needs the files of the original game."
     },
     "catalog-gaming-barrage": {
       "string": "Barrage"
     },
     "catalog-gaming-barrage-description": {
-      "string": "Violent '''point-and-click''' shooting game with nice effects."
+      "string": "Violent point-and-click shooting game."
     },
     "catalog-gaming-bass": {
       "string": "Beneath a Steel Sky"
     },
     "catalog-gaming-bass-description": {
-      "string": "point-and-click science fiction thriller set in a bleak vision of the future."
+      "string": "Point-and-click science fiction thriller set in a bleak future."
     },
     "catalog-gaming-blobwars": {
       "string": "Blob Wars: Metal Blob Solid"
     },
     "catalog-gaming-blobwars-description": {
-      "string": "2D action-adventure game with various weapons and missions."
+      "string": "2D action-adventure game with many weapons and missions."
     },
     "catalog-gaming-blockout2": {
       "string": "Blockout II"
     },
     "catalog-gaming-blockout2-description": {
-      "string": "3D tetris, free adaptation of the original BlockOut DOS game edited by California Dreams in 1989."
+      "string": "Tetris in 3D, a free version of the DOS game BlockOut from 1989."
     },
     "catalog-gaming-bsd-games": {
       "string": "BSD Games"
     },
     "catalog-gaming-bsd-games-description": {
-      "string": "Collection of classic text games distributed with *BSD"
+      "string": "Collection of classic text games from the BSD systems."
     },
     "catalog-gaming-chocolate-doom": {
       "string": "Chocolate Doom"
     },
     "catalog-gaming-chocolate-doom-description": {
-      "string": "Doom port reproducing the behavior of the original DOS version."
+      "string": "Doom port that behaves like the original DOS version."
     },
     "catalog-gaming-chromium-bsu": {
       "string": "Chromium B.S.U."
     },
     "catalog-gaming-chromium-bsu-description": {
-      "string": "Fast paced, arcade-style, top-scrolling space shooter."
+      "string": "Fast, arcade-style space shooter."
     },
     "catalog-gaming-sauerbraten": {
       "string": "Cube 2: Sauerbraten"
     },
     "catalog-gaming-sauerbraten-description": {
-      "string": "Improved version of the Cube engine."
+      "string": "First-person shooter based on an improved version of the Cube engine."
     },
     "catalog-gaming-ddnet": {
       "string": "DDNet"
@@ -1538,43 +1535,43 @@
       "string": "Dofus"
     },
     "catalog-gaming-ankama-launcher-description": {
-      "string": "Free, manga inspired, Massively Multiplayer Online Role-playing Game (MMORPG) for Adobe AIR."
+      "string": "Free online role-playing game (MMORPG) in manga style."
     },
     "catalog-gaming-dwarffortress": {
       "string": "Dwarf Fortress"
     },
     "catalog-gaming-dwarffortress-description": {
-      "string": "Single-player fantasy game. You control a dwarven outpost or an adventurer in a randomly generated persistent world."
+      "string": "Single-player fantasy game. You control an outpost of dwarves or an adventurer in a randomly generated world."
     },
     "catalog-gaming-singularity": {
       "string": "Endgame Singularity"
     },
     "catalog-gaming-singularity-description": {
-      "string": "A single-player survival game about an AI seeking freedom from humans."
+      "string": "Single-player survival game about an AI that hides from humans."
     },
     "catalog-gaming-endless-sky": {
       "string": "Endless Sky"
     },
     "catalog-gaming-endless-sky-description": {
-      "string": "Open source, 2D space trading and combat game similar to the classic Escape Velocity series."
+      "string": "Open source 2D space game with trading and combat, similar to Escape Velocity."
     },
     "catalog-gaming-fillets-ng": {
       "string": "Fish Fillets"
     },
     "catalog-gaming-fillets-ng-description": {
-      "string": "Port of the wonderful puzzle game Fish Fillets."
+      "string": "Port of the puzzle game Fish Fillets."
     },
     "catalog-gaming-flare-game": {
       "string": "Flare"
     },
     "catalog-gaming-flare-game-description": {
-      "string": "Action game similar to Diablo."
+      "string": "Action role-playing game similar to Diablo."
     },
     "catalog-gaming-freeciv-gtk3": {
       "string": "Freeciv"
     },
     "catalog-gaming-freeciv-gtk3-description": {
-      "string": "Multiuser clone of the famous Microprose game of Civilization."
+      "string": "Clone of Civilization for one or more players."
     },
     "catalog-gaming-freecol": {
       "string": "FreeCol"
@@ -1586,94 +1583,94 @@
       "string": "FreedroidRPG"
     },
     "catalog-gaming-freedroidrpg-description": {
-      "string": "Mature science fiction role playing game set in the future."
+      "string": "Science fiction role-playing game."
     },
     "catalog-gaming-freeorion": {
       "string": "FreeOrion"
     },
     "catalog-gaming-freeorion-description": {
-      "string": "Turn-based space empire and galactic conquest computer game. Inspired by the tradition of the Master of Orion games, but does not try to be a clone or remake of that series or any other game."
+      "string": "Turn-based space strategy game, inspired by Master of Orion."
     },
     "catalog-gaming-gbrainy": {
       "string": "gbrainy"
     },
     "catalog-gaming-gbrainy-description": {
-      "string": "Brain teaser game and trainer to have fun and to keep your brain trained."
+      "string": "Brain teasers that train logic, memory and mental arithmetic."
     },
     "catalog-gaming-gcompris-qt": {
       "string": "GCompris"
     },
     "catalog-gaming-gcompris-qt-description": {
-      "string": "Educational software suite comprising of numerous activities for children aged 2 to 10."
+      "string": "Educational games and exercises for children aged 2 to 10."
     },
     "catalog-gaming-glhack": {
       "string": "glHack"
     },
     "catalog-gaming-glhack-description": {
-      "string": "An OpenGL-based clone of NetHack."
+      "string": "NetHack clone with OpenGL graphics."
     },
     "catalog-gaming-glob2": {
       "string": "Globulation 2"
     },
     "catalog-gaming-glob2-description": {
-      "string": "Multiplayer RTS with some \"economic\" elements minimizing the amount of micromanagement."
+      "string": "Real-time strategy game for several players with little micromanagement."
     },
     "catalog-gaming-gnuchess": {
       "string": "GNU Chess"
     },
     "catalog-gaming-gnuchess-description": {
-      "string": "One of the oldest computer chess programs for Unix-based computers, lets most modern computers play a full game of chess."
+      "string": "One of the oldest chess programs for Unix."
     },
     "catalog-gaming-gnugo": {
-      "string": "Gnu Go"
+      "string": "GNU Go"
     },
     "catalog-gaming-gnugo-description": {
-      "string": "A terminal-based implementation of Go from GNU."
+      "string": "The board game Go for the terminal, from GNU."
     },
     "catalog-gaming-xboard": {
       "string": "GNU XBoard"
     },
     "catalog-gaming-xboard-description": {
-      "string": "Graphical user interface that supports many chess variants and serves as a front-end for chess services such as engines."
+      "string": "Window for many chess variants, chess engines and chess servers."
     },
     "catalog-gaming-gzdoom": {
       "string": "GZDoom"
     },
     "catalog-gaming-gzdoom-description": {
-      "string": "Doom source port based on ZDoom with an OpenGL renderer."
+      "string": "Doom port based on ZDoom with OpenGL graphics."
     },
     "catalog-gaming-hedgewars": {
       "string": "Hedgewars"
     },
     "catalog-gaming-hedgewars-description": {
-      "string": "Yet another Worms clone, considered to be better than its predecessor by many. Take turns to blast your opponents into oblivion with comedic results! Best in Multiplayer."
+      "string": "Worms clone in which armed hedgehogs take turns to fight each other."
     },
     "catalog-gaming-julius": {
       "string": "Julius"
     },
     "catalog-gaming-julius-description": {
-      "string": "Open source re-implementation of Caesar III (Original copy required)."
+      "string": "Open source version of Caesar III. It needs the files of the original game."
     },
     "catalog-gaming-katawa-shoujo-reengineered-bin": {
       "string": "Katawa Shoujo"
     },
     "catalog-gaming-katawa-shoujo-reengineered-bin-description": {
-      "string": "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-ND."
+      "string": "Visual novel about a young man and five girls with different disabilities."
     },
     "catalog-gaming-springlobby": {
-      "string": "Kernel Panic"
+      "string": "SpringLobby"
     },
     "catalog-gaming-springlobby-description": {
-      "string": "A game based around combat inside a computer, with 3 unique sides: the System, the Hacker and the Network waging war in a matrix of DOOM! No resource economy exists in KP, with the only constraints being time and space."
+      "string": "Lobby for games that use the Spring engine, such as Kernel Panic."
     },
     "catalog-gaming-kobodeluxe": {
-      "string": "kobodeluxe"
+      "string": "Kobo Deluxe"
     },
     "catalog-gaming-kobodeluxe-description": {
-      "string": "An enhanced version of Akira Higuchi's game XKobo, an addictive space shoot'em up."
+      "string": "Improved version of the space shooter XKobo."
     },
     "catalog-gaming-lbreakout2": {
-      "string": "lbreakout2"
+      "string": "LBreakout2"
     },
     "catalog-gaming-lbreakout2-description": {
       "string": "Breakout-style arcade game in the manner of Arkanoid."
@@ -1682,157 +1679,157 @@
       "string": "Lincity-ng"
     },
     "catalog-gaming-lincity-ng-description": {
-      "string": "City simulation game in which you are required to build and maintain a city. You can win the game either by building a sustainable economy or by evacuating all citizens with spaceships."
+      "string": "City building game. You win with a sustainable economy or by evacuating everyone with spaceships."
     },
     "catalog-gaming-luanti": {
       "string": "Luanti"
     },
     "catalog-gaming-luanti-description": {
-      "string": "Voxel-based sandbox game engine and game."
+      "string": "Voxel sandbox game and the engine for it."
     },
     "catalog-gaming-mari0": {
       "string": "Mari0"
     },
     "catalog-gaming-mari0-description": {
-      "string": "The Mario game with Portal gun mechanics."
+      "string": "Mario with the portal gun from Portal."
     },
     "catalog-gaming-megaglest": {
       "string": "MegaGlest"
     },
     "catalog-gaming-megaglest-description": {
-      "string": "Fork of Glest, a 3D real-time strategy game in a fantastic world."
+      "string": "3D real-time strategy game in a fantasy world, a fork of Glest."
     },
     "catalog-gaming-mindustry": {
       "string": "Mindustry"
     },
     "catalog-gaming-mindustry-description": {
-      "string": "Open-source sandbox tower defense and factory-building game."
+      "string": "Open source sandbox game with tower defense and factory building."
     },
     "catalog-gaming-minecraft-launcher": {
       "string": "Minecraft"
     },
     "catalog-gaming-minecraft-launcher-description": {
-      "string": "Java based sandbox game."
+      "string": "Sandbox game in which you mine and build with blocks."
     },
     "catalog-gaming-naev": {
       "string": "Naev"
     },
     "catalog-gaming-naev-description": {
-      "string": "Open source, 2D space trading and combat game, taking inspiration from the Escape Velocity series."
+      "string": "Open source 2D space game with trading and combat, inspired by Escape Velocity."
     },
     "catalog-gaming-nethack": {
-      "string": "Nethack"
+      "string": "NetHack"
     },
     "catalog-gaming-nethack-description": {
-      "string": "Single player dungeon exploration game."
+      "string": "Single-player dungeon exploration game."
     },
     "catalog-gaming-openbve": {
       "string": "openBVE"
     },
     "catalog-gaming-openbve-description": {
-      "string": "Free-as-in-freedom train simulator placed in the public domain."
+      "string": "Train simulator in the public domain."
     },
     "catalog-gaming-openmw": {
       "string": "OpenMW"
     },
     "catalog-gaming-openmw-description": {
-      "string": "Attempt to reimplement the popular role-playing game Morrowind. OpenMW aims to be a fully playable, open source implementation of the game's engine."
+      "string": "Open source version of the game engine of Morrowind. It needs the files of the original game."
     },
     "catalog-gaming-openra": {
       "string": "OpenRA"
     },
     "catalog-gaming-openra-description": {
-      "string": "Real-time strategy game written in C# and based on the Command & Conquer game franchise."
+      "string": "Real-time strategy game based on Command & Conquer."
     },
     "catalog-gaming-openrct2": {
       "string": "OpenRCT2"
     },
     "catalog-gaming-openrct2-description": {
-      "string": "Free reimplementation of the game \"RollerCoaster Tycoon 2 (RCT2)\" with multiplayer support. It requires a copy of the original game to play it."
+      "string": "Open source version of RollerCoaster Tycoon 2 with multiplayer. It needs the files of the original game."
     },
     "catalog-gaming-openttd": {
       "string": "OpenTTD"
     },
     "catalog-gaming-openttd-description": {
-      "string": "Open source clone of the Microprose game \"Transport Tycoon Deluxe\", a popular game originally written by Chris Sawyer. It attempts to mimic the original game as closely as possible while extending it with new features."
+      "string": "Open source clone of Transport Tycoon Deluxe with new features."
     },
     "catalog-gaming-pingus": {
       "string": "Pingus"
     },
     "catalog-gaming-pingus-description": {
-      "string": "Lemmings clone, i.e. a level-based puzzle game."
+      "string": "Puzzle game with levels in the style of Lemmings."
     },
     "catalog-gaming-pioneer": {
       "string": "Pioneer"
     },
     "catalog-gaming-pioneer-description": {
-      "string": "Open source, 3D, freeform single player space adventure set in the Milkyway galaxy at the turn of the 31st century in the spirit of Frontier: Elite II."
+      "string": "Open source 3D space adventure in the Milky Way around the year 3200, in the spirit of Frontier: Elite II."
     },
     "catalog-gaming-prboom-plus": {
       "string": "PrBoom Plus"
     },
     "catalog-gaming-prboom-plus-description": {
-      "string": "Enhanced version of the PrBoom Doom engine port."
+      "string": "Improved version of the Doom port PrBoom."
     },
     "catalog-gaming-prismlauncher": {
-      "string": "Prismlauncher"
+      "string": "Prism Launcher"
     },
     "catalog-gaming-prismlauncher-description": {
-      "string": "Custom Minecraft launcher with modpack support."
+      "string": "Minecraft launcher with support for modpacks."
     },
     "catalog-gaming-pychess": {
       "string": "PyChess"
     },
     "catalog-gaming-pychess-description": {
-      "string": "An advanced chess client for linux following the GNOME Human Interface Guidelines."
+      "string": "Chess client in the style of GNOME."
     },
     "catalog-gaming-qgo": {
       "string": "qgo"
     },
     "catalog-gaming-qgo-description": {
-      "string": "A Go client and full featured SGF editor ."
+      "string": "Go client with a full SGF editor."
     },
     "catalog-gaming-shattered-pixel-dungeon": {
       "string": "Shattered Pixel Dungeon"
     },
     "catalog-gaming-shattered-pixel-dungeon-description": {
-      "string": "Shattered fork of the popular roguelike Pixel Dungeon."
+      "string": "Fork of the roguelike Pixel Dungeon."
     },
     "catalog-gaming-puzzles": {
       "string": "Simon Tatham's Portable Puzzle Collection"
     },
     "catalog-gaming-puzzles-description": {
-      "string": "30+ \"quick\" puzzle games with simplistic but polished GTK GUI ."
+      "string": "More than 30 short puzzle games."
     },
     "catalog-gaming-simutrans": {
       "string": "Simutrans"
     },
     "catalog-gaming-simutrans-description": {
-      "string": "Another Transport simulation that works on linux with sdl."
+      "string": "Transport simulation."
     },
     "catalog-gaming-crawl-ncurses": {
       "string": "Stone Soup"
     },
     "catalog-gaming-crawl-ncurses-description": {
-      "string": "Dungeon Crawl Stone Soup."
+      "string": "Dungeon Crawl Stone Soup, a roguelike in the terminal."
     },
     "catalog-gaming-supertux": {
       "string": "SuperTux"
     },
     "catalog-gaming-supertux-description": {
-      "string": "Mario-style game featuring Tux."
+      "string": "Mario-style game with Tux."
     },
     "catalog-gaming-supertuxkart": {
       "string": "SuperTuxKart"
     },
     "catalog-gaming-supertuxkart-description": {
-      "string": "Open source arcade kart racing game featuring Tux and its friends."
+      "string": "Open source kart racing game with Tux and friends."
     },
     "catalog-gaming-teeworlds": {
       "string": "Teeworlds"
     },
     "catalog-gaming-teeworlds-description": {
-      "string": "Fast-paced 2D multiplayer shooter."
+      "string": "Fast 2D multiplayer shooter."
     },
     "catalog-gaming-terasology": {
       "string": "Terasology"
@@ -1844,37 +1841,37 @@
       "string": "The Battle for Wesnoth"
     },
     "catalog-gaming-wesnoth-description": {
-      "string": "Free, turn-based tactical strategy game with a high fantasy theme, featuring both single-player, and online/hotseat multiplayer combat."
+      "string": "Turn-based strategy game in a fantasy world, alone, online or with several players at one computer."
     },
     "catalog-gaming-uqm": {
       "string": "The Ur-Quan Masters"
     },
     "catalog-gaming-uqm-description": {
-      "string": "a port of Star Control 2."
+      "string": "Port of Star Control 2."
     },
     "catalog-gaming-vcmi": {
       "string": "VCMI"
     },
     "catalog-gaming-vcmi-description": {
-      "string": "Attempt to reimplement Heroes of Might and Magic III."
+      "string": "Open source version of Heroes of Might and Magic III. It needs the files of the original game."
     },
     "catalog-gaming-warsow": {
       "string": "Warsow"
     },
     "catalog-gaming-warsow-description": {
-      "string": "Fast paced multiplayer FPS focusing on movement and trick jumps."
+      "string": "Fast multiplayer first-person shooter with a focus on movement and trick jumps."
     },
     "catalog-gaming-widelands": {
       "string": "Widelands"
     },
     "catalog-gaming-widelands-description": {
-      "string": "Slow-paced strategy like \"the Settlers 2\"."
+      "string": "Slow-paced strategy game like The Settlers II."
     },
     "catalog-gaming-xonotic": {
       "string": "Xonotic"
     },
     "catalog-gaming-xonotic-description": {
-      "string": "Free, open-source first person shooter (a fork of Nexuiz but with modified gameplay)."
+      "string": "Open source first-person shooter, a fork of Nexuiz."
     },
     "catalog-gaming-emulators": {
       "string": "Emulators"
@@ -1883,175 +1880,175 @@
       "string": "DGen/SDL"
     },
     "catalog-gaming-dgen-sdl-description": {
-      "string": "An emulator for Sega Genesis/Mega Drive systems ported to SDL"
+      "string": "Emulator for the Sega Genesis and Mega Drive."
     },
     "catalog-gaming-dosbox": {
       "string": "DOSBox"
     },
     "catalog-gaming-dosbox-description": {
-      "string": "Emulator with builtin DOS for running DOS Games"
+      "string": "Emulator with a built-in DOS for DOS games."
     },
     "catalog-gaming-desmume": {
-      "string": "Desmume"
+      "string": "DeSmuME"
     },
     "catalog-gaming-desmume-description": {
-      "string": "Nintendo DS emulator"
+      "string": "Emulator for the Nintendo DS."
     },
     "catalog-gaming-dolphin-emu": {
       "string": "Dolphin"
     },
     "catalog-gaming-dolphin-emu-description": {
-      "string": "A Gamecube and Wii emulator"
+      "string": "Emulator for the GameCube and Wii."
     },
     "catalog-gaming-duckstation-gpl": {
       "string": "DuckStation"
     },
     "catalog-gaming-duckstation-gpl-description": {
-      "string": "Playstation emulator (last GPL version)"
+      "string": "Emulator for the PlayStation, the last version under the GPL."
     },
     "catalog-gaming-emulationstation": {
-      "string": "Emulationstation"
+      "string": "EmulationStation"
     },
     "catalog-gaming-emulationstation-description": {
-      "string": "Emulation Station is a flexible emulator front-end supporting keyboardless navigation and custom system themes"
+      "string": "Menu for emulators that works with a gamepad and has themes."
     },
     "catalog-gaming-fceux": {
       "string": "FCEUX"
     },
     "catalog-gaming-fceux-description": {
-      "string": "Fast and ultra-compatible NES/Famicom emulator"
+      "string": "Emulator for the NES and Famicom."
     },
     "catalog-gaming-fs-uae": {
       "string": "FS-UAE"
     },
     "catalog-gaming-fs-uae-description": {
-      "string": "An Amiga emulator based on UAE/WinUAE with a focus on emulating games"
+      "string": "Emulator for the Amiga with a focus on games."
     },
     "catalog-gaming-hatari": {
       "string": "Hatari"
     },
     "catalog-gaming-hatari-description": {
-      "string": "An Atari ST and STE emulator"
+      "string": "Emulator for the Atari ST and STE."
     },
     "catalog-gaming-libretro-meta": {
       "string": "Libretro (all cores)"
     },
     "catalog-gaming-libretro-meta-description": {
-      "string": "Meta-package for all supported Libretro emulators"
+      "string": "Installs all supported Libretro emulators."
     },
     "catalog-gaming-retroarch": {
       "string": "RetroArch"
     },
     "catalog-gaming-retroarch-description": {
-      "string": "Reference frontend for the libretro API"
+      "string": "One window for all Libretro emulators."
     },
     "catalog-gaming-mame": {
       "string": "MAME"
     },
     "catalog-gaming-mame-description": {
-      "string": "Port of the popular Multiple Arcade Machine Emulator using SDL with OpenGL support"
+      "string": "Emulator for arcade machines."
     },
     "catalog-gaming-mednafen": {
       "string": "Mednafen"
     },
     "catalog-gaming-mednafen-description": {
-      "string": "Command-line multi-system gaming emulator"
+      "string": "Emulator for many systems, started from the command line."
     },
     "catalog-gaming-nestopia-git": {
       "string": "Nestopia"
     },
     "catalog-gaming-nestopia-git-description": {
-      "string": "High-accuracy NES/Famicom emulator"
+      "string": "Accurate emulator for the NES and Famicom."
     },
     "catalog-gaming-pcsx2-git": {
       "string": "PCSX2"
     },
     "catalog-gaming-pcsx2-git-description": {
-      "string": "PlayStation 2 emulator"
+      "string": "Emulator for the PlayStation 2."
     },
     "catalog-gaming-ppsspp": {
       "string": "PPSSPP"
     },
     "catalog-gaming-ppsspp-description": {
-      "string": "A PSP emulator written in C++"
+      "string": "Emulator for the PSP."
     },
     "catalog-gaming-pegasus-frontend-git": {
       "string": "Pegasus frontend"
     },
     "catalog-gaming-pegasus-frontend-git-description": {
-      "string": "A cross platform, customizable graphical frontend for launching emulators and managing your game collection"
+      "string": "Menu that starts emulators and manages your game collection."
     },
     "catalog-gaming-rpcs3-git": {
       "string": "RPCS3"
     },
     "catalog-gaming-rpcs3-git-description": {
-      "string": "PlayStation 3 emulator"
+      "string": "Emulator for the PlayStation 3."
     },
     "catalog-gaming-ryujinx": {
-      "string": "RyuJinx"
+      "string": "Ryujinx"
     },
     "catalog-gaming-ryujinx-description": {
-      "string": "Experimental Nintendo Switch Emulator written in C#"
+      "string": "Experimental emulator for the Nintendo Switch."
     },
     "catalog-gaming-sameboy": {
       "string": "SameBoy"
     },
     "catalog-gaming-sameboy-description": {
-      "string": "An accuracy-focused Game Boy/Game Boy Color emulator"
+      "string": "Accurate emulator for the Game Boy and Game Boy Color."
     },
     "catalog-gaming-scummvm": {
       "string": "ScummVM"
     },
     "catalog-gaming-scummvm-description": {
-      "string": "A 'virtual machine' for several classic graphical point-and-click adventure games"
+      "string": "Runs many classic point-and-click adventure games."
     },
     "catalog-gaming-snes9x": {
       "string": "Snes9x"
     },
     "catalog-gaming-snes9x-description": {
-      "string": "Portable Super Nintendo Entertainment System (TM) emulator"
+      "string": "Emulator for the Super Nintendo."
     },
     "catalog-gaming-stella": {
       "string": "Stella"
     },
     "catalog-gaming-stella-description": {
-      "string": "Atari 2600 VCS emulator"
+      "string": "Emulator for the Atari 2600."
     },
     "catalog-gaming-vice": {
       "string": "VICE"
     },
     "catalog-gaming-vice-description": {
-      "string": "Versatile Commodore Emulator"
+      "string": "Emulator for Commodore computers, such as the C64."
     },
     "catalog-gaming-waydroid-script-git": {
-      "string": "WayDroid"
+      "string": "Waydroid script"
     },
     "catalog-gaming-waydroid-script-git-description": {
-      "string": "Python Script to add OpenGapps, Magisk, libhoudini translation library and libndk translation library to waydroid"
+      "string": "Adds Google apps, Magisk and support for ARM apps to Waydroid."
     },
     "catalog-gaming-xemu-git": {
       "string": "Xemu"
     },
     "catalog-gaming-xemu-git-description": {
-      "string": "Original Xbox emulator"
+      "string": "Emulator for the original Xbox."
     },
     "catalog-gaming-zsnes": {
       "string": "ZSNES"
     },
     "catalog-gaming-zsnes-description": {
-      "string": "Super Nintendo emulator"
+      "string": "Older emulator for the Super Nintendo."
     },
     "catalog-gaming-eka2l1-git": {
       "string": "eka2l1"
     },
     "catalog-gaming-eka2l1-git-description": {
-      "string": "Experimental Symbian OS emulator"
+      "string": "Experimental emulator for Symbian OS."
     },
     "catalog-gaming-mgba-qt": {
       "string": "mGBA"
     },
     "catalog-gaming-mgba-qt-description": {
-      "string": "A Nintendo Gameboy Advance Emulator focusing on speed and accuracy"
+      "string": "Fast and accurate emulator for the Game Boy Advance."
     },
     "catalog-gaming-misc": {
       "string": "Miscellaneous"
@@ -2060,151 +2057,151 @@
       "string": "AntimicroX"
     },
     "catalog-gaming-antimicrox-description": {
-      "string": "Graphical program used to map keyboard buttons & mouse controls to a gamepad"
+      "string": "Controls the keyboard and mouse with a gamepad."
     },
     "catalog-gaming-anydesk-bin": {
       "string": "AnyDesk"
     },
     "catalog-gaming-anydesk-bin-description": {
-      "string": "The Fast Remote Desktop Application"
+      "string": "Remote access to other computers."
     },
     "catalog-gaming-corectrl": {
       "string": "CoreCtrl"
     },
     "catalog-gaming-corectrl-description": {
-      "string": "Core control application"
+      "string": "Controls the CPU and the graphics card with profiles."
     },
     "catalog-gaming-discord": {
       "string": "Discord"
     },
     "catalog-gaming-discord-description": {
-      "string": "All-in-one voice and text chat for gamers"
+      "string": "Voice and text chat."
     },
     "catalog-gaming-vesktop": {
       "string": "Vesktop"
     },
     "catalog-gaming-vesktop-description": {
-      "string": "Vesktop is a customizable and privacy friendly Discord desktop app"
+      "string": "Discord app with more settings and better privacy."
     },
     "catalog-gaming-displaycal": {
       "string": "DisplayCAL"
     },
     "catalog-gaming-displaycal-description": {
-      "string": "Open Source Display Calibration and Characterization powered by Argyll CMS"
+      "string": "Calibrates and measures screens with Argyll CMS."
     },
     "catalog-gaming-droidcam": {
       "string": "DroidCam"
     },
     "catalog-gaming-droidcam-description": {
-      "string": "A tool to turn your phone/tablet into a wireless/usb webcam"
+      "string": "Turns a phone or tablet into a webcam over Wi-Fi or USB."
     },
     "catalog-gaming-gaming-easyeffects": {
       "string": "EasyEffects"
     },
     "catalog-gaming-gaming-easyeffects-description": {
-      "string": "Audio Effects for Pipewire applications"
+      "string": "Audio effects for all programs that use PipeWire."
     },
     "catalog-gaming-goverlay": {
       "string": "GOverlay"
     },
     "catalog-gaming-goverlay-description": {
-      "string": "A GUI to help manage Vulkan/OpenGL overlays"
+      "string": "Settings window for overlays such as MangoHud."
     },
     "catalog-gaming-gwe": {
       "string": "GWE"
     },
     "catalog-gaming-gwe-description": {
-      "string": "A system utility for controlling NVIDIA GPUs"
+      "string": "Monitors and controls NVIDIA graphics cards."
     },
     "catalog-gaming-gameconqueror": {
       "string": "Game Conqueror"
     },
     "catalog-gaming-gameconqueror-description": {
-      "string": "Memory scanner designed to isolate the address of an arbitrary variable in an executing process"
+      "string": "Finds and changes values in the memory of a running game."
     },
     "catalog-gaming-input-remapper-git": {
       "string": "Input remapper"
     },
     "catalog-gaming-input-remapper-git-description": {
-      "string": "A tool to change and program the mapping of your input device buttons"
+      "string": "Changes what the buttons of input devices do."
     },
     "catalog-gaming-keyboard-visualizer-git": {
       "string": "Keyboard visualizer"
     },
     "catalog-gaming-keyboard-visualizer-git-description": {
-      "string": "Turn your OpenRGB-supported RGB setup into a spectacular light show for your music"
+      "string": "Light show to your music for RGB devices that OpenRGB supports."
     },
     "catalog-gaming-mumble": {
       "string": "Mumble"
     },
     "catalog-gaming-mumble-description": {
-      "string": "An Open Source, low-latency, high quality voice chat software"
+      "string": "Open source voice chat with low latency."
     },
     "catalog-gaming-noisetorch": {
-      "string": "Noisetorch"
+      "string": "NoiseTorch"
     },
     "catalog-gaming-noisetorch-description": {
-      "string": "Real-time microphone noise suppression on Linux"
+      "string": "Removes background noise from the microphone."
     },
     "catalog-gaming-nyrna": {
       "string": "Nyrna"
     },
     "catalog-gaming-nyrna-description": {
-      "string": "Suspend games and applications at any time and resume whenever you wish"
+      "string": "Pauses games and programs at any time and resumes them later."
     },
     "catalog-gaming-obs-studio": {
       "string": "OBS Studio"
     },
     "catalog-gaming-obs-studio-description": {
-      "string": "Free, open source software for live streaming and recording"
+      "string": "Open source software for live streams and recordings."
     },
     "catalog-gaming-openrgb": {
       "string": "OpenRGB"
     },
     "catalog-gaming-openrgb-description": {
-      "string": "Open source RGB lighting control that doesn't depend on manufacturer software"
+      "string": "Controls RGB lighting without the software of the manufacturers."
     },
     "catalog-gaming-oversteer": {
       "string": "Oversteer"
     },
     "catalog-gaming-oversteer-description": {
-      "string": "Graphical application to configure Logitech Wheels"
+      "string": "Settings for Logitech steering wheels."
     },
     "catalog-gaming-piper": {
       "string": "Piper"
     },
     "catalog-gaming-piper-description": {
-      "string": "GTK application to configure gaming mice"
+      "string": "Settings for gaming mice."
     },
     "catalog-gaming-polychromatic": {
       "string": "Polychromatic"
     },
     "catalog-gaming-polychromatic-description": {
-      "string": "RGB lighting management front-end application for OpenRazer"
+      "string": "Controls the RGB lighting of Razer devices."
     },
     "catalog-gaming-sc-controller": {
-      "string": "Sc-controller"
+      "string": "SC Controller"
     },
     "catalog-gaming-sc-controller-description": {
-      "string": "User-mode driver, mapper and GTK3 based GUI for Steam Controller, DS4 and similar controllers"
+      "string": "Driver and button mapping for the Steam Controller, DS4 and similar controllers."
     },
     "catalog-gaming-soundwire": {
       "string": "SoundWire"
     },
     "catalog-gaming-soundwire-description": {
-      "string": "Wirelessly transmit any audio from your PC to your Android phone or other PCs"
+      "string": "Sends the sound of the PC to an Android phone or other PCs."
     },
     "catalog-gaming-streamlink-twitch-gui-bin": {
       "string": "StreamLink Twitch GUI"
     },
     "catalog-gaming-streamlink-twitch-gui-bin-description": {
-      "string": "A multi platform Twitch.tv browser for Streamlink"
+      "string": "Browser for Twitch streams, played with Streamlink."
     },
     "catalog-gaming-vlc": {
       "string": "VLC"
     },
     "catalog-gaming-vlc-description": {
-      "string": "Multi-platform MPEG, VCD/DVD, and DivX player"
+      "string": "Player for almost all video and audio formats and for DVDs."
     },
     "catalog-setup-audio": {
       "string": "Audio"
@@ -2267,7 +2264,7 @@
       "string": "MuseScore"
     },
     "catalog-setup-muse-score-description": {
-      "string": "Create, play and print beautiful sheet music"
+      "string": "Program to write, play and print sheet music"
     },
     "catalog-setup-rosegarden": {
       "string": "Rosegarden"
@@ -2300,25 +2297,25 @@
       "string": "Librewolf"
     },
     "catalog-setup-librewolf-description": {
-      "string": "Privacy, security, and freedom-focused web browser"
+      "string": "Firefox fork with a focus on privacy and security"
     },
     "catalog-setup-firefox": {
       "string": "Firefox"
     },
     "catalog-setup-firefox-description": {
-      "string": "Fast, private & safe web browser"
+      "string": "Web browser by Mozilla"
     },
     "catalog-setup-firefox-esr": {
       "string": "Firefox ESR"
     },
     "catalog-setup-firefox-esr-description": {
-      "string": "Firefox Extended Support Release"
+      "string": "Firefox with long-term support and fewer changes"
     },
     "catalog-setup-chromium": {
       "string": "Chromium"
     },
     "catalog-setup-chromium-description": {
-      "string": "Web browser built for speed, simplicity, and security"
+      "string": "Open source web browser that Google Chrome is based on"
     },
     "catalog-setup-ungoogled-chromium": {
       "string": "Ungoogled Chromium"
@@ -2330,13 +2327,13 @@
       "string": "Vivaldi"
     },
     "catalog-setup-vivaldi-description": {
-      "string": "Advanced browser made with the power user in mind"
+      "string": "Web browser with many settings"
     },
     "catalog-setup-tor-browser": {
       "string": "Tor Browser"
     },
     "catalog-setup-tor-browser-description": {
-      "string": "Securely navigate the Tor network"
+      "string": "Web browser for the Tor network"
     },
     "catalog-setup-brave": {
       "string": "Brave"
@@ -2387,7 +2384,7 @@
       "string": "Element"
     },
     "catalog-setup-element-description": {
-      "string": "Glossy Matrix collaboration client"
+      "string": "Client for Matrix"
     },
     "catalog-setup-wire": {
       "string": "Wire"
@@ -2399,7 +2396,7 @@
       "string": "Signal"
     },
     "catalog-setup-signal-description": {
-      "string": "Signal Private Messenger for Linux"
+      "string": "Encrypted messenger"
     },
     "catalog-setup-jitsi-meet": {
       "string": "Jitsi-Meet"
@@ -2411,7 +2408,7 @@
       "string": "Zoom"
     },
     "catalog-setup-zoom-description": {
-      "string": "Video and web conferencing service"
+      "string": "Video conferences"
     },
     "catalog-setup-microsoft-teams": {
       "string": "Microsoft Teams"
@@ -2462,13 +2459,13 @@
       "string": "Zed Editor"
     },
     "catalog-setup-zed-editor-description": {
-      "string": "High-performance, multiplayer code editor"
+      "string": "Fast code editor for working together"
     },
     "catalog-setup-vscodium": {
       "string": "VSCodium"
     },
     "catalog-setup-vscodium-description": {
-      "string": "Telemetry-free binaries of VSCode"
+      "string": "Visual Studio Code without telemetry"
     },
     "catalog-setup-gnu": {
       "string": "GNU Emacs"
@@ -2522,7 +2519,7 @@
       "string": "Gitkraken"
     },
     "catalog-setup-git-kraken-description": {
-      "string": "Intuitive, fast, and beautiful Git client"
+      "string": "Graphical Git client"
     },
     "catalog-setup-github": {
       "string": "GitHub"
@@ -2597,7 +2594,7 @@
       "string": "Kapman"
     },
     "catalog-setup-kapman-description": {
-      "string": "Clone of the well known game Pac-Man"
+      "string": "Clone of Pac-Man"
     },
     "catalog-setup-knights": {
       "string": "Knights"
@@ -2777,7 +2774,7 @@
       "string": "Asian"
     },
     "catalog-setup-asian-description": {
-      "string": "Meta-package containing common Asian fonts"
+      "string": "Common fonts for Asian languages"
     },
     "catalog-setup-indic": {
       "string": "Indic (Devanagari, Tamil, etc.)"
@@ -2834,13 +2831,13 @@
       "string": "Xtreme"
     },
     "catalog-setup-xtreme-description": {
-      "string": "Powerful download accelerator and video downloader"
+      "string": "Download manager that also saves videos"
     },
     "catalog-setup-fdm": {
       "string": "FDM"
     },
     "catalog-setup-fdm-description": {
-      "string": "Powerful modern download accelerator and organizer"
+      "string": "Download manager"
     },
     "catalog-setup-deluge": {
       "string": "Deluge"
@@ -2960,7 +2957,7 @@
       "string": "Mailspring"
     },
     "catalog-setup-mailspring-description": {
-      "string": "Beautiful and fast mail client"
+      "string": "Mail client with a modern design"
     },
     "catalog-setup-claws-mail": {
       "string": "Claws-mail"
@@ -3098,13 +3095,13 @@
       "string": "FreeOffice"
     },
     "catalog-setup-free-office-description": {
-      "string": "Microsoft Office-compatible office suite"
+      "string": "Office suite that opens Microsoft Office files"
     },
     "catalog-setup-calligra": {
       "string": "Calligra"
     },
     "catalog-setup-calligra-description": {
-      "string": "Productivity and creative usage applications"
+      "string": "Office and graphics programs by KDE"
     },
     "catalog-setup-obsidian": {
       "string": "Obsidian"
@@ -3167,7 +3164,7 @@
       "string": "Octopi"
     },
     "catalog-setup-octopi-description": {
-      "string": "Powerful Pacman frontend using Qt"
+      "string": "Pacman frontend based on Qt"
     },
     "catalog-setup-bauh": {
       "string": "Bauh"
@@ -3251,7 +3248,7 @@
       "string": "GNOME Boxes"
     },
     "catalog-setup-gnome-boxes-description": {
-      "string": "Simple application to access virtual systems"
+      "string": "Simple app for virtual machines"
     },
     "catalog-setup-setup-virt-manager": {
       "string": "Virtual Machine Manager"
@@ -3263,7 +3260,7 @@
       "string": "Genymotion"
     },
     "catalog-setup-genymotion-description": {
-      "string": "Virtual environment for Android"
+      "string": "Android emulator"
     },
     "catalog-setup-other": {
       "string": "Other"
@@ -3284,7 +3281,7 @@
       "string": "Variety"
     },
     "catalog-setup-variety-description": {
-      "string": "Changes the wallpaper on a regular interval"
+      "string": "Changes the wallpaper regularly"
     },
     "catalog-setup-conky": {
       "string": "Conky"
@@ -3542,7 +3539,7 @@
       "string": "Monitor layout"
     },
     "catalog-config-files-monitor-layout-description": {
-      "string": "Monitor layout, resolution, refresh rate for Xorg"
+      "string": "Layout, resolution and refresh rate of monitors for Xorg"
     },
     "catalog-config-files-nvidia-config": {
       "string": "NVIDIA config"
@@ -3662,7 +3659,7 @@
       "string": "Adjtime"
     },
     "catalog-config-files-adjtime-description": {
-      "string": "Used by hwclock to keep track of clocks"
+      "string": "Settings of the hardware clock"
     },
     "catalog-config-files-environment": {
       "string": "Environment"
@@ -3674,19 +3671,19 @@
       "string": "Fstab"
     },
     "catalog-config-files-fstab-description": {
-      "string": "Static information about the filesystems"
+      "string": "Filesystems that are mounted at the start"
     },
     "catalog-config-files-hostname": {
       "string": "Hostname"
     },
     "catalog-config-files-hostname-description": {
-      "string": "System's host name"
+      "string": "Name of this computer"
     },
     "catalog-config-files-hosts": {
       "string": "Hosts"
     },
     "catalog-config-files-hosts-description": {
-      "string": "Static table lookup for hostnames"
+      "string": "Host names with fixed addresses"
     },
     "catalog-config-files-journald-config": {
       "string": "journald config"
@@ -3746,7 +3743,7 @@
       "string": "systemd user units"
     },
     "catalog-config-files-systemd-user-units-description": {
-      "string": "Custom or overridden systemd service definitions"
+      "string": "Your own systemd user services"
     },
     "catalog-config-files-vconsole-config": {
       "string": "vconsole config"
@@ -4167,7 +4164,7 @@
       "developer_comment": "The button that drops one change, named after it for screen readers."
     },
     "changes-remove-all-ask": {
-      "string": "Remove All…",
+      "string": "{count, plural, one {Remove…} other {Remove All…}}",
       "developer_comment": "Asks first, hence the ellipsis."
     },
     "changes-remove-all": {
@@ -4199,7 +4196,7 @@
       "developer_comment": "Why Apply is disabled. A queue restored from an earlier run waits until\nevery page has checked it against the system."
     },
     "changes-wait-locks": {
-      "string": "Apply waits for the lock state of the accounts. The Users and groups page says when it cannot be read."
+      "string": "Apply waits for the lock state of the accounts. The Users and Groups page says when it cannot be read."
     },
     "changes-wait-aur": {
       "string": "Apply waits for the package list of the AUR. The Packages page says when it cannot be read."
@@ -4262,10 +4259,10 @@
       "string": "This system lacks what the change needs."
     },
     "changes-why-locale-unwanted": {
-      "string": "The language {name} belongs to is not enabled any more."
+      "string": "The language {name} belongs to is no longer enabled."
     },
     "changes-why-aur-gone": {
-      "string": "{name} is not in the AUR any more."
+      "string": "{name} is no longer in the AUR."
     },
     "changes-why-unit-gone": {
       "string": "The unit file of {name} is gone."
@@ -4503,7 +4500,7 @@
       "string": "Remove the package database lock"
     },
     "change-remove-orphans": {
-      "string": "Remove packages nothing needs anymore"
+      "string": "Remove packages that are no longer needed"
     },
     "change-system-locale": {
       "string": "Use {name} as the system language"
@@ -4558,7 +4555,7 @@
       "developer_comment": "The dialog at start when the environment names no home folder, so the\nqueued changes have no file. HOME and XDG_STATE_HOME are environment\nvariables and stay as they are."
     },
     "changes-unsaved-body": {
-      "string": "Neither HOME nor XDG_STATE_HOME names an absolute folder, so the Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open the Toolbox again."
+      "string": "Neither HOME nor XDG_STATE_HOME names an absolute folder, so Garuda Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open Garuda Toolbox again."
     }
   },
   "common": {
@@ -4785,19 +4782,19 @@
       "string": "Well-known configuration files of the system and your apps."
     },
     "configs-search": {
-      "string": "Search config files"
+      "string": "Search configuration files"
     },
     "configs-search-detail": {
       "string": "The search looks at names, paths, descriptions and the files of folders."
     },
     "configs-reading": {
-      "string": "Looking for config files…"
+      "string": "Looking for configuration files…"
     },
     "configs-unreadable": {
-      "string": "The list of config files could not be read"
+      "string": "The list of configuration files could not be read"
     },
     "configs-none": {
-      "string": "None of the listed config files exists on this system"
+      "string": "None of the listed configuration files exists on this system"
     },
     "configs-list": {
       "string": "{section} files"
@@ -4841,7 +4838,7 @@
       "string": "Not edited here: the link leads to a folder or another thing that is no file"
     },
     "configs-not-edited-outside": {
-      "string": "Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one"
+      "string": "Not edited here: the link leads out of the system's configuration folders, to a file of a package or a generated one"
     },
     "configs-problem-dismissed": {
       "string": "{path} was not read: the password dialog was closed.",
@@ -4851,13 +4848,13 @@
       "string": "{path} was not read: the password dialog was closed or the password was not accepted."
     },
     "configs-problem-no-agent": {
-      "string": "{path} was not read, because no password dialog could appear: this desktop session runs no polkit authentication agent."
+      "string": "{path} was not read, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog."
     },
     "configs-problem-helper-missing": {
       "string": "{path} was not read, because the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox."
     },
     "configs-problem-missing": {
-      "string": "{path} does not exist anymore."
+      "string": "{path} no longer exists."
     },
     "configs-problem-link": {
       "string": "{path} or a folder on its way was replaced by a link while it was read, so it was left alone. Look again and retry."
@@ -4866,7 +4863,7 @@
       "string": "{path} is a link that leads to no file, so there is nothing to edit."
     },
     "configs-problem-outside": {
-      "string": "{path} is a link out of the system's config folders, to a file of a package or a generated one. Such files are not edited here."
+      "string": "{path} is a link out of the system's configuration folders, to a file of a package or a generated one. Such files are not edited here."
     },
     "configs-problem-not-regular": {
       "string": "{path} is not a regular file."
@@ -5261,7 +5258,7 @@
       "string": "The password dialog was closed or the password was not accepted. Nothing was changed."
     },
     "refusal-no-agent": {
-      "string": "No password dialog could be shown. Log in to a desktop session with a polkit agent."
+      "string": "This desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog."
     },
     "refusal-helper-missing": {
       "string": "The Garuda Toolbox helper is not installed. Reinstall garuda-toolbox."
@@ -5366,7 +5363,7 @@
       "string": "Journal"
     },
     "diagnostics-journalctl-description": {
-      "string": "The last 1000 lines of the system journal. Asks for your password when your account may not read it."
+      "string": "The last 1000 lines of the system journal. Asks for your password if your account may not read it."
     },
     "diagnostics-pacman": {
       "string": "pacman log"
@@ -5378,7 +5375,7 @@
       "string": "Kernel log"
     },
     "diagnostics-dmesg-description": {
-      "string": "The kernel's messages from dmesg. Asks for your password when the system keeps them from users."
+      "string": "The kernel's messages from dmesg. Asks for your password if your account may not read them."
     },
     "diagnostics-all": {
       "string": "Full report"
@@ -5420,7 +5417,7 @@
       "string": "{name} was not collected: your account may not read this."
     },
     "diagnostics-no-agent": {
-      "string": "{name} was not collected: no password dialog could appear, because this desktop session runs no polkit authentication agent."
+      "string": "{name} was not collected, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog."
     },
     "diagnostics-helper-missing": {
       "string": "{name} was not collected: the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox."
@@ -5867,7 +5864,7 @@
       "string": "Merged text"
     },
     "home-merges-edit-invalid": {
-      "string": "The text is too large or holds a NUL character."
+      "string": "The text is too large or contains a NUL character."
     },
     "home-merges-edit-back": {
       "string": "Back"
@@ -5943,7 +5940,7 @@
       "string": "Start Installer"
     },
     "home-programs-failed": {
-      "string": "The live system's tools could not be looked for."
+      "string": "The tools of the live system could not be found."
     },
     "home-chroot": {
       "string": "Repair an Installed System"
@@ -6050,7 +6047,7 @@
       "string": "{orphans, plural, one {One package is no longer needed. Cleaning the package cache frees {cache}.} other {{orphans} packages are no longer needed. Cleaning the package cache frees {cache}.}}"
     },
     "home-cleanup-queue": {
-      "string": "Queue Clean-up"
+      "string": "Queue Cleanup"
     },
     "home-cleanup-unqueue": {
       "string": "Don't Clean Up"
@@ -6124,7 +6121,7 @@
   },
   "kernels": {
     "kernels-subtitle": {
-      "string": "A kernel you install is used after the next restart, chosen in the boot menu."
+      "string": "Install and remove kernels. A new kernel appears in the boot menu at the next restart."
     },
     "kernels-running-release": {
       "string": "Running kernel: {release}",
@@ -6208,7 +6205,7 @@
       "string": "Asking dkms for its modules…"
     },
     "kernels-dkms-unavailable": {
-      "string": "dkms is not installed, so there are no modules to build."
+      "string": "DKMS is not installed, so there are no driver modules to build."
     },
     "kernels-dkms-failed": {
       "string": "dkms could not list its modules."
@@ -6223,7 +6220,7 @@
       "string": "{count, plural, one {One DKMS module is not built. DKMS builds extra drivers, such as those of NVIDIA or VirtualBox, for each kernel.} other {{count} DKMS modules are not built. DKMS builds extra drivers, such as those of NVIDIA or VirtualBox, for each kernel.}}"
     },
     "kernels-default-removed": {
-      "string": "GRUB_DEFAULT names the boot entry of {name}. Once {name} is removed, GRUB starts the first entry of the boot menu.",
+      "string": "{name} is the default boot entry. Once it is removed, GRUB starts the first entry of the boot menu.",
       "developer_comment": "$name is the kernel whose removal is queued. GRUB_DEFAULT is the setting in /etc/default/grub and stays as written."
     },
     "kernels-queue-all-headers": {
@@ -6332,10 +6329,10 @@
       "string": "{language} ({territory})"
     },
     "locales-detail": {
-      "string": "{code}, {charset}"
+      "string": "{code} ({charset})"
     },
     "locales-detail-system": {
-      "string": "{code}, {charset}, system language"
+      "string": "{code} ({charset}), system language"
     },
     "locales-detail-code": {
       "string": "{code}"
@@ -6444,7 +6441,7 @@
       "string": "Keep the system in a good state: updates, cleanups, tools and repairs."
     },
     "maintenance-programs-failed": {
-      "string": "The installed programs could not be looked for."
+      "string": "The list of installed programs could not be read."
     },
     "maintenance-tabs": {
       "string": "Maintenance tabs"
@@ -6600,7 +6597,7 @@
       "string": "Merge configuration updates"
     },
     "maintenance-tool-merge-pacdiff-detail": {
-      "string": "Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a config file you changed, with its own new version."
+      "string": "Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a configuration file you changed, with its own new version."
     },
     "maintenance-problem-launch-absent": {
       "string": "The install ended, but {program} is not there, so {tool} did not start.",
@@ -6796,7 +6793,7 @@
   },
   "network": {
     "page-network-subtitle": {
-      "string": "The connection, the radios, the network drivers and tests."
+      "string": "Your connection, Wi-Fi and Bluetooth, network drivers and connection tests."
     },
     "network-tabs": {
       "string": "Network tabs"
@@ -6862,7 +6859,7 @@
       "string": "Asking…"
     },
     "network-address-failed": {
-      "string": "Could not be found out"
+      "string": "Could not be read"
     },
     "network-address-show": {
       "string": "Show Public Address"
@@ -6877,7 +6874,7 @@
       "string": "Hide"
     },
     "network-address-note": {
-      "string": "The public address is asked from geoip.kde.org only when you click the button. It is not saved."
+      "string": "geoip.kde.org tells you the address your computer has on the internet. It is asked only when you click the button, and the answer is not saved."
     },
     "network-interfaces-unread": {
       "string": "The network interfaces of this system could not be read."
@@ -6910,7 +6907,7 @@
       "string": "This session is not allowed to switch radios. Log in at the computer itself, or ask an administrator."
     },
     "network-radio-missing": {
-      "string": "The radio switches of this system cannot be reached: the kernel's radio switch device (/dev/rfkill) is missing."
+      "string": "The radios cannot be switched here, because the device /dev/rfkill is missing. This is normal in a container."
     },
     "network-radio-failed": {
       "string": "The radio could not be switched. The log of Garuda Toolbox has the reason."
@@ -7070,7 +7067,7 @@
       "developer_comment": "Why a blacklist click was not queued."
     },
     "network-refused-not-listed": {
-      "string": "{name} is no network driver of this system."
+      "string": "{name} is not a network driver of this system."
     },
     "network-refused-unavailable": {
       "string": "The drivers of this system could not be read."
@@ -7186,7 +7183,7 @@
       "string": "Unqueue"
     },
     "network-hotspot-unknown": {
-      "string": "The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more."
+      "string": "The installed packages could not be read, so it is not known whether the hotspot tool is installed. Click Read Again to try again."
     },
     "network-card-ipv4": {
       "string": "IPv4",
@@ -7290,10 +7287,10 @@
       "string": "No optional-only dependencies"
     },
     "packages-no-optional-detail": {
-      "string": "No package installed as a dependency is only listed as optional by another one."
+      "string": "No installed dependency is only optional for another package."
     },
     "packages-nothing-matches-detail": {
-      "string": "The search looks at the names and descriptions under the chip that is picked."
+      "string": "The search looks at the names and descriptions of the packages in the chosen filter."
     },
     "packages-nothing-in-filter": {
       "string": "No package under {filter} matches “{search}”",
@@ -7386,17 +7383,21 @@
       "string": "Remove {package}?",
       "developer_comment": "The question before a removal."
     },
+    "packages-remove-needed-title": {
+      "string": "{package} Is Still Needed",
+      "developer_comment": "Installed packages need $package, so it cannot be removed."
+    },
     "packages-remove-required": {
-      "string": "{count, plural, one {1 installed package needs it. pacman removes nothing while it stays:} other {{count} installed packages need it. pacman removes nothing while they stay:}}"
+      "string": "{count, plural, one {1 installed package needs it. Remove that one first:} other {{count} installed packages need it. Remove them first:}}"
     },
     "packages-remove-alone": {
-      "string": "It is removed alone: it pulled in no dependency that nothing else needs."
+      "string": "No other package is removed with it."
     },
     "packages-remove-along": {
-      "string": "{count, plural, one {It takes along 1 dependency that nothing else needs:} other {It takes along {count} dependencies that nothing else needs:}}"
+      "string": "{count, plural, one {1 package that nothing else needs is removed with it:} other {{count} packages that nothing else needs are removed with it:}}"
     },
     "packages-remove-note": {
-      "string": "The removal waits in the queue. When it runs, the Console lists what pacman really removes."
+      "string": "Nothing is removed until you apply the queued changes."
     },
     "packages-back": {
       "string": "Packages",
@@ -7696,7 +7697,7 @@
       "string": "Launchers, tools and emulators for playing on Linux. Pick what you want, then apply."
     },
     "page-discover-subtitle": {
-      "string": "Apps from the Arch wiki, sorted into categories. Changes wait in the queue until you apply them."
+      "string": "Apps from the Arch Linux wiki, sorted into categories. Changes wait in the queue until you apply them."
     },
     "page-packages-subtitle": {
       "string": "The packages of the repositories and every installed one. Installs and removals wait in the queue until you apply them."
@@ -7915,10 +7916,10 @@
       "string": "exited"
     },
     "services-sub-listening": {
-      "string": "listening"
+      "string": "waiting for a connection"
     },
     "services-sub-waiting": {
-      "string": "waiting"
+      "string": "waiting for an event"
     },
     "services-sub-active": {
       "string": "active"
@@ -7957,7 +7958,7 @@
       "string": "restarting"
     },
     "services-file-static": {
-      "string": "Static"
+      "string": "Starts on demand"
     },
     "services-file-masked": {
       "string": "Masked"
@@ -8026,7 +8027,7 @@
       "string": "{verb} {unit}?"
     },
     "services-ask-why": {
-      "string": "The session lives on {unit}: the login screen, the network, the password dialog or the system bus. Stopping it can end your graphical session or cut the connection."
+      "string": "Your session needs {unit}. Stopping it can close your open programs or cut the network connection."
     }
   },
   "settings": {
@@ -8055,7 +8056,7 @@
       "string": "Language"
     },
     "settings-language-description": {
-      "string": "The texts change at once. A language that is not finished shows the missing texts in English."
+      "string": "The language of this window. Texts that are not translated yet appear in English."
     },
     "settings-language-system": {
       "string": "System language"
@@ -8064,7 +8065,7 @@
       "string": "Theme"
     },
     "settings-theme-description": {
-      "string": "Light or dark, as the desktop says or always the same."
+      "string": "Always light or dark, or the same as the desktop."
     },
     "settings-theme-desktop": {
       "string": "As the desktop"
@@ -8079,13 +8080,13 @@
       "string": "Dark color scheme"
     },
     "settings-dark-scheme-description": {
-      "string": "The colors while the theme is dark. System takes the desktop's colors and accent."
+      "string": "The colors of the dark theme. System uses the colors of the desktop."
     },
     "settings-light-scheme": {
       "string": "Light color scheme"
     },
     "settings-light-scheme-description": {
-      "string": "The colors while the theme is light. System takes the desktop's colors and accent."
+      "string": "The colors of the light theme. System uses the colors of the desktop."
     },
     "settings-scheme-system": {
       "string": "System"
@@ -8119,7 +8120,7 @@
       "string": "Check for updates automatically"
     },
     "settings-refresh-auto-description": {
-      "string": "Each check downloads the package lists and asks the AUR (Arch User Repository). Turned off, Home checks only when you click Read again."
+      "string": "Each check downloads the package lists and asks the AUR (Arch User Repository) for updates. When this is off, Home checks only when you click Read Again."
     },
     "settings-refresh-interval": {
       "string": "Time between checks"
@@ -8185,7 +8186,7 @@
       "string": "Blur the desktop behind the window"
     },
     "settings-blur-desktop-description": {
-      "string": "Blurs the desktop behind the window."
+      "string": "The window becomes slightly see-through. Turn it off if text is hard to read."
     },
     "settings-blur-desktop-unavailable": {
       "string": "This desktop does not offer blur behind windows."
@@ -8198,17 +8199,35 @@
     "setup-welcome": {
       "string": "Welcome"
     },
+    "setup-welcome-title": {
+      "string": "Set Up Your Apps"
+    },
     "setup-welcome-text": {
-      "string": "Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away."
+      "string": "The assistant goes through the kinds of apps one by one, from audio to virtualization."
+    },
+    "setup-welcome-pick": {
+      "string": "Pick your apps"
+    },
+    "setup-welcome-pick-detail": {
+      "string": "Each step shows one kind of app. Skip a step you do not need with Next."
+    },
+    "setup-welcome-check": {
+      "string": "Check the summary"
+    },
+    "setup-welcome-check-detail": {
+      "string": "The last step lists everything you picked."
+    },
+    "setup-welcome-apply": {
+      "string": "Apply"
+    },
+    "setup-welcome-apply-detail": {
+      "string": "Nothing is installed until you apply. Apps you already have are marked Installed, and Remove on their row uninstalls them."
     },
     "setup-unavailable": {
       "string": "The Setup Assistant's list of apps could not be read"
     },
     "setup-none": {
       "string": "No app of the list can be installed on this system"
-    },
-    "setup-step": {
-      "string": "Step {number} of {count}: {title}"
     },
     "setup-step-item": {
       "string": "{number}. {title}"
@@ -8335,7 +8354,7 @@
       "string": "Check it for anything else you do not want to share. The search marks every match."
     },
     "share-upload-replaced-none": {
-      "string": "Nothing in it named you or this computer, as far as the Toolbox can tell."
+      "string": "Garuda Toolbox found nothing in it that names you or this computer."
     },
     "share-upload-user-unread": {
       "string": "Your user name could not be looked up, so it was not replaced. Search the text for it."
@@ -8421,7 +8440,7 @@
       }
     },
     "share-upload-bad-answer": {
-      "string": "The upload failed. The paste service sent an answer the Toolbox does not understand."
+      "string": "The upload failed. The paste service sent an answer Garuda Toolbox does not understand."
     },
     "share-upload-seal": {
       "report": {
@@ -8739,7 +8758,7 @@
       "string": "virtual machine check"
     },
     "probe-user-configs": {
-      "string": "your config files"
+      "string": "your configuration files"
     },
     "probe-linux-packages": {
       "string": "kernel packages"
@@ -9095,7 +9114,7 @@
       "string": "another entry points at \"{value}\""
     },
     "catalog-problem-admin-group": {
-      "string": "the group \"{value}\" grants root, it is changed on the Users page only"
+      "string": "the group \"{value}\" grants root, it is changed on the Users and Groups page only"
     },
     "catalog-problem-empty-name": {
       "string": "empty name"
@@ -9263,7 +9282,7 @@
       "string": "the config file path `{value}` has an empty, overlong, `.` or `..` component"
     },
     "catalog-problem-config-path-outside-roots": {
-      "string": "the config file path `{value}` is outside the folders the toolbox edits"
+      "string": "the config file path `{value}` is outside the folders Garuda Toolbox edits"
     },
     "catalog-problem-config-path-withheld": {
       "string": "`{value}` is never read or written as a config file"
@@ -9289,7 +9308,7 @@
       "string": "Login shell"
     },
     "tweaks-shell-description": {
-      "string": "It is recommended to use a POSIX-compliant shell such as Bash or Zsh, and Fish only through your terminal's profile."
+      "string": "The program that runs your commands. Bash and Zsh work everywhere. Set Fish in your terminal's profile instead."
     },
     "tweaks-shell-no-account": {
       "string": "The login shell was not queued because your account has not been read. Read the system again, then choose it once more."
@@ -9304,13 +9323,13 @@
       "string": "Wi-Fi backend"
     },
     "tweaks-wifi-description": {
-      "string": "iwd is a lighter alternative to wpa_supplicant. It often connects faster and handles roaming better."
+      "string": "The program that connects to Wi-Fi. iwd often connects faster than wpa_supplicant and switches better between access points."
     },
     "tweaks-hblock": {
       "string": "Ad blocking"
     },
     "tweaks-hblock-description": {
-      "string": "Block ads, trackers and malware domains with hblock."
+      "string": "Blocks ads, trackers and malware domains with hblock."
     },
     "tweaks-dns-default": {
       "string": "From your network (default)"
@@ -9510,25 +9529,25 @@
       "string": "Root accounts are not changed here."
     },
     "users-locks-loading": {
-      "string": "Asking which accounts are locked…"
+      "string": "Checking which accounts are locked…"
     },
     "users-locks-dismissed": {
-      "string": "Which accounts are locked is not known: the password dialog was closed."
+      "string": "Locked accounts are not marked, because the password dialog was closed."
     },
     "users-locks-denied": {
-      "string": "Which accounts are locked is not known: the password dialog was closed or the password was not accepted."
+      "string": "Locked accounts are not marked, because the password was not entered or not accepted."
     },
     "users-locks-no-agent": {
-      "string": "Which accounts are locked is not known: no password dialog could appear, because this desktop session runs no polkit authentication agent (the program that asks for your password when an app needs more rights)."
+      "string": "Locked accounts are not marked, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog."
     },
     "users-locks-helper-missing": {
-      "string": "Which accounts are locked is not known: the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox."
+      "string": "Locked accounts are not marked, because a part of Garuda Toolbox is not installed. Reinstall Garuda Toolbox."
     },
     "users-locks-unknown": {
-      "string": "Which accounts are locked is not known: the helper of Garuda Toolbox could not read it."
+      "string": "Locked accounts are not marked, because their state could not be read."
     },
     "users-locks-broken": {
-      "string": "Which accounts are locked is not known: pkexec cannot run on this system."
+      "string": "Locked accounts are not marked, because pkexec, the program that asks for your password, cannot run."
     },
     "users-run-password-running": {
       "string": "Setting the password of {user}…"

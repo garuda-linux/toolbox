@@ -314,7 +314,7 @@ fn turned_on_again_the_checks_keep_their_last_minutes() {
 
     assert!(
         harness
-            .query_all_by_label_contains("only when you click Read again")
+            .query_all_by_label_contains("only when you click Read Again")
             .next()
             .is_some()
     );

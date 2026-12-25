@@ -28,8 +28,8 @@ locales-unread-detail = { $path } could not be read, so the locales of this syst
 locales-enabled = Enabled
 locales-disabled = Disabled
 locales-title-territory = { $language } ({ $territory })
-locales-detail = { $code }, { $charset }
-locales-detail-system = { $code }, { $charset }, system language
+locales-detail = { $code } ({ $charset })
+locales-detail-system = { $code } ({ $charset }), system language
 locales-detail-code = { $code }
 locales-detail-code-system = { $code }, system language
 

@@ -24,8 +24,8 @@ packages-no-updates-detail = Home checks for updates. Installed packages with a 
 packages-no-orphans = No orphans
 packages-no-orphans-detail = Every package installed as a dependency is still required or listed as optional by another one.
 packages-no-optional = No optional-only dependencies
-packages-no-optional-detail = No package installed as a dependency is only listed as optional by another one.
-packages-nothing-matches-detail = The search looks at the names and descriptions under the chip that is picked.
+packages-no-optional-detail = No installed dependency is only optional for another package.
+packages-nothing-matches-detail = The search looks at the names and descriptions of the packages in the chosen filter.
 # A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed.
 packages-nothing-in-filter = No package under { $filter } matches “{ $search }”
 packages-nothing-in-filter-detail = The list of all packages has matches.
@@ -71,18 +71,20 @@ packages-repository-unread = repository not known
 
 # The question before a removal.
 packages-remove-title = Remove { $package }?
+# Installed packages need $package, so it cannot be removed.
+packages-remove-needed-title = { $package } Is Still Needed
 packages-remove-required =
     { $count ->
-        [one] 1 installed package needs it. pacman removes nothing while it stays:
-       *[other] { $count } installed packages need it. pacman removes nothing while they stay:
+        [one] 1 installed package needs it. Remove that one first:
+       *[other] { $count } installed packages need it. Remove them first:
     }
-packages-remove-alone = It is removed alone: it pulled in no dependency that nothing else needs.
+packages-remove-alone = No other package is removed with it.
 packages-remove-along =
     { $count ->
-        [one] It takes along 1 dependency that nothing else needs:
-       *[other] It takes along { $count } dependencies that nothing else needs:
+        [one] 1 package that nothing else needs is removed with it:
+       *[other] { $count } packages that nothing else needs are removed with it:
     }
-packages-remove-note = The removal waits in the queue. When it runs, the Console lists what pacman really removes.
+packages-remove-note = Nothing is removed until you apply the queued changes.
 
 # The -name texts are what screen readers say.
 packages-back = Packages

@@ -30,6 +30,6 @@ group-care = Systempflege
 # One line under each page title.
 page-components-subtitle = Hardware-Unterstützung und Systemfunktionen hinzufügen. Änderungen bleiben vorgemerkt, bis sie übernommen werden.
 page-gaming-subtitle = Launcher, Werkzeuge und Emulatoren zum Spielen unter Linux. Gewünschtes auswählen und danach übernehmen.
-page-discover-subtitle = Apps aus dem Arch-Wiki, nach Kategorien geordnet. Änderungen bleiben vorgemerkt, bis sie übernommen werden.
+page-discover-subtitle = Apps aus dem Arch-Linux-Wiki, nach Kategorien geordnet. Änderungen bleiben vorgemerkt, bis sie übernommen werden.
 page-packages-subtitle = Pakete aus den Repositorys und alle installierten Pakete. Änderungen bleiben vorgemerkt, bis sie übernommen werden.
 page-system-settings-subtitle = Systemweite Einstellungen für Shell, Netzwerk, Leistung und Desktop. Änderungen bleiben vorgemerkt, bis sie übernommen werden.

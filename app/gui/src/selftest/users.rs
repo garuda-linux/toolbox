@@ -18,7 +18,7 @@ pub fn steps() -> Vec<Step> {
         Step::tab("Users and Groups"),
         Step::WaitEither("Add User…", "User accounts are not available"),
         Step::WaitContaining("Showing"),
-        Step::WaitGone("Asking which accounts are locked…"),
+        Step::WaitGone("Checking which accounts are locked…"),
         Step::Shot("users"),
         Step::button("Add User…"),
         field,

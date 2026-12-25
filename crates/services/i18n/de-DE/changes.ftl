@@ -23,7 +23,11 @@ changes-apply-all =
 # The button that drops one change, named after it for screen readers.
 changes-remove = „{ $change }“ verwerfen
 # Asks first, hence the ellipsis.
-changes-remove-all-ask = Alle verwerfen…
+changes-remove-all-ask =
+    { $count ->
+        [one] Verwerfen…
+       *[other] Alle verwerfen…
+    }
 changes-remove-all = Alle verwerfen
 changes-remove-all-question =
     { $count ->

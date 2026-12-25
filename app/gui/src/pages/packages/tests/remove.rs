@@ -26,10 +26,24 @@ fn removing_a_package_others_need_names_them() {
 
     assert!(
         harness
-            .query_by_label("1 installed package needs it. pacman removes nothing while it stays:")
+            .query_by_label("1 installed package needs it. Remove that one first:")
             .is_some()
     );
     assert_eq!(harness.query_all_by_label("gimp").count(), gimps + 1);
+    assert!(
+        harness
+            .query_by_role_and_label(egui::accesskit::Role::Dialog, "gegl Is Still Needed")
+            .is_some()
+    );
+    assert!(
+        harness.query_by_label("Cancel").is_none(),
+        "a removal pacman refuses is offered"
+    );
+    assert!(
+        harness
+            .query_by_label("No other package is removed with it.")
+            .is_none()
+    );
 }
 
 /// gimp is queued for removal, so both leave in one `pacman -Rns`.

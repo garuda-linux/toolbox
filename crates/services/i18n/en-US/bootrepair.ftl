@@ -2,15 +2,15 @@
 # build its boot files again, from the live system. Which boot loader the
 # system has shows only once it is mounted, so the texts name both.
 
-page-boot-repair-subtitle = Install the boot loader of a system that does not start again, or build its boot files again.
+page-boot-repair-subtitle = Repair the boot loader or the boot files of a system that no longer starts.
 repair-asks-first = Each repair asks first and names the partition and the disk it writes to. A GRUB system with /boot on a partition of its own, or with its EFI system partition somewhere else than /boot/efi, is not repaired here.
 repair-test-mode = Test mode: this page is meant for the live system and shows here only because Garuda Toolbox was started with --boot-repair. Nothing is written to a disk the running system uses.
 
 repair-reading = Reading the disks…
 repair-failed = The disks could not be read
-repair-failed-detail = The log says why. Read again tries once more.
+repair-failed-detail = The log file says why.
 repair-missing = Boot repair cannot work on this system
-repair-missing-detail = These programs are missing: { $tools }. Install them and use Refresh.
+repair-missing-detail = These programs are missing: { $tools }. Install them, then click Read Again.
 repair-none = No installed system was found
 repair-none-detail = No disk holds a partition with a Linux file system or an encrypted partition.
 repair-hidden = Boot repair is only offered on the live system
@@ -29,14 +29,14 @@ repair-encryption-locked = Encrypted (LUKS), locked
 repair-encryption-unlocked = Encrypted (LUKS), unlocked
 repair-locked-detail = You are asked for the passphrase before a repair. The partition is locked again afterwards.
 repair-disk = Disk
-repair-layout = Where the system lies
+repair-layout = Location of the system
 repair-layout-detail = Garuda installs into the subvolume @, a Btrfs folder that holds the system. Choose the top of the file system only for a system that was installed without subvolumes.
 repair-layout-subvolume = In the subvolume @ (Garuda's layout, a Btrfs folder that holds the system)
 repair-layout-plain = At the top of the file system
 # The same, short enough for the choice on the page.
 repair-layout-subvolume-short = In the subvolume @ (Garuda's layout)
 repair-layout-plain-short = At the top of the file system
-repair-in-use = The running system uses the disk of this partition, so it cannot be repaired from here. Start the live system from another medium, or unmount what is mounted from that disk and use Refresh.
+repair-in-use = The running system uses the disk of this partition, so it cannot be repaired from here. Start the live system from another medium, or unmount all partitions of that disk and click Read Again.
 
 repair-work = Repair
 repair-esp = EFI system partition
@@ -82,7 +82,7 @@ repair-passphrase = Passphrase of the encrypted partition
 
 repair-refused-not-offered = Boot repair is only offered on the live system.
 repair-refused-unavailable = The disks could not be read, so nothing can be repaired.
-repair-refused-unknown-system = This system is not in the list anymore. Read the disks again.
+repair-refused-unknown-system = This system is no longer in the list. Read the disks again.
 repair-refused-in-use = The running system uses this disk, so nothing is written to it.
 repair-refused-unknown-target = Choose where the boot loader goes first.
 repair-refused-empty = Enter the passphrase of the encrypted partition.

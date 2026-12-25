@@ -178,7 +178,7 @@ fn without_the_lock_state_the_page_says_so_and_locks_nobody() {
 
     assert!(
         harness
-            .query_by_label_contains("Which accounts are locked is not known")
+            .query_by_label_contains("Locked accounts are not marked")
             .is_some()
     );
 

@@ -46,6 +46,18 @@ impl LocaleRow {
         self.queued.map_or(self.enabled, Toggle::is_on)
     }
 
+    /// What the list sorts by: the language and its territory, or the code
+    /// of a locale without a name.
+    fn shown_name(&self) -> (String, String) {
+        self.name
+            .as_ref()
+            .filter(|name| !name.language.is_empty())
+            .map_or_else(
+                || (without_charset(self.entry.locale.as_str()), String::new()),
+                |name| (name.language.to_lowercase(), name.territory.to_lowercase()),
+            )
+    }
+
     /// The character set when the code does not name it after its dot,
     /// as `de_DE` for ISO-8859-1 does not and `en_US.UTF-8` does.
     pub fn unnamed_charset(&self) -> Option<&str> {
@@ -109,6 +121,15 @@ pub fn wanted_enabled(snapshot: &Snapshot, changes: &ChangeSet) -> BTreeSet<Loca
         .collect()
 }
 
+/// `sr_rs@latin` of `sr_RS.UTF-8@latin`, so the character sets of one
+/// locale sort together.
+fn without_charset(locale: &str) -> String {
+    let (code, variant) = locale.split_once('@').unwrap_or((locale, ""));
+    let code = code.split_once('.').map_or(code, |(code, _)| code);
+
+    format!("{code}@{variant}").to_lowercase()
+}
+
 /// Every row, enabled locales first, then the rest, each group in the
 /// order of `SUPPORTED`. A page keeps these and lets [`pick`] choose.
 pub fn all_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
@@ -127,7 +148,11 @@ pub fn all_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
         })
         .collect();
 
-    rows.sort_by_key(|row| !row.enabled);
+    rows.sort_by_cached_key(|row| {
+        // Under one name the UTF-8 locale comes first, as most want it.
+        let other = row.entry.charset.as_str() != UTF8;
+        (!row.enabled, row.shown_name(), other, row.text.clone())
+    });
     rows
 }
 

@@ -12,7 +12,7 @@ share-upload-question =
     }
 share-upload-where = The text below goes to bin.garudalinux.org. It is encrypted on this computer, so the server cannot read it, but anyone who has the link can. The server deletes it after one month.
 share-upload-check = Check it for anything else you do not want to share. The search marks every match.
-share-upload-replaced-none = Nothing in it named you or this computer, as far as the Toolbox can tell.
+share-upload-replaced-none = Garuda Toolbox found nothing in it that names you or this computer.
 share-upload-user-unread = Your user name could not be looked up, so it was not replaced. Search the text for it.
 share-upload-replaced =
     { $count ->
@@ -54,7 +54,7 @@ share-upload-refused =
         [report] The upload failed. The paste service refused the report, for example because it is too large.
        *[output] The upload failed. The paste service refused the output, for example because it is too large.
     }
-share-upload-bad-answer = The upload failed. The paste service sent an answer the Toolbox does not understand.
+share-upload-bad-answer = The upload failed. The paste service sent an answer Garuda Toolbox does not understand.
 share-upload-seal =
     { $subject ->
         [report] The upload failed. The report could not be encrypted.

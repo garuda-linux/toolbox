@@ -1,10 +1,16 @@
 page-setup-subtitle = Software auswählen, die installiert werden soll.
 setup-welcome = Willkommen
-setup-welcome-text = Installiert wird erst, wenn die Auswahl am Ende übernommen wird. Bereits vorhandene Apps sind mit „Installiert“ gekennzeichnet und lassen sich über „Entfernen“ deinstallieren.
+setup-welcome-title = Apps einrichten
+setup-welcome-text = Der Assistent führt nacheinander durch die Arten von Apps, von Audio bis Virtualisierung.
+setup-welcome-pick = Apps auswählen
+setup-welcome-pick-detail = Jeder Schritt zeigt eine Art von Apps. Nicht benötigte Schritte lassen sich mit „Weiter“ überspringen.
+setup-welcome-check = Zusammenfassung prüfen
+setup-welcome-check-detail = Der letzte Schritt listet die gesamte Auswahl auf.
+setup-welcome-apply = Übernehmen
+setup-welcome-apply-detail = Installiert wird erst beim Übernehmen. Bereits vorhandene Apps sind mit „Installiert“ gekennzeichnet und lassen sich über „Entfernen“ deinstallieren.
 setup-unavailable = Die App-Liste des Einrichtungsassistenten konnte nicht gelesen werden
 setup-none = Keine App aus der Liste kann auf diesem System installiert werden
 # $number is the step, $count all of them, $title its category.
-setup-step = Schritt { $number } von { $count }: { $title }
 setup-step-item = { $number }. { $title }
 setup-summary = Zusammenfassung
 setup-back = Zurück

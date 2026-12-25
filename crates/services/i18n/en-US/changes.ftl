@@ -24,7 +24,11 @@ changes-apply-all =
 # The button that drops one change, named after it for screen readers.
 changes-remove = Remove “{ $change }”
 # Asks first, hence the ellipsis.
-changes-remove-all-ask = Remove All…
+changes-remove-all-ask =
+    { $count ->
+        [one] Remove…
+       *[other] Remove All…
+    }
 changes-remove-all =
     { $count ->
         [one] Remove Change
@@ -54,7 +58,7 @@ change-not-run = Not run
 # Why Apply is disabled. A queue restored from an earlier run waits until
 # every page has checked it against the system.
 changes-wait-read = Apply waits until the system has been read.
-changes-wait-locks = Apply waits for the lock state of the accounts. The Users and groups page says when it cannot be read.
+changes-wait-locks = Apply waits for the lock state of the accounts. The Users and Groups page says when it cannot be read.
 changes-wait-aur = Apply waits for the package list of the AUR. The Packages page says when it cannot be read.
 # Why Apply is disabled while a queued AUR build has no build order yet. $reason
 # names the package and why its order is missing.
@@ -90,8 +94,8 @@ changes-unread-aur = Apply waits: the package list of the AUR could not be read.
 # Why a queued change was taken out of the queue, after its sentence.
 changes-why-part-unread = This part of the system could not be read.
 changes-why-part-missing = This system lacks what the change needs.
-changes-why-locale-unwanted = The language { $name } belongs to is not enabled any more.
-changes-why-aur-gone = { $name } is not in the AUR any more.
+changes-why-locale-unwanted = The language { $name } belongs to is no longer enabled.
+changes-why-aur-gone = { $name } is no longer in the AUR.
 changes-why-unit-gone = The unit file of { $name } is gone.
 
 # $name is what the change is about.
@@ -184,7 +188,7 @@ change-aur-install = Build and install { $name } from the AUR
 change-plymouth-theme = Use the boot splash theme { $name }
 change-refresh-keyring = Refresh the package signing keys
 change-remove-database-lock = Remove the package database lock
-change-remove-orphans = Remove packages nothing needs anymore
+change-remove-orphans = Remove packages that are no longer needed
 change-system-locale = Use { $name } as the system language
 change-unit-enable = Start { $name } at boot
 change-unit-disable = Stop starting { $name } at boot
@@ -206,4 +210,4 @@ changes-inhibit-why = Changes are being applied
 # queued changes have no file. HOME and XDG_STATE_HOME are environment
 # variables and stay as they are.
 changes-unsaved-title = Queued changes are not saved
-changes-unsaved-body = Neither HOME nor XDG_STATE_HOME names an absolute folder, so the Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open the Toolbox again.
+changes-unsaved-body = Neither HOME nor XDG_STATE_HOME names an absolute folder, so Garuda Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open Garuda Toolbox again.

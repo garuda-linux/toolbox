@@ -1,11 +1,11 @@
 # The Boot options page: the variables of /etc/default/grub and the
 # Plymouth theme, all queued for Apply.
 
-page-boot-subtitle = Beim Übernehmen wird /etc/default/grub geschrieben, die alte Datei gesichert und das Bootmenü neu erstellt.
-page-boot-subtitle-sdboot = Die Einstellungen von systemd-boot und die Kernel-Befehlszeile, die in jedes Kernel-Image eingebaut wird.
+page-boot-subtitle = Einstellungen für Bootmenü und Kernel. Die alten Einstellungen bleiben als Sicherung erhalten.
+page-boot-subtitle-sdboot = Einstellungen für systemd-boot und den Kernel.
 
 boot-failed = GRUB-Einstellungen konnten nicht gelesen werden
-boot-failed-detail = Der Grund steht unten im Fenster. Mit „Neu einlesen“ erneut versuchen.
+boot-failed-detail = Der Grund steht unten im Fenster.
 boot-missing = Dieses System verwendet nicht GRUB als Bootloader
 boot-missing-detail = /etc/default/grub fehlt, daher kann diese Seite nichts ändern. Andere Bootloader werden mit ihren eigenen Werkzeugen eingerichtet.
 boot-loading = Boot-Einstellungen werden gelesen…
@@ -37,13 +37,13 @@ boot-menu = Bootmenü
 boot-default = Standardeintrag
 boot-default-known = Der Menüeintrag, der startet, wenn kein anderer gewählt wird.
 boot-default-missing = GRUB hat noch kein Bootmenü erstellt, daher gibt es keine Einträge zur Auswahl.
-boot-default-dismissed = Die Passwortabfrage wurde geschlossen, daher fehlen die Einträge des Bootmenüs. Mit „Neu einlesen“ erneut versuchen.
+boot-default-dismissed = Die Einträge des Bootmenüs fehlen, weil die Passwortabfrage geschlossen wurde. Mit „Neu einlesen“ erneut versuchen.
 boot-default-denied = Die Einträge des Bootmenüs fehlen, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde. Mit „Neu einlesen“ erneut versuchen.
-boot-default-no-agent = Die Einträge des Bootmenüs fehlen, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent.
-boot-default-helper-missing = Die Einträge des Bootmenüs fehlen, weil das Hilfsprogramm von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren.
+boot-default-no-agent = Die Einträge des Bootmenüs fehlen, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage.
+boot-default-helper-missing = Die Einträge des Bootmenüs fehlen, weil ein Teil von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren.
 boot-default-broken = Die Einträge des Bootmenüs fehlen, weil pkexec auf diesem System nicht ausgeführt werden kann.
 boot-default-unknown = Das Bootmenü konnte nicht gelesen werden, daher fehlen die Einträge. Mit „Neu einlesen“ erneut versuchen.
-boot-default-not-asked = Das Bootmenü wurde noch nicht gelesen. Dazu „Neu einlesen“ wählen.
+boot-default-not-asked = Mit „Neu einlesen“ wird das Bootmenü gelesen.
 boot-default-loading = Das Bootmenü wird eingelesen…
 boot-default-remembered = GRUB startet den zuletzt gestarteten Eintrag.
 boot-default-last = Zuletzt gestarteter Eintrag
@@ -79,7 +79,7 @@ boot-proposal-close = Schließen
 
 boot-kernel = Kernel-Parameter
 boot-parameters = Parameter für den Kernel
-boot-parameters-detail = Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in GRUB_CMDLINE_LINUX_DEFAULT geschrieben.
+boot-parameters-detail = Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3.
 boot-parameters-none = Keine Parameter.
 boot-parameters-custom = Die Kernel-Befehlszeile enthält Anführungszeichen oder andere Zeichen, die diese Seite nicht bearbeiten kann: { $line } Stattdessen die Datei /etc/default/grub auf der Seite „Konfigurationsdateien“ bearbeiten.
 boot-parameter-new = Neuer Kernel-Parameter
@@ -134,7 +134,7 @@ boot-sdboot-auto-entries = Einträge, die systemd-boot selbst findet
 boot-sdboot-auto-entries-detail = Andere Systeme auf dem Datenträger, etwa Windows.
 boot-sdboot-auto-firmware = Eintrag für die Firmware-Einstellungen
 boot-sdboot-auto-firmware-detail = Mit diesem Eintrag startet der Computer neu und öffnet die Firmware-Einstellungen.
-boot-sdboot-parameters-detail = Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in /etc/kernel/cmdline geschrieben und in jedes Kernel-Image eingebaut.
+boot-sdboot-parameters-detail = Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in jedes Kernel-Image eingebaut.
 boot-sdboot-parameters-custom = Die Kernel-Befehlszeile enthält Anführungszeichen oder andere Zeichen, die diese Seite nicht bearbeiten kann: { $line } Stattdessen die Datei /etc/kernel/cmdline auf der Seite „Konfigurationsdateien“ bearbeiten.
 boot-sdboot-cmdline-running = /etc/kernel/cmdline gibt es noch nicht. Angezeigt werden die Parameter, mit denen das System gestartet wurde. Bei der ersten Änderung wird die Datei angelegt.
 boot-sdboot-no-cmdline = /etc/kernel/cmdline gibt es auf diesem System nicht. Die Kernel-Parameter stehen in den einzelnen Booteinträgen.

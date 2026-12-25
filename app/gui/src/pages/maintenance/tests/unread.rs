@@ -11,7 +11,7 @@ use crate::command::{Command, MaintenanceCommand};
 use crate::maintenance::Maintenance;
 use crate::testing::{PageFixture, lowest_read_again};
 
-const FAILED: &str = "The installed programs could not be looked for.";
+const FAILED: &str = "The list of installed programs could not be read.";
 
 fn failed(tab: &str) -> Page {
     let mut harness = page(PageFixture {

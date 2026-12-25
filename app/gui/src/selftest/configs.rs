@@ -10,7 +10,7 @@ use egui::Key;
 use super::step::Step;
 
 const fn search(text: &'static str) -> [Step; 3] {
-    let [field, typed] = Step::type_into("Search config files", text);
+    let [field, typed] = Step::type_into("Search configuration files", text);
     [field, Step::shortcut(Key::A), typed]
 }
 

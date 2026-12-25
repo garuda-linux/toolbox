@@ -181,7 +181,7 @@ fn a_note_stands_above_the_popover() {
 fn the_german_title_ends_before_the_note_beside_it() {
     let mut harness = launch(Setup {
         system_language: "de-DE".parse().unwrap(),
-        ..queued(installing(&["firefox"]))
+        ..queued(installing(&["firefox", "vlc"]))
     });
 
     harness.get_by_label("Ansehen").click();
@@ -215,7 +215,7 @@ fn the_question_for_one_change_names_it_alone() {
     let mut harness = app_with(&["firefox"]);
     review(&mut harness);
 
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Remove…").click();
     harness.run();
 
     assert!(

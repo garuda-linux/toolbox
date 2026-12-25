@@ -44,7 +44,7 @@ fn wishes(operations: &[Operation], on: Toggle) -> Vec<Command> {
 #[test]
 fn without_an_orphan_only_the_cache_is_queued() {
     assert_eq!(
-        sent(&[], ChangeSet::default(), "Queue Clean-up"),
+        sent(&[], ChangeSet::default(), "Queue Cleanup"),
         wishes(&[Operation::CleanPackageCache], Toggle::On)
     );
 }
@@ -52,7 +52,7 @@ fn without_an_orphan_only_the_cache_is_queued() {
 #[test]
 fn an_orphan_is_queued_with_the_cache() {
     assert_eq!(
-        sent(&["old-lib"], ChangeSet::default(), "Queue Clean-up"),
+        sent(&["old-lib"], ChangeSet::default(), "Queue Cleanup"),
         wishes(
             &[Operation::RemoveOrphans, Operation::CleanPackageCache],
             Toggle::On

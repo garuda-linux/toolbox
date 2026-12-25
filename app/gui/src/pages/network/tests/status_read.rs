@@ -1,6 +1,6 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_state::network::{Connectivity, RadioAccess};
+use toolbox_state::network::{Connectivity, Radio, RadioAccess, RadioKind};
 
 use super::{Shown, network, page_showing, sent};
 use crate::command::{Command, NetworkCommand};
@@ -36,6 +36,25 @@ fn a_route_that_could_not_be_read_is_not_known_not_absent() {
 
     assert!(harness.query_all_by_label("Not known").next().is_some());
     assert!(harness.query_by_label("Not available").is_none());
+}
+
+/// A container shows the blocked radios of its host and no `/dev/rfkill`.
+#[test]
+fn without_the_radio_device_airplane_mode_does_not_claim_on() {
+    let harness = page_showing(showing(|status| {
+        status.access = RadioAccess::Missing;
+        status.radios = Read::Known(vec![Radio {
+            kind: Some(RadioKind::Wifi),
+            soft: true,
+            hard: false,
+        }]);
+    }));
+
+    let airplane = harness.get_by_role_and_label(Role::CheckBox, "Airplane mode");
+    assert_ne!(
+        airplane.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
 }
 
 #[test]

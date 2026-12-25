@@ -76,6 +76,8 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
     let name = i18n::text(&ctx, stat_id(tile.stat));
     let value = figure(&ctx, tile);
     let tone = match tile.standing {
+        // As red as the finding's own row below the tiles.
+        Standing::Attention if has_errors(tile.figure) => Tone::Error,
         Standing::Fine => Tone::Success,
         Standing::Attention => Tone::Warning,
         Standing::Unknown => Tone::Neutral,
@@ -136,6 +138,13 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
     }
 
     response
+}
+
+const fn has_errors(figure: Figure) -> bool {
+    matches!(
+        figure,
+        Figure::Health(Some(HealthLevel::High | HealthLevel::Critical))
+    )
 }
 
 fn figure(ctx: &egui::Context, tile: &Tile) -> Cow<'static, str> {

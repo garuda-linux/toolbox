@@ -49,10 +49,10 @@ fn the_hero_names_the_app_above_its_version_and_copies_the_system_details() {
     let (mut harness, _) = page();
     let name = harness.get_by_label("Garuda Toolbox").rect();
     let version = harness.get_by_label(crate::FIXED_VERSION).rect();
-    let credits = harness.get_by_label("Made by the Garuda Linux team").rect();
+    let copy = harness.get_by_label("Copy System Details").rect();
 
     assert!(name.bottom() <= version.top(), "{name:?} {version:?}");
-    assert!(version.bottom() <= credits.top(), "{version:?} {credits:?}");
+    assert!(version.bottom() <= copy.top(), "{version:?} {copy:?}");
 
     harness.get_by_label("Copy System Details").click();
     harness.run();

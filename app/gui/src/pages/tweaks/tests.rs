@@ -129,22 +129,6 @@ fn the_login_shell_shows_its_name_and_tells_its_path() {
     assert_eq!(node.description().as_deref(), Some("/usr/bin/fish"));
 }
 
-#[test]
-fn every_section_counts_what_is_on() {
-    let mut harness = shipped().harness(TweaksPage::default());
-    harness.run();
-
-    let heading = harness
-        .get_by_role_and_label(Role::Heading, "Shell and Network")
-        .rect();
-
-    let beside = harness
-        .query_all_by_label("0/1")
-        .any(|count| (count.rect().center().y - heading.center().y).abs() < heading.height());
-
-    assert!(beside, "Shell and network does not count its one switch");
-}
-
 /// A NixOS user's shells: each program twice, once in the store and
 /// once on the system's path, so the list shows whole paths.
 fn with_store_shells() -> PageFixture {
@@ -229,15 +213,15 @@ fn every_chip_counts_what_is_on() {
     let mut harness = shipped().harness(TweaksPage::default());
     harness.run();
 
-    for chip in ["Shell and Network 0/1", "All"] {
-        assert!(
-            harness
-                .query_all_by_role(Role::Button)
-                .filter_map(|button| button.accesskit_node().label())
-                .any(|label| label.starts_with(chip) && label.contains('/')),
-            "{chip} has no count"
-        );
-    }
+    let counted = |chip: &str| {
+        harness
+            .query_all_by_role(Role::Button)
+            .filter_map(|button| button.accesskit_node().label())
+            .any(|label| label.starts_with(chip) && label.contains('/'))
+    };
+
+    assert!(counted("All"));
+    assert!(!counted("Shell and Network"), "a picker is never on or off");
 }
 
 /// Without a catalog, since the empty snapshot leaves every catalog row

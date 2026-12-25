@@ -1,9 +1,9 @@
 //! The app's identity in the shape of libadwaita's About window: its icon,
-//! name and version, who makes it, and the system details to paste into a
+//! name and version, and the system details to paste into a
 //! forum post.
 
 use egui::{Label, Ui, vec2};
-use toolbox_gui_kit::fonts::{BODY, TITLE, Weight};
+use toolbox_gui_kit::fonts::{TITLE, Weight};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, pill_button, rich, tag};
 use toolbox_gui_kit::{Loadable, tokens};
 use toolbox_services::home::details::system_details;
@@ -20,7 +20,6 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
     let name = i18n::text(&ctx, "app-name");
-    let credits = i18n::text(&ctx, "about-hero-credits");
     let copy_label = i18n::text(&ctx, "about-copy-details");
 
     ui.vertical_centered(|ui| {
@@ -30,7 +29,6 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         ui.add_space(tokens.sizes.control_gap);
         ui.add(Label::new(rich(ui, &name, Weight::Bold, TITLE, tokens.text)).wrap());
         tag(ui, context.version, Tone::Neutral);
-        ui.add(Label::new(rich(ui, &credits, Weight::Regular, BODY, tokens.secondary)).wrap());
         ui.add_space(tokens.sizes.control_gap);
 
         if pill_button(ui, &copy_label, ButtonKind::Soft).clicked() {

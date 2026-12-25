@@ -101,7 +101,7 @@ fn a_locale_names_its_character_set_once() {
 
     harness.get_by_label("UTF-8 Only").click();
     harness.run();
-    assert!(harness.query_by_label("de_DE, ISO-8859-1").is_some());
+    assert!(harness.query_by_label("de_DE (ISO-8859-1)").is_some());
 }
 
 #[test]

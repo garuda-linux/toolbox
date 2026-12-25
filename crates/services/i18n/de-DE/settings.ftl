@@ -7,7 +7,7 @@ settings-behaviour-help = Wann Garuda Toolbox startet und wie oft es das System 
 settings-diagnostics-help = Inhalt von Berichten und der Logdatei.
 
 settings-language = Sprache
-settings-language-description = Die Sprache wechselt sofort. Fehlende Übersetzungen erscheinen auf Englisch.
+settings-language-description = Die Sprache dieses Fensters. Fehlende Übersetzungen erscheinen auf Englisch.
 settings-language-system = Systemsprache
 settings-theme = Erscheinungsbild
 settings-theme-description = Hell, dunkel oder passend zum Desktop.
@@ -15,9 +15,9 @@ settings-theme-desktop = Wie der Desktop
 settings-theme-dark = Dunkel
 settings-theme-light = Hell
 settings-dark-scheme = Dunkle Farben
-settings-dark-scheme-description = Farben für das dunkle Erscheinungsbild. Bei „System“ werden Farben und Akzentfarbe des Desktops übernommen.
+settings-dark-scheme-description = Farben für das dunkle Erscheinungsbild. „System“ übernimmt die Farben des Desktops.
 settings-light-scheme = Helle Farben
-settings-light-scheme-description = Farben für das helle Erscheinungsbild. Bei „System“ werden Farben und Akzentfarbe des Desktops übernommen.
+settings-light-scheme-description = Farben für das helle Erscheinungsbild. „System“ übernimmt die Farben des Desktops.
 settings-scheme-system = System
 # A row under the two pickers, over the reason.
 settings-schemes-unread = Die Farbschemas konnten nicht gelesen werden
@@ -53,5 +53,5 @@ settings-log-info = Normal
 settings-log-debug = Ausführlich
 settings-log-trace = Alles
 settings-blur-desktop = Den Desktop hinter dem Fenster weichzeichnen
-settings-blur-desktop-description = Zeichnet den Desktop hinter dem Fenster weich.
+settings-blur-desktop-description = Das Fenster wird leicht durchsichtig. Ausschalten, falls Text schwer lesbar ist.
 settings-blur-desktop-unavailable = Dieser Desktop bietet keine Weichzeichnung hinter Fenstern.

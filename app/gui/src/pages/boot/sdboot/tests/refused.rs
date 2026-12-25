@@ -17,7 +17,7 @@ fn refused(refusal: Refusal) -> Menu {
 #[test]
 fn a_menu_no_read_can_reach_says_why_without_read_again() {
     for (refusal, said) in [
-        (Refusal::NoAgent, "no polkit authentication agent"),
+        (Refusal::NoAgent, "It needs a polkit agent"),
         (Refusal::HelperMissing, "Reinstall Garuda Toolbox"),
     ] {
         let harness = shown(refused(refusal));
@@ -52,7 +52,7 @@ fn a_pkexec_that_cannot_run_says_so() {
 
     assert!(
         harness
-            .query_by_label_contains("pkexec cannot run on this system")
+            .query_by_label_contains("pkexec, the program that asks for your password, cannot run")
             .is_some()
     );
 }

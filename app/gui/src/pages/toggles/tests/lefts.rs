@@ -70,8 +70,7 @@ fn a_title_with_a_chip_starts_where_its_description_does_right_of_the_tile() {
     let row = Row {
         search: "jamesdsp",
         title: "JamesDSP",
-        description: "An audio effect processor for adding bass boost, equalizers, and other \
-                      effects. It is recommended to try EasyEffects first.",
+        description: "Audio effects such as bass boost and equalizers. Try EasyEffects first.",
     };
 
     assert_in_every_state(page(shipped(), row.search), &row);
@@ -88,9 +87,8 @@ fn a_queued_title_starts_where_its_description_does() {
 
     let row = Row {
         search: "calf",
-        title: "Calf plugins",
-        description: "Calf Studio Gear. A high-quality set of audio processing plugins. Install \
-                      this to give EasyEffects more professional studio effects.",
+        title: "Calf Plugins",
+        description: "Calf Studio Gear. Audio plugins that give EasyEffects more studio effects.",
     };
 
     let harness = page(fixture, row.search);

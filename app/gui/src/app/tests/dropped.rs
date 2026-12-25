@@ -84,7 +84,7 @@ fn a_build_that_can_no_longer_run_is_named_with_its_reason() {
     assert_eq!(
         harness.state().toasts.texts(),
         [
-            "Taken out of the queue: Build and install cowsay from the AUR. cowsay is not in the AUR any more."
+            "Taken out of the queue: Build and install cowsay from the AUR. cowsay is no longer in the AUR."
         ]
     );
 }

@@ -15,7 +15,7 @@ Rules for pages, gui-kit widgets and the command line's output.
 - Page header: a toolbar row as Kirigami's global toolbar, `toolbar_height`
   (46 px, `Sizes`) tall with the title at its left in the Kirigami level 1
   heading size (`PAGE_TITLE`, Regular weight, `Heading.qml`), and tabs and
-  **Read again** at its right, centred on the row. A 1 px separator in
+  **Read Again** at its right, centred on the row. A 1 px separator in
   `outline` always shows under the row. The purpose heads the body in
   secondary text, so it scrolls with the page. The controls go under the
   title only when the title cannot fit beside them. F5 presses **Read
@@ -42,9 +42,8 @@ Rules for pages, gui-kit widgets and the command line's output.
 - The list and the details of a page each start at their top when they show
   something else, such as another search, chip or row (`Columns::subjects`).
   Closing the details keeps the place of the list.
-- Row actions sit at the right, on the middle of the whole row. On a row
-  taller than about three lines they sit on its title line instead, so
-  they stay beside the name they act on. When the text would get less than
+- Row actions sit at the right, on the middle of the whole row, however
+  tall it is. When the text would get less than
   `MIN_TEXT_WIDTH` they drop under it (`ActionRow`, `split_row`).
 - As in KDE's form delegates (Kirigami Addons `FormCard`), the leading icon
   or picture and the whole text block (title and detail) are centred on the
@@ -59,12 +58,15 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`push_height`): line edits, search fields, secret and number fields, spin
   boxes, dropdowns, tabs and push buttons. A field and a button in one row
   share their edges. Multi-line text boxes grow with their text. Chips and
-  tags are 27, Kirigami's chip at a 10 pt font (`CHIP_HEIGHT`,
+  the tags of parameters are 27, Kirigami's chip at a 10 pt font (`CHIP_HEIGHT`,
   `TAG_HEIGHT`). Small buttons are 24 (`SMALL_BUTTON`). Item rows are
   text + 6, link rows too, and menu items are the text line plus 8, at
   least 30 (`menu::ITEM_HEIGHT`). Rows centre their controls, and the
   edges may differ.
-- Tags have one size (`TAG_HEIGHT`) and sit on the line's middle.
+- A tag that tells a state beside a title (`tag`, `tag_in_line`) is 20
+  tall with small secondary words (`STATE_HEIGHT`), so it stays quieter
+  than the title and clear of the line below. Tags sit on the line's
+  middle.
 - A row's title, its tags and every description line start at one x.
 - Text is centred on its capitals, not on egui's line box (`fonts::cap_centring`). A `LayoutJob` in a title line takes
   `valign: Align::Center`.
@@ -334,11 +336,11 @@ Rules for pages, gui-kit widgets and the command line's output.
 - In a long live list (Services) only the focused row and every failure
   are a `live_status_dot`, the other rows a `status_dot`, so a relist does
   not read the whole list. Both look the same.
-- A part that could not be read gets one banner with **Read again**, not a
+- A part that could not be read gets one banner with **Read Again**, not a
   line on every row.
-- A page that could not be read at all shows a centred empty state with **Read again** under it
+- A page that could not be read at all shows a centred empty state with **Read Again** under it
   (`widgets::empty_state_action`). Its button
-  sends what the header's **Read again** and F5 send.
+  sends what the header's **Read Again** and F5 send.
 - A page that waits for its main content shows skeleton rows in the card
   shape of the rows to come (`widgets::skeleton_list`), named by what is
   read. A lighter `shimmer` band sweeps them in one phase for the whole

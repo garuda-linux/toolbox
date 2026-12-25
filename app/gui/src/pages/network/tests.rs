@@ -333,7 +333,7 @@ fn the_header_stays_beside_the_title_and_drivers_get_a_toolbar() {
     let mut harness = page();
     let texts = (
         "Network",
-        "The connection, the radios, the network drivers and tests.",
+        "Your connection, Wi-Fi and Bluetooth, network drivers and connection tests.",
     );
 
     let status = rect_of(&harness, Role::RadioButton, "Status");

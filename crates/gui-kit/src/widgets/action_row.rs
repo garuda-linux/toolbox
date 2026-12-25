@@ -1,21 +1,15 @@
-mod title;
-
 use egui::{Align, Id, Label, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
-use title::{capital_middle, title_line};
 
 use super::icon_tile::{ICON_EDGE, paint_icon};
 use super::layout::{self, raised_column, remember_width};
 use super::list::memory::{self, RowMemory};
 use super::{Tone, queued_tag, rich, status_dot};
-use crate::fonts::{self, BODY, SMALL, Weight};
+use crate::fonts::{BODY, SMALL, Weight};
 use crate::icons::Icon;
 use crate::tokens;
 
 const WIDTH_REASON: &str = "action_row width";
 const HEIGHT_REASON: &str = "action_row height";
-/// A row whose words are taller than its title and this many detail lines,
-/// with the gap under each, keeps its actions on the title line.
-const TALL_DETAIL: f32 = 2.5;
 
 /// The tile, the words and the actions are centred on the row. A row too
 /// narrow for both puts the actions on a line under the words, and actions
@@ -129,7 +123,6 @@ impl<'text> ActionRow<'text> {
         // on it, as in KDE form delegates. Stacked under the words the actions
         // stay out of that centring.
         let (height_was, words_was) = (kept.actions_height, kept.words);
-        let anchored = is_anchored(ui, words_was);
         set_stacked(ui, row, words_room.is_none());
         let raised_id = row.with("raised");
         let words_height = words_was.unwrap_or_default();
@@ -176,7 +169,7 @@ impl<'text> ActionRow<'text> {
                     height: height_was,
                 };
 
-                actions_beside(ui, line, measures, anchored, actions);
+                actions_beside(ui, line, measures, actions);
             }
 
             slot
@@ -294,24 +287,13 @@ struct Measures {
 }
 
 /// Keeps the actions in order at the right of a line that never wraps.
-fn actions_beside(
-    ui: &mut Ui,
-    line: f32,
-    measures: Measures,
-    anchored: bool,
-    actions: impl FnOnce(&mut Ui),
-) {
+fn actions_beside(ui: &mut Ui, line: f32, measures: Measures, actions: impl FnOnce(&mut Ui)) {
     let (row, width_was, height_was) = (measures.row, measures.width, measures.height);
     let room = ui.available_width();
 
-    // A tall row centres the actions on its title's capitals, which sit
-    // above the middle of the row, so the actions may rise above its top.
+    // Actions taller than the line rise above its top to centre on it.
     // A negative rise drops them below the cursor, as `raised` does.
-    let rise = match height_was {
-        Some(height) if anchored => height / 2.0 - capital_middle(ui),
-        Some(height) => (height - line) / 2.0,
-        None => 0.0,
-    };
+    let rise = height_was.map_or(0.0, |height| (height - line) / 2.0);
 
     // Only the width and the height below the cursor are allocated, so the
     // controls after the words keep the rest of the row.
@@ -357,14 +339,6 @@ fn actions_beside(
 pub fn actions_stacked(ui: &Ui, row: Id) -> bool {
     ui.data(|data| data.get_temp::<bool>(stacked_id(row)))
         .unwrap_or(false)
-}
-
-fn is_anchored(ui: &Ui, words_was: Option<f32>) -> bool {
-    let gap = tokens::current(ui.ctx()).sizes.tight_gap;
-    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
-    let detail = ui.ctx().fonts_mut(|fonts| fonts.row_height(&font));
-    let limit = TALL_DETAIL.mul_add(detail, 2.0_f32.mul_add(gap, title_line(ui)));
-    words_was.is_some_and(|words| words > limit)
 }
 
 /// Read by the actions themselves, which may leave out a slot that only

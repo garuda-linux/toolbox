@@ -20,11 +20,11 @@ diagnostics-garuda-health-description = What garuda-health finds wrong with the 
 diagnostics-systemd-analyze = Boot time
 diagnostics-systemd-analyze-description = How long each service took to start and what the boot waited for, from systemd-analyze.
 diagnostics-journalctl = Journal
-diagnostics-journalctl-description = The last 1000 lines of the system journal. Asks for your password when your account may not read it.
+diagnostics-journalctl-description = The last 1000 lines of the system journal. Asks for your password if your account may not read it.
 diagnostics-pacman = pacman log
 diagnostics-pacman-description = What pacman logged since it last ran.
 diagnostics-dmesg = Kernel log
-diagnostics-dmesg-description = The kernel's messages from dmesg. Asks for your password when the system keeps them from users.
+diagnostics-dmesg-description = The kernel's messages from dmesg. Asks for your password if your account may not read them.
 diagnostics-all = Full report
 diagnostics-all-description = All of the above in one report. May ask for your password twice.
 
@@ -41,7 +41,7 @@ diagnostics-unavailable-detail = The program it needs is not installed.
 diagnostics-unavailable-log = /var/log/pacman.log is missing.
 diagnostics-dismissed = { $name } was not collected: the password dialog was closed.
 diagnostics-denied = { $name } was not collected: your account may not read this.
-diagnostics-no-agent = { $name } was not collected: no password dialog could appear, because this desktop session runs no polkit authentication agent.
+diagnostics-no-agent = { $name } was not collected, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog.
 diagnostics-helper-missing = { $name } was not collected: the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox.
 # $reason is the program's own words.
 diagnostics-failed = { $name } failed: { $reason }

@@ -54,8 +54,7 @@ impl LeadSections for SystemChoices {
     }
 
     fn chips(&self, ctx: &Context, data: &Choices, query: &Needle) -> Vec<LeadChip> {
-        let shell_network = LeadChip::new(
-            ctx,
+        let shell_network = LeadChip::uncounted(
             SHELL_NETWORK,
             i18n::text(ctx, "tweaks-shell-network"),
             data.shell_network_tally(|id| rows::matches(ctx, id, query)),

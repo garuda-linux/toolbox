@@ -229,7 +229,7 @@ fn a_click_on_the_palette_row_lets_the_popover_rise() {
 
 #[test]
 fn the_one_password_note_is_secondary_text() {
-    let mut harness = app_with(&["firefox"]);
+    let mut harness = app_with(&["firefox", "vlc"]);
     review(&mut harness);
     let secondary = toolbox_gui_kit::tokens::current(&harness.ctx).secondary;
 

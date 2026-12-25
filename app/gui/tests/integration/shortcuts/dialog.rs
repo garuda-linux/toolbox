@@ -20,7 +20,7 @@ fn asked() -> (Harness<'static, App>, Runtime) {
     let (mut harness, runtime) = app(succeeding_script(), JAVA);
     harness.get_by_label("Review").click();
     harness.run();
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Remove…").click();
     harness.run();
     assert!(question_open(&harness));
     (harness, runtime)

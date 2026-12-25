@@ -57,12 +57,12 @@ users-keep = Nicht entfernen
 users-root = Root-Konten werden hier nicht geändert.
 
 users-locks-loading = Gesperrte Konten werden abgefragt…
-users-locks-dismissed = Welche Konten gesperrt sind, ist nicht bekannt, weil die Passwortabfrage geschlossen wurde.
-users-locks-denied = Welche Konten gesperrt sind, ist nicht bekannt, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde.
-users-locks-no-agent = Welche Konten gesperrt sind, ist nicht bekannt, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent. Dieses Programm fragt nach dem Passwort, wenn eine App mehr Rechte benötigt.
-users-locks-helper-missing = Welche Konten gesperrt sind, ist nicht bekannt, weil das Hilfsprogramm von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren.
-users-locks-unknown = Welche Konten gesperrt sind, ist nicht bekannt, weil das Hilfsprogramm von Garuda Toolbox den Sperrstatus nicht lesen konnte.
-users-locks-broken = Welche Konten gesperrt sind, ist nicht bekannt, weil pkexec auf diesem System nicht ausgeführt werden kann.
+users-locks-dismissed = Gesperrte Konten sind nicht markiert, weil die Passwortabfrage geschlossen wurde.
+users-locks-denied = Gesperrte Konten sind nicht markiert, weil das Passwort nicht eingegeben oder nicht angenommen wurde.
+users-locks-no-agent = Gesperrte Konten sind nicht markiert, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage.
+users-locks-helper-missing = Gesperrte Konten sind nicht markiert, weil ein Teil von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren.
+users-locks-unknown = Gesperrte Konten sind nicht markiert, weil ihr Status nicht gelesen werden konnte.
+users-locks-broken = Gesperrte Konten sind nicht markiert, weil pkexec, das Programm für die Passwortabfrage, nicht ausgeführt werden kann.
 
 users-run-password-running = Das Passwort von { $user } wird gesetzt…
 users-run-password-done = Das Passwort von { $user } wurde gesetzt.

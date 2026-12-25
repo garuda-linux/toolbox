@@ -92,11 +92,18 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         }
 
         let switch = any.then_some(Switch {
-            on: flight_mode(radios),
+            on: flight_mode(radios) && access != RadioAccess::Missing,
             enabled: allowed,
         });
 
-        flight(ui, context, switch, unread);
+        let missing = unread.unwrap_or("network-flight-missing");
+        let detail = match switch {
+            None => Some(missing),
+            Some(_) if access == RadioAccess::Missing => Some("network-radio-unknown"),
+            Some(_) => None,
+        };
+
+        flight(ui, context, switch, detail);
     });
 }
 
@@ -105,10 +112,9 @@ fn flight(
     ui: &mut Ui,
     context: &PageContext<'_>,
     switch: Option<Switch>,
-    unread: Option<&'static str>,
+    detail: Option<&'static str>,
 ) {
-    let missing = unread.unwrap_or("network-flight-missing");
-    let detail = switch.is_none().then(|| i18n::text(ui.ctx(), missing));
+    let detail = detail.map(|id| i18n::text(ui.ctx(), id));
     let radio = Radio {
         place: Place::Rest,
         id: "network-flight",

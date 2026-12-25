@@ -39,7 +39,7 @@ diagnostics-unavailable-detail = Das nötige Programm ist nicht installiert.
 diagnostics-unavailable-log = /var/log/pacman.log fehlt.
 diagnostics-dismissed = „{ $name }“ wurde nicht erstellt, da die Passwortabfrage geschlossen wurde.
 diagnostics-denied = „{ $name }“ wurde nicht erstellt, da dem Konto die Leseberechtigung fehlt.
-diagnostics-no-agent = „{ $name }“ wurde nicht erstellt. In dieser Sitzung läuft kein polkit-Agent, daher konnte das Passwort nicht abgefragt werden.
+diagnostics-no-agent = „{ $name }“ wurde nicht erstellt, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage.
 diagnostics-helper-missing = „{ $name }“ wurde nicht erstellt, da das Hilfsprogramm von Garuda Toolbox fehlt. Garuda Toolbox neu installieren.
 # $reason is the program's own words.
 diagnostics-failed = „{ $name }“ konnte nicht erstellt werden: { $reason }

@@ -1,10 +1,10 @@
 
 page-configs-subtitle = Well-known configuration files of the system and your apps.
-configs-search = Search config files
+configs-search = Search configuration files
 configs-search-detail = The search looks at names, paths, descriptions and the files of folders.
-configs-reading = Looking for config files…
-configs-unreadable = The list of config files could not be read
-configs-none = None of the listed config files exists on this system
+configs-reading = Looking for configuration files…
+configs-unreadable = The list of configuration files could not be read
+configs-none = None of the listed configuration files exists on this system
 configs-list = { $section } files
 
 configs-open-in-app = Open in App
@@ -25,17 +25,17 @@ configs-read-only = Only shown here: it decides who may administer the system or
 configs-link = Link to { $target }
 configs-not-edited-dangling = Not edited here: the link leads to no file
 configs-not-edited-not-regular = Not edited here: the link leads to a folder or another thing that is no file
-configs-not-edited-outside = Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one
+configs-not-edited-outside = Not edited here: the link leads out of the system's configuration folders, to a file of a package or a generated one
 
 # $path names the file.
 configs-problem-dismissed = { $path } was not read: the password dialog was closed.
 configs-problem-denied = { $path } was not read: the password dialog was closed or the password was not accepted.
-configs-problem-no-agent = { $path } was not read, because no password dialog could appear: this desktop session runs no polkit authentication agent.
+configs-problem-no-agent = { $path } was not read, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog.
 configs-problem-helper-missing = { $path } was not read, because the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox.
-configs-problem-missing = { $path } does not exist anymore.
+configs-problem-missing = { $path } no longer exists.
 configs-problem-link = { $path } or a folder on its way was replaced by a link while it was read, so it was left alone. Look again and retry.
 configs-problem-dangling = { $path } is a link that leads to no file, so there is nothing to edit.
-configs-problem-outside = { $path } is a link out of the system's config folders, to a file of a package or a generated one. Such files are not edited here.
+configs-problem-outside = { $path } is a link out of the system's configuration folders, to a file of a package or a generated one. Such files are not edited here.
 configs-problem-not-regular = { $path } is not a regular file.
 configs-problem-too-large = { $path } is larger than 1 MiB, which is too large to edit here.
 configs-problem-not-text = { $path } is not a text file, so it cannot be edited here.

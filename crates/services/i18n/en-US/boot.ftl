@@ -1,8 +1,8 @@
-page-boot-subtitle = Applying the changes writes /etc/default/grub, keeps the old file as a backup and builds the boot menu again.
-page-boot-subtitle-sdboot = The settings of systemd-boot and the kernel command line that is built into each kernel image.
+page-boot-subtitle = Settings of the boot menu and the kernel. The old settings are kept as a backup.
+page-boot-subtitle-sdboot = Settings of systemd-boot and the kernel.
 
 boot-failed = The GRUB settings could not be read
-boot-failed-detail = The note at the bottom of the window says why. Read again tries once more.
+boot-failed-detail = The note at the bottom of the window says why.
 boot-missing = GRUB is not the boot loader of this system
 boot-missing-detail = There is no /etc/default/grub, so this page has nothing to change. Other boot loaders are configured with their own tools.
 boot-loading = Reading the boot settings…
@@ -19,13 +19,13 @@ boot-refused-too-many-parameters = The kernel command line is full.
 boot-refused-unknown-theme = This is not an installed Plymouth theme: { $name }
 boot-refused-no-kernel-cmdline = This system has no /etc/kernel/cmdline. Its boot entries carry their own parameters, so there is nothing to change.
 boot-refused-custom-kernel-cmdline = The kernel command line is not changed here. Edit /etc/kernel/cmdline on the Config Files page.
-boot-refused-protected-parameter = { $name } stays: without it the system finds no root file system to start.
+boot-refused-protected-parameter = { $name } cannot be removed, because the system does not start without it.
 boot-refused-remembers = GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry.
 boot-refused-kernel-leaving = The kernel of this entry is queued for removal. Take that removal back first.
 boot-refused-empty = Nothing was entered.
 boot-refused-too-long = This is too long: { $name }
 boot-parameter-too-long = This is too long. A parameter has at most { $max } characters.
-boot-refused-invalid-character = This holds a character that is not allowed here, such as a blank, a quote, a backslash or a dollar sign: { $name }
+boot-refused-invalid-character = { $name } contains a character that is not allowed here, such as a space, a quote, a backslash or a dollar sign.
 boot-refused-invalid-path = This is not a full path to a file: { $name }
 boot-refused-wrong-type = This is not a file of the right type: { $name }
 boot-refused-invalid = This cannot be used here: { $name }
@@ -34,13 +34,13 @@ boot-menu = Boot Menu
 boot-default = Default entry
 boot-default-known = The menu entry that is booted when you do not pick another.
 boot-default-missing = GRUB has not generated a boot menu yet, so there are no entries to choose from.
-boot-default-dismissed = The password dialog was closed, so the boot menu was not read and its entries are not listed. Read again tries once more.
-boot-default-denied = The boot menu was not read: the password dialog was closed or the password was not accepted. Its entries are not listed. Read again tries once more.
-boot-default-no-agent = The boot menu was not read, because no password dialog could appear: this desktop session runs no polkit authentication agent. Its entries are not listed.
-boot-default-helper-missing = The boot menu was not read, because the helper of Garuda Toolbox is not installed. Its entries are not listed. Reinstall Garuda Toolbox.
-boot-default-broken = The boot menu was not read, because pkexec cannot run on this system. Its entries are not listed.
-boot-default-unknown = The boot menu could not be read, so its entries are not listed. Read again tries once more.
-boot-default-not-asked = The boot menu has not been read yet. Read again reads it.
+boot-default-dismissed = The menu entries are missing, because the password dialog was closed. Click Read Again to enter the password.
+boot-default-denied = The menu entries are missing, because the password was not entered or not accepted. Click Read Again to try again.
+boot-default-no-agent = The menu entries are missing, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog.
+boot-default-helper-missing = The menu entries are missing, because a part of Garuda Toolbox is not installed. Reinstall Garuda Toolbox.
+boot-default-broken = The menu entries are missing, because pkexec, the program that asks for your password, cannot run.
+boot-default-unknown = The boot menu could not be read, so its entries are missing. Click Read Again to try again.
+boot-default-not-asked = Click Read Again to read the boot menu.
 boot-default-loading = Reading the boot menu…
 boot-default-remembered = GRUB boots the entry that was booted last.
 boot-default-last = The entry booted last
@@ -52,7 +52,7 @@ boot-remember = Remember the last entry
 boot-remember-detail = Makes the entry you booted last the default for the next start.
 boot-timeout = Menu timeout
 boot-timeout-detail = How long the menu waits before it boots the default entry.
-boot-timeout-unknown = The file holds a timeout that is no number. Choosing one here replaces it.
+boot-timeout-unknown = The timeout in the file is not a number. Choosing one here replaces it.
 boot-timeout-seconds = Menu timeout in seconds
 # The unit after the timeout's number, the symbol for seconds.
 boot-timeout-unit = s
@@ -76,14 +76,14 @@ boot-proposal-close = Close
 
 boot-kernel = Kernel Parameters
 boot-parameters = Parameters passed to the kernel
-boot-parameters-detail = Each parameter is one word such as nowatchdog or loglevel=3. They are written to GRUB_CMDLINE_LINUX_DEFAULT.
+boot-parameters-detail = Each parameter is one word, such as nowatchdog or loglevel=3.
 boot-parameters-none = No parameters.
 boot-parameters-custom = The kernel command line holds quotes or other characters this page does not change: { $line } Edit /etc/default/grub on the Config Files page instead.
 boot-parameter-new = New kernel parameter
 boot-parameter-hint = New parameter
 boot-parameter-add = Add
 boot-parameter-remove = Remove { $parameter }
-boot-parameter-kept = { $parameter } stays: without it the system finds no root file system to start.
+boot-parameter-kept = { $parameter } cannot be removed, because the system does not start without it.
 boot-flag-quiet = Hide most boot messages (quiet)
 boot-flag-quiet-detail = Off shows every message of the kernel while the system starts.
 boot-flag-splash = Show a boot splash (splash)
@@ -132,7 +132,7 @@ boot-sdboot-auto-entries = Entries systemd-boot finds itself
 boot-sdboot-auto-entries-detail = Other systems on the disk, such as Windows.
 boot-sdboot-auto-firmware = Firmware settings entry
 boot-sdboot-auto-firmware-detail = An entry that restarts into the firmware's setup.
-boot-sdboot-parameters-detail = Each parameter is one word such as nowatchdog or loglevel=3. They are written to /etc/kernel/cmdline and built into each kernel image.
+boot-sdboot-parameters-detail = Each parameter is one word, such as nowatchdog or loglevel=3. They are built into each kernel image.
 boot-sdboot-parameters-custom = The kernel command line holds quotes or other characters this page does not change: { $line } Edit /etc/kernel/cmdline on the Config Files page instead.
 boot-sdboot-cmdline-running = /etc/kernel/cmdline does not exist yet, so these are the parameters the system started with. The first change creates the file.
 boot-sdboot-no-cmdline = This system has no /etc/kernel/cmdline. Its boot entries carry their own parameters.

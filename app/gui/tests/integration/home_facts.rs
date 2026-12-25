@@ -76,13 +76,13 @@ fn orphans_queue_their_clean_up_and_take_it_back() {
             .query_by_label("Orphans and Package Cache")
             .is_some()
     );
-    harness.get_by_label("Queue Clean-up").click();
+    harness.get_by_label("Queue Cleanup").click();
     harness.run();
     assert!(harness.query_by_label("Don't Clean Up").is_some());
 
     harness.get_by_label("Don't Clean Up").click();
     harness.run();
-    assert!(harness.query_by_label("Queue Clean-up").is_some());
+    assert!(harness.query_by_label("Queue Cleanup").is_some());
 }
 
 #[test]

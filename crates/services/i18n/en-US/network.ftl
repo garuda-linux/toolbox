@@ -1,7 +1,7 @@
 # The Network page: the connection and the radios, the drivers, the
 # network hardware and two connection tests.
 
-page-network-subtitle = The connection, the radios, the network drivers and tests.
+page-network-subtitle = Your connection, Wi-Fi and Bluetooth, network drivers and connection tests.
 network-tabs = Network tabs
 network-tab-status = Status
 network-tab-drivers = Drivers
@@ -24,12 +24,12 @@ network-not-known = Not known
 network-radio-unknown = State not known
 network-address = Public address
 network-address-asking = Asking…
-network-address-failed = Could not be found out
+network-address-failed = Could not be read
 network-address-show = Show Public Address
 network-address-again = Try Again
 network-address-copy = Copy Public Address
 network-address-hide = Hide
-network-address-note = The public address is asked from geoip.kde.org only when you click the button. It is not saved.
+network-address-note = geoip.kde.org tells you the address your computer has on the internet. It is asked only when you click the button, and the answer is not saved.
 network-interfaces-unread = The network interfaces of this system could not be read.
 
 network-radios = Radios
@@ -41,7 +41,7 @@ network-flight = Airplane mode
 network-flight-missing = No radio to switch off
 network-radio-hard = Switched off by a key or switch of the computer
 network-radio-denied = This session is not allowed to switch radios. Log in at the computer itself, or ask an administrator.
-network-radio-missing = The radio switches of this system cannot be reached: the kernel's radio switch device (/dev/rfkill) is missing.
+network-radio-missing = The radios cannot be switched here, because the device /dev/rfkill is missing. This is normal in a container.
 network-radio-failed = The radio could not be switched. The log of Garuda Toolbox has the reason.
 network-radios-unread = The radios of this system could not be read.
 
@@ -97,7 +97,7 @@ network-driver-allow = Queue Removal from Blacklist
 network-driver-unqueue = Unqueue
 # Why a blacklist click was not queued.
 network-refused-other-file = { $name }: another driver settings file (in modprobe.d) blacklists this driver. Garuda Toolbox only changes its own file.
-network-refused-not-listed = { $name } is no network driver of this system.
+network-refused-not-listed = { $name } is not a network driver of this system.
 network-refused-unavailable = The drivers of this system could not be read.
 
 network-hardware-intro = Network devices as lspci and lsusb list them.
@@ -139,7 +139,7 @@ network-hotspot-queued-detail = Share this computer's connection with other devi
 network-hotspot-open = Open Hotspot
 network-hotspot-queue = Queue Hotspot Tool
 network-hotspot-unqueue = Unqueue
-network-hotspot-unknown = The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more.
+network-hotspot-unknown = The installed packages could not be read, so it is not known whether the hotspot tool is installed. Click Read Again to try again.
 # $reason is the system's own words.
 
 # The interface cards: one per activated Ethernet or Wi-Fi device.

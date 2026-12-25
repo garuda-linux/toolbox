@@ -29,7 +29,7 @@ configs-not-edited-outside = Hier nicht bearbeitbar, weil der symbolische Link z
 # $path names the file.
 configs-problem-dismissed = { $path } wurde nicht gelesen, weil die Passwortabfrage geschlossen wurde.
 configs-problem-denied = { $path } wurde nicht gelesen, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde.
-configs-problem-no-agent = { $path } wurde nicht gelesen, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent.
+configs-problem-no-agent = { $path } wurde nicht gelesen, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage.
 configs-problem-helper-missing = { $path } wurde nicht gelesen, weil das Hilfsprogramm von Garuda Toolbox fehlt. Garuda Toolbox neu installieren.
 configs-problem-missing = { $path } existiert nicht mehr.
 configs-problem-link = { $path } oder ein übergeordneter Ordner wurde während des Lesens durch einen symbolischen Link ersetzt, daher wurde der Vorgang abgebrochen. Den Pfad prüfen und den Vorgang wiederholen.

@@ -1,7 +1,6 @@
 # The About page.
 
 page-about-subtitle = Maintain and set up your Garuda Linux system.
-about-hero-credits = Made by the Garuda Linux team
 about-copy-details = Copy System Details
 about-details-copied = Copied the system details to the clipboard.
 about-licence = License

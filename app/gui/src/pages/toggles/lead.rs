@@ -65,6 +65,23 @@ impl LeadChip {
             count: super::shown_count(ctx, tally, read),
         }
     }
+
+    /// Without a count, for a section whose rows are mostly pickers, which
+    /// are never on or off.
+    pub const fn uncounted(
+        id: &'static str,
+        title: Cow<'static, str>,
+        tally: (Tally, bool),
+    ) -> Self {
+        let (tally, read) = tally;
+        Self {
+            id,
+            title,
+            tally,
+            read,
+            count: None,
+        }
+    }
 }
 
 pub trait LeadSections {

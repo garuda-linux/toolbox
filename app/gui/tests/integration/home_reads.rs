@@ -91,7 +91,7 @@ fn the_live_iso_tells_that_its_tools_could_not_be_looked_for() {
 
     step_until(&mut harness, "the programs failure", |harness| {
         harness
-            .query_by_label("The live system's tools could not be looked for.")
+            .query_by_label("The tools of the live system could not be found.")
             .is_some()
     });
 
@@ -108,7 +108,7 @@ fn an_installed_system_keeps_quiet_about_the_live_tools() {
 
     assert!(
         harness
-            .query_by_label("The live system's tools could not be looked for.")
+            .query_by_label("The tools of the live system could not be found.")
             .is_none()
     );
 }

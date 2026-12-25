@@ -1,7 +1,6 @@
 # The About page.
 
 page-about-subtitle = Wartung und Einrichtung des Garuda-Linux-Systems.
-about-hero-credits = Vom Garuda-Linux-Team
 about-copy-details = Systemdetails kopieren
 about-details-copied = Systemdetails in die Zwischenablage kopiert.
 about-licence = Lizenz

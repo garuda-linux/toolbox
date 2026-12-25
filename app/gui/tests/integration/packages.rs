@@ -185,7 +185,7 @@ fn a_removal_names_what_goes_along_and_waits_in_the_queue() {
     harness.run();
     assert!(
         harness
-            .query_by_label("It takes along 2 dependencies that nothing else needs:")
+            .query_by_label("2 packages that nothing else needs are removed with it:")
             .is_some()
     );
     harness.snapshot("packages/remove_dark");

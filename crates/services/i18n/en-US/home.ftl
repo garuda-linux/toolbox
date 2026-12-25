@@ -86,7 +86,7 @@ home-merges-restore-file = Restore Saved File
 home-merges-queue-picks = Queue the Merge
 home-merges-edit = Edit Result…
 home-merges-edit-name = Merged text
-home-merges-edit-invalid = The text is too large or holds a NUL character.
+home-merges-edit-invalid = The text is too large or contains a NUL character.
 home-merges-edit-back = Back
 home-merges-edit-queue = Queue the Edited Text
 # The body of the question before edited text goes. $files are the edited files, with commas between them.
@@ -115,7 +115,7 @@ home-live = Live System
 home-install = Install Garuda Linux
 home-install-detail = Start the installer. It asks for your password.
 home-install-button = Start Installer
-home-programs-failed = The live system's tools could not be looked for.
+home-programs-failed = The tools of the live system could not be found.
 home-chroot = Repair an Installed System
 home-chroot-detail = Open a root shell inside the Garuda Linux installed on this computer, in the Console. Type exit to leave it.
 home-chroot-button = Open in Console
@@ -187,7 +187,7 @@ home-cleanup-detail =
         [one] One package is no longer needed. Cleaning the package cache frees { $cache }.
        *[other] { $orphans } packages are no longer needed. Cleaning the package cache frees { $cache }.
     }
-home-cleanup-queue = Queue Clean-up
+home-cleanup-queue = Queue Cleanup
 home-cleanup-unqueue = Don't Clean Up
 
 home-check-updates = Repository updates

@@ -69,18 +69,20 @@ packages-no-repository = kein Repository
 packages-repository-unread = Repository unbekannt
 
 packages-remove-title = { $package } entfernen?
+# Installed packages need $package, so it cannot be removed.
+packages-remove-needed-title = { $package } wird noch benötigt
 packages-remove-required =
     { $count ->
-        [one] Das Paket wird von 1 installierten Paket benötigt. Solange dieses installiert ist, entfernt pacman nichts:
-       *[other] Das Paket wird von { $count } installierten Paketen benötigt. Solange diese installiert sind, entfernt pacman nichts:
+        [one] Das Paket wird von 1 installierten Paket benötigt. Zuerst muss dieses entfernt werden:
+       *[other] Das Paket wird von { $count } installierten Paketen benötigt. Zuerst müssen diese entfernt werden:
     }
-packages-remove-alone = Nur dieses Paket wird entfernt. Keine seiner Abhängigkeiten wird dadurch überflüssig.
+packages-remove-alone = Es wird kein weiteres Paket entfernt.
 packages-remove-along =
     { $count ->
-        [one] Zusätzlich wird 1 Abhängigkeit entfernt, die kein anderes Paket benötigt:
-       *[other] Zusätzlich werden { $count } Abhängigkeiten entfernt, die kein anderes Paket benötigt:
+        [one] Zusätzlich wird 1 Paket entfernt, das kein anderes benötigt:
+       *[other] Zusätzlich werden { $count } Pakete entfernt, die kein anderes benötigt:
     }
-packages-remove-note = Das Paket wird zunächst nur zum Entfernen vorgemerkt. Was pacman tatsächlich entfernt, steht beim Übernehmen in der Konsole.
+packages-remove-note = Entfernt wird erst, wenn die vorgemerkten Änderungen übernommen werden.
 
 # The -name texts are what screen readers say.
 packages-back = Pakete

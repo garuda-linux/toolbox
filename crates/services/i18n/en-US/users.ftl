@@ -57,13 +57,13 @@ users-remove = Remove…
 users-keep = Unqueue Removal
 users-root = Root accounts are not changed here.
 
-users-locks-loading = Asking which accounts are locked…
-users-locks-dismissed = Which accounts are locked is not known: the password dialog was closed.
-users-locks-denied = Which accounts are locked is not known: the password dialog was closed or the password was not accepted.
-users-locks-no-agent = Which accounts are locked is not known: no password dialog could appear, because this desktop session runs no polkit authentication agent (the program that asks for your password when an app needs more rights).
-users-locks-helper-missing = Which accounts are locked is not known: the helper of Garuda Toolbox is not installed. Reinstall Garuda Toolbox.
-users-locks-unknown = Which accounts are locked is not known: the helper of Garuda Toolbox could not read it.
-users-locks-broken = Which accounts are locked is not known: pkexec cannot run on this system.
+users-locks-loading = Checking which accounts are locked…
+users-locks-dismissed = Locked accounts are not marked, because the password dialog was closed.
+users-locks-denied = Locked accounts are not marked, because the password was not entered or not accepted.
+users-locks-no-agent = Locked accounts are not marked, because this desktop could not ask for your password. It needs a polkit agent, the program that shows the password dialog.
+users-locks-helper-missing = Locked accounts are not marked, because a part of Garuda Toolbox is not installed. Reinstall Garuda Toolbox.
+users-locks-unknown = Locked accounts are not marked, because their state could not be read.
+users-locks-broken = Locked accounts are not marked, because pkexec, the program that asks for your password, cannot run.
 
 users-run-password-running = Setting the password of { $user }…
 users-run-password-done = The password of { $user } is set.

@@ -94,7 +94,7 @@ step-failed-unknown = Fehlgeschlagen
 # pkexec did not start the helper.
 refusal-dismissed = Die Passwortabfrage wurde geschlossen. Es wurde nichts geändert.
 refusal-denied = Die Passwortabfrage wurde geschlossen oder das Passwort nicht akzeptiert. Es wurde nichts geändert.
-refusal-no-agent = Die Passwortabfrage konnte nicht angezeigt werden. In einer Desktop-Sitzung mit polkit-Agent anmelden.
+refusal-no-agent = Dieser Desktop konnte nicht nach dem Passwort fragen. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage.
 refusal-helper-missing = Das Hilfsprogramm von Garuda Toolbox fehlt. Das Paket garuda-toolbox neu installieren.
 refusal-broken = pkexec lässt sich auf diesem System nicht ausführen. Details stehen im Log.
 

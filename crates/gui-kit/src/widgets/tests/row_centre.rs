@@ -208,22 +208,11 @@ fn the_icon_and_the_text_block_centre_on_the_row() {
             "{lines} lines: the text block sits {text} off the row's middle, from {top} to {bottom} in {content:?}"
         );
 
-        if lines < 3 {
-            assert!(
-                (placed.button.center().y - content.center().y).abs() < SAME,
-                "{lines} lines: button at {:?}, row content {content:?}",
-                placed.button
-            );
-        } else {
-            // Title and three lines of description are taller than the row's
-            // share, so the actions centre on the title's capitals.
-            let (cap_top, baseline) = placed.capitals;
-            assert!(
-                (placed.button.center().y - f32::midpoint(cap_top, baseline)).abs() < TEXT,
-                "{lines} lines: button at {:?}, title capitals {cap_top}..{baseline}",
-                placed.button
-            );
-        }
+        assert!(
+            (placed.button.center().y - content.center().y).abs() < SAME,
+            "{lines} lines: button at {:?}, row content {content:?}",
+            placed.button
+        );
     }
 }
 
@@ -270,11 +259,11 @@ fn a_body_of_two_lines_keeps_the_button_on_the_rows_middle() {
 }
 
 #[test]
-fn a_body_of_three_lines_keeps_the_button_on_the_title_line() {
+fn a_body_of_three_lines_keeps_the_button_on_the_rows_middle() {
     let (content, button) = body_row(3);
 
     assert!(
-        button.center().y < content.center().y - SAME,
+        (button.center().y - content.center().y).abs() < SAME,
         "button at {button:?}, row content {content:?}"
     );
 }

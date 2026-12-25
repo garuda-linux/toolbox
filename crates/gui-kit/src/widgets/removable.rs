@@ -3,7 +3,7 @@
 
 use egui::{Align, Layout, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
-use super::chip::{CHIP_RADIUS, TAG_HEIGHT, TAG_SCALE, cut_tag, paint_chip, tag_width};
+use super::chip::{CHIP_RADIUS, TAG_HEIGHT, TAG_SCALE, cut_tag, paint_chip, parameter_width};
 use super::focus::focus_from_keyboard;
 use super::press::{Pointer, describe_button, first_click, item_fill};
 use super::text::cut;
@@ -28,7 +28,7 @@ pub fn locked_tag(ui: &mut Ui, text: &str) -> Response {
     let secondary = tokens::current(ui.ctx()).secondary;
     let before = GLYPH + ui.spacing().item_spacing.x;
     let room = ui.max_rect().width() - before;
-    let width = before + tag_width(ui, text).min(room);
+    let width = before + parameter_width(ui, text).min(room);
     let line = Layout::left_to_right(Align::Center);
     ui.allocate_ui_with_layout(vec2(width, TAG_HEIGHT), line, |ui| {
         let lock = icon_image(ui, icons::OBJECT_LOCKED, secondary);

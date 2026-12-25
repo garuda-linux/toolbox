@@ -8,7 +8,7 @@ pub fn steps() -> Vec<Step> {
         Step::WaitGone("Reading the system…"),
         Step::tab("Setup Assistant"),
         Step::wait(
-            "Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away.",
+            "Nothing is installed until you apply. Apps you already have are marked Installed, and Remove on their row uninstalls them.",
         ),
         Step::Shot("setup"),
         go_to.clone(),

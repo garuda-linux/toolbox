@@ -3,9 +3,6 @@
     "page-about-subtitle": {
       "string": "Wartung und Einrichtung des Garuda-Linux-Systems."
     },
-    "about-hero-credits": {
-      "string": "Vom Garuda-Linux-Team"
-    },
     "about-copy-details": {
       "string": "Systemdetails kopieren"
     },
@@ -170,16 +167,16 @@
   },
   "boot": {
     "page-boot-subtitle": {
-      "string": "Beim Übernehmen wird /etc/default/grub geschrieben, die alte Datei gesichert und das Bootmenü neu erstellt."
+      "string": "Einstellungen für Bootmenü und Kernel. Die alten Einstellungen bleiben als Sicherung erhalten."
     },
     "page-boot-subtitle-sdboot": {
-      "string": "Die Einstellungen von systemd-boot und die Kernel-Befehlszeile, die in jedes Kernel-Image eingebaut wird."
+      "string": "Einstellungen für systemd-boot und den Kernel."
     },
     "boot-failed": {
       "string": "GRUB-Einstellungen konnten nicht gelesen werden"
     },
     "boot-failed-detail": {
-      "string": "Der Grund steht unten im Fenster. Mit „Neu einlesen“ erneut versuchen."
+      "string": "Der Grund steht unten im Fenster."
     },
     "boot-missing": {
       "string": "Dieses System verwendet nicht GRUB als Bootloader"
@@ -263,16 +260,16 @@
       "string": "GRUB hat noch kein Bootmenü erstellt, daher gibt es keine Einträge zur Auswahl."
     },
     "boot-default-dismissed": {
-      "string": "Die Passwortabfrage wurde geschlossen, daher fehlen die Einträge des Bootmenüs. Mit „Neu einlesen“ erneut versuchen."
+      "string": "Die Einträge des Bootmenüs fehlen, weil die Passwortabfrage geschlossen wurde. Mit „Neu einlesen“ erneut versuchen."
     },
     "boot-default-denied": {
       "string": "Die Einträge des Bootmenüs fehlen, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde. Mit „Neu einlesen“ erneut versuchen."
     },
     "boot-default-no-agent": {
-      "string": "Die Einträge des Bootmenüs fehlen, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent."
+      "string": "Die Einträge des Bootmenüs fehlen, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage."
     },
     "boot-default-helper-missing": {
-      "string": "Die Einträge des Bootmenüs fehlen, weil das Hilfsprogramm von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren."
+      "string": "Die Einträge des Bootmenüs fehlen, weil ein Teil von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren."
     },
     "boot-default-broken": {
       "string": "Die Einträge des Bootmenüs fehlen, weil pkexec auf diesem System nicht ausgeführt werden kann."
@@ -281,7 +278,7 @@
       "string": "Das Bootmenü konnte nicht gelesen werden, daher fehlen die Einträge. Mit „Neu einlesen“ erneut versuchen."
     },
     "boot-default-not-asked": {
-      "string": "Das Bootmenü wurde noch nicht gelesen. Dazu „Neu einlesen“ wählen."
+      "string": "Mit „Neu einlesen“ wird das Bootmenü gelesen."
     },
     "boot-default-loading": {
       "string": "Das Bootmenü wird eingelesen…"
@@ -377,7 +374,7 @@
       "string": "Parameter für den Kernel"
     },
     "boot-parameters-detail": {
-      "string": "Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in GRUB_CMDLINE_LINUX_DEFAULT geschrieben."
+      "string": "Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3."
     },
     "boot-parameters-none": {
       "string": "Keine Parameter."
@@ -533,7 +530,7 @@
       "string": "Mit diesem Eintrag startet der Computer neu und öffnet die Firmware-Einstellungen."
     },
     "boot-sdboot-parameters-detail": {
-      "string": "Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in /etc/kernel/cmdline geschrieben und in jedes Kernel-Image eingebaut."
+      "string": "Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3. Sie werden in jedes Kernel-Image eingebaut."
     },
     "boot-sdboot-parameters-custom": {
       "string": "Die Kernel-Befehlszeile enthält Anführungszeichen oder andere Zeichen, die diese Seite nicht bearbeiten kann: {line} Stattdessen die Datei /etc/kernel/cmdline auf der Seite „Konfigurationsdateien“ bearbeiten."
@@ -568,7 +565,7 @@
       "string": "Datenträger konnten nicht gelesen werden"
     },
     "repair-failed-detail": {
-      "string": "Der Grund steht im Log. Mit „Neu einlesen“ erneut versuchen."
+      "string": "Der Grund steht in der Logdatei."
     },
     "repair-missing": {
       "string": "Die Boot-Reparatur ist auf diesem System nicht möglich"
@@ -786,13 +783,13 @@
       "string": "JACK"
     },
     "catalog-components-jack-support-description": {
-      "string": "Soundserver mit geringer Latenz für professionelle Audioproduktion. Heute übernimmt das meist PipeWire."
+      "string": "Soundserver mit geringer Latenz für professionelle Audioproduktion. PipeWire kann diese Aufgabe auch übernehmen."
     },
     "catalog-components-pulseaudio-support": {
       "string": "PulseAudio"
     },
     "catalog-components-pulseaudio-support-description": {
-      "string": "Älterer Soundserver, nur noch aus Kompatibilitätsgründen enthalten. PipeWire hat ihn weitgehend abgelöst."
+      "string": "Älterer Soundserver für Programme, die ihn noch brauchen. PipeWire hat ihn weitgehend abgelöst."
     },
     "catalog-components-group-realtime": {
       "string": "Gruppe „realtime“"
@@ -822,7 +819,7 @@
       "string": "JamesDSP"
     },
     "catalog-components-jamesdsp-description": {
-      "string": "Effektprozessor für Bass-Boost, Equalizer und mehr. Es empfiehlt sich, zuerst EasyEffects auszuprobieren."
+      "string": "Audioeffekte wie Bass-Boost und Equalizer. Am besten zuerst EasyEffects ausprobieren."
     },
     "catalog-components-virtualization": {
       "string": "Virtualisierung"
@@ -834,28 +831,28 @@
       "string": "Grafische App zum Erstellen und Verwalten virtueller Maschinen mit KVM und QEMU."
     },
     "catalog-components-enabled-libvirtd": {
-      "string": "libvirtd"
+      "string": "libvirt-Dienst"
     },
     "catalog-components-enabled-libvirtd-description": {
-      "string": "System-Daemon zum Ausführen und Verwalten von virtuellen Maschinen und anderen Virtualisierungslösungen."
+      "string": "Dienst, der virtuelle Maschinen startet und verwaltet."
     },
     "catalog-components-group-libvirt": {
       "string": "Gruppe „libvirt“"
     },
     "catalog-components-group-libvirt-description": {
-      "string": "Das eigene Konto darf als Mitglied dieser Gruppe virtuelle Maschinen mit KVM und QEMU verwalten."
+      "string": "Als Mitglied dieser Gruppe verwaltet das eigene Konto virtuelle Maschinen ohne Passwort."
     },
     "catalog-components-group-kvm": {
       "string": "Gruppe „kvm“"
     },
     "catalog-components-group-kvm-description": {
-      "string": "Das eigene Konto darf als Mitglied dieser Gruppe schnelle virtuelle Maschinen mit Hardwarebeschleunigung ausführen."
+      "string": "Als Mitglied dieser Gruppe führt das eigene Konto virtuelle Maschinen mit voller Geschwindigkeit aus."
     },
     "catalog-components-qemu": {
       "string": "QEMU"
     },
     "catalog-components-qemu-description": {
-      "string": "Freie Software, die Rechner beliebiger Architektur emuliert und virtualisiert."
+      "string": "Führt virtuelle Maschinen aus, auch für andere Prozessorarten."
     },
     "catalog-components-virtualbox": {
       "string": "VirtualBox"
@@ -879,7 +876,7 @@
       "string": "QEMU Binfmt"
     },
     "catalog-components-qemu-user-static-binfmt-description": {
-      "string": "Damit startet der Kernel Programme für fremde Architekturen automatisch über QEMU, zum Beispiel in aarch64-Container-Images."
+      "string": "Damit startet der Kernel Programme für andere Prozessoren, zum Beispiel in aarch64-Containern."
     },
     "catalog-components-containers": {
       "string": "Container"
@@ -888,13 +885,13 @@
       "string": "Docker"
     },
     "catalog-components-docker-description": {
-      "string": "Die am weitesten verbreitete Container-Engine. Sie verpackt Anwendungen und startet sie isoliert."
+      "string": "Führt Programme in Containern aus, getrennt vom übrigen System."
     },
     "catalog-components-enabled-docker": {
       "string": "Docker-Dienst"
     },
     "catalog-components-enabled-docker-description": {
-      "string": "Daemon, der Docker-Container verwaltet und ausführt."
+      "string": "Dienst, der Docker-Container verwaltet."
     },
     "catalog-components-group-docker": {
       "string": "Gruppe „docker“"
@@ -906,7 +903,7 @@
       "string": "Docker Compose"
     },
     "catalog-components-docker-compose-description": {
-      "string": "Werkzeug für Docker-Anwendungen aus mehreren Containern, die in einer Datei beschrieben sind und gemeinsam starten."
+      "string": "Startet Docker-Anwendungen aus mehreren Containern über eine einzige Datei."
     },
     "catalog-components-podman": {
       "string": "Podman"
@@ -930,7 +927,7 @@
       "string": "Distrobox"
     },
     "catalog-components-distrobox-description": {
-      "string": "Container mit anderen Distributionen, eng ins System eingebunden. Apps aus Ubuntu, Fedora oder Arch lassen sich so direkt in Garuda verwenden."
+      "string": "Führt andere Distributionen wie Ubuntu oder Fedora in Containern aus, damit deren Apps in Garuda laufen."
     },
     "catalog-components-kontainer": {
       "string": "Kontainer"
@@ -957,19 +954,19 @@
       "string": "NetworkManager"
     },
     "catalog-components-networkmanager-description": {
-      "string": "Daemon zum Einrichten und Verwalten von WLAN-, Ethernet- und VPN-Verbindungen."
+      "string": "Verwaltet WLAN-, Ethernet- und VPN-Verbindungen."
     },
     "catalog-components-enabled-networkmanager": {
       "string": "NetworkManager-Dienst"
     },
     "catalog-components-enabled-networkmanager-description": {
-      "string": "Daemon von NetworkManager für die Verbindung mit dem Internet."
+      "string": "Dienst, der den Rechner mit dem Internet verbindet."
     },
     "catalog-components-enabled-modemmanager": {
       "string": "ModemManager"
     },
     "catalog-components-enabled-modemmanager-description": {
-      "string": "Daemon für mobiles Internet über 4G- und 5G-USB-Modems."
+      "string": "Dienst für mobiles Internet über 4G- und 5G-Modems."
     },
     "catalog-components-bluetooth": {
       "string": "Bluetooth"
@@ -978,7 +975,7 @@
       "string": "Bluetooth"
     },
     "catalog-components-bluetooth-support-description": {
-      "string": "BlueZ, der Bluetooth-Stack von Linux. Die Grundlage für alle Bluetooth-Geräte."
+      "string": "Die Software, die Bluetooth-Geräte benötigen."
     },
     "catalog-components-enabled-bluetooth": {
       "string": "Bluetooth-Dienst"
@@ -990,7 +987,7 @@
       "string": "Automatisch verbinden"
     },
     "catalog-components-autoconnect-description": {
-      "string": "Gekoppelte, vertrauenswürdige Bluetooth-Geräte werden automatisch verbunden, sobald sie eingeschaltet sind."
+      "string": "Verbindet gekoppelte Bluetooth-Geräte wieder, sobald sie eingeschaltet werden."
     },
     "catalog-components-autoconnect-enabled": {
       "string": "Dienst für automatisches Verbinden"
@@ -1005,25 +1002,25 @@
       "string": "Druckunterstützung"
     },
     "catalog-components-printing-support-description": {
-      "string": "CUPS (Common Unix Printing System). Die Grundlage für lokale Drucker und Netzwerkdrucker."
+      "string": "CUPS, die Software für lokale Drucker und Netzwerkdrucker."
     },
     "catalog-components-scanning-support": {
       "string": "SANE"
     },
     "catalog-components-scanning-support-description": {
-      "string": "SANE (Scanner Access Now Easy). Die Grundlage für Flachbett- und Dokumentenscanner."
+      "string": "SANE, die Software für Scanner."
     },
     "catalog-components-enabled-cups": {
       "string": "CUPS-Dienst"
     },
     "catalog-components-enabled-cups-description": {
-      "string": "Daemon von CUPS, der Druckaufträge abarbeitet und Drucker verwaltet."
+      "string": "Dienst von CUPS, der druckt und Drucker verwaltet."
     },
     "catalog-components-enabled-saned": {
       "string": "SANE im Netzwerk"
     },
     "catalog-components-enabled-saned-description": {
-      "string": "Daemon zum Freigeben von Scannern im lokalen Netzwerk."
+      "string": "Dienst, der den Scanner im lokalen Netzwerk freigibt."
     },
     "catalog-components-group-cups": {
       "string": "Gruppe „cups“"
@@ -1041,7 +1038,7 @@
       "string": "Gruppe „lp“"
     },
     "catalog-components-group-lp-description": {
-      "string": "Einige ältere Drucksysteme setzen voraus, dass das eigene Konto Mitglied dieser Gruppe ist."
+      "string": "Einige ältere Drucker setzen voraus, dass das eigene Konto Mitglied dieser Gruppe ist."
     },
     "catalog-components-firewall": {
       "string": "Firewall"
@@ -1050,37 +1047,37 @@
       "string": "UFW"
     },
     "catalog-components-ufw-description": {
-      "string": "Uncomplicated Firewall. Einfaches Befehlszeilenwerkzeug für Firewall-Regeln mit iptables oder nftables."
+      "string": "Uncomplicated Firewall. Eine Firewall mit einfachen Befehlen."
     },
     "catalog-components-enabled-ufw": {
       "string": "UFW-Dienst"
     },
     "catalog-components-enabled-ufw-description": {
-      "string": "Dienst von UFW, der die Firewall-Regeln durchsetzt."
+      "string": "Dienst von UFW, der die Firewall-Regeln bei jedem Start anwendet."
     },
     "catalog-components-firewalld": {
       "string": "firewalld"
     },
     "catalog-components-firewalld-description": {
-      "string": "Dynamische Firewall, die Netzwerke über Zonen in Vertrauensstufen einteilt."
+      "string": "Firewall, die Netzwerke in Zonen wie „home“ oder „public“ einteilt."
     },
     "catalog-components-enabled-firewalld": {
       "string": "firewalld-Dienst"
     },
     "catalog-components-enabled-firewalld-description": {
-      "string": "Daemon von firewalld, der das System vor eingehenden Verbindungen schützt."
+      "string": "Dienst von firewalld, der eingehende Verbindungen filtert."
     },
     "catalog-components-opensnitch": {
       "string": "OpenSnitch"
     },
     "catalog-components-opensnitch-description": {
-      "string": "Firewall auf Anwendungsebene. Sie fragt nach, bevor ein Programm eine Verbindung ins Internet aufbaut."
+      "string": "Firewall, die nachfragt, sobald ein Programm eine Verbindung ins Internet aufbauen will."
     },
     "catalog-components-enabled-opensnitch": {
       "string": "OpenSnitch-Dienst"
     },
     "catalog-components-enabled-opensnitch-description": {
-      "string": "Daemon von OpenSnitch, der den Netzwerkverkehr der Anwendungen überwacht."
+      "string": "Dienst von OpenSnitch, der die Verbindungen der Programme überwacht."
     },
     "catalog-components-misc": {
       "string": "Sonstiges"
@@ -1089,7 +1086,7 @@
       "string": "Garuda Nix Subsystem"
     },
     "catalog-components-gns-description": {
-      "string": "Paketmanager Nix mit tausenden weiteren Paketen. Dazu kommt eine NixOS-Installation, die Einstellungen mit Garuda teilt."
+      "string": "Paketmanager Nix mit seiner großen Paketsammlung. Dazu kommt ein NixOS, das Einstellungen mit Garuda teilt."
     },
     "catalog-settings-common": {
       "string": "Allgemein"
@@ -1116,7 +1113,7 @@
       "string": "Gastkonto"
     },
     "catalog-settings-guest-user-description": {
-      "string": "Temporäres Gastkonto ohne Passwort und ohne Zugriff auf persönliche Dateien. Beim Abmelden wird es geleert."
+      "string": "Gastkonto ohne Passwort. Seine Dateien werden beim Abmelden gelöscht."
     },
     "catalog-settings-performance": {
       "string": "Leistung"
@@ -1125,7 +1122,7 @@
       "string": "Leistungsoptimierungen"
     },
     "catalog-settings-performance-tweaks-description": {
-      "string": "Einstellungen für sysctl und weitere Systemwerte, mit denen Garuda möglichst schnell reagiert."
+      "string": "Ändert Systemeinstellungen, damit Programme schneller reagieren."
     },
     "catalog-settings-ananicy-cpp": {
       "string": "Ananicy-C++"
@@ -1161,7 +1158,7 @@
       "string": "IRQbalance"
     },
     "catalog-settings-enabled-irqbalance-description": {
-      "string": "Hardware-Interrupts werden gleichmäßig auf alle CPU-Kerne verteilt, damit kein einzelner Kern ausgebremst wird."
+      "string": "Verteilt die Arbeit der Hardwaregeräte auf alle CPU-Kerne."
     },
     "catalog-settings-powersave": {
       "string": "Energiesparen"
@@ -1170,7 +1167,7 @@
       "string": "Energiespareinstellungen"
     },
     "catalog-settings-powersave-tweaks-description": {
-      "string": "Einstellungen für sysctl und weitere Systemwerte, mit denen Geräte im Akkubetrieb möglichst wenig Strom verbrauchen."
+      "string": "Ändert Systemeinstellungen, damit ein Laptop weniger Strom verbraucht."
     },
     "catalog-settings-thermald": {
       "string": "thermald"
@@ -1194,19 +1191,19 @@
       "string": "Dienst für Energieprofile"
     },
     "catalog-settings-enabled-power-profiles-daemon-description": {
-      "string": "Daemon, mit dem die Desktopumgebung die Energieprofile umschaltet."
+      "string": "Dienst, mit dem der Desktop die Energieprofile umschaltet."
     },
     "catalog-settings-intel-undervolt": {
       "string": "Intel Undervolt"
     },
     "catalog-settings-intel-undervolt-description": {
-      "string": "Intel-Prozessoren laufen mit niedrigerer Spannung. Das senkt Wärmeentwicklung und Stromverbrauch ohne Leistungsverlust, verlängert die Akkulaufzeit und beugt einer Drosselung durch Hitze vor."
+      "string": "Senkt die Spannung von Intel-Prozessoren, damit sie kühler laufen und weniger Strom verbrauchen. Ein zu niedriger Wert macht das System instabil."
     },
     "catalog-settings-enabled-intel-undervolt": {
       "string": "Intel-Undervolt-Dienst"
     },
     "catalog-settings-enabled-intel-undervolt-description": {
-      "string": "Daemon, der die Undervolt-Einstellungen beim Systemstart anwendet."
+      "string": "Wendet die Undervolt-Einstellungen bei jedem Start an."
     },
     "catalog-settings-rightclick-emulation": {
       "string": "Rechtsklick-Emulation"
@@ -1215,7 +1212,7 @@
       "string": "Langes Drücken auf dem Touchpad"
     },
     "catalog-settings-rightclick-emulation-package-description": {
-      "string": "Rechtsklick durch langes Drücken mit einem Finger auf Touchscreen oder Touchpad, eingestellt über libinput."
+      "string": "Rechtsklick durch langes Drücken mit einem Finger auf Touchpad oder Touchscreen."
     },
     "catalog-settings-desktop-and-apps": {
       "string": "Desktop und Apps"
@@ -1230,7 +1227,7 @@
       "string": "Randlos maximieren in KDE"
     },
     "catalog-settings-kde-borderless-maximize-description": {
-      "string": "KWin-Einstellung, die Titelleiste und Rahmen maximierter Fenster in KDE Plasma ausblendet. Dadurch bleibt mehr Platz in der Höhe."
+      "string": "Blendet Titelleiste und Rahmen maximierter Fenster in KDE Plasma aus. So bleibt mehr Platz für den Inhalt."
     },
     "catalog-settings-discord-disable-autoupdate": {
       "string": "Auto-Update von Discord abschalten"
@@ -1257,7 +1254,7 @@
       "string": "Lutris"
     },
     "catalog-gaming-lutris-description": {
-      "string": "Offene Plattform für Spiele aus vielen Quellen."
+      "string": "Launcher, der Spiele aus vielen Quellen installiert und startet, zum Beispiel von GOG, Steam oder für Emulatoren."
     },
     "catalog-gaming-minigalaxy": {
       "string": "Minigalaxy"
@@ -1320,7 +1317,7 @@
       "string": "WINE Staging"
     },
     "catalog-gaming-wine-staging-description": {
-      "string": "WINE aus dem Staging-Zweig, mit neueren Funktionen."
+      "string": "WINE mit neueren Funktionen, die noch getestet werden."
     },
     "catalog-gaming-winetricks": {
       "string": "Winetricks"
@@ -1341,7 +1338,7 @@
       "string": "Gamemode"
     },
     "catalog-gaming-gamemode-description": {
-      "string": "Daemon mit Bibliothek, über den Spiele vorübergehend Optimierungen am System anfordern."
+      "string": "Spiele schalten das System damit auf schnellere Einstellungen um, solange sie laufen."
     },
     "catalog-gaming-gamescope-session-steam-git": {
       "string": "Gamescope-Sitzung (Steam)"
@@ -1365,13 +1362,13 @@
       "string": "LACT"
     },
     "catalog-gaming-lact-description": {
-      "string": "Konfigurationswerkzeug für Grafikkarten unter Linux."
+      "string": "Einstellungen für Grafikkarten, zum Beispiel Lüfter und Takt."
     },
     "catalog-gaming-mangohud": {
       "string": "MangoHud"
     },
     "catalog-gaming-mangohud-description": {
-      "string": "Overlay für Vulkan und OpenGL, das FPS, Temperaturen, CPU- und GPU-Last und mehr anzeigt."
+      "string": "Zeigt Bildrate, Temperaturen, CPU- und GPU-Last und mehr über einem Spiel an."
     },
     "catalog-gaming-steamtinkerlaunch": {
       "string": "SteamTinkerLaunch"
@@ -1389,7 +1386,7 @@
       "string": "vkBasalt"
     },
     "catalog-gaming-vkbasalt-description": {
-      "string": "Nachbearbeitungsebene für Vulkan mit Effekten wie CAS, FXAA, SMAA und Debanding."
+      "string": "Ergänzt Vulkan-Spiele um Effekte wie Schärfen und Kantenglättung."
     },
     "catalog-gaming-controllers": {
       "string": "Controller"
@@ -1398,7 +1395,7 @@
       "string": "BlueZ"
     },
     "catalog-gaming-bluez-description": {
-      "string": "Bluetooth-Stack, meist nötig für drahtlose PlayStation-Controller."
+      "string": "Bluetooth-Unterstützung, die drahtlose PlayStation-Controller benötigen."
     },
     "catalog-gaming-xone-dongle-firmware": {
       "string": "Xbox-One-Dongle"
@@ -1461,7 +1458,7 @@
       "string": "Augustus"
     },
     "catalog-gaming-augustus-description": {
-      "string": "Verbesserte Neuumsetzung von Caesar III."
+      "string": "Verbesserte Neuumsetzung von Caesar III. Benötigt die Daten des Originalspiels."
     },
     "catalog-gaming-barrage": {
       "string": "Barrage"
@@ -1629,7 +1626,7 @@
       "string": "Hedgewars"
     },
     "catalog-gaming-hedgewars-description": {
-      "string": "Worms-Klon, den viele dem Original vorziehen. Die Gegner werden reihum mit viel Humor ins Jenseits befördert. Am meisten Spaß macht es im Mehrspielermodus."
+      "string": "Worms-Klon, in dem bewaffnete Igel rundenweise gegeneinander kämpfen."
     },
     "catalog-gaming-julius": {
       "string": "Julius"
@@ -1641,13 +1638,13 @@
       "string": "Katawa Shoujo"
     },
     "catalog-gaming-katawa-shoujo-reengineered-bin-description": {
-      "string": "Visual Novel im Bishōjo-Stil über einen jungen Mann und fünf Mädchen mit unterschiedlichen Behinderungen. Lizenziert unter Creative Commons CC-BY-NC-ND."
+      "string": "Visual Novel über einen jungen Mann und fünf Mädchen mit unterschiedlichen Behinderungen."
     },
     "catalog-gaming-springlobby": {
-      "string": "Kernel Panic"
+      "string": "SpringLobby"
     },
     "catalog-gaming-springlobby-description": {
-      "string": "Kampf im Inneren eines Computers zwischen drei Seiten: System, Hacker und Netzwerk. Es gibt keine Rohstoffe, nur Zeit und Raum zählen."
+      "string": "Lobby für Spiele mit der Spring-Engine, zum Beispiel Kernel Panic."
     },
     "catalog-gaming-kobodeluxe": {
       "string": "Kobo Deluxe"
@@ -1719,7 +1716,7 @@
       "string": "OpenMW"
     },
     "catalog-gaming-openmw-description": {
-      "string": "Freie, voll spielbare Neuumsetzung der Engine des Rollenspiels Morrowind."
+      "string": "Freie Neuumsetzung der Engine von Morrowind. Benötigt die Daten des Originalspiels."
     },
     "catalog-gaming-openra": {
       "string": "OpenRA"
@@ -1749,7 +1746,7 @@
       "string": "Pioneer"
     },
     "catalog-gaming-pioneer-description": {
-      "string": "Freies 3D-Weltraumabenteuer in der Milchstraße um das Jahr 3000, in der Tradition von Frontier: Elite II."
+      "string": "Freies 3D-Weltraumabenteuer in der Milchstraße um das Jahr 3200, in der Tradition von Frontier: Elite II."
     },
     "catalog-gaming-prboom-plus": {
       "string": "PrBoom+"
@@ -1839,7 +1836,7 @@
       "string": "VCMI"
     },
     "catalog-gaming-vcmi-description": {
-      "string": "Neuumsetzung von Heroes of Might and Magic III."
+      "string": "Freie Neuumsetzung von Heroes of Might and Magic III. Benötigt die Daten des Originalspiels."
     },
     "catalog-gaming-warsow": {
       "string": "Warsow"
@@ -1926,7 +1923,7 @@
       "string": "RetroArch"
     },
     "catalog-gaming-retroarch-description": {
-      "string": "Referenzoberfläche für Libretro."
+      "string": "Gemeinsame Oberfläche für alle Libretro-Emulatoren."
     },
     "catalog-gaming-mame": {
       "string": "MAME"
@@ -1986,7 +1983,7 @@
       "string": "ScummVM"
     },
     "catalog-gaming-scummvm-description": {
-      "string": "Interpreter für klassische Point-and-Click-Adventures."
+      "string": "Startet viele klassische Point-and-Click-Adventures."
     },
     "catalog-gaming-snes9x": {
       "string": "Snes9x"
@@ -2007,10 +2004,10 @@
       "string": "Vielseitiger Emulator für Commodore-Rechner."
     },
     "catalog-gaming-waydroid-script-git": {
-      "string": "WayDroid"
+      "string": "Waydroid-Skript"
     },
     "catalog-gaming-waydroid-script-git-description": {
-      "string": "Skript, das OpenGapps, Magisk und die Übersetzungsbibliotheken libhoudini und libndk zu Waydroid hinzufügt."
+      "string": "Skript, das Google-Apps, Magisk und Unterstützung für ARM-Apps zu Waydroid hinzufügt."
     },
     "catalog-gaming-xemu-git": {
       "string": "Xemu"
@@ -2097,13 +2094,13 @@
       "string": "GWE"
     },
     "catalog-gaming-gwe-description": {
-      "string": "Überwachung und Steuerung von NVIDIA-Grafikkarten."
+      "string": "Überwacht und steuert NVIDIA-Grafikkarten."
     },
     "catalog-gaming-gameconqueror": {
       "string": "Game Conqueror"
     },
     "catalog-gaming-gameconqueror-description": {
-      "string": "Speichersuche in laufenden Programmen, etwa nach der Adresse einer Variablen."
+      "string": "Findet und ändert Werte im Speicher eines laufenden Spiels."
     },
     "catalog-gaming-input-remapper-git": {
       "string": "Input Remapper"
@@ -2283,25 +2280,25 @@
       "string": "LibreWolf"
     },
     "catalog-setup-librewolf-description": {
-      "string": "Browser mit Schwerpunkt auf Datenschutz, Sicherheit und Freiheit"
+      "string": "Firefox-Fork mit Schwerpunkt auf Datenschutz und Sicherheit"
     },
     "catalog-setup-firefox": {
       "string": "Firefox"
     },
     "catalog-setup-firefox-description": {
-      "string": "Schneller, sicherer Browser, der die Privatsphäre schützt"
+      "string": "Webbrowser von Mozilla"
     },
     "catalog-setup-firefox-esr": {
       "string": "Firefox ESR"
     },
     "catalog-setup-firefox-esr-description": {
-      "string": "Firefox mit Langzeitunterstützung"
+      "string": "Firefox mit Langzeitunterstützung und weniger Änderungen"
     },
     "catalog-setup-chromium": {
       "string": "Chromium"
     },
     "catalog-setup-chromium-description": {
-      "string": "Schneller, schlichter und sicherer Browser"
+      "string": "Freier Webbrowser, auf dem Google Chrome aufbaut"
     },
     "catalog-setup-ungoogled-chromium": {
       "string": "Ungoogled Chromium"
@@ -2313,13 +2310,13 @@
       "string": "Vivaldi"
     },
     "catalog-setup-vivaldi-description": {
-      "string": "Vielseitiger Browser für erfahrene Nutzer"
+      "string": "Webbrowser mit vielen Einstellungen"
     },
     "catalog-setup-tor-browser": {
       "string": "Tor Browser"
     },
     "catalog-setup-tor-browser-description": {
-      "string": "Browser für sicheres Surfen im Tor-Netzwerk"
+      "string": "Webbrowser für das Tor-Netzwerk"
     },
     "catalog-setup-brave": {
       "string": "Brave"
@@ -2370,7 +2367,7 @@
       "string": "Element"
     },
     "catalog-setup-element-description": {
-      "string": "Matrix-Client für die Zusammenarbeit in Chats und Räumen"
+      "string": "Client für Matrix"
     },
     "catalog-setup-wire": {
       "string": "Wire"
@@ -2382,7 +2379,7 @@
       "string": "Signal"
     },
     "catalog-setup-signal-description": {
-      "string": "Signal Messenger für Linux"
+      "string": "Verschlüsselter Messenger"
     },
     "catalog-setup-jitsi-meet": {
       "string": "Jitsi Meet"
@@ -2505,7 +2502,7 @@
       "string": "GitKraken"
     },
     "catalog-setup-git-kraken-description": {
-      "string": "Git-Client mit übersichtlicher Oberfläche"
+      "string": "Grafischer Git-Client"
     },
     "catalog-setup-github": {
       "string": "GitHub Desktop"
@@ -2760,7 +2757,7 @@
       "string": "Asiatisch"
     },
     "catalog-setup-asian-description": {
-      "string": "Metapaket mit gängigen asiatischen Schriften"
+      "string": "Gängige Schriften für asiatische Sprachen"
     },
     "catalog-setup-indic": {
       "string": "Indisch (Devanagari, Tamil und mehr)"
@@ -2817,13 +2814,13 @@
       "string": "Xtreme Download Manager"
     },
     "catalog-setup-xtreme-description": {
-      "string": "Download-Beschleuniger, auch für Videos"
+      "string": "Download-Manager, der auch Videos speichert"
     },
     "catalog-setup-fdm": {
       "string": "FDM"
     },
     "catalog-setup-fdm-description": {
-      "string": "Moderner Download-Manager, der Downloads beschleunigt und ordnet"
+      "string": "Download-Manager"
     },
     "catalog-setup-deluge": {
       "string": "Deluge"
@@ -3234,7 +3231,7 @@
       "string": "GNOME Boxes"
     },
     "catalog-setup-gnome-boxes-description": {
-      "string": "Einfacher Zugriff auf virtuelle Systeme"
+      "string": "Einfache App für virtuelle Maschinen"
     },
     "catalog-setup-setup-virt-manager": {
       "string": "Virtual Machine Manager"
@@ -3246,7 +3243,7 @@
       "string": "Genymotion"
     },
     "catalog-setup-genymotion-description": {
-      "string": "Virtuelle Umgebung für Android"
+      "string": "Android-Emulator"
     },
     "catalog-setup-other": {
       "string": "Sonstiges"
@@ -3645,7 +3642,7 @@
       "string": "adjtime"
     },
     "catalog-config-files-adjtime-description": {
-      "string": "Stand der Hardwareuhr, festgehalten von hwclock"
+      "string": "Einstellungen der Hardwareuhr"
     },
     "catalog-config-files-environment": {
       "string": "Umgebung"
@@ -3657,7 +3654,7 @@
       "string": "fstab"
     },
     "catalog-config-files-fstab-description": {
-      "string": "Einhängepunkte der Dateisysteme"
+      "string": "Dateisysteme, die beim Start eingehängt werden"
     },
     "catalog-config-files-hostname": {
       "string": "Hostname"
@@ -3669,7 +3666,7 @@
       "string": "hosts"
     },
     "catalog-config-files-hosts-description": {
-      "string": "Feste Zuordnung von Hostnamen zu IP-Adressen"
+      "string": "Hostnamen mit festen Adressen"
     },
     "catalog-config-files-journald-config": {
       "string": "journald-Konfiguration"
@@ -3729,7 +3726,7 @@
       "string": "systemd-Benutzer-Units"
     },
     "catalog-config-files-systemd-user-units-description": {
-      "string": "Eigene oder geänderte Dienstdefinitionen von systemd"
+      "string": "Eigene systemd-Dienste des Benutzers"
     },
     "catalog-config-files-vconsole-config": {
       "string": "vconsole-Konfiguration"
@@ -4148,7 +4145,7 @@
       "string": "„{change}“ verwerfen"
     },
     "changes-remove-all-ask": {
-      "string": "Alle verwerfen…"
+      "string": "{count, plural, one {Verwerfen…} other {Alle verwerfen…}}"
     },
     "changes-remove-all": {
       "string": "Alle verwerfen"
@@ -4777,7 +4774,7 @@
       "string": "{path} wurde nicht gelesen, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde."
     },
     "configs-problem-no-agent": {
-      "string": "{path} wurde nicht gelesen, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent."
+      "string": "{path} wurde nicht gelesen, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage."
     },
     "configs-problem-helper-missing": {
       "string": "{path} wurde nicht gelesen, weil das Hilfsprogramm von Garuda Toolbox fehlt. Garuda Toolbox neu installieren."
@@ -5166,7 +5163,7 @@
       "string": "Die Passwortabfrage wurde geschlossen oder das Passwort nicht akzeptiert. Es wurde nichts geändert."
     },
     "refusal-no-agent": {
-      "string": "Die Passwortabfrage konnte nicht angezeigt werden. In einer Desktop-Sitzung mit polkit-Agent anmelden."
+      "string": "Dieser Desktop konnte nicht nach dem Passwort fragen. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage."
     },
     "refusal-helper-missing": {
       "string": "Das Hilfsprogramm von Garuda Toolbox fehlt. Das Paket garuda-toolbox neu installieren."
@@ -5315,7 +5312,7 @@
       "string": "„{name}“ wurde nicht erstellt, da dem Konto die Leseberechtigung fehlt."
     },
     "diagnostics-no-agent": {
-      "string": "„{name}“ wurde nicht erstellt. In dieser Sitzung läuft kein polkit-Agent, daher konnte das Passwort nicht abgefragt werden."
+      "string": "„{name}“ wurde nicht erstellt, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage."
     },
     "diagnostics-helper-missing": {
       "string": "„{name}“ wurde nicht erstellt, da das Hilfsprogramm von Garuda Toolbox fehlt. Garuda Toolbox neu installieren."
@@ -5828,7 +5825,7 @@
       "string": "Installation starten"
     },
     "home-programs-failed": {
-      "string": "Die Suche nach den Werkzeugen des Live-Systems ist fehlgeschlagen."
+      "string": "Die Werkzeuge des Live-Systems wurden nicht gefunden."
     },
     "home-chroot": {
       "string": "Ein installiertes System reparieren"
@@ -5998,7 +5995,7 @@
   },
   "kernels": {
     "kernels-subtitle": {
-      "string": "Ein neu installierter Kernel steht nach dem nächsten Neustart im Bootmenü zur Auswahl."
+      "string": "Kernel installieren und entfernen. Ein neuer Kernel steht nach dem nächsten Neustart im Bootmenü."
     },
     "kernels-running-release": {
       "string": "Laufender Kernel: {release}"
@@ -6079,7 +6076,7 @@
       "string": "DKMS-Module werden abgefragt…"
     },
     "kernels-dkms-unavailable": {
-      "string": "dkms ist nicht installiert, daher können keine Module gebaut werden."
+      "string": "DKMS ist nicht installiert, daher gibt es keine Treibermodule zu bauen."
     },
     "kernels-dkms-failed": {
       "string": "dkms konnte die Module nicht auflisten."
@@ -6094,7 +6091,7 @@
       "string": "{count, plural, one {Ein DKMS-Modul wurde nicht gebaut. DKMS baut für jeden Kernel zusätzliche Treiber, etwa für NVIDIA oder VirtualBox.} other {{count} DKMS-Module wurden nicht gebaut. DKMS baut für jeden Kernel zusätzliche Treiber, etwa für NVIDIA oder VirtualBox.}}"
     },
     "kernels-default-removed": {
-      "string": "In GRUB_DEFAULT ist der Booteintrag von {name} festgelegt. Sobald {name} entfernt ist, startet GRUB den ersten Eintrag des Bootmenüs."
+      "string": "{name} ist der Standardeintrag im Bootmenü. Sobald er entfernt ist, startet GRUB den ersten Eintrag."
     },
     "kernels-queue-all-headers": {
       "string": "Alle Header vormerken"
@@ -6198,10 +6195,10 @@
       "string": "{language} ({territory})"
     },
     "locales-detail": {
-      "string": "{code}, {charset}"
+      "string": "{code} ({charset})"
     },
     "locales-detail-system": {
-      "string": "{code}, {charset}, Systemsprache"
+      "string": "{code} ({charset}), Systemsprache"
     },
     "locales-detail-code": {
       "string": "{code}"
@@ -6646,7 +6643,7 @@
   },
   "network": {
     "page-network-subtitle": {
-      "string": "Verbindung, Funk, Netzwerktreiber und Tests."
+      "string": "Verbindung, WLAN und Bluetooth, Netzwerktreiber und Verbindungstests."
     },
     "network-tabs": {
       "string": "Netzwerk-Reiter"
@@ -6727,7 +6724,7 @@
       "string": "Ausblenden"
     },
     "network-address-note": {
-      "string": "Die öffentliche Adresse wird erst beim Klick auf die Schaltfläche bei geoip.kde.org abgefragt und nicht gespeichert."
+      "string": "geoip.kde.org nennt die Adresse dieses Rechners im Internet. Abgefragt wird sie erst beim Klick auf die Schaltfläche, gespeichert wird sie nicht."
     },
     "network-interfaces-unread": {
       "string": "Die Netzwerkschnittstellen dieses Systems konnten nicht gelesen werden."
@@ -6760,7 +6757,7 @@
       "string": "In dieser Sitzung lassen sich Funkmodule nicht ein- oder ausschalten. Dafür ist eine Anmeldung direkt am Computer oder die Freigabe durch einen Administrator nötig."
     },
     "network-radio-missing": {
-      "string": "Funkmodule lassen sich nicht schalten, weil die Kernel-Schnittstelle /dev/rfkill fehlt."
+      "string": "Der Funk lässt sich hier nicht schalten, weil das Gerät /dev/rfkill fehlt. In einem Container ist das normal."
     },
     "network-radio-failed": {
       "string": "Das Funkmodul konnte nicht umgeschaltet werden. Der Grund steht im Log von Garuda Toolbox."
@@ -7220,17 +7217,20 @@
     "packages-remove-title": {
       "string": "{package} entfernen?"
     },
+    "packages-remove-needed-title": {
+      "string": "{package} wird noch benötigt"
+    },
     "packages-remove-required": {
-      "string": "{count, plural, one {Das Paket wird von 1 installierten Paket benötigt. Solange dieses installiert ist, entfernt pacman nichts:} other {Das Paket wird von {count} installierten Paketen benötigt. Solange diese installiert sind, entfernt pacman nichts:}}"
+      "string": "{count, plural, one {Das Paket wird von 1 installierten Paket benötigt. Zuerst muss dieses entfernt werden:} other {Das Paket wird von {count} installierten Paketen benötigt. Zuerst müssen diese entfernt werden:}}"
     },
     "packages-remove-alone": {
-      "string": "Nur dieses Paket wird entfernt. Keine seiner Abhängigkeiten wird dadurch überflüssig."
+      "string": "Es wird kein weiteres Paket entfernt."
     },
     "packages-remove-along": {
-      "string": "{count, plural, one {Zusätzlich wird 1 Abhängigkeit entfernt, die kein anderes Paket benötigt:} other {Zusätzlich werden {count} Abhängigkeiten entfernt, die kein anderes Paket benötigt:}}"
+      "string": "{count, plural, one {Zusätzlich wird 1 Paket entfernt, das kein anderes benötigt:} other {Zusätzlich werden {count} Pakete entfernt, die kein anderes benötigt:}}"
     },
     "packages-remove-note": {
-      "string": "Das Paket wird zunächst nur zum Entfernen vorgemerkt. Was pacman tatsächlich entfernt, steht beim Übernehmen in der Konsole."
+      "string": "Entfernt wird erst, wenn die vorgemerkten Änderungen übernommen werden."
     },
     "packages-back": {
       "string": "Pakete"
@@ -7520,7 +7520,7 @@
       "string": "Launcher, Werkzeuge und Emulatoren zum Spielen unter Linux. Gewünschtes auswählen und danach übernehmen."
     },
     "page-discover-subtitle": {
-      "string": "Apps aus dem Arch-Wiki, nach Kategorien geordnet. Änderungen bleiben vorgemerkt, bis sie übernommen werden."
+      "string": "Apps aus dem Arch-Linux-Wiki, nach Kategorien geordnet. Änderungen bleiben vorgemerkt, bis sie übernommen werden."
     },
     "page-packages-subtitle": {
       "string": "Pakete aus den Repositorys und alle installierten Pakete. Änderungen bleiben vorgemerkt, bis sie übernommen werden."
@@ -7729,10 +7729,10 @@
       "string": "beendet"
     },
     "services-sub-listening": {
-      "string": "lauscht"
+      "string": "wartet auf eine Verbindung"
     },
     "services-sub-waiting": {
-      "string": "wartet"
+      "string": "wartet auf ein Ereignis"
     },
     "services-sub-active": {
       "string": "aktiv"
@@ -7771,7 +7771,7 @@
       "string": "startet neu"
     },
     "services-file-static": {
-      "string": "Statisch"
+      "string": "Startet bei Bedarf"
     },
     "services-file-masked": {
       "string": "Maskiert"
@@ -7840,7 +7840,7 @@
       "string": "{unit}: {verb}?"
     },
     "services-ask-why": {
-      "string": "{unit} wird für die laufende Sitzung benötigt, etwa für Anmeldebildschirm, Netzwerk, Passwortabfrage oder Systembus. Beim Stoppen kann die grafische Sitzung enden oder die Verbindung abbrechen."
+      "string": "Die laufende Sitzung braucht {unit}. Beim Stoppen können offene Programme beendet werden oder die Netzwerkverbindung abbrechen."
     }
   },
   "settings": {
@@ -7869,7 +7869,7 @@
       "string": "Sprache"
     },
     "settings-language-description": {
-      "string": "Die Sprache wechselt sofort. Fehlende Übersetzungen erscheinen auf Englisch."
+      "string": "Die Sprache dieses Fensters. Fehlende Übersetzungen erscheinen auf Englisch."
     },
     "settings-language-system": {
       "string": "Systemsprache"
@@ -7893,13 +7893,13 @@
       "string": "Dunkle Farben"
     },
     "settings-dark-scheme-description": {
-      "string": "Farben für das dunkle Erscheinungsbild. Bei „System“ werden Farben und Akzentfarbe des Desktops übernommen."
+      "string": "Farben für das dunkle Erscheinungsbild. „System“ übernimmt die Farben des Desktops."
     },
     "settings-light-scheme": {
       "string": "Helle Farben"
     },
     "settings-light-scheme-description": {
-      "string": "Farben für das helle Erscheinungsbild. Bei „System“ werden Farben und Akzentfarbe des Desktops übernommen."
+      "string": "Farben für das helle Erscheinungsbild. „System“ übernimmt die Farben des Desktops."
     },
     "settings-scheme-system": {
       "string": "System"
@@ -7998,7 +7998,7 @@
       "string": "Den Desktop hinter dem Fenster weichzeichnen"
     },
     "settings-blur-desktop-description": {
-      "string": "Zeichnet den Desktop hinter dem Fenster weich."
+      "string": "Das Fenster wird leicht durchsichtig. Ausschalten, falls Text schwer lesbar ist."
     },
     "settings-blur-desktop-unavailable": {
       "string": "Dieser Desktop bietet keine Weichzeichnung hinter Fenstern."
@@ -8011,17 +8011,35 @@
     "setup-welcome": {
       "string": "Willkommen"
     },
+    "setup-welcome-title": {
+      "string": "Apps einrichten"
+    },
     "setup-welcome-text": {
-      "string": "Installiert wird erst, wenn die Auswahl am Ende übernommen wird. Bereits vorhandene Apps sind mit „Installiert“ gekennzeichnet und lassen sich über „Entfernen“ deinstallieren."
+      "string": "Der Assistent führt nacheinander durch die Arten von Apps, von Audio bis Virtualisierung."
+    },
+    "setup-welcome-pick": {
+      "string": "Apps auswählen"
+    },
+    "setup-welcome-pick-detail": {
+      "string": "Jeder Schritt zeigt eine Art von Apps. Nicht benötigte Schritte lassen sich mit „Weiter“ überspringen."
+    },
+    "setup-welcome-check": {
+      "string": "Zusammenfassung prüfen"
+    },
+    "setup-welcome-check-detail": {
+      "string": "Der letzte Schritt listet die gesamte Auswahl auf."
+    },
+    "setup-welcome-apply": {
+      "string": "Übernehmen"
+    },
+    "setup-welcome-apply-detail": {
+      "string": "Installiert wird erst beim Übernehmen. Bereits vorhandene Apps sind mit „Installiert“ gekennzeichnet und lassen sich über „Entfernen“ deinstallieren."
     },
     "setup-unavailable": {
       "string": "Die App-Liste des Einrichtungsassistenten konnte nicht gelesen werden"
     },
     "setup-none": {
       "string": "Keine App aus der Liste kann auf diesem System installiert werden"
-    },
-    "setup-step": {
-      "string": "Schritt {number} von {count}: {title}"
     },
     "setup-step-item": {
       "string": "{number}. {title}"
@@ -9053,7 +9071,7 @@
       "string": "Login-Shell"
     },
     "tweaks-shell-description": {
-      "string": "Empfohlen wird eine POSIX-kompatible Shell wie Bash oder Zsh. Fish sollte nur über das Profil des Terminals verwendet werden."
+      "string": "Das Programm, das Befehle ausführt. Bash und Zsh funktionieren überall. Fish besser im Profil des Terminals einstellen."
     },
     "tweaks-shell-no-account": {
       "string": "Die Login-Shell wurde nicht vorgemerkt, weil das eigene Konto nicht gelesen wurde. Das System neu einlesen und die Shell noch einmal auswählen."
@@ -9068,7 +9086,7 @@
       "string": "WLAN-Backend"
     },
     "tweaks-wifi-description": {
-      "string": "iwd ist schlanker als wpa_supplicant, verbindet sich oft schneller und wechselt besser zwischen Zugangspunkten."
+      "string": "Das Programm für die WLAN-Verbindung. iwd verbindet sich oft schneller als wpa_supplicant und wechselt besser zwischen Zugangspunkten."
     },
     "tweaks-hblock": {
       "string": "Werbeblocker"
@@ -9274,22 +9292,22 @@
       "string": "Gesperrte Konten werden abgefragt…"
     },
     "users-locks-dismissed": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil die Passwortabfrage geschlossen wurde."
+      "string": "Gesperrte Konten sind nicht markiert, weil die Passwortabfrage geschlossen wurde."
     },
     "users-locks-denied": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil die Passwortabfrage geschlossen oder das Passwort nicht angenommen wurde."
+      "string": "Gesperrte Konten sind nicht markiert, weil das Passwort nicht eingegeben oder nicht angenommen wurde."
     },
     "users-locks-no-agent": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil keine Passwortabfrage erscheinen konnte. In dieser Sitzung läuft kein polkit-Agent. Dieses Programm fragt nach dem Passwort, wenn eine App mehr Rechte benötigt."
+      "string": "Gesperrte Konten sind nicht markiert, weil dieser Desktop nicht nach dem Passwort fragen konnte. Dazu braucht er einen polkit-Agenten, das Programm für die Passwortabfrage."
     },
     "users-locks-helper-missing": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil das Hilfsprogramm von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren."
+      "string": "Gesperrte Konten sind nicht markiert, weil ein Teil von Garuda Toolbox nicht installiert ist. Garuda Toolbox neu installieren."
     },
     "users-locks-unknown": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil das Hilfsprogramm von Garuda Toolbox den Sperrstatus nicht lesen konnte."
+      "string": "Gesperrte Konten sind nicht markiert, weil ihr Status nicht gelesen werden konnte."
     },
     "users-locks-broken": {
-      "string": "Welche Konten gesperrt sind, ist nicht bekannt, weil pkexec auf diesem System nicht ausgeführt werden kann."
+      "string": "Gesperrte Konten sind nicht markiert, weil pkexec, das Programm für die Passwortabfrage, nicht ausgeführt werden kann."
     },
     "users-run-password-running": {
       "string": "Das Passwort von {user} wird gesetzt…"

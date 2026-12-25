@@ -288,6 +288,12 @@ fn popover(
             PANE_TITLE,
             tokens.text,
         ));
+
+        // One change has nothing to be applied together with.
+        if changes.len() < 2 {
+            return;
+        }
+
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(rich(
                 ui,
@@ -329,7 +335,12 @@ fn popover(
 fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &CommandSender) {
     let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
-        let remove_all = i18n::text(&ctx, "changes-remove-all-ask");
+        let remove_all = i18n::text_with(
+            &ctx,
+            "changes-remove-all-ask",
+            &[("count", Arg::from(count))],
+        );
+
         if pill_button(ui, &remove_all, ButtonKind::Soft).clicked() {
             commands.send(UiCommand::ClearChanges);
         }

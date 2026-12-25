@@ -25,7 +25,7 @@ If your system is encrypted, you need its passphrase.
 Choose the partition of the installed system under **Root partition**. The size
 and the name help you to find it.
 
-Leave **Where the system lies** as it is for Garuda Linux. If you have plugged
+Leave **Location of the system** as it is for Garuda Linux. If you have plugged
 in a disk later, click **Read Again**.
 
 ## Choose the repair

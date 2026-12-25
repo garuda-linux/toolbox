@@ -135,8 +135,8 @@ pub(super) fn shell_network(
     }
 
     let title = i18n::text(&ctx, "tweaks-shell-network");
-    let tally = choices.shell_network_tally(|id| matches(&ctx, id, query));
-    section_title(ui, &title, tally);
+    section_heading(ui, &title, "");
+    ui.add_space(ui.tokens().sizes.heading_gap);
     let _rows = tracing::trace_span!("rows").entered();
     RowList::new(super::SHELL_NETWORK, &title, heights(ui)).show(
         ui,

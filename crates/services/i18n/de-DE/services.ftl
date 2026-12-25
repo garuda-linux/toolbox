@@ -77,8 +77,8 @@ services-finished = Aktiv (fertig)
 services-state-detail = { $state } ({ $detail })
 services-sub-running = läuft
 services-sub-exited = beendet
-services-sub-listening = lauscht
-services-sub-waiting = wartet
+services-sub-listening = wartet auf eine Verbindung
+services-sub-waiting = wartet auf ein Ereignis
 services-sub-active = aktiv
 services-sub-mounted = eingehängt
 services-sub-plugged = angeschlossen
@@ -92,7 +92,7 @@ services-sub-stopping = stoppt
 services-sub-reloading = lädt neu
 services-sub-restarting = startet neu
 
-services-file-static = Statisch
+services-file-static = Startet bei Bedarf
 services-file-masked = Maskiert
 services-file-masked-runtime = Zur Laufzeit maskiert
 services-file-indirect = Indirekt
@@ -116,4 +116,4 @@ services-file-unknown-hint = Zu diesem Dienst meldet systemd keine Datei.
 services-file-other-hint = systemd meldet einen Dateizustand, den diese App noch nicht kennt.
 # $verb is the action (Stop, Restart, Mask), $unit the unit.
 services-ask-title = { $unit }: { $verb }?
-services-ask-why = { $unit } wird für die laufende Sitzung benötigt, etwa für Anmeldebildschirm, Netzwerk, Passwortabfrage oder Systembus. Beim Stoppen kann die grafische Sitzung enden oder die Verbindung abbrechen.
+services-ask-why = Die laufende Sitzung braucht { $unit }. Beim Stoppen können offene Programme beendet werden oder die Netzwerkverbindung abbrechen.

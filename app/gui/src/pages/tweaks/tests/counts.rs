@@ -62,33 +62,16 @@ fn before_the_first_probe_the_pickers_rest_and_say_their_state_is_not_known() {
     }
 }
 
+/// The section is mostly pickers, which are never on or off, so a count of
+/// its one switch would stand over rows it does not count.
 #[test]
-fn an_unread_switch_counts_as_unknown_on_its_heading_and_chip() {
-    let harness = unread();
-
-    assert_eq!(heading_count(&harness).as_deref(), Some("?/1"));
-    assert!(
-        chip_label(&harness).contains("?/1"),
-        "{}",
-        chip_label(&harness)
-    );
-}
-
-/// A search that keeps the pickers but not the switch leaves nothing to
-/// count, so neither the heading nor the chip shows "0/0".
-#[test]
-fn a_section_without_a_switch_in_view_has_no_count() {
-    let mut harness = shipped().harness(TweaksPage::default());
-    harness.run();
-    harness.get_by_label("Search this page").click();
-    harness.run();
-    harness.get_by_label("Search this page").type_text("DNS");
-    harness.run();
-
-    assert_eq!(heading_count(&harness), None);
-    assert!(
-        !chip_label(&harness).contains('/'),
-        "{}",
-        chip_label(&harness)
-    );
+fn a_section_of_pickers_has_no_count() {
+    for harness in [unread(), shipped().harness(TweaksPage::default())] {
+        assert_eq!(heading_count(&harness), None);
+        assert!(
+            !chip_label(&harness).contains('/'),
+            "{}",
+            chip_label(&harness)
+        );
+    }
 }

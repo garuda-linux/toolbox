@@ -4,7 +4,7 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::{ActionRow, ButtonKind, Place, actions_stacked, card_row, pill_button};
 use crate::icons;
-use crate::testing::{baseline, capitals_top, harness};
+use crate::testing::{capitals_top, harness};
 
 #[test]
 fn a_row_without_actions_ends_with_its_words() {
@@ -243,7 +243,7 @@ fn a_queued_row_is_as_tall_as_one_at_rest() {
 }
 
 #[test]
-fn a_tall_row_keeps_its_actions_on_the_title_line() {
+fn a_tall_row_keeps_its_actions_on_its_middle() {
     let mut results = egui_kittest::SnapshotResults::new();
     let mut harness = harness(700.0, 300.0).build_ui(|ui| {
         card_row(ui, Place::First, |ui| {
@@ -264,20 +264,14 @@ fn a_tall_row_keeps_its_actions_on_the_title_line() {
     harness.run();
     results.add(harness.try_snapshot("widgets/action_row_tall"));
 
-    // The action centres on the middle of the title's capitals.
-    let capitals = f32::midpoint(
-        capitals_top(&harness, "linux").expect("the title is painted"),
-        baseline(&harness, "linux").expect("the title is painted"),
-    );
-
     let action = harness
         .get_by_role_and_label(Role::Button, "Set as default…")
         .rect();
 
+    let title = capitals_top(&harness, "linux").expect("the title is painted");
     assert!(
-        (action.center().y - capitals).abs() <= 1.0,
-        "the action centre is {}, the title's capitals centre {capitals}",
-        action.center().y,
+        action.top() > title + 10.0,
+        "the action at {action:?} sits on the title's line at {title}"
     );
 }
 

@@ -81,7 +81,9 @@ fn a_narrow_list_keeps_its_place_while_the_details_replace_it() {
     let row = harness
         .query_all_by_role(Role::ListItem)
         .map(|row| row.rect())
-        .find(|row| row.top() > 200.0 && row.bottom() < 400.0)
+        // A row under the heading that sticks to the top moves clear of it
+        // when it gets the focus back.
+        .find(|row| row.top() > 245.0 && row.bottom() < 440.0)
         .expect("a row in the middle of the page");
 
     click_at(&mut harness, row.left_center() + vec2(60.0, 0.0));

@@ -9,7 +9,7 @@ use crate::page_service::Services;
 use crate::pages::kernels::KernelsPage;
 use crate::testing::{PLAN_RUNNING, PageFixture};
 
-const OUTSIDE: &str = "Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one";
+const OUTSIDE: &str = "Not edited here: the link leads out of the system's configuration folders, to a file of a package or a generated one";
 
 #[test]
 fn why_a_file_is_not_edited_wraps_instead_of_being_cut() {

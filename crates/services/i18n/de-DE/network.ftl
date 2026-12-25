@@ -1,4 +1,4 @@
-page-network-subtitle = Verbindung, Funk, Netzwerktreiber und Tests.
+page-network-subtitle = Verbindung, WLAN und Bluetooth, Netzwerktreiber und Verbindungstests.
 network-tabs = Netzwerk-Reiter
 network-tab-status = Status
 network-tab-drivers = Treiber
@@ -26,7 +26,7 @@ network-address-show = Öffentliche Adresse anzeigen
 network-address-again = Erneut versuchen
 network-address-copy = Öffentliche Adresse kopieren
 network-address-hide = Ausblenden
-network-address-note = Die öffentliche Adresse wird erst beim Klick auf die Schaltfläche bei geoip.kde.org abgefragt und nicht gespeichert.
+network-address-note = geoip.kde.org nennt die Adresse dieses Rechners im Internet. Abgefragt wird sie erst beim Klick auf die Schaltfläche, gespeichert wird sie nicht.
 network-interfaces-unread = Die Netzwerkschnittstellen dieses Systems konnten nicht gelesen werden.
 
 network-radios = Funk
@@ -38,7 +38,7 @@ network-flight = Flugmodus
 network-flight-missing = Kein Funkmodul zum Abschalten
 network-radio-hard = Per Taste oder Schalter am Computer abgeschaltet
 network-radio-denied = In dieser Sitzung lassen sich Funkmodule nicht ein- oder ausschalten. Dafür ist eine Anmeldung direkt am Computer oder die Freigabe durch einen Administrator nötig.
-network-radio-missing = Funkmodule lassen sich nicht schalten, weil die Kernel-Schnittstelle /dev/rfkill fehlt.
+network-radio-missing = Der Funk lässt sich hier nicht schalten, weil das Gerät /dev/rfkill fehlt. In einem Container ist das normal.
 network-radio-failed = Das Funkmodul konnte nicht umgeschaltet werden. Der Grund steht im Log von Garuda Toolbox.
 network-radios-unread = Die Funkmodule dieses Systems konnten nicht gelesen werden.
 

@@ -1,4 +1,4 @@
-kernels-subtitle = Ein neu installierter Kernel steht nach dem nächsten Neustart im Bootmenü zur Auswahl.
+kernels-subtitle = Kernel installieren und entfernen. Ein neuer Kernel steht nach dem nächsten Neustart im Bootmenü.
 # $release is what `uname -r` prints.
 kernels-running-release = Laufender Kernel: { $release }
 kernels-reading = Kernel werden eingelesen…
@@ -37,7 +37,7 @@ kernels-queue-builds = Modul-Builds vormerken
 kernels-unqueue-builds = Module nicht bauen
 
 kernels-dkms-loading = DKMS-Module werden abgefragt…
-kernels-dkms-unavailable = dkms ist nicht installiert, daher können keine Module gebaut werden.
+kernels-dkms-unavailable = DKMS ist nicht installiert, daher gibt es keine Treibermodule zu bauen.
 kernels-dkms-failed = dkms konnte die Module nicht auflisten.
 kernels-dkms-ok = Für alle Kernel mit Headern sind die DKMS-Module gebaut.
 kernels-headers-banner =
@@ -51,7 +51,7 @@ kernels-builds-banner =
        *[other] { $count } DKMS-Module wurden nicht gebaut. DKMS baut für jeden Kernel zusätzliche Treiber, etwa für NVIDIA oder VirtualBox.
     }
 # $name is the kernel whose removal is queued. GRUB_DEFAULT is the setting in /etc/default/grub and stays as written.
-kernels-default-removed = In GRUB_DEFAULT ist der Booteintrag von { $name } festgelegt. Sobald { $name } entfernt ist, startet GRUB den ersten Eintrag des Bootmenüs.
+kernels-default-removed = { $name } ist der Standardeintrag im Bootmenü. Sobald er entfernt ist, startet GRUB den ersten Eintrag.
 kernels-queue-all-headers = Alle Header vormerken
 kernels-queue-all-builds = Alle Builds vormerken
 

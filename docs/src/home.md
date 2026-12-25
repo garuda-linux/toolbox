@@ -36,7 +36,7 @@ The space is low if less than a tenth of the disk or less than 10 GB is free.
 | **Configuration Files to Merge**                                     | **Review…** compares the files, see [Merge configuration files](#merge-configuration-files).    |
 | **Disk space is low**                                                | **Open Maintenance** opens the page with the clean-up tasks.                                    |
 | **A service failed**                                                 | **Show in Services** lists the failed services.                                                 |
-| **Orphans and Package Cache**                                        | **Queue Clean-up** removes packages that are no longer needed and old downloads.                |
+| **Orphans and Package Cache**                                        | **Queue Cleanup** removes packages that are no longer needed and old downloads.                |
 | **garuda-health found warnings** or **garuda-health found problems** | **Fix** repairs what it can. **Show in Console** shows the report.                              |
 | **Restart to finish the update**                                     | **Restart…** asks first, then restarts the computer.                                            |
 

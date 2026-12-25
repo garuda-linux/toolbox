@@ -84,7 +84,7 @@ and then build it.
 | ------------------------------------------------------------ | -------------------------------------------------------- |
 | **No kernels found**                                         | [Update the system](maintenance.md#update-and-clean-up). |
 | **Kernels are not available on this system**                 | This page only works on Arch based systems.              |
-| **dkms is not installed, so there are no modules to build.** | Nothing. Your system does not need DKMS.                 |
+| **DKMS is not installed, so there are no driver modules to build.** | Nothing. Your system does not need DKMS.                 |
 | **dkms could not list its modules.**                         | Run `dkms status` in a terminal to see the reason.       |
 
 ## See also

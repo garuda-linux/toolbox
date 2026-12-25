@@ -205,7 +205,7 @@ fn remove_asks_first_and_names_what_goes_along() {
     );
     assert!(
         harness
-            .query_by_label("It takes along 1 dependency that nothing else needs:")
+            .query_by_label("1 package that nothing else needs is removed with it:")
             .is_some()
     );
 

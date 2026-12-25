@@ -25,8 +25,8 @@ locales-unread-detail = { $path } konnte nicht gelesen werden, daher sind die Lo
 locales-enabled = Aktiviert
 locales-disabled = Deaktiviert
 locales-title-territory = { $language } ({ $territory })
-locales-detail = { $code }, { $charset }
-locales-detail-system = { $code }, { $charset }, Systemsprache
+locales-detail = { $code } ({ $charset })
+locales-detail-system = { $code } ({ $charset }), Systemsprache
 locales-detail-code = { $code }
 locales-detail-code-system = { $code }, Systemsprache
 

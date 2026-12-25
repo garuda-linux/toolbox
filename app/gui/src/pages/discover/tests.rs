@@ -303,7 +303,7 @@ fn the_toolbar_lines_up_with_the_list() {
 
     let texts = (
         "App Catalog",
-        "Apps from the Arch wiki, sorted into categories. Changes wait in the queue until you apply them.",
+        "Apps from the Arch Linux wiki, sorted into categories. Changes wait in the queue until you apply them.",
     );
 
     assert_header(&harness, texts, None, Some(search));

@@ -307,8 +307,8 @@ fn a_tags_words_share_the_line_of_the_words_beside_it_and_sit_in_its_middle() {
         );
         let tag = node_rect(&harness, Role::Label, "Linked");
         assert!(
-            (tag.height() - 27.0).abs() < 0.5,
-            "{what}: the tag is {} tall, not 27",
+            (tag.height() - 20.0).abs() < 0.5,
+            "{what}: the tag is {} tall, not 20",
             tag.height()
         );
         assert_centred(&harness, &format!("tag, {what}"), "Linked", tag);

@@ -21,7 +21,7 @@ use crate::command::{Command, HomeCommand, UiCommand};
 use crate::pages::{LastPlan, Plans};
 use crate::testing::{PageFixture, PageState, button_kind};
 
-const WELCOME_NOTE: &str = "Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away.";
+const WELCOME_NOTE: &str = "Nothing is installed until you apply. Apps you already have are marked Installed, and Remove on their row uninstalls them.";
 
 type Shown = Harness<'static, PageState<SetupPage>>;
 
@@ -97,7 +97,7 @@ fn next_opens_the_first_step_from_the_welcome() {
     harness.get_by_label("Next").click();
     harness.run();
 
-    assert!(shows(&harness, "Step 1 of 16: Audio"));
+    assert!(shows(&harness, "Audio"));
     assert!(shows(&harness, "Strawberry Player"));
 }
 
@@ -293,14 +293,14 @@ fn a_step_names_its_category_once() {
     harness.get_by_label("Next").click();
     harness.run();
 
-    assert!(shows(&harness, "Step 1 of 16: Audio"));
+    assert!(shows(&harness, "Audio"));
     let texts: Vec<Role> = harness
         .query_all_by_label("Audio")
         .map(|node| node.accesskit_node().role())
         .filter(|role| matches!(role, Role::Label | Role::Heading))
         .collect();
 
-    assert_eq!(texts, [], "a heading repeats the category");
+    assert_eq!(texts, [Role::Heading], "the category shows more than once");
 }
 
 #[test]
@@ -376,7 +376,7 @@ fn every_title_of_a_stage_is_a_heading_for_screen_readers() {
     let mut harness = first();
     harness.get_by_label("Next").click();
     harness.run();
-    let _step = harness.get_by_role_and_label(Role::Heading, "Step 1 of 16: Audio");
+    let _step = harness.get_by_role_and_label(Role::Heading, "Audio");
 
     for (stage, title) in [(Stage::Summary, "Summary"), (Stage::Success, "Done")] {
         let shown = page(ChangeSet::default(), Plans::default(), stage);

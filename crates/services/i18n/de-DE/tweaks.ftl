@@ -7,12 +7,12 @@ tweaks-unread = Nicht lesbar
 tweaks-other = Sonstiges
 
 tweaks-shell = Login-Shell
-tweaks-shell-description = Empfohlen wird eine POSIX-kompatible Shell wie Bash oder Zsh. Fish sollte nur über das Profil des Terminals verwendet werden.
+tweaks-shell-description = Das Programm, das Befehle ausführt. Bash und Zsh funktionieren überall. Fish besser im Profil des Terminals einstellen.
 tweaks-shell-no-account = Die Login-Shell wurde nicht vorgemerkt, weil das eigene Konto nicht gelesen wurde. Das System neu einlesen und die Shell noch einmal auswählen.
 tweaks-dns = DNS-Server
 tweaks-dns-description = Server, die für diesen Computer die Namen von Websites in IP-Adressen auflösen.
 tweaks-wifi = WLAN-Backend
-tweaks-wifi-description = iwd ist schlanker als wpa_supplicant, verbindet sich oft schneller und wechselt besser zwischen Zugangspunkten.
+tweaks-wifi-description = Das Programm für die WLAN-Verbindung. iwd verbindet sich oft schneller als wpa_supplicant und wechselt besser zwischen Zugangspunkten.
 tweaks-hblock = Werbeblocker
 tweaks-hblock-description = Blockiert mit hblock Werbung, Tracker und Domains mit Schadsoftware.
 

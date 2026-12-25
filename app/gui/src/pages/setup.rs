@@ -109,10 +109,10 @@ impl PageView for SetupPage {
         match &self.stage {
             Stage::Welcome => stages::welcome(ui),
             Stage::Step(id) => {
-                let step = steps.pairs().enumerate().find(|(_, (each, _))| *each == id);
+                let step = steps.pairs().find(|(each, _)| *each == id);
 
-                if let Some((index, (_, title))) = step {
-                    stages::step_heading(ui, (index + 1, steps.len()), title);
+                if let Some((_, title)) = step {
+                    stages::step_heading(ui, title);
                 }
 
                 self.toggles.show_section(ui, context, id);

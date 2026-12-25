@@ -1,17 +1,21 @@
 mod line;
+mod tag;
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{
     Align, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
     pos2, vec2,
 };
+
 pub use line::{Chip, counted_chips, named_chips, toggle_chips};
+pub(super) use tag::{TAG_HEIGHT, TAG_SCALE, cut_tag, parameter_width};
+pub use tag::{tag, tag_in_line, tag_on_row, tag_width};
 
 use super::focus::focus_from_keyboard;
 use super::mark_word::{mark_and_state, mark_and_word};
 use super::press::Pointer;
-use super::text::{cut, spoken_with_count};
-use super::{line, rich, roving};
+use super::text::spoken_with_count;
+use super::{line, roving};
 use crate::fonts::{self, BODY, SMALL, Weight};
 use crate::tokens::{self, FRAME_CONTRAST, Tokens, mix};
 
@@ -26,10 +30,6 @@ const CHECKED_FILL: f32 = 0.2;
 const CHECKED_FRAME: f32 = 0.9;
 const PRESSED_FILL: f32 = 0.3;
 const PRESSED_FRAME: f32 = 0.7;
-/// A tag is a Kirigami.Chip that takes no click.
-pub(super) const TAG_HEIGHT: f32 = CHIP_HEIGHT;
-const TAG_PADDING_X: f32 = CHIP_PADDING_X;
-pub(super) const TAG_SCALE: f32 = BODY;
 const DOT: f32 = 7.0;
 const DOT_GAP: f32 = 7.0;
 
@@ -255,114 +255,8 @@ pub(super) fn paint_chip(ui: &Ui, rect: Rect, look: ChipLook) {
     );
 }
 
-/// A Kirigami.Chip that takes no click. A tone other than Neutral marks
-/// the chip as a checked one marks it, in the tone's colour. One wider than
-/// a whole line is cut to it, with the text on hover.
-pub fn tag(ui: &mut Ui, text: &str, tone: Tone) -> Response {
-    let tokens = tokens::current(ui.ctx());
-    let line = ui.max_rect().width();
-    let response = painted_tag(ui, (text, line), tokens.text, tone.look(&tokens));
-
-    whole_on_hover(ui, response, (text, line))
-}
-
-/// A neutral [`tag`] in the rest of its line, cut there with the whole text
-/// on hover, so it never pushes what stands beside the line.
-pub fn tag_in_line(ui: &mut Ui, text: &str) -> Response {
-    tag_on_row(ui, text, false)
-}
-
-/// A [`tag_in_line`], or on a selected row, where the selection fill is
-/// behind it, one whose words and frame take the selection text.
-pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
-    let room = ui.available_width();
-    let response = if selected {
-        let ink = tokens::current(ui.ctx()).selection_text;
-        painted_tag(
-            ui,
-            (text, room),
-            ink,
-            ChipLook {
-                fill: Color32::TRANSPARENT,
-                frame: ink,
-            },
-        )
-    } else {
-        cut_tag(ui, text, room)
-    };
-
-    whole_on_hover(ui, response, (text, room))
-}
-
-/// The whole `text` of a tag that `room` cut.
-fn whole_on_hover(ui: &Ui, tag: Response, (text, room): (&str, f32)) -> Response {
-    if tag_width(ui, text) > room {
-        tag.on_hover_text(text)
-    } else {
-        tag
-    }
-}
-
-/// A neutral [`tag`] at most `room` wide, cut there.
-pub(super) fn cut_tag(ui: &mut Ui, text: &str, room: f32) -> Response {
-    let tokens = tokens::current(ui.ctx());
-    painted_tag(ui, (text, room), tokens.text, Tone::Neutral.look(&tokens))
-}
-
 /// How wide a [`status_dot`] of `label` is, uncut.
 pub fn status_dot_width(ui: &Ui, label: &str) -> f32 {
     let word = line(ui, label, Weight::Medium, SMALL, Color32::PLACEHOLDER);
     DOT + DOT_GAP + word.size().x
-}
-
-/// How wide a [`tag`] of `text` is, for what stands before it on the line.
-pub fn tag_width(ui: &Ui, text: &str) -> f32 {
-    let words = line(ui, text, Weight::Regular, TAG_SCALE, Color32::PLACEHOLDER);
-    TAG_PADDING_X.mul_add(2.0, words.size().x)
-}
-
-/// Where a tag's words start so they share the baseline of the small
-/// words a status dot centres on `middle`. The tag's larger words
-/// centred alone would sit lower.
-fn words_top(ui: &Ui, middle: f32) -> f32 {
-    let capital = |weight, size| {
-        let galley = line(ui, "H", weight, size, Color32::PLACEHOLDER);
-        (galley.size().y, galley.mesh_bounds.bottom())
-    };
-
-    let (beside_height, beside_baseline) = capital(Weight::Medium, SMALL);
-    let (_, own_baseline) = capital(Weight::Regular, TAG_SCALE);
-    middle - beside_height / 2.0 + beside_baseline - own_baseline
-}
-
-/// A tag with `text` in `ink`, at most `room` wide.
-fn painted_tag(ui: &mut Ui, (text, room): (&str, f32), ink: Color32, look: ChipLook) -> Response {
-    let whole = tag_width(ui, text);
-    let width = whole.min(room);
-
-    // The pill sits on the line's middle, as a status dot's words do. On
-    // a shorter line it takes only the line's height, since growing the
-    // line would move the middle of what is already on it.
-    let slot = TAG_HEIGHT.min(ui.spacing().interact_size.y);
-    let (id, taken) = ui.allocate_space(vec2(width, slot));
-    let rect = Rect::from_center_size(taken.center(), vec2(width, TAG_HEIGHT));
-
-    let response = ui.interact(rect, id, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), text));
-
-    if ui.is_rect_visible(rect) {
-        let galley = if width < whole {
-            let words = rich(ui, text, Weight::Regular, TAG_SCALE, ink);
-            cut(ui, words, TAG_PADDING_X.mul_add(-2.0, width))
-        } else {
-            line(ui, text, Weight::Regular, TAG_SCALE, ink)
-        };
-
-        paint_chip(ui, rect, look);
-        let left = rect.center().x - galley.size().x / 2.0;
-        let position = pos2(left, words_top(ui, rect.center().y));
-        ui.painter().galley(position, galley, ink);
-    }
-
-    response
 }

@@ -134,7 +134,7 @@ fn the_keyboard_hint_shows_while_a_row_has_the_focus() {
 #[test]
 fn an_unknown_lock_state_offers_read_again_on_the_users_tab_only() {
     let mut harness = page(Users::showing(Locks::Unknown, PageRun::None));
-    let banner = "Which accounts are locked is not known";
+    let banner = "Locked accounts are not marked";
 
     // The header's button and the banner's.
     let buttons = || harness.query_all_by_role_and_label(Role::Button, "Read Again");

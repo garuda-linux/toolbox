@@ -1,6 +1,6 @@
 
 page-maintenance-subtitle = Keep the system in a good state: updates, cleanups, tools and repairs.
-maintenance-programs-failed = The installed programs could not be looked for.
+maintenance-programs-failed = The list of installed programs could not be read.
 
 maintenance-tabs = Maintenance tabs
 maintenance-tab-common = Common
@@ -58,7 +58,7 @@ maintenance-tool-btrfs-assistant-detail = Manage snapshots and run Btrfs mainten
 maintenance-tool-edit-repositories = Edit repositories
 maintenance-tool-edit-repositories-detail = Turn package repositories on or off with pace, the editor for pacman.conf.
 maintenance-tool-merge-pacdiff = Merge configuration updates
-maintenance-tool-merge-pacdiff-detail = Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a config file you changed, with its own new version.
+maintenance-tool-merge-pacdiff-detail = Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a configuration file you changed, with its own new version.
 
 # Why a tool did not start after its install. $tool is the tool's name,
 # $program the path of the missing program.
