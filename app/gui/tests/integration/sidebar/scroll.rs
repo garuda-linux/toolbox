@@ -266,6 +266,34 @@ fn a_return_from_an_app_page_scrolls_the_open_page_back_into_the_sidebar() {
     );
 }
 
+#[test]
+fn a_click_on_an_entry_in_sight_leaves_the_list_where_it_is() {
+    let mut harness = app_on(600.0, PageId::Home);
+    wheel(&harness, egui::pos2(100.0, 200.0), egui::vec2(0.0, -2000.0));
+    harness.run();
+
+    let top = list_top(&harness).expect("the list scrolled to its end");
+    let foot = foot_top(&harness);
+    let in_sight: Vec<String> = scrolled_pages()
+        .map(|page| entry_name(&harness, page))
+        .filter(|name| {
+            let rect = harness.get_by_role_and_label(Role::Tab, name).rect();
+            rect.top() >= top && rect.bottom() <= foot
+        })
+        .collect();
+
+    assert!(in_sight.len() > 1, "{in_sight:?}");
+
+    for name in in_sight {
+        let entry = |shown: &Harness<'_, App>| shown.get_by_role_and_label(Role::Tab, &name).rect();
+
+        let before = entry(&harness);
+        harness.get_by_role_and_label(Role::Tab, &name).click();
+        harness.run();
+        assert_eq!(entry(&harness), before, "{name}");
+    }
+}
+
 /// The smallest window starts with the rail, 768 points leave the reading
 /// note no room of its own, and 1100 leave it a whole row.
 #[test]

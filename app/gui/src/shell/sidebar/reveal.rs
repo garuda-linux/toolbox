@@ -53,7 +53,12 @@ fn scroll_to_open(ui: &Ui, stops: &[f32], entry: Rect) -> Option<f32> {
     // keeps scrolling into place until it holds. Then the user may scroll
     // away.
     let left = ui.data(|data| data.get_temp::<u8>(id)).unwrap_or(0);
-    let by = (left > 0).then(|| reveal(ui, stops, entry)).flatten();
+
+    // An entry in sight from the start, as a clicked one is, moves nothing.
+    let view = ui.clip_rect().y_range();
+    let in_sight = view.contains(entry.top()) && view.contains(entry.bottom());
+    let due = left > 0 && !(left == REVEAL_FRAMES && in_sight);
+    let by = due.then(|| reveal(ui, stops, entry)).flatten();
     ui.data_mut(|data| match by {
         Some(_) => _ = data.insert_temp(id, left - 1),
         None => _ = data.remove_temp::<u8>(id),
