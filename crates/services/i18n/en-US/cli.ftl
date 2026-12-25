@@ -6,7 +6,7 @@ cli-switch-unmet = this switch needs { $switches } turned on first
 
 cli-repair-not-offered = boot repair is only offered on the live system
 cli-repair-unavailable = the disks could not be read, so nothing can be repaired
-cli-repair-unknown-system = this system is not in the list anymore, see `bootrepair show`
+cli-repair-unknown-system = this system is no longer in the list, see `bootrepair show`
 cli-repair-in-use = the running system uses this disk, so nothing is written to it
 cli-repair-unknown-target = choose where the boot loader goes first
 cli-repair-no-passphrase = enter the passphrase of the encrypted partition

@@ -104,7 +104,7 @@ fn planned(
     }
 }
 
-/// What the switch turns on or off. Blocking every radio turns flight
+/// What the switch turns on or off. Blocking every radio turns airplane
 /// mode on.
 pub(super) const fn label(target: RadioTarget, switch: RadioSwitch) -> &'static str {
     match (target, switch) {
@@ -112,7 +112,7 @@ pub(super) const fn label(target: RadioTarget, switch: RadioSwitch) -> &'static 
         (RadioTarget::Wifi, RadioSwitch::Block) => "Turn off Wi-Fi",
         (RadioTarget::Bluetooth, RadioSwitch::Unblock) => "Turn on Bluetooth",
         (RadioTarget::Bluetooth, RadioSwitch::Block) => "Turn off Bluetooth",
-        (RadioTarget::All, RadioSwitch::Block) => "Turn on flight mode",
-        (RadioTarget::All, RadioSwitch::Unblock) => "Turn off flight mode",
+        (RadioTarget::All, RadioSwitch::Block) => "Turn on airplane mode",
+        (RadioTarget::All, RadioSwitch::Unblock) => "Turn off airplane mode",
     }
 }

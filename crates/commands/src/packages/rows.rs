@@ -6,6 +6,7 @@ use std::borrow::Cow;
 
 use serde::Serialize;
 use toolbox_cli::output::{Mark, Paint, Row};
+use toolbox_core::features::packages::detail::by_kind;
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, OptionalDependency, Origin, PackageDetails,
@@ -172,19 +173,13 @@ pub fn listing(rows: &[PackageRow]) -> Listing<'_> {
 }
 
 /// `name: what it adds` for each, joined by commas.
-pub(super) fn optional_text(optional: &[OptionalRow]) -> String {
-    let lines: Vec<String> = optional
-        .iter()
-        .map(|dependency| {
-            let name = &dependency.name;
-            dependency
-                .reason
-                .as_ref()
-                .map_or_else(|| name.to_string(), |reason| format!("{name}: {reason}"))
-        })
-        .collect();
+fn optional_text(dependency: &OptionalRow) -> String {
+    let name = &dependency.name;
 
-    joined_or_none(&lines)
+    dependency
+        .reason
+        .as_ref()
+        .map_or_else(|| name.to_string(), |reason| format!("{name}: {reason}"))
 }
 
 /// The facts of one package, the lists joined by commas.
@@ -213,8 +208,7 @@ pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
         ),
         ("licenses", joined_or_none(&info.licenses)),
         ("groups", joined_or_none(&info.groups)),
-        ("depends on", joined_or_none(&info.depends)),
-        ("optional", optional_text(&info.optional)),
+        ("depends on", depends_text(&info.depends)),
         ("required by", joined_or_none(&info.required_by)),
         ("provides", joined_or_none(&info.provides)),
         ("conflicts with", joined_or_none(&info.conflicts)),
@@ -228,7 +222,46 @@ pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
         ),
     ];
 
-    facts_text(paint, info.name.as_str(), &facts)
+    facts_text(
+        paint,
+        info.name.as_str(),
+        &with_optional(facts, &info.optional),
+    )
+}
+
+/// The packages by name and only a count of the libraries, which pacman
+/// lists beside the packages that hold them. `--json` has them all.
+pub(super) fn depends_text<T>(depends: &[T]) -> String
+where
+    T: AsRef<str>,
+{
+    let parts = by_kind(depends);
+    let libraries = match parts.libraries.len() {
+        0 => return joined_or_none(&parts.packages),
+        1 => "1 library".to_owned(),
+        count => format!("{count} libraries"),
+    };
+
+    if parts.packages.is_empty() {
+        libraries
+    } else {
+        format!("{} and {libraries}", parts.packages.join(", "))
+    }
+}
+
+/// `facts` with a line for each optional dependency at the end, as their
+/// reasons do not read well in one line.
+pub(super) fn with_optional<'a>(
+    mut facts: Vec<(&'a str, String)>,
+    optional: &[OptionalRow],
+) -> Vec<(&'a str, String)> {
+    let names = core::iter::once("optional").chain(core::iter::repeat(""));
+    if optional.is_empty() {
+        facts.push(("optional", "none".to_owned()));
+    }
+
+    facts.extend(names.zip(optional.iter().map(optional_text)));
+    facts
 }
 
 fn repository(origin: &Origin) -> Option<String> {

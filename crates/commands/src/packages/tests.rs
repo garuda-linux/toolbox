@@ -314,7 +314,12 @@ fn the_facts_name_every_field() {
         assert!(text.contains(fact), "{fact} in {text}");
     }
 
-    assert!(text.contains("babl: for images, gutenprint"), "{text}");
+    assert!(
+        text.lines()
+            .any(|line| line.trim_start().starts_with("optional")
+                && line.ends_with("babl: for images")),
+        "{text}"
+    );
     assert!(!text.contains("gutenprint:"), "{text}");
 
     let json = serde_json::to_string(&info.optional).unwrap();

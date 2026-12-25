@@ -108,6 +108,6 @@ pub(super) fn entries(read: Read, out: &mut Out<'_>) -> Exit {
             out,
             entry_listing,
         ),
-        None => unavailable("the boot menu could not be read", out),
+        None => unavailable(super::MENU_UNREAD, out),
     }
 }

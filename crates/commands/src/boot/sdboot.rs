@@ -24,6 +24,10 @@ use crate::out::{Out, OutputSettings, print_one};
 use crate::settings::on_off_text;
 use crate::{print, unavailable};
 
+/// The second line is the hint `say_error` prints below the error.
+const MENU_UNREAD: &str = "the systemd-boot menu could not be read
+`bootctl status` shows whether the EFI system partition is found";
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct SdBootView {
     pub loader: &'static str,
@@ -94,7 +98,7 @@ pub fn rows(menu: &SdBootMenu) -> Vec<EntryRow> {
 
 pub fn show(read: Read, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
     let Some(menu) = read_menu(out.settings()) else {
-        return unavailable("the systemd-boot menu could not be read", out);
+        return unavailable(MENU_UNREAD, out);
     };
 
     print_one(read, &view(&menu, kernel(snapshot)), out, text);
@@ -134,7 +138,7 @@ fn text(paint: Paint, view: &SdBootView) -> String {
 pub fn entries(read: Read, out: &mut Out<'_>) -> Exit {
     match read_menu(out.settings()) {
         Some(menu) => print(read, &rows(&menu), out, entry_listing),
-        None => unavailable("the systemd-boot menu could not be read", out),
+        None => unavailable(MENU_UNREAD, out),
     }
 }
 
@@ -155,7 +159,7 @@ pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out
     }
 
     let Some(menu) = read_menu(out.settings()) else {
-        return unavailable("the systemd-boot menu could not be read", out);
+        return unavailable(MENU_UNREAD, out);
     };
 
     let planned = loader_setting(args.key, &args.value, &menu)
@@ -171,7 +175,7 @@ pub fn kernel_default(
     out: &mut Out<'_>,
 ) -> Exit {
     let Some(menu) = read_menu(out.settings()) else {
-        return unavailable("the systemd-boot menu could not be read", out);
+        return unavailable(MENU_UNREAD, out);
     };
 
     let planned = default_kernel(&args.kernel, &menu, snapshot)
@@ -213,9 +217,8 @@ pub fn set_onto(
         return super::edit_onto(super::setting(args, || None)?, snapshot, changes);
     }
 
-    let menu = menu().ok_or_else(|| {
-        Refused::Unavailable("not available: the systemd-boot menu could not be read".to_owned())
-    })?;
+    let menu =
+        menu().ok_or_else(|| Refused::Unavailable(format!("not available: {MENU_UNREAD}")))?;
 
     want_onto(
         loader_setting(args.key, &args.value, &menu)?,

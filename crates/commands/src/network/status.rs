@@ -97,7 +97,8 @@ fn listed(paint: Paint, listing: &Listing<'_>) -> String {
 }
 
 pub fn radio_listing(view: &StatusView) -> Listing<'static> {
-    let read = !view.unread.iter().any(|(what, _)| *what == Unread::Radios);
+    let failed = view.unread.iter().any(|(what, _)| *what == Unread::Radios);
+    let read = !failed && !view.radios_unknown;
     let row = |name: &'static str, on: Option<Toggle>| {
         let (mark, state) = match (read, on) {
             (false, _) => (Mark::Unknown, "unknown"),
@@ -112,14 +113,18 @@ pub fn radio_listing(view: &StatusView) -> Listing<'static> {
     let rows = vec![
         row("wifi", view.wifi),
         row("bluetooth", view.bluetooth),
-        row("flight", view.flight_mode),
+        row("airplane mode", view.flight_mode),
     ];
 
-    let on = rows.iter().filter(|radio| radio.mark == Mark::On).count();
+    // Airplane mode is on when the radios are off, so it is none of them.
+    let on = [view.wifi, view.bluetooth]
+        .into_iter()
+        .filter(|radio| *radio == Some(Toggle::On))
+        .count();
 
     Listing {
         title: "Radios",
-        summary: Some(format!("{on} on")),
+        summary: read.then(|| format!("{on} on")),
         head: &[],
         rows,
         hint: read.then_some(Cow::Borrowed("garuda-toolbox network radio <radio> on|off")),

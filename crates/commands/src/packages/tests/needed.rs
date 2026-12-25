@@ -4,7 +4,7 @@ use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 use toolbox_state::packages::{InstallReason, PackageGraph};
 
-use super::super::{change_onto, still_needed};
+use super::super::{change_onto, none_needed, still_needed};
 use super::{args, snapshot};
 
 /// krita needs gimp.
@@ -23,12 +23,26 @@ fn a_removal_names_the_package_that_still_needs_it() {
 
     assert_eq!(
         still_needed(&args("gimp").packages, &linked(), &none),
-        ["`gimp` is needed by `krita`, pacman removes nothing while that stays"]
+        ["`gimp` is still needed by `krita`, remove that first or both together"]
     );
     assert_eq!(
         still_needed(&args("krita").packages, &linked(), &none),
         [""; 0]
     );
+}
+
+/// pacman would refuse it at the end, after the password.
+#[test]
+fn a_removal_of_a_needed_package_is_refused() {
+    let refused = none_needed(&args("gimp").packages, &linked()).unwrap_err();
+    assert_eq!(refused.exit(), toolbox_cli::Exit::PageRule);
+    assert!(
+        refused.message().contains("`krita`"),
+        "{}",
+        refused.message()
+    );
+
+    assert_eq!(none_needed(&args("gimp krita").packages, &linked()), Ok(()));
 }
 
 #[test]

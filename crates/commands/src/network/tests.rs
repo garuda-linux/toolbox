@@ -1,4 +1,5 @@
 mod json;
+mod radio_status;
 mod radio_switch;
 mod services;
 mod switching;
@@ -11,13 +12,12 @@ use toolbox_plan::{HostName, KernelModule, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::network::hardware::Device;
 use toolbox_state::network::{
-    DefaultRoute, InterfaceCard, Link, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
-    Signal, Subnet,
+    DefaultRoute, InterfaceCard, Link, Radio, RadioAccess, RadioSwitch, RadioTarget, Signal, Subnet,
 };
 use toolbox_system::{NetworkSource, ProbeError};
 
 use super::interfaces::{interface_views, signal_text};
-use super::{Unread, address_shown, blacklist, ping, radio, status, traceroute, view};
+use super::{Unread, address_shown, blacklist, ping, status, traceroute, view};
 use crate::out::{Out, OutputSettings};
 
 struct Broken;
@@ -57,34 +57,6 @@ impl NetworkSource for NoRoute {
 
     fn radios(&self) -> Result<Vec<Radio>, ProbeError> {
         Ok(Vec::new())
-    }
-
-    fn radio_access(&self) -> RadioAccess {
-        RadioAccess::Missing
-    }
-
-    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
-    fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
-    fn usb_devices(&self) -> Result<Vec<Device>, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-}
-
-struct Radios(Vec<Radio>);
-
-impl NetworkSource for Radios {
-    fn default_route(&self) -> Result<DefaultRoute, ProbeError> {
-        Err(ProbeError::fake("no route table"))
-    }
-
-    fn radios(&self) -> Result<Vec<Radio>, ProbeError> {
-        Ok(self.0.clone())
     }
 
     fn radio_access(&self) -> RadioAccess {
@@ -192,26 +164,6 @@ fn drivers_are_on_unless_blacklisted() {
 }
 
 #[test]
-fn the_radios_are_a_marked_list() {
-    use toolbox_cli::output::Mark;
-
-    use super::{StatusView, radio_listing};
-
-    let view = StatusView {
-        wifi: Some(Toggle::On),
-        bluetooth: Some(Toggle::Off),
-        flight_mode: Some(Toggle::Off),
-        ..StatusView::default()
-    };
-
-    let listing = radio_listing(&view);
-    let marks: Vec<Mark> = listing.rows.iter().map(|shown| shown.mark).collect();
-
-    assert_eq!(marks, [Mark::On, Mark::Off, Mark::Off]);
-    assert_eq!(listing.summary.as_deref(), Some("1 on"));
-}
-
-#[test]
 fn a_failed_read_keeps_the_program_s_words_out_of_the_output() {
     let mut out = Vec::new();
     status(
@@ -309,67 +261,6 @@ fn the_public_address_is_an_object_under_json() {
         "{\n  \"schema\": 1,\n  \"address\": \"192.0.2.1\"\n}\n"
     );
     assert_eq!(address_shown(address, false), "192.0.2.1\n");
-}
-
-/// Flight mode and the switch states follow the core, which counts only
-/// the Wi-Fi and Bluetooth radios the page shows.
-#[test]
-fn flight_mode_ignores_a_radio_of_no_shown_kind() {
-    let source = Radios(vec![
-        Radio {
-            kind: Some(RadioKind::Wifi),
-            soft: true,
-            hard: false,
-        },
-        Radio {
-            kind: None,
-            soft: false,
-            hard: false,
-        },
-    ]);
-
-    assert_eq!(view(&source).flight_mode, Some(Toggle::On));
-}
-
-#[test]
-fn wifi_is_on_unless_every_wifi_radio_is_blocked() {
-    let source = Radios(vec![
-        Radio {
-            kind: Some(RadioKind::Wifi),
-            soft: true,
-            hard: false,
-        },
-        Radio {
-            kind: Some(RadioKind::Wifi),
-            soft: false,
-            hard: false,
-        },
-    ]);
-
-    assert_eq!(view(&source).wifi, Some(Toggle::On));
-}
-
-/// The page greys the switches out without access, so rfkill never fails
-/// on it.
-#[test]
-fn a_radio_without_access_to_its_switch_is_refused_before_rfkill() {
-    let mut out = Vec::new();
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    let args = toolbox_cli::args::RadioArgs {
-        radio: toolbox_cli::args::Radio::Wifi,
-        state: toolbox_cli::args::OnOff::Off,
-        confirm: Confirm::default(),
-    };
-
-    let exit = radio(
-        &args,
-        std::sync::Arc::new(Radios(Vec::new())),
-        &mut radio_switch::Answer("y"),
-        runtime.handle(),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
-
-    assert_eq!(exit, Exit::Unavailable);
 }
 
 #[test]

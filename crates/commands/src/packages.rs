@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use aur::{aur_info_text, aur_listing};
 pub use kept::kept_package;
-pub use needed::still_needed;
+pub use needed::{none_needed, still_needed};
 pub use rows::{PackageInfo, PackageRow, info_text, listing};
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, Cache};
@@ -52,10 +52,10 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
             warn_unread_of(out.settings(), &system);
             let packages = &args.packages;
             let planned = no_group_removed(packages, &group_packages, &system)
-                .and_then(|()| change(&args, Toggle::Off, &system));
+                .and_then(|()| change(&args, Toggle::Off, &system))
+                .and_then(|plan| none_needed(packages, &system).map(|()| plan));
 
             wish::warn_left_out(&planned, packages, Toggle::Off, &system, out.settings());
-            needed::warn_still_needed(&planned, packages, &system, out.settings());
             run(planned, args.confirm, None, runtime, out)
         }
     }

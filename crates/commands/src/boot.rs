@@ -49,6 +49,10 @@ use super::{system, unavailable};
 use crate::out::{Out, OutputSettings};
 use crate::spinner::Spin;
 
+/// The second line is the hint `say_error` prints below the error.
+const MENU_UNREAD: &str = "the boot menu could not be read
+`sudo ls -l /boot/grub/grub.cfg` shows whether GRUB has a menu file";
+
 const BUILT: &str = "every module is built for its kernels";
 
 /// The longest timeout in seconds the page takes, for GRUB and systemd-boot
@@ -122,7 +126,7 @@ pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -
     }
 
     let Some(menu) = read_menu(out.settings()) else {
-        return unavailable("the boot menu could not be read", out);
+        return unavailable(MENU_UNREAD, out);
     };
 
     let planned = default_kernel(&args.kernel, &menu, &snapshot);

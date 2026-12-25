@@ -28,8 +28,8 @@ use toolbox_core::features::network::{
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle, UnitScope};
 use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
 use toolbox_state::Snapshot;
-use toolbox_state::network::RadioKind;
 use toolbox_state::network::drivers::ModuleFacts;
+use toolbox_state::network::{RadioAccess, RadioKind};
 use toolbox_system::systemd::{Systemd, UnitLister as _};
 use toolbox_system::{NetworkSource, SystemNetwork, system_cards};
 use toolbox_text::OutsideText;
@@ -54,6 +54,10 @@ pub struct StatusView {
     pub bluetooth: Option<Toggle>,
     #[serde(with = "toolbox_plan::option_as_bool")]
     pub flight_mode: Option<Toggle>,
+    /// Radios are there and their switches cannot be read, as in a
+    /// container without `/dev/rfkill`.
+    #[serde(skip)]
+    pub radios_unknown: bool,
     pub services: Vec<ServiceView>,
     /// The reads that failed with their reasons, so a script tells "no
     /// router" from a broken read. JSON has only the reads.
@@ -258,6 +262,10 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
         .map_err(|error| unread.push((Unread::Radios, error.to_string())))
         .ok();
 
+    let radios_unknown = source.radio_access() == RadioAccess::Missing
+        && radios.iter().flatten().any(|radio| radio.kind.is_some());
+
+    let radios = radios.filter(|_| !radios_unknown);
     let on = |kind: RadioKind| {
         radio_summary(radios.as_deref()?, kind).map(|summary| Toggle::from_on(!summary.blocked))
     };
@@ -271,6 +279,7 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
         flight_mode: radios
             .as_deref()
             .map(|radios| Toggle::from_on(flight_mode(radios))),
+        radios_unknown,
         services: Vec::new(),
         unread,
     }

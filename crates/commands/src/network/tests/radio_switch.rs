@@ -189,11 +189,11 @@ fn each_switch_is_labelled_by_what_it_turns_on_or_off() {
     );
     assert_eq!(
         label(RadioTarget::All, RadioSwitch::Block),
-        "Turn on flight mode"
+        "Turn on airplane mode"
     );
     assert_eq!(
         label(RadioTarget::All, RadioSwitch::Unblock),
-        "Turn off flight mode"
+        "Turn off airplane mode"
     );
 }
 

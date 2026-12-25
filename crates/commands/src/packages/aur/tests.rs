@@ -374,7 +374,8 @@ fn an_installed_aur_package_shows_its_version_and_its_optional_dependencies() {
 
     assert!(text.contains("0.9-1 (explicit)"), "{text}");
     assert!(
-        text.contains("bat: colored pkgbuild printing, devtools"),
+        text.contains("bat: colored pkgbuild printing\n")
+            && text.lines().any(|line| line.trim() == "devtools"),
         "{text}"
     );
 }

@@ -26,7 +26,7 @@ use toolbox_text::OutsideText;
 
 use super::super::change::Refused;
 use super::super::out::{Listing, facts_text, joined_or_none};
-use super::rows::{InstalledRow, OptionalRow, optional_text};
+use super::rows::{InstalledRow, OptionalRow, depends_text, with_optional};
 use super::wish::package_refused;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -297,15 +297,18 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
             info.url.as_ref().map_or_else(none, ToString::to_string),
         ),
         ("aur page", info.aur_page.clone()),
-        ("depends on", joined_or_none(&info.depends)),
+        ("depends on", depends_text(&info.depends)),
         ("make dependencies", joined_or_none(&info.make_depends)),
-        ("optional", optional_text(&info.optional)),
         ("provides", joined_or_none(&info.provides)),
         ("conflicts with", joined_or_none(&info.conflicts)),
         ("keywords", joined_or_none(&info.keywords)),
     ];
 
-    facts_text(paint, info.name.as_str(), &facts)
+    facts_text(
+        paint,
+        info.name.as_str(),
+        &with_optional(facts, &info.optional),
+    )
 }
 
 /// Why there is no copy yet, with the time of the next allowed download.

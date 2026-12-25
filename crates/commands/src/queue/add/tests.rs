@@ -161,9 +161,7 @@ fn wiping_a_home_or_stopping_what_the_session_needs_wants_the_name_typed() {
         let session = queueable(change).unwrap().typed(&system).unwrap();
         assert_eq!(session.name, "dbus.service");
         assert!(
-            session
-                .risk
-                .starts_with("The session lives on dbus.service"),
+            session.risk.starts_with("Your session needs dbus.service"),
             "{session:?}"
         );
     }

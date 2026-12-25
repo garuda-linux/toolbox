@@ -54,9 +54,8 @@ pub fn setting(args: &BootSet, menu: impl FnOnce() -> Option<GrubMenu>) -> Resul
 /// The page lists the menu's entries as [`entries`] gives them, and only
 /// those, so `saved` or a position is no default either.
 fn listed_entry(value: &str, menu: impl FnOnce() -> Option<GrubMenu>) -> Result<String, Refused> {
-    let menu = menu().ok_or_else(|| {
-        Refused::Unavailable("not available: the boot menu could not be read".to_owned())
-    })?;
+    let menu = menu()
+        .ok_or_else(|| Refused::Unavailable(format!("not available: {}", super::MENU_UNREAD)))?;
 
     let rows = entries(Some(&menu));
     let ids: Vec<String> = rows

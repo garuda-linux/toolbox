@@ -5,27 +5,25 @@ use std::collections::BTreeSet;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::features::packages::graph::Graph;
-use toolbox_plan::{PackageName, Plan};
+use toolbox_plan::PackageName;
 use toolbox_state::Snapshot;
 use toolbox_state::packages::PackageGraph;
 
 use crate::change::Refused;
-use crate::out::{OutputSettings, quoted, warn};
+use crate::out::quoted;
 
-/// A warning for each note of [`still_needed`] of a removal that `planned`.
-pub(super) fn warn_still_needed(
-    planned: &Result<Plan, Refused>,
-    packages: &[PackageName],
-    snapshot: &Snapshot,
-    settings: OutputSettings,
-) {
-    if planned.is_err() {
-        return;
+/// Refuses a removal pacman would refuse, as the page does.
+///
+/// # Errors
+///
+/// [`Refused::Rule`] with the packages that still need one of `packages`.
+pub fn none_needed(packages: &[PackageName], snapshot: &Snapshot) -> Result<(), Refused> {
+    let notes = still_needed(packages, snapshot, &ChangeSet::default());
+    if notes.is_empty() {
+        return Ok(());
     }
 
-    for note in still_needed(packages, snapshot, &ChangeSet::default()) {
-        warn(settings, &note);
-    }
+    Err(Refused::Rule(notes.join("\n")))
 }
 
 /// A note for each of `packages` that an installed package needs, as the
@@ -60,7 +58,7 @@ pub fn still_needed(
 
             (!users.is_empty()).then(|| {
                 format!(
-                    "`{package}` is needed by {}, pacman removes nothing while that stays",
+                    "`{package}` is still needed by {}, remove that first or both together",
                     quoted(users)
                 )
             })
