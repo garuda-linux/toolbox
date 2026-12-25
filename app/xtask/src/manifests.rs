@@ -1,5 +1,5 @@
 //! `manifests-check`: where the dependencies in the `Cargo.toml` files come
-//! from and which features they bring. A crate that keeps its default
+//! from, which features they bring and which crate may link which. A crate that keeps its default
 //! features carries the reason in the comment above its entry, as the
 //! workspace writes one for any other feature:
 //!
@@ -8,6 +8,7 @@
 //! egui = "0.38"
 //! ```
 
+mod links;
 #[cfg(test)]
 mod tests;
 
@@ -64,15 +65,11 @@ impl Entry<'_> {
 }
 
 pub fn manifests_check() -> Result<String, Failure> {
-    let folders = folders()?;
+    let manifests = read_all()?;
     let mut problems = Vec::new();
 
-    for folder in &folders {
-        let shown = folder.join(MANIFEST);
-        let text = std::fs::read_to_string(root().join(&shown))
-            .with_context(|| format!("cannot read {}", shown.display()))?;
-
-        let found = check(&text).with_context(|| format!("cannot parse {}", shown.display()))?;
+    for (shown, text) in &manifests {
+        let found = check(text).with_context(|| format!("cannot parse {}", shown.display()))?;
 
         problems.extend(
             found
@@ -81,14 +78,31 @@ pub fn manifests_check() -> Result<String, Failure> {
         );
     }
 
+    problems.extend(links::check(&links::members(&manifests)?));
+
     if problems.is_empty() {
         Ok(format!(
             "the dependencies of {} manifests follow the rules",
-            folders.len()
+            manifests.len()
         ))
     } else {
         Err(Failure::Problems(problems))
     }
+}
+
+/// The path from the repository root and the text of every manifest, the
+/// workspace's own first.
+fn read_all() -> anyhow::Result<Vec<(PathBuf, String)>> {
+    folders()?
+        .iter()
+        .map(|folder| {
+            let shown = folder.join(MANIFEST);
+            let text = std::fs::read_to_string(root().join(&shown))
+                .with_context(|| format!("cannot read {}", shown.display()))?;
+
+            Ok((shown, text))
+        })
+        .collect()
 }
 
 /// The folder of every manifest, relative to the repository root: the
@@ -132,10 +146,7 @@ fn check(text: &str) -> Result<Vec<String>, toml::de::Error> {
     let manifest = manifest.get_ref();
     let mut problems = Vec::new();
 
-    let shared = table(manifest, "workspace")
-        .and_then(|workspace| table(workspace, "dependencies"))
-        .map(|dependencies| entries(text, dependencies))
-        .unwrap_or_default();
+    let shared = shared_entries(text, manifest);
 
     for entry in &shared {
         let external = entry.field("path").is_none();
@@ -146,17 +157,7 @@ fn check(text: &str) -> Result<Vec<String>, toml::de::Error> {
         }
     }
 
-    let targets = table(manifest, "target")
-        .into_iter()
-        .flat_map(DeTable::values)
-        .filter_map(|target| target.get_ref().as_table());
-
-    let own: Vec<Entry<'_>> = core::iter::once(manifest)
-        .chain(targets)
-        .flat_map(|holder| DEPENDENCIES.map(|kind| table(holder, kind)))
-        .flatten()
-        .flat_map(|dependencies| entries(text, dependencies))
-        .collect();
+    let own = own_entries(text, manifest, &DEPENDENCIES);
 
     for entry in own.iter().filter(|entry| !entry.is("workspace", true)) {
         problems.push(entry.problem(
@@ -172,6 +173,28 @@ fn check(text: &str) -> Result<Vec<String>, toml::de::Error> {
 
     problems.sort();
     Ok(problems.into_iter().map(|(_, problem)| problem).collect())
+}
+
+/// What `[workspace.dependencies]` names.
+fn shared_entries<'t>(text: &str, manifest: &'t DeTable<'t>) -> Vec<Entry<'t>> {
+    table(manifest, "workspace")
+        .and_then(|workspace| table(workspace, "dependencies"))
+        .map(|dependencies| entries(text, dependencies))
+        .unwrap_or_default()
+}
+
+/// What the tables `kinds` name, those of a target too.
+fn own_entries<'t>(text: &str, manifest: &'t DeTable<'t>, kinds: &[&str]) -> Vec<Entry<'t>> {
+    let targets = table(manifest, "target")
+        .into_iter()
+        .flat_map(DeTable::values)
+        .filter_map(|target| target.get_ref().as_table());
+
+    core::iter::once(manifest)
+        .chain(targets)
+        .flat_map(|holder| kinds.iter().filter_map(|kind| table(holder, kind)))
+        .flat_map(|dependencies| entries(text, dependencies))
+        .collect()
 }
 
 fn table<'t>(parent: &'t DeTable<'t>, name: &str) -> Option<&'t DeTable<'t>> {
