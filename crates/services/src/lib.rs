@@ -13,6 +13,7 @@ pub mod configs;
 pub mod desktop;
 pub mod diagnostics;
 pub mod dkms;
+pub mod dry_run;
 pub mod home;
 pub mod i18n;
 pub mod locks;

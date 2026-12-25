@@ -46,7 +46,9 @@ impl Needs {
     };
 
     /// The parts the `holding` guards wait for, and the loader's settings
-    /// while a loader change is queued, as no probe ever shows it met.
+    /// while a loader change is queued, as no probe ever shows it met. While
+    /// the users' guard waits for the accounts the lock flags help nothing,
+    /// and to read them may ask for a password.
     pub fn of(changes: &ChangeSet, holding: impl IntoIterator<Item = Guard>) -> Self {
         let mut needs = Self {
             loader: changes
@@ -56,11 +58,15 @@ impl Needs {
             ..Self::default()
         };
 
+        let mut accounts_wait = false;
+
         for guard in holding {
+            accounts_wait |= guard == Guard::Users;
             needs.locks |= guard == Guard::UserLocks;
             needs.aur |= guard == Guard::AurPackages;
         }
 
+        needs.locks &= !accounts_wait;
         needs
     }
 }

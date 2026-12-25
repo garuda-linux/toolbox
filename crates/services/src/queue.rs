@@ -207,7 +207,10 @@ impl Queue {
         // A read during the run may show an account half done, or a unit
         // that a package is about to bring.
         if self.applying == Applying::None {
-            rejected.extend(Unchecked::deletable().recheck(&mut self.changes, snapshot));
+            rejected.extend(
+                self.unchecked
+                    .recheck_deletable(&mut self.changes, snapshot),
+            );
         }
 
         self.settle(&before, &waited);

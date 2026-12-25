@@ -5,7 +5,7 @@ use toolbox_core::ChangeSet;
 use toolbox_core::features::Guard;
 use toolbox_core::features::boot::set_loader;
 use toolbox_core::features::packages::aur::AurNames;
-use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
+use toolbox_plan::sdboot::{LoaderSetting, LoaderTimeout};
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::boot::CurrentLoader;
@@ -36,7 +36,7 @@ impl UnprobedReads for Known {
     }
 
     fn loader(&self) -> Option<CurrentLoader> {
-        Some(self.read(CurrentLoader(LoaderSettings::default())))
+        Some(self.read(CurrentLoader::default()))
     }
 }
 
@@ -60,7 +60,7 @@ impl UnprobedReads for Unknown {
 fn loader_change() -> ChangeSet {
     let mut changes = ChangeSet::default();
     let setting = LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(5)));
-    set_loader(setting, &mut changes, &Snapshot::default());
+    set_loader(setting, &mut changes, &Snapshot::default()).unwrap();
     changes
 }
 
@@ -72,11 +72,19 @@ fn an_empty_queue_that_no_guard_holds_needs_nothing() {
 #[test]
 fn a_held_guard_needs_the_part_it_checks() {
     assert_eq!(
-        Needs::of(&ChangeSet::default(), [Guard::Users, Guard::UserLocks]),
+        Needs::of(
+            &ChangeSet::default(),
+            [Guard::Memberships, Guard::UserLocks]
+        ),
         Needs {
             locks: true,
             ..Needs::default()
         }
+    );
+    assert_eq!(
+        Needs::of(&ChangeSet::default(), [Guard::Users, Guard::UserLocks]),
+        Needs::default(),
+        "the flags help nothing without the accounts"
     );
 
     assert_eq!(
