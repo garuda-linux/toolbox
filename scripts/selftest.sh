@@ -107,9 +107,26 @@ vulkan=()
 
 [ -z "${TOOLBOX_TEST_VULKAN:-}" ] || vulkan=("VK_DRIVER_FILES=$TOOLBOX_TEST_VULKAN")
 
-# A session bus of its own, which the global menu suite clicks through.
+# A session bus of its own, which the global menu suite clicks through. Its
+# configuration is written here, as a container with only Nix has none in /etc.
+cat >"$dir/session-bus.conf" <<'EOF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <auth>EXTERNAL</auth>
+  <standard_session_servicedirs/>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+EOF
+
 env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY=selftest "${vulkan[@]}" \
-  timeout "$run_timeout" dbus-run-session -- "$binary" "${flags[@]}" >"$dir/out.log" 2>&1 || status=$?
+  timeout "$run_timeout" dbus-run-session --config-file="$dir/session-bus.conf" -- "$binary" "${flags[@]}" >"$dir/out.log" 2>&1 || status=$?
 
 verdict=$(cat "$dir/shots/result" 2>/dev/null || echo "FAIL: no verdict (exit $status), see $dir/out.log")
 # Read by scripts/selftest-junit.sh.

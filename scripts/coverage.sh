@@ -22,10 +22,14 @@ for suite in $suites; do
   "$repo/scripts/selftest.sh" "$suite" || failed+=("selftest $suite")
 done
 
+# A process killed while it writes its profile leaves a broken one, which must
+# not take the report of all the others along.
+report=(cargo llvm-cov report --failure-mode all "${ignore[@]}")
+
 mkdir -p "$out"
-cargo llvm-cov report "${ignore[@]}" --cobertura --output-path "$out/cobertura.xml"
-cargo llvm-cov report "${ignore[@]}" --html --output-dir "$out"
-summary=$(cargo llvm-cov report "${ignore[@]}" --summary-only)
+"${report[@]}" --cobertura --output-path "$out/cobertura.xml"
+"${report[@]}" --html --output-dir "$out"
+summary=$("${report[@]}" --summary-only)
 printf '%s\n' "$summary"
 
 # llvm-cov's TOTAL row, because Cobertura's line-rate counts lines differently.
@@ -36,5 +40,5 @@ fi
 echo "Report: $out/cobertura.xml, $out/html/index.html"
 
 if [ -n "$floor" ]; then
-  cargo llvm-cov report "${ignore[@]}" --fail-under-lines "$floor" --summary-only >/dev/null
+  "${report[@]}" --fail-under-lines "$floor" --summary-only >/dev/null
 fi

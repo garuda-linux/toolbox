@@ -60,12 +60,12 @@ to systemd-boot:
 [Kernel parameters](https://wiki.archlinux.org/title/Kernel_parameters) change
 how the kernel handles your hardware. Common ones have their own switch:
 
-| Switch                                                  | Effect                                                                                                             |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Hide most boot messages (quiet)**                     | Turn it off to see what happens during the start.                                                                  |
-| **Show a boot splash (splash)**                         | Shows an animation instead of text.                                                                                |
-| **Turn off CPU mitigations (mitigations=off)**          | Can make some processors faster, but removes the protection against attacks such as Spectre.                       |
-| **Enable the Magic SysRq key (sysrq_always_enabled=1)** | Allows [emergency keys](https://wiki.archlinux.org/title/Keyboard_shortcuts#Kernel_(SysRq)) when the system hangs. |
+| Switch                                                  | Effect                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Hide most boot messages (quiet)**                     | Turn it off to see what happens during the start.                                                                    |
+| **Show a boot splash (splash)**                         | Shows an animation instead of text.                                                                                  |
+| **Turn off CPU mitigations (mitigations=off)**          | Can make some processors faster, but removes the protection against attacks such as Spectre.                         |
+| **Enable the Magic SysRq key (sysrq_always_enabled=1)** | Allows [emergency keys](<https://wiki.archlinux.org/title/Keyboard_shortcuts#Kernel_(SysRq)>) when the system hangs. |
 
 ![The kernel parameters with their field and switches, and the look of the menu below them](images/boot-parameters.png)
 
