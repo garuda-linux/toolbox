@@ -114,7 +114,12 @@ impl UiCommand {
         dialog: Dialog,
     ) -> Vec<Self> {
         let mut pressed = Self::pressed(input, text_focused);
-        pressed.retain(|command| match command {
+        pressed.retain(|command| command.works_over(dialog));
+        pressed
+    }
+
+    pub fn works_over(self, dialog: Dialog) -> bool {
+        match self {
             Self::Quit | Self::ZoomIn | Self::ZoomOut | Self::ZoomReset => true,
             Self::OpenPalette => dialog == Dialog::Palette,
             Self::Navigate(_)
@@ -126,9 +131,7 @@ impl UiCommand {
             | Self::FocusSearch
             | Self::Help
             | Self::ReportBug => false,
-        });
-
-        pressed
+        }
     }
 
     /// Whether the command goes on while its keys stay down. Apply held

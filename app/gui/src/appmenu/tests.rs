@@ -5,6 +5,7 @@ use toolbox_appmenu::{Entry, Item, Menu, Modifier, Toggle};
 
 use super::{MenuBar, MenuState, Shown, menu};
 use crate::command::UiCommand;
+use crate::command::shortcuts::Dialog;
 use crate::page::PageId;
 use crate::pages::QueueShown;
 use crate::zoom::Zoom;
@@ -44,6 +45,7 @@ fn state() -> MenuState {
         queued: false,
         queue_shown: QueueShown::Always,
         zoom: Zoom::default(),
+        dialog: None,
     }
 }
 
@@ -122,6 +124,35 @@ fn help_and_settings_hold_what_a_kde_app_offers() {
     let keys = configure.shortcut.unwrap();
     assert_eq!(keys.modifiers, [Modifier::Control, Modifier::Shift]);
     assert_eq!(keys.key, "comma");
+}
+
+#[test]
+fn over_a_dialog_only_quit_and_the_zoom_work() {
+    let menu = built(&MenuState {
+        queued: true,
+        dialog: Some(Dialog::Other),
+        ..state()
+    });
+
+    let working: Vec<UiCommand> = menu
+        .menus
+        .into_iter()
+        .flat_map(|submenu| submenu.entries)
+        .filter_map(|entry| match entry {
+            Entry::Item(item) => item.enabled.then_some(item.action),
+            Entry::Separator => None,
+        })
+        .collect();
+
+    assert_eq!(
+        working,
+        [
+            UiCommand::Quit,
+            UiCommand::ZoomIn,
+            UiCommand::ZoomOut,
+            UiCommand::ZoomReset,
+        ]
+    );
 }
 
 #[test]

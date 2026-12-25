@@ -4,6 +4,7 @@ use toolbox_plan::VariantArray as _;
 
 use super::App;
 use crate::appmenu::MenuState;
+use crate::command::shortcuts::Dialog;
 use crate::page::PageId;
 use crate::{i18n, page_ui};
 
@@ -22,6 +23,9 @@ impl App {
             queued: !self.queue.changes().is_empty(),
             queue_shown: self.pages.view(self.state.page).queue_shown(),
             zoom: self.state.zoom,
+            dialog: ctx
+                .memory(egui::Memory::top_modal_layer)
+                .map(|_| Dialog::Other),
         };
 
         state.keep(ctx);

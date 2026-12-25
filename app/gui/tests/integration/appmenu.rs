@@ -3,6 +3,7 @@ use std::sync::Arc;
 use egui_kittest::Harness;
 use parking_lot::Mutex;
 use toolbox_appmenu::{Entry, Item, Menu, Toggle};
+use toolbox_core::ChangeSet;
 use toolbox_gui::appmenu::{MenuBar, StartMenuBar};
 use toolbox_gui::command::{CommandSender, UiCommand};
 use toolbox_gui::{App, Setup};
@@ -87,4 +88,20 @@ fn a_click_in_the_menu_opens_the_page_and_the_menu_marks_it() {
 
     assert_eq!(item(&last(&recorded), packages).toggle, Toggle::Radio(true));
     assert_eq!(item(&last(&recorded), home).toggle, Toggle::Radio(false));
+}
+
+#[test]
+fn an_open_palette_leaves_the_menu_no_page() {
+    let (mut harness, recorded) = launched(Queue::in_memory(ChangeSet::default()));
+    let packages = UiCommand::Navigate(PageId::Packages);
+    harness.run();
+    assert!(item(&last(&recorded), packages).enabled);
+
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+    harness.run();
+    assert!(!item(&last(&recorded), packages).enabled);
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(item(&last(&recorded), packages).enabled);
 }

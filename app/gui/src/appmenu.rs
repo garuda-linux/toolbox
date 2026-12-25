@@ -18,7 +18,7 @@ use tokio::sync::watch;
 use toolbox_appmenu::{Entry, Item, Menu, Modifier, Shortcut, Started, Submenu, Toggle};
 use toolbox_instance::bus::BUS_LIMIT;
 
-use crate::command::shortcuts::CONFIGURE;
+use crate::command::shortcuts::{CONFIGURE, Dialog};
 use crate::command::{CommandSender, UiCommand};
 use crate::page::PageId;
 use crate::pages::QueueShown;
@@ -37,6 +37,9 @@ pub struct MenuState {
     /// What the open page shows of the queue.
     pub queue_shown: QueueShown,
     pub zoom: Zoom,
+    /// What lies over the page. The palette counts as [`Dialog::Other`], as
+    /// its entry in the menu would not close it.
+    pub dialog: Option<Dialog>,
 }
 
 /// Where the menu goes: the session bus, or a test's list.
@@ -188,7 +191,7 @@ pub fn menu(state: &MenuState, lookup: impl Fn(&str) -> String) -> Menu<UiComman
         entries,
     };
 
-    Menu {
+    let mut menu = Menu {
         menus: vec![
             submenu("appmenu-file", file(state, text)),
             submenu("appmenu-view", view(state, text)),
@@ -196,7 +199,18 @@ pub fn menu(state: &MenuState, lookup: impl Fn(&str) -> String) -> Menu<UiComman
             submenu("appmenu-settings", vec![configure(text)]),
             submenu("appmenu-help", help(text)),
         ],
+    };
+
+    if let Some(dialog) = state.dialog {
+        let entries = menu.menus.iter_mut().flat_map(|menu| &mut menu.entries);
+        for entry in entries {
+            if let Entry::Item(item) = entry {
+                item.enabled &= item.action.works_over(dialog);
+            }
+        }
     }
+
+    menu
 }
 
 fn file(state: &MenuState, text: Text<'_>) -> Vec<Entry<UiCommand>> {
