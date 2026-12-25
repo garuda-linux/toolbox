@@ -6,7 +6,7 @@ your desktop.
 
 ![The System Tweaks page with its shell, DNS and toggle sections](images/system-settings.png)
 
-A changed setting says **Changes with Apply**. It takes effect once you [apply
+A changed setting says **Queued: change**. It takes effect once you [apply
 your changes](applying.md).
 
 ## Change your login shell

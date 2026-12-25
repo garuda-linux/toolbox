@@ -43,8 +43,8 @@ Open the menu with the three dots at the right of the row:
 
 ![The menu of a running service with its actions](images/services-menu.png)
 
-These actions run at once. If a service fails to start, **Show Logs** usually
-says why.
+These actions run at once. If a service fails to start, click **Show Logs** in
+the Console to see why.
 
 ## Start a service at every boot
 

@@ -12,7 +12,7 @@ The tasks are under **Package Care** on the **Common** tab:
 | Task                       | What it does                                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | **Update system**          | Installs the newest version of every package                                                                     |
-| **Remove orphans**         | Removes packages that came with another one and are no longer needed                                          |
+| **Remove orphans**         | Removes packages that came with another one and are no longer needed                                             |
 | **Clean package cache**    | Deletes old downloads. The newest version of each installed package is kept.                                     |
 | **Refresh keyring**        | Downloads the newest [signing keys](https://wiki.archlinux.org/title/Pacman/Package_signing) of the repositories |
 | **Remove the pacman lock** | Removes a lock that an interrupted update left behind                                                            |
@@ -83,7 +83,7 @@ health check**, which only looks for problems and changes nothing.
 | **Reset package manager settings** | Updates fail because of the repositories or the settings of pacman. |
 | **Reset keyring**                  | Updates fail with a message about a signature or a key.             |
 | **Reset audio**                    | There is no sound, or it is distorted.                              |
-| **Reset Snapper**                  | Snapshots no longer work.                                     |
+| **Reset Snapper**                  | Snapshots no longer work.                                           |
 | **Reinstall packages**             | Files of the system are missing or damaged.                         |
 | **Full reset**                     | Nothing else has helped.                                            |
 

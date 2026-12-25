@@ -17,8 +17,11 @@ The line above the terminal shows the result:
 | **All changes applied**                   | Everything worked.                                                 |
 | **Applied, 2 steps had nothing to do**    | Everything worked. Some parts were already as you wanted them.     |
 | **Not all changes were applied**          | A step failed. The changes that are left stay in the queue.        |
+| **The changes could not be applied**      | No step finished. The changes stay in the queue.                   |
 | **Stopped, not all changes were applied** | You clicked **Stop**. The changes that are left stay in the queue. |
 | **Test mode: nothing was changed**        | The app runs in test mode.                                         |
+
+If a service failed to start, **Show Logs** opens its log.
 
 If a step failed, read the last lines of the output. See [A step
 failed](troubleshooting.md#a-step-failed). If the message does not help you, ask

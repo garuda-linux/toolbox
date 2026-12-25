@@ -1,14 +1,15 @@
 # Command palette and shortcuts
 
-The command palette finds pages, commands, maintenance tasks, apps and packages
-by name.
+The command palette finds pages, commands, maintenance tasks, pages of this
+guide, apps and packages.
 
 ![The open command palette listing pages and commands](images/palette-open.png)
 
 ## Find something
 
 1. Press `Ctrl+k`, or click **Search** at the top of the sidebar.
-2. Type a part of the name.
+2. Type a part of the name, or a word that describes it. For example, `sound`
+   finds **Reset audio**.
 3. Choose an entry with the arrow keys and press `Enter`, or click it.
 
 Press `Esc` to close the palette.
@@ -17,6 +18,7 @@ Press `Esc` to close the palette.
 | ------------------------------------- | ------------------------------------------------------------- |
 | A page                                | The page opens.                                               |
 | A maintenance task                    | [Maintenance](maintenance.md) opens on the tab with the task. |
+| A page of this guide                  | The **User Guide** opens at the page.                         |
 | An app                                | [App Catalog](discover.md) opens with the app.                |
 | A package                             | [Packages](packages.md) opens with the package.               |
 | A command, such as **Toggle Console** | The command runs at once.                                     |

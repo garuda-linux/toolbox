@@ -80,12 +80,12 @@ and then build it.
 
 ## If the list stays empty
 
-| Message                                                      | What to do                                               |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| **No kernels found**                                         | [Update the system](maintenance.md#update-and-clean-up). |
-| **Kernels are not available on this system**                 | This page only works on Arch based systems.              |
+| Message                                                             | What to do                                               |
+| ------------------------------------------------------------------- | -------------------------------------------------------- |
+| **No kernels found**                                                | [Update the system](maintenance.md#update-and-clean-up). |
+| **Kernels are not available on this system**                        | This page only works on Arch based systems.              |
 | **DKMS is not installed, so there are no driver modules to build.** | Nothing. Your system does not need DKMS.                 |
-| **dkms could not list its modules.**                         | Run `dkms status` in a terminal to see the reason.       |
+| **dkms could not list its modules.**                                | Run `dkms status` in a terminal to see the reason.       |
 
 ## See also
 

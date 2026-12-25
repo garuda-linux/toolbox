@@ -17,7 +17,7 @@ shown.
 2. Click **Edit**. The file opens in a text editor in the [Console](console.md).
 3. Change the file, save it and quit the editor. In
    [micro](https://wiki.archlinux.org/title/Micro), the editor of Garuda Linux,
-   press `Ctrl+s` and then `Ctrl+q`.
+   press `Ctrl+s` and then `Ctrl+q`. The Console shows the keys of your editor.
 4. A dialog shows what you have changed, with added lines in green and removed
    lines in red.
 5. Click **Save**.

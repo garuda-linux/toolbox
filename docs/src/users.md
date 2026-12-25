@@ -39,6 +39,9 @@ place for the home folder.
 2. Enter the new password twice.
 3. Click **Set Password Now** and enter your own password.
 
+A password with fewer than eight characters is accepted, but the dialog warns
+that it is short.
+
 The new password works at once. It is never saved in the queue or shown in the
 Console.
 
@@ -82,9 +85,9 @@ You cannot move your own home folder, since you are logged in.
 
 ## Lock an account
 
-Open the menu of the user and click **Queue Lock**, then [apply your
+Open the menu of the user and click **Lock**, then [apply your
 changes](applying.md). The user can no longer log in with the password.
-**Queue Unlock** allows it again, with the same password.
+**Unlock** allows it again, with the same password.
 
 > [!NOTE]
 > A locked user can still log in with an [SSH
@@ -96,7 +99,7 @@ changes](applying.md). The user can no longer log in with the password.
 2. Tick **Also delete the home folder** if you no longer need the files.
 3. Click **Queue Removal** and [apply your changes](applying.md).
 
-Until you apply, **Unqueue Removal** takes it back.
+Until you apply, **Don't Remove** takes it back.
 
 > [!WARNING]
 > If you delete the home folder, all files of the user are lost. This cannot be
@@ -104,7 +107,9 @@ Until you apply, **Unqueue Removal** takes it back.
 
 ## Add or remove a group
 
-The **Groups** tab lists every group and its members.
+The **Groups** tab lists every group and its members. To see only the groups
+people use, keep **Hide System Groups** on. The search looks at names, group IDs
+and members.
 
 - To add a group, click **Add Group…**, enter a name and click **Queue Group**.
 - To remove a group, click the button at the end of its row and then **Queue
@@ -117,14 +122,14 @@ Then [apply your changes](applying.md). Groups of the system cannot be removed.
 Some changes would lock you out of your computer. The page refuses them and says
 why:
 
-| You cannot                                             | Because                                  |
-| ------------------------------------------------------ | ---------------------------------------- |
-| Remove or lock your own account                        | You are using it.                        |
-| Remove or lock the last administrator                  | Nobody could change the system. |
-| Change the root account                                | A mistake there can lock out everybody.  |
-| Remove or change the accounts and groups of the system | Installed programs need them.            |
-| Remove the main group of a user                        | The files of the user belong to it.      |
-| Use the home folder of another user                    | Both users would share every file.       |
+| You cannot                                             | Because                                 |
+| ------------------------------------------------------ | --------------------------------------- |
+| Remove or lock your own account                        | You are using it.                       |
+| Remove or lock the last administrator                  | Nobody could change the system.         |
+| Change the root account                                | A mistake there can lock out everybody. |
+| Remove or change the accounts and groups of the system | Installed programs need them.           |
+| Remove the main group of a user                        | The files of the user belong to it.     |
+| Use the home folder of another user                    | Both users would share every file.      |
 
 If it says **Lock: state not known**, the app was not allowed to read which
 accounts are locked. Click **Read Again** and enter your password.

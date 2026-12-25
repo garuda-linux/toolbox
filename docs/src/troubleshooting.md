@@ -54,8 +54,8 @@ administrator.
 
 **Symptoms**
 
-- The Console says **Not all changes were applied**, and one step says
-  **Failed**.
+- The Console says **Not all changes were applied** or **The changes could not
+  be applied**, and one step says **Failed**.
 
 **Cause**
 
@@ -63,13 +63,13 @@ A program reported an error. The reason is in the last lines of the output.
 
 **Solution**
 
-| Message                              | What to do                                                                                                                                                |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unable to lock database`            | Wait until every other update has finished. If none runs, use **Remove the pacman lock** on [Maintenance](maintenance.md#update-and-clean-up).            |
-| `failed retrieving file`             | Check your internet connection, then [update the system](maintenance.md#update-and-clean-up).                                                             |
-| A message about a signature or a key | Use **Refresh keyring** on [Maintenance](maintenance.md#update-and-clean-up).                                                                             |
-| `exists in filesystem`               | See [Failed to commit transaction](https://wiki.archlinux.org/title/Pacman#%22Failed_to_commit_transaction_(conflicting_files)%22_error) in the ArchWiki. |
-| Not enough free disk space           | Use **Clean package cache** on [Maintenance](maintenance.md#update-and-clean-up) or delete large files.                                                   |
+| Message                              | What to do                                                                                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unable to lock database`            | Wait until every other update has finished. If none runs, use **Remove the pacman lock** on [Maintenance](maintenance.md#update-and-clean-up).              |
+| `failed retrieving file`             | Check your internet connection, then [update the system](maintenance.md#update-and-clean-up).                                                               |
+| A message about a signature or a key | Use **Refresh keyring** on [Maintenance](maintenance.md#update-and-clean-up).                                                                               |
+| `exists in filesystem`               | See [Failed to commit transaction](<https://wiki.archlinux.org/title/Pacman#%22Failed_to_commit_transaction_(conflicting_files)%22_error>) in the ArchWiki. |
+| Not enough free disk space           | Use **Clean package cache** on [Maintenance](maintenance.md#update-and-clean-up) or delete large files.                                                     |
 
 Then click **Apply** again. Changes that have worked are not repeated.
 

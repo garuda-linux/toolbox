@@ -33,10 +33,10 @@ The space is low if less than a tenth of the disk or less than 10 GB is free.
 | **2 updates available**                                              | **Update Now** starts the update. **Queue Update** adds it to your other changes.               |
 | **One AUR update available**                                         | **Update in Console** builds the new versions, see [Update AUR packages](#update-aur-packages). |
 | **The last update is overdue**                                       | **Update Now** starts the update.                                                               |
-| **Configuration Files to Merge**                                     | **Review…** compares the files, see [Merge configuration files](#merge-configuration-files).    |
+| **Configuration files to merge**                                     | **Review…** compares the files, see [Merge configuration files](#merge-configuration-files).    |
 | **Disk space is low**                                                | **Open Maintenance** opens the page with the clean-up tasks.                                    |
 | **A service failed**                                                 | **Show in Services** lists the failed services.                                                 |
-| **Orphans and Package Cache**                                        | **Queue Cleanup** removes packages that are no longer needed and old downloads.                |
+| **Orphans and Package Cache**                                        | **Queue Cleanup** removes packages that are no longer needed and old downloads.                 |
 | **garuda-health found warnings** or **garuda-health found problems** | **Fix** repairs what it can. **Show in Console** shows the report.                              |
 | **Restart to finish the update**                                     | **Restart…** asks first, then restarts the computer.                                            |
 
@@ -64,17 +64,26 @@ file you have edited is removed, your version is kept as `.pacsave`. See [Pacnew
 and Pacsave](https://wiki.archlinux.org/title/Pacman/Pacnew_and_Pacsave) in the
 ArchWiki.
 
-1. Click **Review…** on the card **Configuration Files to Merge**. The dialog
+1. Click **Review…** on the card **Configuration files to merge**. The dialog
    shows both versions side by side.
 2. For each change, click the side you want to keep. **Keep All** and **Take
    All** choose one side for the whole file.
 3. If neither side fits, click **Edit Result…** and change the text by hand.
-4. Click **Queue the Merge**, then [apply your changes](applying.md).
+4. Click **Queue the Merge**. The dialog stays open, so you can go on with the
+   next file in the list.
+5. Click **Done**, then [apply your changes](applying.md).
 
 ![The merge dialog with the current file beside the new one](images/home-merge.png)
 
 If you do not need the new version, click **Remove the Copy** or queue the merge
 without choosing anything. Your file then stays as it is.
+
+If you close the dialog with choices that are not queued yet, a question asks
+whether to drop them.
+
+If Snapper is set up, a snapshot is made before the files are merged. If the
+snapshot fails, the Console shows a warning and the files are merged anyway. The
+previous version of each file is kept in `/var/lib/garuda-toolbox/backups/`.
 
 > [!NOTE]
 > Files with passwords, such as `/etc/shadow`, are left out. You have to merge

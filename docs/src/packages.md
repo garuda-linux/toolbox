@@ -13,10 +13,13 @@ above the list choose which packages it shows:
 | ------------- | ---------------------------------------------------------------------------------------- |
 | **Installed** | Everything that is installed                                                             |
 | **Updates**   | Installed packages with a newer version                                                  |
-| **Orphans**   | Packages that came with another one and are no longer needed                          |
+| **Orphans**   | Packages that came with another one and are no longer needed                             |
 | **Optional**  | Packages that only add an extra feature to another one                                   |
 | **All**       | Everything in the [repositories](https://wiki.archlinux.org/title/Official_repositories) |
 | **AUR**       | Packages from the AUR, if you have [turned them on](#packages-from-the-aur)              |
+
+While you search, the package whose name fits best comes first. If only the AUR
+has a match, a link below the empty list leads to it.
 
 Click a package to see its details, such as its size, its website, its files and
 what it depends on. Click another package in the details to go to it, and press
@@ -43,9 +46,9 @@ the Console.
 
 ## Remove a package
 
-1. Click the package, then **Remove**.
+1. Click the package, then **Remove…**.
 2. A question lists the other packages that will be removed as well, because
-   nothing else needs them. Click **Remove**.
+   nothing else needs them. Click **Queue Removal**.
 3. [Apply your changes](applying.md).
 
 > [!WARNING]
@@ -71,8 +74,8 @@ such a script.
 To use the AUR, turn on **Show AUR packages** in [Settings](settings.md). The
 first time you open the **AUR** list, about 14 MB are downloaded.
 
-1. Click the package, then **Install**.
-2. Click **Build and Install** in the question.
+1. Click the package, then **Install…**.
+2. Click **Queue the Build** in the question.
 3. [Apply your changes](applying.md).
 4. The Console shows the build files. Read them and click **Build Package**, or
    **Stop** to cancel. See [Answer a review of an AUR

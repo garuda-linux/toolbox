@@ -73,10 +73,10 @@ later, use **Copy Delete Link** and keep that link to yourself.
 
 ### When the upload fails
 
-| Message                                                              | What to do                                                                 |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **bin.garudalinux.org could not be reached**                         | Check your internet connection and try again.                              |
-| **The paste service refused the report**                             | The report is too large. Share a single report instead of **Full report**. |
+| Message                                                                 | What to do                                                                 |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **bin.garudalinux.org could not be reached**                            | Check your internet connection and try again.                              |
+| **The paste service refused the report**                                | The report is too large. Share a single report instead of **Full report**. |
 | **The paste service sent an answer Garuda Toolbox does not understand** | Try again later.                                                           |
 
 If it still does not work, click **Copy Report** and paste the text into your
