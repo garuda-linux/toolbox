@@ -2,15 +2,16 @@
 //! switch would check and remove another package, and a queued change
 //! saved under the old id no longer matches, so a write needs consent.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_catalog::{Check, ToggleCatalog};
 
 use super::tasks::Writing;
 use super::{Category, Lists};
 
-/// The first package per app, by category id and title.
-pub type Firsts = BTreeMap<(String, String), String>;
+/// The first packages of the apps with one title, by category id and title:
+/// the wiki lists some titles twice.
+pub type Firsts = BTreeMap<(String, String), BTreeSet<String>>;
 
 pub fn firsts(shipped: &[(Category, ToggleCatalog)]) -> Firsts {
     let mut firsts = Firsts::new();
@@ -18,10 +19,10 @@ pub fn firsts(shipped: &[(Category, ToggleCatalog)]) -> Firsts {
     for (category, catalog) in shipped {
         for entry in catalog.entries() {
             if let Check::Package(name) = entry.check() {
-                firsts.insert(
-                    (category.id.to_owned(), entry.title().to_owned()),
-                    name.as_str().to_owned(),
-                );
+                firsts
+                    .entry((category.id.to_owned(), entry.title().to_owned()))
+                    .or_default()
+                    .insert(name.as_str().to_owned());
             }
         }
     }
@@ -32,6 +33,7 @@ pub fn firsts(shipped: &[(Category, ToggleCatalog)]) -> Firsts {
 /// One line per app the wiki now lists with another first package.
 pub fn moves(shipped: &Firsts, lists: &Lists) -> Vec<String> {
     let mut lines = Vec::new();
+    let listed = lists.packages();
 
     for (category, apps) in &lists.lists {
         for (_, app) in apps {
@@ -40,9 +42,13 @@ pub fn moves(shipped: &Firsts, lists: &Lists) -> Vec<String> {
                 continue;
             };
 
-            if before != after {
+            if before.contains(after) {
+                continue;
+            }
+
+            for gone in before.difference(&listed) {
                 lines.push(format!(
-                    "first package moved: {}: {:?} from {before} to {after}",
+                    "first package moved: {}: {:?} from {gone} to {after}",
                     category.id, app.title
                 ));
             }

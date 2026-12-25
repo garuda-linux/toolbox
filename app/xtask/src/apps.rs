@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::Context as _;
-pub use clean::{https_url, wiki_text};
+pub use clean::{https_url, sentence, wiki_text};
 use toolbox_plan::{PackageName, protection};
 
 use crate::write_file;
@@ -104,6 +104,7 @@ impl Lists {
                 }
             }
 
+            name_packages(&mut kept);
             lists.push((category, kept));
         }
 
@@ -179,5 +180,24 @@ impl Lists {
         .ok();
 
         Ok(summary)
+    }
+}
+
+/// Adds its package to the title of every app that shares the title with
+/// another, as the wiki lists `MkDocs` and its Material theme.
+fn name_packages(apps: &mut [(String, App)]) {
+    let mut seen = BTreeSet::new();
+    let shared: BTreeSet<String> = apps
+        .iter()
+        .filter(|(_, app)| !seen.insert(app.title.as_str()))
+        .map(|(_, app)| app.title.clone())
+        .collect();
+
+    for (_, app) in apps {
+        if shared.contains(&app.title)
+            && let Some(package) = app.packages.first()
+        {
+            app.title = format!("{} ({package})", app.title);
+        }
     }
 }

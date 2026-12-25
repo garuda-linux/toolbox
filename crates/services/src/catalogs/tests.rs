@@ -135,7 +135,13 @@ fn an_entry_is_looked_up_by_its_picture_then_its_package() {
 
     assert_eq!(
         super::icon_names(heroic),
-        ["heroic-icon", "heroic-games-launcher-bin"]
+        [
+            "heroic-icon",
+            "heroic-games-launcher-bin",
+            "heroic-games-launcher",
+            "org.kde.heroic-games-launcher",
+            "org.gnome.heroic-games-launcher"
+        ]
     );
 
     let names = catalogs.app_icon_names();

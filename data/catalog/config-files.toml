@@ -290,7 +290,7 @@ url = "https://wiki.archlinux.org/title/Nouveau"
 id = "monitor-layout"
 name = "Monitor layout"
 path = "/etc/X11/xorg.conf.d/10-monitor.conf"
-description = "Monitor layout, resolution, refresh rate for Xorg"
+description = "Layout, resolution and refresh rate of monitors for Xorg"
 url = "https://wiki.archlinux.org/title/Multihead"
 
 [[section.entry]]
@@ -440,7 +440,7 @@ icon = "computer"
 id = "adjtime"
 name = "Adjtime"
 path = "/etc/adjtime"
-description = "Used by hwclock to keep track of clocks"
+description = "Settings of the hardware clock"
 url = "https://wiki.archlinux.org/title/System_time"
 
 [[section.entry]]
@@ -454,21 +454,21 @@ url = "https://wiki.archlinux.org/title/Environment_variables"
 id = "fstab"
 name = "Fstab"
 path = "/etc/fstab"
-description = "Static information about the filesystems"
+description = "Filesystems that are mounted at the start"
 url = "https://wiki.archlinux.org/title/Fstab"
 
 [[section.entry]]
 id = "hostname"
 name = "Hostname"
 path = "/etc/hostname"
-description = "System's host name"
+description = "Name of this computer"
 url = "https://wiki.archlinux.org/title/Network_configuration#Set_the_hostname"
 
 [[section.entry]]
 id = "hosts"
 name = "Hosts"
 path = "/etc/hosts"
-description = "Static table lookup for hostnames"
+description = "Host names with fixed addresses"
 url = "https://wiki.archlinux.org/title/Network_configuration#Local_network_hostname_resolution"
 
 [[section.entry]]
@@ -540,7 +540,7 @@ directory = true
 id = "systemd-user-units"
 name = "systemd user units"
 path = "/etc/systemd/user"
-description = "Custom or overridden systemd service definitions"
+description = "Your own systemd user services"
 url = "https://wiki.archlinux.org/title/Systemd/User"
 directory = true
 

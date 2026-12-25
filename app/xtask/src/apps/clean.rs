@@ -12,7 +12,10 @@ use crate::regex;
 /// Applied in order: a later rule relies on the earlier ones having
 /// removed their templates.
 const RULES_SOURCE: &[(&str, &str)] = &[
-    (r"(?i)\{\{Grp\|kde-games\}\}", "Part of KDE Games"),
+    // The package group an app is in tells a user nothing.
+    (r"(?i)[.,]?\s*Part of \{\{Grp\|[^}]*\}\}", ""),
+    // "here" says nothing without its link.
+    (r"(?i)\s*\(see \[https?://\S+ here\][^)]*\)", ""),
     (r"(?i)\{\{Dead link\|.*?\}\}", ""),
     (r"(?i)\{\{man\|.*?\|(.*?)(?:\|.*?)*\}\}", "$1"),
     (r"(?i)\{\{Pkg\|(.*?)(?:\|.*?)*\}\}", "$1"),
@@ -54,6 +57,30 @@ pub fn wiki_text(text: &str) -> String {
     }
 
     plain.trim().to_owned()
+}
+
+/// `text` as the description of `title`, with a capital at its start and a
+/// full stop at its end, as the wiki's editors use both only sometimes.
+pub fn sentence(text: &str, title: &str) -> String {
+    let text = text.strip_prefix("is ").unwrap_or(text);
+    let first = text.split_whitespace().next().unwrap_or_default();
+
+    // A name keeps its own spelling: `jq`, `ePub`, `mpv-based`, `i3lock`.
+    let plain = first.chars().all(|letter| letter.is_ascii_lowercase())
+        && !first.eq_ignore_ascii_case(title);
+
+    let mut letters = text.chars();
+    let mut sentence = match letters.next() {
+        Some(letter) if plain => letter.to_uppercase().chain(letters).collect(),
+        _ => text.to_owned(),
+    };
+
+    let end = sentence.trim_end_matches(['"', '\'', ')']);
+    if !sentence.is_empty() && !end.ends_with(['.', '!', '?', '…']) {
+        sentence.push('.');
+    }
+
+    sentence
 }
 
 /// The first link in `raw`, when it is one the catalog accepts. The wiki

@@ -38,6 +38,17 @@ fn a_new_app_and_an_unchanged_one_are_no_move() {
     assert_eq!(moves(&shipped_firsts(), &lists), Vec::<String>::new());
 }
 
+/// The wiki lists `MkDocs` and its Material theme under one title.
+#[test]
+fn a_second_app_under_a_shipped_title_is_no_move() {
+    let lists = documents(vec![
+        app("AbiWord", &["another-abiword"]),
+        app("AbiWord", &["abiword"]),
+    ]);
+
+    assert_eq!(moves(&shipped_firsts(), &lists), Vec::<String>::new());
+}
+
 #[test]
 fn a_write_with_moves_needs_their_acceptance() {
     let found = ["first package moved: documents: \"AbiWord\"".to_owned()];

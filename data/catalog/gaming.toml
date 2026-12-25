@@ -9,35 +9,35 @@ icon = "games-config-board"
 [[section.entry]]
 id = "heroic-games-launcher-bin"
 title = "Heroic Games Launcher"
-description = "An Open source Launcher for Epic, Amazon and GOG Games"
+description = "Open source launcher for games from Epic, Amazon and GOG."
 check = { package = "heroic-games-launcher-bin" }
 icon = "heroic-icon.png"
 
 [[section.entry]]
 id = "itch-setup-bin"
 title = "Itch"
-description = "Installer for the itch.io desktop app"
+description = "Installer for the itch.io desktop app."
 check = { package = "itch-setup-bin" }
 icon = "itch.svg"
 
 [[section.entry]]
 id = "lutris"
 title = "Lutris"
-description = "Open Gaming Platform"
+description = "Launcher that installs and starts games from many sources, such as GOG, Steam and emulators."
 check = { package = "lutris" }
 icon = "lutris.png"
 
 [[section.entry]]
 id = "minigalaxy"
 title = "Minigalaxy"
-description = "A simple GOG client for Linux"
+description = "Simple GOG client for Linux."
 check = { package = "minigalaxy" }
 icon = "minigalaxy.png"
 
 [[section.entry]]
 id = "steam"
 title = "Steam"
-description = "Valve's digital software delivery system"
+description = "Game store and launcher from Valve."
 check = { package = "steam" }
 icon = "steam.png"
 
@@ -49,62 +49,62 @@ icon = "system-run"
 [[section.entry]]
 id = "boxtron"
 title = "Boxtron"
-description = "Compatibility tool to run DOS games on Steam through native Linux DOSBox"
+description = "Runs DOS games from Steam with the DOSBox of the system."
 check = { package = "boxtron" }
 icon = "DOSBox.png"
 
 [[section.entry]]
 id = "luxtorpeda-git"
 title = "Luxtorpeda"
-description = "Steam Play compatibility tool to run games using native Linux engines"
+description = "Runs Steam games with game engines made for Linux."
 check = { package = "luxtorpeda-git" }
 icon = "proton.svg"
 
 [[section.entry]]
 id = "proton-cachyos-slr"
 title = "Proton CachyOS"
-description = "Distribution of Valves Proton with CachyOS patches and other optimizations"
+description = "Valve's Proton with the patches and optimizations of CachyOS."
 check = { package = "proton-cachyos-slr" }
 
 [[section.entry]]
 id = "protontricks-git"
 title = "Protontricks"
-description = "A simple wrapper that does winetricks things for Proton enabled games"
+description = "Runs Winetricks for games that use Proton."
 check = { package = "protontricks-git" }
 icon = "proton.svg"
 
 [[section.entry]]
 id = "protonup-qt"
 title = "ProtonUp-Qt"
-description = "Install and manage Proton-GE and Luxtorpeda for Steam and Wine-GE for Lutris"
+description = "Installs and manages Proton-GE and Luxtorpeda for Steam and Wine-GE for Lutris."
 check = { package = "protonup-qt" }
 icon = "protonup-qt.png"
 
 [[section.entry]]
 id = "wine-meta"
 title = "WINE Meta"
-description = "Meta package for installing WINE and all required dependencies"
+description = "Installs WINE with everything it needs."
 check = { package = "wine-meta" }
 icon = "wine.png"
 
 [[section.entry]]
 id = "wine"
 title = "WINE"
-description = "A compatibility layer for running Windows programs"
+description = "Runs Windows programs on Linux."
 check = { package = "wine" }
 icon = "wine.png"
 
 [[section.entry]]
 id = "wine-staging"
 title = "WINE Staging"
-description = "A compatibility layer for running Windows programs - Staging branch"
+description = "WINE with newer features that are still being tested."
 check = { package = "wine-staging" }
 icon = "wine.png"
 
 [[section.entry]]
 id = "winetricks"
 title = "Winetricks"
-description = "Script to install various redistributable runtime libraries in Wine"
+description = "Installs common Windows libraries that programs in WINE need."
 check = { package = "winetricks" }
 
 [[section]]
@@ -115,48 +115,48 @@ icon = "tools"
 [[section.entry]]
 id = "dxvk-mingw-git"
 title = "DXVK"
-description = "A Vulkan-based compatibility layer for Direct3D 9/10/11 which allows running 3D applications on Linux using Wine"
+description = "Translates Direct3D 9, 10 and 11 to Vulkan, so 3D programs run in WINE."
 check = { package = "dxvk-mingw-git" }
 
 [[section.entry]]
 id = "gamemode"
 title = "Gamemode"
-description = "A daemon/lib combo that allows games to request a set of optimisations be temporarily applied to the host OS"
+description = "Lets games switch the system to faster settings while they run."
 check = { package = "gamemode" }
 also = [{ package = "lib32-gamemode" }]
 
 [[section.entry]]
 id = "gamescope-session-steam-git"
 title = "Gamescope session (Steam)"
-description = "Gamescope session optimized for Steam gaming"
+description = "Gamescope session made for Steam."
 check = { package = "gamescope-session-steam-git" }
 icon = "steam.png"
 
 [[section.entry]]
 id = "gamescope-session-git"
 title = "Gamescope session"
-description = "Gamescope session for compositing window management"
+description = "Login session that uses Gamescope as its window manager."
 check = { package = "gamescope-session-git" }
 icon = "valve.png"
 
 [[section.entry]]
 id = "gamescope"
 title = "Gamescope"
-description = "SteamOS session compositing window manager"
+description = "Window manager of the SteamOS session."
 check = { package = "gamescope" }
 icon = "valve.png"
 
 [[section.entry]]
 id = "lact"
 title = "LACT"
-description = "Linux GPU Configuration Tool"
+description = "Settings for graphics cards, such as fan speed and clock rates."
 check = { package = "lact" }
 icon = "lact.png"
 
 [[section.entry]]
 id = "mangohud"
 title = "MangoHud"
-description = "A Vulkan overlay layer for monitoring FPS, temperatures, CPU/GPU load and more"
+description = "Shows frames per second, temperatures, CPU and GPU load and more over a game."
 check = { package = "mangohud" }
 also = [{ package = "lib32-mangohud" }]
 icon = "mangohud.png"
@@ -164,20 +164,20 @@ icon = "mangohud.png"
 [[section.entry]]
 id = "steamtinkerlaunch"
 title = "SteamTinkerLaunch"
-description = "Wrapper script for Steam custom launch options"
+description = "Sets custom launch options for Steam games."
 check = { package = "steamtinkerlaunch" }
 icon = "steam.png"
 
 [[section.entry]]
 id = "vr-video-player"
 title = "VR video player"
-description = "Video player for VR content"
+description = "Video player for VR headsets."
 check = { package = "vr-video-player" }
 
 [[section.entry]]
 id = "vkbasalt"
 title = "vkBasalt"
-description = "A Vulkan post-processing layer. Some of the effects are CAS, FXAA, SMAA, deband"
+description = "Adds effects such as sharpening and smoother edges to Vulkan games."
 check = { package = "vkbasalt" }
 
 [[section]]
@@ -188,35 +188,35 @@ icon = "input-gamepad"
 [[section.entry]]
 id = "bluez"
 title = "BlueZ"
-description = "Generally required for recognizing PS controllers wireless"
+description = "Bluetooth support, which wireless PlayStation controllers need."
 check = { package = "bluez" }
 icon = "bluez.png"
 
 [[section.entry]]
 id = "xone-dongle-firmware"
 title = "Xbox One dongle"
-description = "Xbox Wireless Controller Adapter firmware"
+description = "Firmware for the Xbox Wireless Adapter."
 check = { package = "xone-dongle-firmware" }
 icon = "xone.svg"
 
 [[section.entry]]
 id = "xone-dkms-git"
 title = "Xbox One/X/S"
-description = "Modern Linux driver for Xbox One and Xbox Series X|S controllers"
+description = "Driver for Xbox One and Xbox Series X|S controllers."
 check = { package = "xone-dkms-git" }
 icon = "xone.svg"
 
 [[section.entry]]
 id = "xboxdrv"
 title = "Xboxdrv"
-description = "Xbox controller driver, only use if kernel driver doesn't work!"
+description = "Older driver for Xbox controllers. Use it only if the driver of the kernel does not work."
 check = { package = "xboxdrv" }
 icon = "xbox.svg"
 
 [[section.entry]]
 id = "xpadneo-dkms"
 title = "XpadNeo"
-description = "Advanced Linux Driver for Xbox One Wireless Gamepad"
+description = "Driver with more features for Xbox One controllers over Bluetooth."
 check = { package = "xpadneo-dkms" }
 icon = "xbox.svg"
 
@@ -228,97 +228,97 @@ icon = "games-highscores"
 [[section.entry]]
 id = "0ad"
 title = "0 A.D."
-description = "3D and historically-based real-time strategy game, alpha stage. Based on the Age of Empires series."
+description = "Historical real-time strategy game in 3D, in the style of Age of Empires. It is still an alpha version."
 check = { package = "0ad" }
 url = "https://play0ad.com/"
 
 [[section.entry]]
 id = "aisleriot"
 title = "Aisleriot"
-description = "A collection of solitaire card games."
+description = "Collection of solitaire card games."
 check = { package = "aisleriot" }
 url = "https://wiki.gnome.org/Apps/Aisleriot"
 
 [[section.entry]]
 id = "angband"
 title = "Angband"
-description = "Roguelike dungeon exploration game based on the writings of JRR Tolkien."
+description = "Roguelike dungeon exploration game based on the writings of J. R. R. Tolkien."
 check = { package = "angband" }
 url = "https://rephial.org/"
 
 [[section.entry]]
 id = "armagetronad"
 title = "Armagetron Advanced"
-description = "Tron Clone in 3D."
+description = "Tron clone in 3D."
 check = { package = "armagetronad" }
 url = "https://armagetronad.org/"
 
 [[section.entry]]
 id = "atomix"
 title = "Atomix"
-description = "Build molecules out of single atoms."
+description = "Puzzle game in which you build molecules out of single atoms."
 check = { package = "atomix" }
 url = "https://wiki.gnome.org/Apps/Atomix"
 
 [[section.entry]]
 id = "augustus"
 title = "Augustus"
-description = "An enhanced re-implementation of Caesar III."
+description = "Improved version of Caesar III. It needs the files of the original game."
 check = { package = "augustus" }
 url = "https://github.com/Keriew/augustus"
 
 [[section.entry]]
 id = "barrage"
 title = "Barrage"
-description = "Violent ''point-and-click'' shooting game with nice effects."
+description = "Violent point-and-click shooting game."
 check = { package = "barrage" }
 url = "https://lgames.sourceforge.net/Barrage/"
 
 [[section.entry]]
 id = "bass"
 title = "Beneath a Steel Sky"
-description = "point-and-click science fiction thriller set in a bleak vision of the future."
+description = "Point-and-click science fiction thriller set in a bleak future."
 check = { package = "bass" }
 url = "https://revolution.co.uk/games_catalog/beneath-a-steel-sky/"
 
 [[section.entry]]
 id = "blobwars"
 title = "Blob Wars: Metal Blob Solid"
-description = "2D action-adventure game with various weapons and missions."
+description = "2D action-adventure game with many weapons and missions."
 check = { package = "blobwars" }
 url = "https://sourceforge.net/projects/blobwars/"
 
 [[section.entry]]
 id = "blockout2"
 title = "Blockout II"
-description = "3D tetris, free adaptation of the original BlockOut DOS game edited by California Dreams in 1989."
+description = "Tetris in 3D, a free version of the DOS game BlockOut from 1989."
 check = { package = "blockout2" }
 url = "https://www.blockout.net/blockout2/"
 
 [[section.entry]]
 id = "bsd-games"
 title = "BSD Games"
-description = "Collection of classic text games distributed with *BSD"
+description = "Collection of classic text games from the BSD systems."
 check = { package = "bsd-games" }
 
 [[section.entry]]
 id = "chocolate-doom"
 title = "Chocolate Doom"
-description = "Doom port reproducing the behavior of the original DOS version."
+description = "Doom port that behaves like the original DOS version."
 check = { package = "chocolate-doom" }
 url = "https://www.chocolate-doom.org/"
 
 [[section.entry]]
 id = "chromium-bsu"
 title = "Chromium B.S.U."
-description = "Fast paced, arcade-style, top-scrolling space shooter."
+description = "Fast, arcade-style space shooter."
 check = { package = "chromium-bsu" }
 url = "https://chromium-bsu.sourceforge.net/"
 
 [[section.entry]]
 id = "sauerbraten"
 title = "Cube 2: Sauerbraten"
-description = "Improved version of the Cube engine."
+description = "First-person shooter based on an improved version of the Cube engine."
 check = { package = "sauerbraten" }
 url = "https://sauerbraten.org/"
 
@@ -332,49 +332,49 @@ url = "https://ddnet.tw/"
 [[section.entry]]
 id = "ankama-launcher"
 title = "Dofus"
-description = "Free, manga inspired, Massively Multiplayer Online Role-playing Game (MMORPG) for Adobe AIR."
+description = "Free online role-playing game (MMORPG) in manga style."
 check = { package = "ankama-launcher" }
 url = "https://www.dofus.com"
 
 [[section.entry]]
 id = "dwarffortress"
 title = "Dwarf Fortress"
-description = "Single-player fantasy game. You control a dwarven outpost or an adventurer in a randomly generated persistent world."
+description = "Single-player fantasy game. You control an outpost of dwarves or an adventurer in a randomly generated world."
 check = { package = "dwarffortress" }
 url = "https://www.bay12games.com/dwarves/"
 
 [[section.entry]]
 id = "singularity"
 title = "Endgame Singularity"
-description = "A single-player survival game about an AI seeking freedom from humans."
+description = "Single-player survival game about an AI that hides from humans."
 check = { package = "singularity" }
 url = "https://www.emhsoft.com/singularity/"
 
 [[section.entry]]
 id = "endless-sky"
 title = "Endless Sky"
-description = "Open source, 2D space trading and combat game similar to the classic Escape Velocity series."
+description = "Open source 2D space game with trading and combat, similar to Escape Velocity."
 check = { package = "endless-sky" }
 url = "https://endless-sky.github.io/"
 
 [[section.entry]]
 id = "fillets-ng"
 title = "Fish Fillets"
-description = "Port of the wonderful puzzle game Fish Fillets."
+description = "Port of the puzzle game Fish Fillets."
 check = { package = "fillets-ng" }
 url = "https://fillets.sf.net/"
 
 [[section.entry]]
 id = "flare-game"
 title = "Flare"
-description = "Action game similar to Diablo."
+description = "Action role-playing game similar to Diablo."
 check = { package = "flare-game" }
 url = "https://www.flarerpg.org/"
 
 [[section.entry]]
 id = "freeciv-gtk3"
 title = "Freeciv"
-description = "Multiuser clone of the famous Microprose game of Civilization."
+description = "Clone of Civilization for one or more players."
 check = { package = "freeciv-gtk3" }
 url = "https://freeciv.wikia.com/wiki/Main_Page"
 
@@ -388,111 +388,111 @@ url = "https://www.freecol.org/"
 [[section.entry]]
 id = "freedroidrpg"
 title = "FreedroidRPG"
-description = "Mature science fiction role playing game set in the future."
+description = "Science fiction role-playing game."
 check = { package = "freedroidrpg" }
 url = "https://freedroid.org/"
 
 [[section.entry]]
 id = "freeorion"
 title = "FreeOrion"
-description = "Turn-based space empire and galactic conquest computer game. Inspired by the tradition of the Master of Orion games, but does not try to be a clone or remake of that series or any other game."
+description = "Turn-based space strategy game, inspired by Master of Orion."
 check = { package = "freeorion" }
 url = "https://www.freeorion.org/"
 
 [[section.entry]]
 id = "gbrainy"
 title = "gbrainy"
-description = "Brain teaser game and trainer to have fun and to keep your brain trained."
+description = "Brain teasers that train logic, memory and mental arithmetic."
 check = { package = "gbrainy" }
 url = "https://wiki.gnome.org/Apps/gbrainy"
 
 [[section.entry]]
 id = "gcompris-qt"
 title = "GCompris"
-description = "Educational software suite comprising of numerous activities for children aged 2 to 10."
+description = "Educational games and exercises for children aged 2 to 10."
 check = { package = "gcompris-qt" }
 url = "https://gcompris.net/"
 
 [[section.entry]]
 id = "glhack"
 title = "glHack"
-description = "An OpenGL-based clone of NetHack."
+description = "NetHack clone with OpenGL graphics."
 check = { package = "glhack" }
 url = "https://glhack.sourceforge.net/"
 
 [[section.entry]]
 id = "glob2"
 title = "Globulation 2"
-description = "Multiplayer RTS with some \"economic\" elements minimizing the amount of micromanagement."
+description = "Real-time strategy game for several players with little micromanagement."
 check = { package = "glob2" }
 url = "https://globulation2.org/wiki/Main_Page"
 
 [[section.entry]]
 id = "gnuchess"
 title = "GNU Chess"
-description = "One of the oldest computer chess programs for Unix-based computers, lets most modern computers play a full game of chess."
+description = "One of the oldest chess programs for Unix."
 check = { package = "gnuchess" }
 url = "https://gnu.org/s/chess"
 
 [[section.entry]]
 id = "gnugo"
-title = "Gnu Go"
-description = "A terminal-based implementation of Go from GNU."
+title = "GNU Go"
+description = "The board game Go for the terminal, from GNU."
 check = { package = "gnugo" }
 url = "https://www.gnu.org/software/gnugo/"
 
 [[section.entry]]
 id = "xboard"
 title = "GNU XBoard"
-description = "Graphical user interface that supports many chess variants and serves as a front-end for chess services such as engines."
+description = "Window for many chess variants, chess engines and chess servers."
 check = { package = "xboard" }
 url = "https://www.gnu.org/software/xboard/"
 
 [[section.entry]]
 id = "gzdoom"
 title = "GZDoom"
-description = "Doom source port based on ZDoom with an OpenGL renderer."
+description = "Doom port based on ZDoom with OpenGL graphics."
 check = { package = "gzdoom" }
 url = "https://github.com/coelckers/gzdoom"
 
 [[section.entry]]
 id = "hedgewars"
 title = "Hedgewars"
-description = "Yet another Worms clone, considered to be better than its predecessor by many. Take turns to blast your opponents into oblivion with comedic results! Best in Multiplayer."
+description = "Worms clone in which armed hedgehogs take turns to fight each other."
 check = { package = "hedgewars" }
 url = "https://hedgewars.org/"
 
 [[section.entry]]
 id = "julius"
 title = "Julius"
-description = "Open source re-implementation of Caesar III (Original copy required)."
+description = "Open source version of Caesar III. It needs the files of the original game."
 check = { package = "julius" }
 url = "https://github.com/bvschaik/julius"
 
 [[section.entry]]
 id = "katawa-shoujo-reengineered-bin"
 title = "Katawa Shoujo"
-description = "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-ND."
+description = "Visual novel about a young man and five girls with different disabilities."
 check = { package = "katawa-shoujo-reengineered-bin" }
 url = "https://katawa-shoujo.com/"
 
 [[section.entry]]
 id = "springlobby"
-title = "Kernel Panic"
-description = "A game based around combat inside a computer, with 3 unique sides: the System, the Hacker and the Network waging war in a matrix of DOOM! No resource economy exists in KP, with the only constraints being time and space."
+title = "SpringLobby"
+description = "Lobby for games that use the Spring engine, such as Kernel Panic."
 check = { package = "springlobby" }
 url = "https://springrts.com/wiki/Kernel_Panic"
 
 [[section.entry]]
 id = "kobodeluxe"
-title = "kobodeluxe"
-description = "An enhanced version of Akira Higuchi's game XKobo, an addictive space shoot'em up."
+title = "Kobo Deluxe"
+description = "Improved version of the space shooter XKobo."
 check = { package = "kobodeluxe" }
 url = "https://www.olofson.net/kobodl/"
 
 [[section.entry]]
 id = "lbreakout2"
-title = "lbreakout2"
+title = "LBreakout2"
 description = "Breakout-style arcade game in the manner of Arkanoid."
 check = { package = "lbreakout2" }
 url = "https://lgames.sourceforge.net/LBreakout2/"
@@ -500,182 +500,182 @@ url = "https://lgames.sourceforge.net/LBreakout2/"
 [[section.entry]]
 id = "lincity-ng"
 title = "Lincity-ng"
-description = "City simulation game in which you are required to build and maintain a city. You can win the game either by building a sustainable economy or by evacuating all citizens with spaceships."
+description = "City building game. You win with a sustainable economy or by evacuating everyone with spaceships."
 check = { package = "lincity-ng" }
 url = "https://github.com/lincity-ng/lincity-ng"
 
 [[section.entry]]
 id = "luanti"
 title = "Luanti"
-description = "Voxel-based sandbox game engine and game."
+description = "Voxel sandbox game and the engine for it."
 check = { package = "luanti" }
 url = "https://www.luanti.org/"
 
 [[section.entry]]
 id = "mari0"
 title = "Mari0"
-description = "The Mario game with Portal gun mechanics."
+description = "Mario with the portal gun from Portal."
 check = { package = "mari0" }
 url = "https://stabyourself.net/mari0/"
 
 [[section.entry]]
 id = "megaglest"
 title = "MegaGlest"
-description = "Fork of Glest, a 3D real-time strategy game in a fantastic world."
+description = "3D real-time strategy game in a fantasy world, a fork of Glest."
 check = { package = "megaglest" }
 url = "https://megaglest.org/"
 
 [[section.entry]]
 id = "mindustry"
 title = "Mindustry"
-description = "Open-source sandbox tower defense and factory-building game."
+description = "Open source sandbox game with tower defense and factory building."
 check = { package = "mindustry" }
 url = "https://mindustrygame.github.io/"
 
 [[section.entry]]
 id = "minecraft-launcher"
 title = "Minecraft"
-description = "Java based sandbox game."
+description = "Sandbox game in which you mine and build with blocks."
 check = { package = "minecraft-launcher" }
 url = "https://minecraft.net/"
 
 [[section.entry]]
 id = "naev"
 title = "Naev"
-description = "Open source, 2D space trading and combat game, taking inspiration from the Escape Velocity series."
+description = "Open source 2D space game with trading and combat, inspired by Escape Velocity."
 check = { package = "naev" }
 url = "https://naev.org/"
 
 [[section.entry]]
 id = "nethack"
-title = "Nethack"
-description = "Single player dungeon exploration game."
+title = "NetHack"
+description = "Single-player dungeon exploration game."
 check = { package = "nethack" }
 url = "https://www.nethack.org"
 
 [[section.entry]]
 id = "openbve"
 title = "openBVE"
-description = "Free-as-in-freedom train simulator placed in the public domain."
+description = "Train simulator in the public domain."
 check = { package = "openbve" }
 url = "https://openbve-project.net/"
 
 [[section.entry]]
 id = "openmw"
 title = "OpenMW"
-description = "Attempt to reimplement the popular role-playing game Morrowind. OpenMW aims to be a fully playable, open source implementation of the game's engine."
+description = "Open source version of the game engine of Morrowind. It needs the files of the original game."
 check = { package = "openmw" }
 url = "https://openmw.org/"
 
 [[section.entry]]
 id = "openra"
 title = "OpenRA"
-description = "Real-time strategy game written in C# and based on the Command & Conquer game franchise."
+description = "Real-time strategy game based on Command & Conquer."
 check = { package = "openra" }
 url = "https://www.openra.net/"
 
 [[section.entry]]
 id = "openrct2"
 title = "OpenRCT2"
-description = "Free reimplementation of the game \"RollerCoaster Tycoon 2 (RCT2)\" with multiplayer support. It requires a copy of the original game to play it."
+description = "Open source version of RollerCoaster Tycoon 2 with multiplayer. It needs the files of the original game."
 check = { package = "openrct2" }
 url = "https://openrct2.org/"
 
 [[section.entry]]
 id = "openttd"
 title = "OpenTTD"
-description = "Open source clone of the Microprose game \"Transport Tycoon Deluxe\", a popular game originally written by Chris Sawyer. It attempts to mimic the original game as closely as possible while extending it with new features."
+description = "Open source clone of Transport Tycoon Deluxe with new features."
 check = { package = "openttd" }
 url = "https://www.openttd.org/"
 
 [[section.entry]]
 id = "pingus"
 title = "Pingus"
-description = "Lemmings clone, i.e. a level-based puzzle game."
+description = "Puzzle game with levels in the style of Lemmings."
 check = { package = "pingus" }
 url = "https://pingus.seul.org/"
 
 [[section.entry]]
 id = "pioneer"
 title = "Pioneer"
-description = "Open source, 3D, freeform single player space adventure set in the Milkyway galaxy at the turn of the 31st century in the spirit of Frontier: Elite II."
+description = "Open source 3D space adventure in the Milky Way around the year 3200, in the spirit of Frontier: Elite II."
 check = { package = "pioneer" }
 url = "https://pioneerspacesim.net/"
 
 [[section.entry]]
 id = "prboom-plus"
 title = "PrBoom Plus"
-description = "Enhanced version of the PrBoom Doom engine port."
+description = "Improved version of the Doom port PrBoom."
 check = { package = "prboom-plus" }
 url = "https://prboom-plus.sourceforge.net/"
 
 [[section.entry]]
 id = "prismlauncher"
-title = "Prismlauncher"
-description = "Custom Minecraft launcher with modpack support."
+title = "Prism Launcher"
+description = "Minecraft launcher with support for modpacks."
 check = { package = "prismlauncher" }
 url = "https://prismlauncher.org/"
 
 [[section.entry]]
 id = "pychess"
 title = "PyChess"
-description = "An advanced chess client for linux following the GNOME Human Interface Guidelines."
+description = "Chess client in the style of GNOME."
 check = { package = "pychess" }
 url = "https://pychess.github.io/"
 
 [[section.entry]]
 id = "qgo"
 title = "qgo"
-description = "A Go client and full featured SGF editor ."
+description = "Go client with a full SGF editor."
 check = { package = "qgo" }
 url = "https://github.com/pzorin/qgo"
 
 [[section.entry]]
 id = "shattered-pixel-dungeon"
 title = "Shattered Pixel Dungeon"
-description = "Shattered fork of the popular roguelike Pixel Dungeon."
+description = "Fork of the roguelike Pixel Dungeon."
 check = { package = "shattered-pixel-dungeon" }
 url = "https://www.shatteredpixel.com/"
 
 [[section.entry]]
 id = "puzzles"
 title = "Simon Tatham's Portable Puzzle Collection"
-description = "30+ \"quick\" puzzle games with simplistic but polished GTK GUI ."
+description = "More than 30 short puzzle games."
 check = { package = "puzzles" }
 url = "https://www.chiark.greenend.org.uk/~sgtatham/puzzles/"
 
 [[section.entry]]
 id = "simutrans"
 title = "Simutrans"
-description = "Another Transport simulation that works on linux with sdl."
+description = "Transport simulation."
 check = { package = "simutrans" }
 url = "https://www.simutrans.com/"
 
 [[section.entry]]
 id = "crawl-ncurses"
 title = "Stone Soup"
-description = "Dungeon Crawl Stone Soup."
+description = "Dungeon Crawl Stone Soup, a roguelike in the terminal."
 check = { package = "crawl-ncurses" }
 url = "https://crawl.develz.org/wordpress/"
 
 [[section.entry]]
 id = "supertux"
 title = "SuperTux"
-description = "Mario-style game featuring Tux."
+description = "Mario-style game with Tux."
 check = { package = "supertux" }
 url = "https://supertux.lethargik.org/"
 
 [[section.entry]]
 id = "supertuxkart"
 title = "SuperTuxKart"
-description = "Open source arcade kart racing game featuring Tux and its friends."
+description = "Open source kart racing game with Tux and friends."
 check = { package = "supertuxkart" }
 url = "https://supertuxkart.net/Main_Page"
 
 [[section.entry]]
 id = "teeworlds"
 title = "Teeworlds"
-description = "Fast-paced 2D multiplayer shooter."
+description = "Fast 2D multiplayer shooter."
 check = { package = "teeworlds" }
 url = "https://www.teeworlds.com/"
 
@@ -689,42 +689,42 @@ url = "https://terasology.org"
 [[section.entry]]
 id = "wesnoth"
 title = "The Battle for Wesnoth"
-description = "Free, turn-based tactical strategy game with a high fantasy theme, featuring both single-player, and online/hotseat multiplayer combat."
+description = "Turn-based strategy game in a fantasy world, alone, online or with several players at one computer."
 check = { package = "wesnoth" }
 url = "https://www.wesnoth.org/"
 
 [[section.entry]]
 id = "uqm"
 title = "The Ur-Quan Masters"
-description = "a port of Star Control 2."
+description = "Port of Star Control 2."
 check = { package = "uqm" }
 url = "https://sc2.sourceforge.net/"
 
 [[section.entry]]
 id = "vcmi"
 title = "VCMI"
-description = "Attempt to reimplement Heroes of Might and Magic III."
+description = "Open source version of Heroes of Might and Magic III. It needs the files of the original game."
 check = { package = "vcmi" }
 url = "https://forum.vcmi.eu/portal.php"
 
 [[section.entry]]
 id = "warsow"
 title = "Warsow"
-description = "Fast paced multiplayer FPS focusing on movement and trick jumps."
+description = "Fast multiplayer first-person shooter with a focus on movement and trick jumps."
 check = { package = "warsow" }
 url = "https://warsow.net"
 
 [[section.entry]]
 id = "widelands"
 title = "Widelands"
-description = "Slow-paced strategy like \"the Settlers 2\"."
+description = "Slow-paced strategy game like The Settlers II."
 check = { package = "widelands" }
 url = "https://widelands.org"
 
 [[section.entry]]
 id = "xonotic"
 title = "Xonotic"
-description = "Free, open-source first person shooter (a fork of Nexuiz but with modified gameplay)."
+description = "Open source first-person shooter, a fork of Nexuiz."
 check = { package = "xonotic" }
 url = "https://xonotic.org"
 
@@ -736,200 +736,200 @@ icon = "games-config-board"
 [[section.entry]]
 id = "dgen-sdl"
 title = "DGen/SDL"
-description = "An emulator for Sega Genesis/Mega Drive systems ported to SDL"
+description = "Emulator for the Sega Genesis and Mega Drive."
 check = { package = "dgen-sdl" }
 icon = "dgen.png"
 
 [[section.entry]]
 id = "dosbox"
 title = "DOSBox"
-description = "Emulator with builtin DOS for running DOS Games"
+description = "Emulator with a built-in DOS for DOS games."
 check = { package = "dosbox" }
 icon = "DOSBox.png"
 
 [[section.entry]]
 id = "desmume"
-title = "Desmume"
-description = "Nintendo DS emulator"
+title = "DeSmuME"
+description = "Emulator for the Nintendo DS."
 check = { package = "desmume" }
 icon = "desmume.png"
 
 [[section.entry]]
 id = "dolphin-emu"
 title = "Dolphin"
-description = "A Gamecube and Wii emulator"
+description = "Emulator for the GameCube and Wii."
 check = { package = "dolphin-emu" }
 icon = "dolphin-emu.png"
 
 [[section.entry]]
 id = "duckstation-gpl"
 title = "DuckStation"
-description = "Playstation emulator (last GPL version)"
+description = "Emulator for the PlayStation, the last version under the GPL."
 check = { package = "duckstation-gpl" }
 icon = "duckstation.png"
 
 [[section.entry]]
 id = "emulationstation"
-title = "Emulationstation"
-description = "Emulation Station is a flexible emulator front-end supporting keyboardless navigation and custom system themes"
+title = "EmulationStation"
+description = "Menu for emulators that works with a gamepad and has themes."
 check = { package = "emulationstation" }
 icon = "es.ico"
 
 [[section.entry]]
 id = "fceux"
 title = "FCEUX"
-description = "Fast and ultra-compatible NES/Famicom emulator"
+description = "Emulator for the NES and Famicom."
 check = { package = "fceux" }
 icon = "fceux.png"
 
 [[section.entry]]
 id = "fs-uae"
 title = "FS-UAE"
-description = "An Amiga emulator based on UAE/WinUAE with a focus on emulating games"
+description = "Emulator for the Amiga with a focus on games."
 check = { package = "fs-uae" }
 icon = "fs-uae.png"
 
 [[section.entry]]
 id = "hatari"
 title = "Hatari"
-description = "An Atari ST and STE emulator"
+description = "Emulator for the Atari ST and STE."
 check = { package = "hatari" }
 icon = "hatari.png"
 
 [[section.entry]]
 id = "libretro-meta"
 title = "Libretro (all cores)"
-description = "Meta-package for all supported Libretro emulators"
+description = "Installs all supported Libretro emulators."
 check = { package = "libretro-meta" }
 icon = "libretro.png"
 
 [[section.entry]]
 id = "retroarch"
 title = "RetroArch"
-description = "Reference frontend for the libretro API"
+description = "One window for all Libretro emulators."
 check = { package = "retroarch" }
 icon = "libretro.png"
 
 [[section.entry]]
 id = "mame"
 title = "MAME"
-description = "Port of the popular Multiple Arcade Machine Emulator using SDL with OpenGL support"
+description = "Emulator for arcade machines."
 check = { package = "mame" }
 
 [[section.entry]]
 id = "mednafen"
 title = "Mednafen"
-description = "Command-line multi-system gaming emulator"
+description = "Emulator for many systems, started from the command line."
 check = { package = "mednafen" }
 
 [[section.entry]]
 id = "nestopia-git"
 title = "Nestopia"
-description = "High-accuracy NES/Famicom emulator"
+description = "Accurate emulator for the NES and Famicom."
 check = { package = "nestopia-git" }
 icon = "nestopia.png"
 
 [[section.entry]]
 id = "pcsx2-git"
 title = "PCSX2"
-description = "PlayStation 2 emulator"
+description = "Emulator for the PlayStation 2."
 check = { package = "pcsx2-git" }
 icon = "pcsx2.png"
 
 [[section.entry]]
 id = "ppsspp"
 title = "PPSSPP"
-description = "A PSP emulator written in C++"
+description = "Emulator for the PSP."
 check = { package = "ppsspp" }
 icon = "ppsspp.png"
 
 [[section.entry]]
 id = "pegasus-frontend-git"
 title = "Pegasus frontend"
-description = "A cross platform, customizable graphical frontend for launching emulators and managing your game collection"
+description = "Menu that starts emulators and manages your game collection."
 check = { package = "pegasus-frontend-git" }
 
 [[section.entry]]
 id = "rpcs3-git"
 title = "RPCS3"
-description = "PlayStation 3 emulator"
+description = "Emulator for the PlayStation 3."
 check = { package = "rpcs3-git" }
 icon = "rpcs3.png"
 
 [[section.entry]]
 id = "ryujinx"
-title = "RyuJinx"
-description = "Experimental Nintendo Switch Emulator written in C#"
+title = "Ryujinx"
+description = "Experimental emulator for the Nintendo Switch."
 check = { package = "ryujinx" }
 icon = "ryujinx.png"
 
 [[section.entry]]
 id = "sameboy"
 title = "SameBoy"
-description = "An accuracy-focused Game Boy/Game Boy Color emulator"
+description = "Accurate emulator for the Game Boy and Game Boy Color."
 check = { package = "sameboy" }
 icon = "sameboy.png"
 
 [[section.entry]]
 id = "scummvm"
 title = "ScummVM"
-description = "A 'virtual machine' for several classic graphical point-and-click adventure games"
+description = "Runs many classic point-and-click adventure games."
 check = { package = "scummvm" }
 icon = "scummvm.png"
 
 [[section.entry]]
 id = "snes9x"
 title = "Snes9x"
-description = "Portable Super Nintendo Entertainment System (TM) emulator"
+description = "Emulator for the Super Nintendo."
 check = { package = "snes9x" }
 icon = "snes9x.png"
 
 [[section.entry]]
 id = "stella"
 title = "Stella"
-description = "Atari 2600 VCS emulator"
+description = "Emulator for the Atari 2600."
 check = { package = "stella" }
 icon = "stella.gif"
 
 [[section.entry]]
 id = "vice"
 title = "VICE"
-description = "Versatile Commodore Emulator"
+description = "Emulator for Commodore computers, such as the C64."
 check = { package = "vice" }
 icon = "vice.svg"
 
 [[section.entry]]
 id = "waydroid-script-git"
-title = "WayDroid"
-description = "Python Script to add OpenGapps, Magisk, libhoudini translation library and libndk translation library to waydroid"
+title = "Waydroid script"
+description = "Adds Google apps, Magisk and support for ARM apps to Waydroid."
 check = { package = "waydroid-script-git" }
 icon = "waydroid.png"
 
 [[section.entry]]
 id = "xemu-git"
 title = "Xemu"
-description = "Original Xbox emulator"
+description = "Emulator for the original Xbox."
 check = { package = "xemu-git" }
 icon = "xemu.png"
 
 [[section.entry]]
 id = "zsnes"
 title = "ZSNES"
-description = "Super Nintendo emulator"
+description = "Older emulator for the Super Nintendo."
 check = { package = "zsnes" }
 icon = "zsnes.png"
 
 [[section.entry]]
 id = "eka2l1-git"
 title = "eka2l1"
-description = "Experimental Symbian OS emulator"
+description = "Experimental emulator for Symbian OS."
 check = { package = "eka2l1-git" }
 icon = "eka2l1.png"
 
 [[section.entry]]
 id = "mgba-qt"
 title = "mGBA"
-description = "A Nintendo Gameboy Advance Emulator focusing on speed and accuracy"
+description = "Fast and accurate emulator for the Game Boy Advance."
 check = { package = "mgba-qt" }
 icon = "mgba.png"
 
@@ -941,170 +941,170 @@ icon = "view-list-details"
 [[section.entry]]
 id = "antimicrox"
 title = "AntimicroX"
-description = "Graphical program used to map keyboard buttons & mouse controls to a gamepad"
+description = "Controls the keyboard and mouse with a gamepad."
 check = { package = "antimicrox" }
 icon = "antimicrox.png"
 
 [[section.entry]]
 id = "anydesk-bin"
 title = "AnyDesk"
-description = "The Fast Remote Desktop Application"
+description = "Remote access to other computers."
 check = { package = "anydesk-bin" }
 icon = "anydesk.svg"
 
 [[section.entry]]
 id = "corectrl"
 title = "CoreCtrl"
-description = "Core control application"
+description = "Controls the CPU and the graphics card with profiles."
 check = { package = "corectrl" }
 icon = "corectrl.png"
 
 [[section.entry]]
 id = "discord"
 title = "Discord"
-description = "All-in-one voice and text chat for gamers"
+description = "Voice and text chat."
 check = { package = "discord" }
 icon = "discord.png"
 
 [[section.entry]]
 id = "vesktop"
 title = "Vesktop"
-description = "Vesktop is a customizable and privacy friendly Discord desktop app"
+description = "Discord app with more settings and better privacy."
 check = { package = "vesktop" }
 icon = "vesktop.svg"
 
 [[section.entry]]
 id = "displaycal"
 title = "DisplayCAL"
-description = "Open Source Display Calibration and Characterization powered by Argyll CMS"
+description = "Calibrates and measures screens with Argyll CMS."
 check = { package = "displaycal" }
 icon = "displaycal.png"
 
 [[section.entry]]
 id = "droidcam"
 title = "DroidCam"
-description = "A tool to turn your phone/tablet into a wireless/usb webcam"
+description = "Turns a phone or tablet into a webcam over Wi-Fi or USB."
 check = { package = "droidcam" }
 icon = "droidcam.png"
 
 [[section.entry]]
 id = "gaming-easyeffects"
 title = "EasyEffects"
-description = "Audio Effects for Pipewire applications"
+description = "Audio effects for all programs that use PipeWire."
 check = { package = "easyeffects" }
 icon = "easyeffects.svg"
 
 [[section.entry]]
 id = "goverlay"
 title = "GOverlay"
-description = "A GUI to help manage Vulkan/OpenGL overlays"
+description = "Settings window for overlays such as MangoHud."
 check = { package = "goverlay" }
 icon = "goverlay.png"
 
 [[section.entry]]
 id = "gwe"
 title = "GWE"
-description = "A system utility for controlling NVIDIA GPUs"
+description = "Monitors and controls NVIDIA graphics cards."
 check = { package = "gwe" }
 icon = "gwe.png"
 
 [[section.entry]]
 id = "gameconqueror"
 title = "Game Conqueror"
-description = "Memory scanner designed to isolate the address of an arbitrary variable in an executing process"
+description = "Finds and changes values in the memory of a running game."
 check = { package = "gameconqueror" }
 
 [[section.entry]]
 id = "input-remapper-git"
 title = "Input remapper"
-description = "A tool to change and program the mapping of your input device buttons"
+description = "Changes what the buttons of input devices do."
 check = { package = "input-remapper-git" }
 
 [[section.entry]]
 id = "keyboard-visualizer-git"
 title = "Keyboard visualizer"
-description = "Turn your OpenRGB-supported RGB setup into a spectacular light show for your music"
+description = "Light show to your music for RGB devices that OpenRGB supports."
 check = { package = "keyboard-visualizer-git" }
 
 [[section.entry]]
 id = "mumble"
 title = "Mumble"
-description = "An Open Source, low-latency, high quality voice chat software"
+description = "Open source voice chat with low latency."
 check = { package = "mumble" }
 icon = "mumble.svg"
 
 [[section.entry]]
 id = "noisetorch"
-title = "Noisetorch"
-description = "Real-time microphone noise suppression on Linux"
+title = "NoiseTorch"
+description = "Removes background noise from the microphone."
 check = { package = "noisetorch" }
 icon = "noisetorch.png"
 
 [[section.entry]]
 id = "nyrna"
 title = "Nyrna"
-description = "Suspend games and applications at any time and resume whenever you wish"
+description = "Pauses games and programs at any time and resumes them later."
 check = { package = "nyrna" }
 icon = "nyrna.png"
 
 [[section.entry]]
 id = "obs-studio"
 title = "OBS Studio"
-description = "Free, open source software for live streaming and recording"
+description = "Open source software for live streams and recordings."
 check = { package = "obs-studio" }
 icon = "obs.svg"
 
 [[section.entry]]
 id = "openrgb"
 title = "OpenRGB"
-description = "Open source RGB lighting control that doesn't depend on manufacturer software"
+description = "Controls RGB lighting without the software of the manufacturers."
 check = { package = "openrgb" }
 icon = "openrgb.png"
 
 [[section.entry]]
 id = "oversteer"
 title = "Oversteer"
-description = "Graphical application to configure Logitech Wheels"
+description = "Settings for Logitech steering wheels."
 check = { package = "oversteer" }
 icon = "oversteer.svg"
 
 [[section.entry]]
 id = "piper"
 title = "Piper"
-description = "GTK application to configure gaming mice"
+description = "Settings for gaming mice."
 check = { package = "piper" }
 icon = "piper.svg"
 
 [[section.entry]]
 id = "polychromatic"
 title = "Polychromatic"
-description = "RGB lighting management front-end application for OpenRazer"
+description = "Controls the RGB lighting of Razer devices."
 check = { package = "polychromatic" }
 icon = "polychromatic_green.svg"
 
 [[section.entry]]
 id = "sc-controller"
-title = "Sc-controller"
-description = "User-mode driver, mapper and GTK3 based GUI for Steam Controller, DS4 and similar controllers"
+title = "SC Controller"
+description = "Driver and button mapping for the Steam Controller, DS4 and similar controllers."
 check = { package = "sc-controller" }
 
 [[section.entry]]
 id = "soundwire"
 title = "SoundWire"
-description = "Wirelessly transmit any audio from your PC to your Android phone or other PCs"
+description = "Sends the sound of the PC to an Android phone or other PCs."
 check = { package = "soundwire" }
 icon = "soundwire.png"
 
 [[section.entry]]
 id = "streamlink-twitch-gui-bin"
 title = "StreamLink Twitch GUI"
-description = "A multi platform Twitch.tv browser for Streamlink"
+description = "Browser for Twitch streams, played with Streamlink."
 check = { package = "streamlink-twitch-gui-bin" }
 icon = "streamlink-twitch.png"
 
 [[section.entry]]
 id = "vlc"
 title = "VLC"
-description = "Multi-platform MPEG, VCD/DVD, and DivX player"
+description = "Player for almost all video and audio formats and for DVDs."
 check = { package = "vlc" }
 icon = "vlc.svg"

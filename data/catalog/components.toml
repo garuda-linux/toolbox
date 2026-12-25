@@ -20,14 +20,14 @@ glyph = "audio-volume-high"
 [[section.entry]]
 id = "jack-support"
 title = "JACK"
-description = "A specialized, low-latency sound server designed for professional audio production. Usually handled natively by PipeWire now."
+description = "Sound server with low latency for professional audio work. PipeWire can do this job as well."
 check = { package = "jack-support" }
 glyph = "audio-volume-high"
 
 [[section.entry]]
 id = "pulseaudio-support"
 title = "PulseAudio"
-description = "The older, legacy sound server. Kept primarily for compatibility, but PipeWire has largely replaced it."
+description = "Older sound server, kept for programs that still need it. PipeWire has largely replaced it."
 check = { package = "pulseaudio-support" }
 conflicts = ["pipewire-support"]
 glyph = "audio-volume-high"
@@ -35,7 +35,7 @@ glyph = "audio-volume-high"
 [[section.entry]]
 id = "group-realtime"
 title = "Realtime group"
-description = "Adds your user to the realtime group, giving audio applications CPU priority to prevent stuttering and latency."
+description = "Adds your user to the realtime group. Audio programs then get more CPU time, so the sound does not stutter."
 check = { group = "realtime" }
 glyph = "user-others"
 
@@ -49,21 +49,21 @@ glyph = "audio-volume-high"
 [[section.entry]]
 id = "lsp-plugins"
 title = "LSP Plugins"
-description = "Linux Studio Plugins (LSP). A collection of professional audio tools like equalizers and compressors. Install this to expand EasyEffects' capabilities."
+description = "Linux Studio Plugins. Audio tools such as equalizers and compressors, which EasyEffects can use."
 check = { package = "lsp-plugins-lv2" }
 glyph = "audio-volume-high"
 
 [[section.entry]]
 id = "calf"
-title = "Calf plugins"
-description = "Calf Studio Gear. A high-quality set of audio processing plugins. Install this to give EasyEffects more professional studio effects."
+title = "Calf Plugins"
+description = "Calf Studio Gear. Audio plugins that give EasyEffects more studio effects."
 check = { package = "calf" }
 glyph = "audio-volume-high"
 
 [[section.entry]]
 id = "jamesdsp"
 title = "JamesDSP"
-description = "An audio effect processor for adding bass boost, equalizers, and other effects. It is recommended to try EasyEffects first."
+description = "Audio effects such as bass boost and equalizers. Try EasyEffects first."
 check = { package = "jamesdsp" }
 glyph = "audio-volume-high"
 requires = { all = ["pipewire-support"] }
@@ -82,8 +82,8 @@ glyph = "computer"
 
 [[section.entry]]
 id = "enabled-libvirtd"
-title = "Libvirtd"
-description = "The system daemon required to run and manage virtual machines and other virtualization platforms."
+title = "libvirt service"
+description = "Runs the service that starts and manages virtual machines."
 check = { service = "libvirtd.service" }
 glyph = "system-run"
 requires = { all = ["virt-manager"] }
@@ -91,7 +91,7 @@ requires = { all = ["virt-manager"] }
 [[section.entry]]
 id = "group-libvirt"
 title = "libvirt users"
-description = "Adds your user to the libvirt group, granting permission to manage advanced KVM/QEMU virtual machines."
+description = "Adds your user to the libvirt group, so you can manage virtual machines without a password."
 check = { group = "libvirt" }
 glyph = "user-others"
 requires = { all = ["virt-manager"] }
@@ -99,7 +99,7 @@ requires = { all = ["virt-manager"] }
 [[section.entry]]
 id = "group-kvm"
 title = "KVM users"
-description = "Adds your user to the kvm group, granting permission to use fast, hardware-accelerated KVM virtual machines."
+description = "Adds your user to the kvm group, so your virtual machines run at full speed."
 check = { group = "kvm" }
 glyph = "user-others"
 requires = { any = ["virt-manager", "qemu"] }
@@ -107,7 +107,7 @@ requires = { any = ["virt-manager", "qemu"] }
 [[section.entry]]
 id = "qemu"
 title = "QEMU"
-description = "A generic, open-source machine emulator and virtualizer. Can run operating systems for any machine, on any machine."
+description = "Runs virtual machines, also for other kinds of processors."
 check = { package = "qemu-desktop" }
 glyph = "computer"
 
@@ -136,7 +136,7 @@ glyph = "computer"
 [[section.entry]]
 id = "qemu-user-static-binfmt"
 title = "QEMU Binfmt"
-description = "Register foreign arch handlers in kernel, this can be useful when attempting to run aarch64 container images."
+description = "Lets the kernel start programs built for other processors, for example in aarch64 containers."
 check = { package = "qemu-user-static-binfmt" }
 glyph = "computer"
 
@@ -148,14 +148,14 @@ icon = "package"
 [[section.entry]]
 id = "docker"
 title = "Docker"
-description = "The industry-standard container engine for packaging and running isolated applications."
+description = "Runs programs in containers, separate from the rest of the system."
 check = { package = "docker" }
 glyph = "package"
 
 [[section.entry]]
 id = "enabled-docker"
 title = "Docker service"
-description = "Runs the background daemon required to manage and run Docker containers."
+description = "Runs the service Docker needs to manage containers."
 check = { service = "docker.service" }
 glyph = "system-run"
 requires = { all = ["docker"] }
@@ -171,7 +171,7 @@ requires = { all = ["docker"] }
 [[section.entry]]
 id = "docker-compose"
 title = "Docker Compose"
-description = "A tool for defining and running multi-container Docker applications via configuration files."
+description = "Starts Docker applications made of several containers from one file."
 check = { package = "docker-compose" }
 glyph = "package"
 requires = { any = ["docker", "podman"] }
@@ -202,7 +202,7 @@ requires = { all = ["podman"] }
 [[section.entry]]
 id = "distrobox"
 title = "Distrobox"
-description = "Creates tightly integrated containers of other Linux distributions. Lets you install and run apps from Ubuntu, Fedora, or Arch natively inside Garuda."
+description = "Runs other Linux distributions such as Ubuntu or Fedora in containers, so their apps work inside Garuda."
 check = { package = "distrobox" }
 glyph = "package"
 requires = { any = ["podman", "docker"] }
@@ -239,14 +239,14 @@ icon = "network-wired"
 [[section.entry]]
 id = "networkmanager"
 title = "NetworkManager"
-description = "The core daemon that configures and manages your Wi-Fi, Ethernet, and VPN connections."
+description = "Manages your Wi-Fi, Ethernet and VPN connections."
 check = { package = "networkmanager" }
 glyph = "network-wired"
 
 [[section.entry]]
 id = "enabled-networkmanager"
 title = "NetworkManager service"
-description = "Runs the NetworkManager daemon so you can connect to the internet."
+description = "Runs NetworkManager, which connects the computer to the internet."
 check = { service = "NetworkManager.service" }
 glyph = "system-run"
 requires = { all = ["networkmanager"] }
@@ -254,7 +254,7 @@ requires = { all = ["networkmanager"] }
 [[section.entry]]
 id = "enabled-modemmanager"
 title = "ModemManager"
-description = "Runs the daemon required to connect to the internet using mobile broadband (4G/5G USB modems)."
+description = "Runs the service that mobile broadband (4G and 5G modems) needs."
 check = { service = "ModemManager.service" }
 glyph = "system-run"
 requires = { all = ["networkmanager"] }
@@ -267,14 +267,14 @@ icon = "preferences-system-bluetooth"
 [[section.entry]]
 id = "bluetooth-support"
 title = "Bluetooth support"
-description = "The BlueZ Linux Bluetooth stack. Provides the core software needed to handle wireless devices."
+description = "The software that Bluetooth devices need."
 check = { package = "bluetooth-support" }
 glyph = "preferences-system-bluetooth"
 
 [[section.entry]]
 id = "enabled-bluetooth"
 title = "Bluetooth service"
-description = "Runs the background service required to pair and connect to Bluetooth devices."
+description = "Runs the service that pairs and connects Bluetooth devices."
 check = { service = "bluetooth.service" }
 glyph = "system-run"
 requires = { all = ["bluetooth-support"] }
@@ -282,7 +282,7 @@ requires = { all = ["bluetooth-support"] }
 [[section.entry]]
 id = "autoconnect"
 title = "Auto connect"
-description = "Automatically reconnects to your trusted, previously paired Bluetooth devices when they power on."
+description = "Connects paired Bluetooth devices again when you turn them on."
 check = { package = "bluetooth-autoconnect" }
 glyph = "preferences-system-bluetooth"
 requires = { all = ["bluetooth-support"] }
@@ -290,7 +290,7 @@ requires = { all = ["bluetooth-support"] }
 [[section.entry]]
 id = "autoconnect-enabled"
 title = "Auto connect service"
-description = "Runs the background service that reconnects Bluetooth devices automatically."
+description = "Runs the service that reconnects Bluetooth devices."
 check = { service = "bluetooth-autoconnect.service" }
 glyph = "system-run"
 requires = { all = ["autoconnect"] }
@@ -303,21 +303,21 @@ icon = "printer"
 [[section.entry]]
 id = "printing-support"
 title = "Printing support"
-description = "CUPS (Common Unix Printing System). The core software needed to connect and print to local or network printers."
+description = "CUPS, the software that local and network printers need."
 check = { package = "printer-support" }
 glyph = "printer"
 
 [[section.entry]]
 id = "scanning-support"
 title = "SANE"
-description = "SANE (Scanner Access Now Easy). The core software needed to use flatbed and document scanners."
+description = "SANE, the software that scanners need."
 check = { package = "scanner-support" }
 glyph = "printer"
 
 [[section.entry]]
 id = "enabled-cups"
 title = "CUPS service"
-description = "Runs the CUPS daemon required to handle print jobs and manage printers."
+description = "Runs the CUPS service, which prints and manages printers."
 check = { service = "cups.socket" }
 glyph = "system-run"
 requires = { all = ["printing-support"] }
@@ -325,7 +325,7 @@ requires = { all = ["printing-support"] }
 [[section.entry]]
 id = "enabled-saned"
 title = "SANE network"
-description = "Runs the daemon that allows you to share your scanner over the local network."
+description = "Runs the service that shares your scanner on the local network."
 check = { service = "saned.socket" }
 glyph = "system-run"
 requires = { all = ["printing-support"] }
@@ -349,7 +349,7 @@ requires = { all = ["scanning-support"] }
 [[section.entry]]
 id = "group-lp"
 title = "LP users"
-description = "Adds your user to the lp (line printer) group, required by some older printing systems."
+description = "Adds your user to the lp group, which some older printers need."
 check = { group = "lp" }
 glyph = "user-others"
 requires = { all = ["printing-support"] }
@@ -362,14 +362,14 @@ icon = "security-high"
 [[section.entry]]
 id = "ufw"
 title = "UFW"
-description = "Uncomplicated Firewall. A simpler command-line interface for managing iptables/nftables firewall rules."
+description = "Uncomplicated Firewall. A firewall with simple commands."
 check = { package = "ufw" }
 glyph = "security-high"
 
 [[section.entry]]
 id = "enabled-ufw"
 title = "UFW service"
-description = "Runs the UFW service to enforce your simple firewall rules."
+description = "Runs the UFW service, which applies your firewall rules at every start."
 check = { service = "ufw.service" }
 glyph = "system-run"
 requires = { all = ["ufw"] }
@@ -377,14 +377,14 @@ requires = { all = ["ufw"] }
 [[section.entry]]
 id = "firewalld"
 title = "Firewalld"
-description = "A dynamic firewall manager that uses zones to dynamically define network trust levels and rules."
+description = "Firewall that sorts networks into zones, such as home or public."
 check = { package = "firewalld" }
 glyph = "security-high"
 
 [[section.entry]]
 id = "enabled-firewalld"
 title = "firewalld service"
-description = "Runs the firewalld daemon to protect your system from incoming network connections."
+description = "Runs the firewalld service, which filters incoming connections."
 check = { service = "firewalld.service" }
 glyph = "system-run"
 requires = { all = ["firewalld"] }
@@ -392,14 +392,14 @@ requires = { all = ["firewalld"] }
 [[section.entry]]
 id = "opensnitch"
 title = "OpenSnitch"
-description = "An application-level firewall that alerts you and asks for permission whenever a program tries to connect to the internet."
+description = "Firewall that asks you whenever a program wants to connect to the internet."
 check = { package = "opensnitch" }
 glyph = "security-high"
 
 [[section.entry]]
 id = "enabled-opensnitch"
 title = "OpenSnitch service"
-description = "Runs the OpenSnitch daemon to monitor application network traffic."
+description = "Runs the OpenSnitch service, which watches the connections of programs."
 check = { service = "opensnitchd.service" }
 glyph = "system-run"
 requires = { all = ["opensnitch"] }
@@ -412,6 +412,6 @@ icon = "view-list-details"
 [[section.entry]]
 id = "gns"
 title = "Garuda Nix Subsystem"
-description = "Integrates the Nix package manager, giving you access to thousands of extra software packages. Also provides a NixOS installation sharing settings with Garuda."
+description = "Adds the Nix package manager with its large package collection, and a NixOS that shares settings with Garuda."
 check = { package = "garuda-nix-subsystem" }
 glyph = "package"

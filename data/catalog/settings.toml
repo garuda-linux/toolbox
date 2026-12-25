@@ -15,7 +15,7 @@ check = { package = "profile-sync-daemon" }
 [[section.entry]]
 id = "enable-profile-sync-daemon"
 title = "PSD service"
-description = "Runs the Profile-sync-daemon to automatically manage your browser profiles in RAM."
+description = "Runs Profile-sync-daemon, which keeps the browser profiles in RAM."
 check = { user-service = "psd.service" }
 requires = { all = ["profile-sync-daemon"] }
 
@@ -28,7 +28,7 @@ check = { service = "systemd-oomd.service" }
 [[section.entry]]
 id = "guest-user"
 title = "Guest user"
-description = "Creates a temporary 'guest' user account with no password, isolated from your personal files. Wiped on logout."
+description = "Adds a guest account without a password. Its files are deleted when the guest logs out."
 check = { package = "systemd-guest-user" }
 
 [[section]]
@@ -39,7 +39,7 @@ icon = "speedometer"
 [[section.entry]]
 id = "performance-tweaks"
 title = "Performance tweaks"
-description = "Applies a set of system-level sysctl and tuning configurations to optimize Garuda for maximum responsiveness."
+description = "Changes system settings so programs respond faster."
 check = { package = "performance-tweaks" }
 
 [[section.entry]]
@@ -72,14 +72,14 @@ requires = { all = ["bpftune-git"] }
 [[section.entry]]
 id = "enabled-preload"
 title = "Preload service"
-description = "Runs the Preload daemon to cache your frequently used applications."
+description = "Runs Preload, which loads the programs you use often into RAM."
 check = { service = "preload.service" }
 requires = { all = ["performance-tweaks"] }
 
 [[section.entry]]
 id = "enabled-irqbalance"
 title = "IRQbalance"
-description = "Distributes hardware interrupts evenly across all your CPU cores. This prevents a single core from getting bogged down handling device signals."
+description = "Spreads the work of hardware devices over all CPU cores."
 check = { service = "irqbalance.service" }
 requires = { all = ["performance-tweaks"] }
 
@@ -91,7 +91,7 @@ icon = "battery-good"
 [[section.entry]]
 id = "powersave-tweaks"
 title = "Powersave tweaks"
-description = "Applies sysctl and configuration tweaks designed to minimize power consumption on battery-operated devices."
+description = "Changes system settings so a laptop uses less power."
 check = { package = "powersave-tweaks" }
 
 [[section.entry]]
@@ -103,7 +103,7 @@ check = { package = "thermald" }
 [[section.entry]]
 id = "enabled-thermald"
 title = "thermald service"
-description = "Runs the thermald daemon to monitor CPU temperatures and prevent overheating."
+description = "Runs thermald, which keeps the CPU from overheating."
 check = { service = "thermald.service" }
 requires = { all = ["thermald"] }
 
@@ -116,20 +116,20 @@ check = { package = "power-profiles-daemon" }
 [[section.entry]]
 id = "enabled-power-profiles-daemon"
 title = "Power profiles service"
-description = "Runs the daemon that allows your desktop environment to toggle power profiles."
+description = "Runs the service that lets the desktop switch power profiles."
 check = { service = "power-profiles-daemon.service" }
 requires = { all = ["power-profiles-daemon"] }
 
 [[section.entry]]
 id = "intel-undervolt"
 title = "Intel undervolt"
-description = "Lowers the voltage supplied to Intel processors. This reduces heat and power consumption without sacrificing performance, which extends battery life and prevents thermal throttling."
+description = "Lowers the voltage of Intel processors, so they run cooler and use less power. A value that is too low makes the system unstable."
 check = { package = "intel-undervolt" }
 
 [[section.entry]]
 id = "enabled-intel-undervolt"
 title = "Intel undervolt service"
-description = "Runs the daemon that automatically applies your Intel undervolt settings on boot."
+description = "Applies your Intel undervolt settings at every start."
 check = { service = "intel-undervolt.service" }
 requires = { all = ["intel-undervolt"] }
 
@@ -141,7 +141,7 @@ icon = "input-touchpad"
 [[section.entry]]
 id = "rightclick-emulation-package"
 title = "Touchpad long press"
-description = "Configures libinput so that holding a single finger on a touchscreen or touchpad registers as a right-click."
+description = "A long press with one finger on the touchpad or touchscreen makes a right-click."
 check = { package = "rightclick-emulation" }
 
 [[section]]
@@ -194,7 +194,7 @@ restart-user-units = ["pipewire.service", "pipewire-pulse.service", "wireplumber
 [[section.entry]]
 id = "kde-borderless-maximize"
 title = "KDE borderless maximize"
-description = "A KWin tweak that removes the title bar and window borders when an application is maximized in KDE Plasma, giving you more usable vertical screen space."
+description = "Hides the title bar and borders of maximized windows in KDE Plasma, which leaves more room for the content."
 check = { user-ini = { path = ".config/kwinrc", group = "Windows", key = "BorderlessMaximizedWindows", on = "true", off = "false" } }
 reload = "kwin"
 desktop = ["KDE"]

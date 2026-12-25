@@ -27,6 +27,29 @@ fn the_source_catalogs_are_valid() {
     );
 }
 
+/// A page reads as one text: full sentences everywhere, or short phrases
+/// without a full stop as in the Setup Assistant.
+#[test]
+fn the_descriptions_of_a_catalog_are_written_alike() {
+    let catalogs = load(&crate::root().join(SOURCE_DIR)).unwrap();
+
+    for (file, catalog) in TOGGLE_FILES.into_iter().chain(APPS).zip(&catalogs.toggles) {
+        for entry in catalog.entries() {
+            let text = entry.description();
+            let sentence = text
+                .trim_end_matches(['"', '\'', ')'])
+                .ends_with(['.', '!', '?', '…']);
+
+            assert_eq!(sentence, file != toolbox_catalog::SETUP, "{file}: {text}");
+            assert_eq!(text.trim(), text, "{file}: {text}");
+            assert!(
+                !text.contains("''") && !text.contains(" . ") && !text.ends_with(" ."),
+                "{file}: {text}"
+            );
+        }
+    }
+}
+
 #[test]
 fn load_reports_every_broken_catalog() {
     let dir = tempfile::tempdir().unwrap();
@@ -212,6 +235,8 @@ fn copy_catalogs(source: &Path, dir: &Path, left_out: &str) {
     {
         fs::copy(source.join(file), dir.join(file)).unwrap();
     }
+
+    copy_tree(&source.join("icons/setup"), &dir.join("icons/setup"));
 }
 
 fn copy_tree(from: &Path, to: &Path) {

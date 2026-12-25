@@ -12,7 +12,7 @@ use anyhow::Context as _;
 use regex::Regex;
 use toolbox_plan::PackageName;
 
-use super::{App, Category, https_url, wiki_text};
+use super::{App, Category, https_url, sentence, wiki_text};
 use crate::regex;
 
 /// The raw wikitext of a page.
@@ -38,8 +38,8 @@ pub fn parse_page(text: &str) -> Vec<WikiApp> {
 }
 
 /// One app line: name, description and website are the first three
-/// fields, every `{{Pkg|…}}` and `{{AUR|…}}` after them a package. All of
-/// them are kept: the sync checks every one against the sync databases.
+/// fields, every `{{Pkg|…}}` and `{{AUR|…}}` after them a package. [`keep`]
+/// picks the one to install.
 /// `None` for a line without an app or without a package.
 pub fn parse_app(line: &str) -> Option<WikiApp> {
     let content = APP.captures(line)?.get(1)?.as_str();
@@ -65,7 +65,7 @@ pub fn parse_app(line: &str) -> Option<WikiApp> {
     Some(WikiApp {
         app: App {
             title: wiki_text(name),
-            description: wiki_text(description),
+            description: sentence(&wiki_text(description), &wiki_text(name)),
             url: https_url(&wiki_text(url)),
             packages,
         },
@@ -101,9 +101,10 @@ pub fn split_fields(content: &str) -> Vec<String> {
 }
 
 /// The apps worth listing, sorted by title, and how many were not offered.
-/// With the sync databases (`offered`) an app stays when they offer every
-/// one of its packages, or `include_aur` is set. Without them only AUR-only
-/// apps go, unless `include_aur`.
+/// With the sync databases (`offered`) an app stays when they offer one of
+/// its packages, or `include_aur` is set. Without them only AUR-only apps
+/// go, unless `include_aur`. A kept app has one package: the wiki names
+/// other builds beside it, such as `libreoffice-fresh`, which conflict.
 pub fn keep(
     apps: Vec<WikiApp>,
     offered: Option<&BTreeSet<PackageName>>,
@@ -112,18 +113,21 @@ pub fn keep(
     let mut not_offered = 0;
     let mut kept: Vec<App> = apps
         .into_iter()
-        .filter(|wiki| {
-            let listed = offered.map_or(include_aur || !wiki.aur_only, |offered| {
-                include_aur || every_package_offered(&wiki.app.packages, offered)
-            });
-
+        .filter_map(|wiki| {
+            let WikiApp { mut app, aur_only } = wiki;
+            let first = offered.and_then(|offered| first_offered(&app.packages, offered));
+            let listed = include_aur || first.is_some() || (offered.is_none() && !aur_only);
             if !listed {
                 not_offered += 1;
+                return None;
             }
 
-            listed
+            app.packages = first
+                .or_else(|| app.packages.first().cloned())
+                .into_iter()
+                .collect();
+            Some(app)
         })
-        .map(|wiki| wiki.app)
         .collect();
 
     kept.sort_by_cached_key(|app| sort_key(&app.title));
@@ -131,12 +135,12 @@ pub fn keep(
     (kept, not_offered)
 }
 
-/// Whether the sync databases offer every package of an entry. A name
-/// that is no package name fails the entry like a missing one.
-fn every_package_offered(packages: &[String], offered: &BTreeSet<PackageName>) -> bool {
+/// The first of `packages` the sync databases offer.
+fn first_offered(packages: &[String], offered: &BTreeSet<PackageName>) -> Option<String> {
     packages
         .iter()
-        .all(|name| PackageName::new(name).is_ok_and(|name| offered.contains(&name)))
+        .find(|name| PackageName::new(*name).is_ok_and(|name| offered.contains(&name)))
+        .cloned()
 }
 
 /// Fetches the category's wiki page into `sources/<category>.txt` and

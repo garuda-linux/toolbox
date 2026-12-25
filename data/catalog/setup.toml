@@ -63,7 +63,7 @@ check = { package = "mixxx" }
 [[section.entry]]
 id = "muse-score"
 title = "MuseScore"
-description = "Create, play and print beautiful sheet music"
+description = "Program to write, play and print sheet music"
 check = { package = "musescore" }
 
 [[section.entry]]
@@ -98,25 +98,25 @@ check = { package = "firedragon-catppuccin" }
 [[section.entry]]
 id = "librewolf"
 title = "Librewolf"
-description = "Privacy, security, and freedom-focused web browser"
+description = "Firefox fork with a focus on privacy and security"
 check = { package = "librewolf" }
 
 [[section.entry]]
 id = "firefox"
 title = "Firefox"
-description = "Fast, private & safe web browser"
+description = "Web browser by Mozilla"
 check = { package = "firefox" }
 
 [[section.entry]]
 id = "firefox-esr"
 title = "Firefox ESR"
-description = "Firefox Extended Support Release"
+description = "Firefox with long-term support and fewer changes"
 check = { package = "firefox-esr" }
 
 [[section.entry]]
 id = "chromium"
 title = "Chromium"
-description = "Web browser built for speed, simplicity, and security"
+description = "Open source web browser that Google Chrome is based on"
 check = { package = "chromium" }
 
 [[section.entry]]
@@ -128,14 +128,14 @@ check = { package = "ungoogled-chromium-bin" }
 [[section.entry]]
 id = "vivaldi"
 title = "Vivaldi"
-description = "Advanced browser made with the power user in mind"
+description = "Web browser with many settings"
 check = { package = "vivaldi" }
 also = [{ package = "vivaldi-ffmpeg-codecs" }]
 
 [[section.entry]]
 id = "tor-browser"
 title = "Tor Browser"
-description = "Securely navigate the Tor network"
+description = "Web browser for the Tor network"
 check = { package = "torbrowser-launcher" }
 
 [[section.entry]]
@@ -173,6 +173,7 @@ id = "setup-discord"
 title = "Discord"
 description = "All-in-one voice and text chat"
 check = { package = "discord" }
+icon = "discord.png"
 
 [[section.entry]]
 id = "neochat"
@@ -189,7 +190,7 @@ check = { package = "fractal" }
 [[section.entry]]
 id = "element"
 title = "Element"
-description = "Glossy Matrix collaboration client"
+description = "Client for Matrix"
 check = { package = "element-desktop" }
 
 [[section.entry]]
@@ -201,7 +202,7 @@ check = { package = "wire-desktop" }
 [[section.entry]]
 id = "signal"
 title = "Signal"
-description = "Signal Private Messenger for Linux"
+description = "Encrypted messenger"
 check = { package = "signal-desktop" }
 
 [[section.entry]]
@@ -213,7 +214,7 @@ check = { package = "jitsi-meet-desktop" }
 [[section.entry]]
 id = "zoom"
 title = "Zoom"
-description = "Video and web conferencing service"
+description = "Video conferences"
 check = { package = "zoom" }
 
 [[section.entry]]
@@ -233,12 +234,14 @@ id = "setup-mumble"
 title = "Mumble"
 description = "Low-latency, high quality voice chat software"
 check = { package = "mumble" }
+icon = "mumble.svg"
 
 [[section.entry]]
 id = "twitch-gui"
 title = "Twitch GUI"
 description = "Multi-platform Twitch.tv browser"
 check = { package = "streamlink-twitch-gui-bin" }
+icon = "streamlink-twitch.png"
 
 [[section]]
 id = "development"
@@ -266,13 +269,13 @@ check = { package = "code" }
 [[section.entry]]
 id = "zed-editor"
 title = "Zed Editor"
-description = "High-performance, multiplayer code editor"
+description = "Fast code editor for working together"
 check = { package = "zed" }
 
 [[section.entry]]
 id = "vscodium"
 title = "VSCodium"
-description = "Telemetry-free binaries of VSCode"
+description = "Visual Studio Code without telemetry"
 check = { package = "vscodium" }
 
 [[section.entry]]
@@ -326,7 +329,7 @@ check = { package = "pycharm-community-edition" }
 [[section.entry]]
 id = "git-kraken"
 title = "Gitkraken"
-description = "Intuitive, fast, and beautiful Git client"
+description = "Graphical Git client"
 check = { package = "gitkraken" }
 
 [[section.entry]]
@@ -406,7 +409,7 @@ check = { package = "mari0" }
 [[section.entry]]
 id = "kapman"
 title = "Kapman"
-description = "Clone of the well known game Pac-Man"
+description = "Clone of Pac-Man"
 check = { package = "kapman" }
 
 [[section.entry]]
@@ -592,7 +595,7 @@ icon = "input-keyboard"
 [[section.entry]]
 id = "asian"
 title = "Asian"
-description = "Meta-package containing common Asian fonts"
+description = "Common fonts for Asian languages"
 check = { package = "asian-fonts" }
 
 [[section.entry]]
@@ -659,13 +662,13 @@ icon = "applications-internet"
 [[section.entry]]
 id = "xtreme"
 title = "Xtreme"
-description = "Powerful download accelerator and video downloader"
+description = "Download manager that also saves videos"
 check = { package = "xdman-beta-bin" }
 
 [[section.entry]]
 id = "fdm"
 title = "FDM"
-description = "Powerful modern download accelerator and organizer"
+description = "Download manager"
 check = { package = "freedownloadmanager" }
 
 [[section.entry]]
@@ -795,7 +798,7 @@ check = { package = "geary" }
 [[section.entry]]
 id = "mailspring"
 title = "Mailspring"
-description = "Beautiful and fast mail client"
+description = "Mail client with a modern design"
 check = { package = "mailspring" }
 
 [[section.entry]]
@@ -944,13 +947,13 @@ also = [{ package = "wps-office-mime" }, { package = "ttf-wps-fonts" }]
 [[section.entry]]
 id = "free-office"
 title = "FreeOffice"
-description = "Microsoft Office-compatible office suite"
+description = "Office suite that opens Microsoft Office files"
 check = { package = "freeoffice" }
 
 [[section.entry]]
 id = "calligra"
 title = "Calligra"
-description = "Productivity and creative usage applications"
+description = "Office and graphics programs by KDE"
 check = { package = "calligra" }
 
 [[section.entry]]
@@ -1015,7 +1018,7 @@ check = { package = "appimagepool-appimage" }
 [[section.entry]]
 id = "octopi"
 title = "Octopi"
-description = "Powerful Pacman frontend using Qt"
+description = "Pacman frontend based on Qt"
 check = { package = "octopi" }
 
 [[section.entry]]
@@ -1071,12 +1074,14 @@ id = "setup-obs-studio"
 title = "OBS Studio"
 description = "Software for live streaming and recording"
 check = { package = "obs-studio" }
+icon = "obs.svg"
 
 [[section.entry]]
 id = "setup-vlc"
 title = "VLC"
 description = "Cross-platform multimedia player"
 check = { package = "vlc" }
+icon = "vlc.svg"
 
 [[section.entry]]
 id = "sm-player"
@@ -1105,7 +1110,7 @@ check = { package = "virtualbox-meta" }
 [[section.entry]]
 id = "gnome-boxes"
 title = "GNOME Boxes"
-description = "Simple application to access virtual systems"
+description = "Simple app for virtual machines"
 check = { package = "gnome-boxes" }
 also = [{ service = "libvirtd.service" }]
 
@@ -1119,7 +1124,7 @@ also = [{ service = "libvirtd.service" }]
 [[section.entry]]
 id = "genymotion"
 title = "Genymotion"
-description = "Virtual environment for Android"
+description = "Android emulator"
 check = { package = "genymotion" }
 also = [{ package = "virtualbox-meta" }]
 
@@ -1133,17 +1138,19 @@ id = "setup-droidcam"
 title = "Droidcam"
 description = "Turn your phone/tablet into a webcam"
 check = { package = "droidcam" }
+icon = "droidcam.png"
 
 [[section.entry]]
 id = "setup-soundwire"
 title = "Soundwire"
 description = "Transmit audio from your PC to other devices"
 check = { package = "soundwire" }
+icon = "soundwire.png"
 
 [[section.entry]]
 id = "variety"
 title = "Variety"
-description = "Changes the wallpaper on a regular interval"
+description = "Changes the wallpaper regularly"
 check = { package = "variety" }
 
 [[section.entry]]

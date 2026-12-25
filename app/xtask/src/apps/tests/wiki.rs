@@ -146,35 +146,28 @@ fn without_sync_databases_only_the_aur_goes() {
     assert_eq!(skipped, 1);
 }
 
+/// The packages after the first are other builds of the app, such as
+/// `libreoffice-fresh` beside `libreoffice-still`, and often conflict.
 #[test]
-fn an_entry_stays_only_when_every_package_is_offered() {
-    let both: BTreeSet<PackageName> = ["monero-gui", "monero"]
-        .into_iter()
-        .map(|name| PackageName::new(name).unwrap())
-        .collect();
+fn an_entry_installs_the_first_package_the_repositories_offer() {
+    let packages_with = |offered: &[&str]| {
+        let offered: BTreeSet<PackageName> = offered
+            .iter()
+            .map(|name| PackageName::new(*name).unwrap())
+            .collect();
 
-    let apps = vec![WikiApp {
-        app: App {
-            title: "Monero".to_owned(),
-            description: "D".to_owned(),
-            url: None,
-            packages: vec!["monero-gui".to_owned(), "monero".to_owned()],
-        },
-        aur_only: false,
-    }];
+        let monero = parse_app(MONERO).unwrap();
+        let (kept, skipped) = keep(vec![monero], Some(&offered), false);
+        let packages: Vec<_> = kept.into_iter().flat_map(|app| app.packages).collect();
+        (packages, skipped)
+    };
 
-    let (kept, skipped) = keep(apps.clone(), Some(&both), false);
-
-    assert_eq!(titles(&kept), ["Monero"]);
-    assert_eq!(skipped, 0);
-
-    let first_only: BTreeSet<PackageName> =
-        core::iter::once(PackageName::new("monero-gui").unwrap()).collect();
-
-    let (rest, left_out) = keep(apps, Some(&first_only), false);
-
-    assert!(rest.is_empty(), "the unoffered companion was not checked");
-    assert_eq!(left_out, 1);
+    assert_eq!(
+        packages_with(&["monero-gui", "monero"]),
+        (vec!["monero-gui".to_owned()], 0)
+    );
+    assert_eq!(packages_with(&["monero"]), (vec!["monero".to_owned()], 0));
+    assert_eq!(packages_with(&["zed"]), (vec![], 1));
 }
 
 #[test]
@@ -228,6 +221,37 @@ fn include_aur_keeps_everything() {
 
     assert_eq!(kept.len(), 3);
     assert_eq!(skipped, 0);
+}
+
+#[test]
+fn a_description_is_written_as_a_sentence() {
+    let cases = [
+        ("A mesh VPN network", "A mesh VPN network."),
+        ("Calendar (supports CalDAV)", "Calendar (supports CalDAV)."),
+        ("Neofetch with pride flags!", "Neofetch with pride flags!"),
+        ("Rewrite of bpytop in C++", "Rewrite of bpytop in C++."),
+        ("console epub reader.", "Console epub reader."),
+        (
+            "is a filesystem for FTP hosts.",
+            "A filesystem for FTP hosts.",
+        ),
+        ("ePub visual editor.", "ePub visual editor."),
+        ("mpv-based video player.", "mpv-based video player."),
+        ("i3lock wrapper.", "i3lock wrapper."),
+        ("tool is a free VPN daemon.", "tool is a free VPN daemon."),
+    ];
+
+    for (wiki, sentence) in cases {
+        let line = format!("* {{{{App|Tool|{wiki}|https://example.com/|{{{{Pkg|tool}}}}}}}}");
+        assert_eq!(
+            parse_app(&line).unwrap().app.description,
+            sentence,
+            "{wiki}"
+        );
+    }
+
+    let empty = parse_app("* {{App|Tool||https://example.com/|{{Pkg|tool}}}}").unwrap();
+    assert_eq!(empty.app.description, "", "an app without one is left out");
 }
 
 #[test]

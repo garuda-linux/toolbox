@@ -12,7 +12,7 @@ use toolbox_catalog::{
     APPS, COMPONENTS, Check, ColourSchemeCatalog, GAMING, LoadProblem, SETTINGS, SETUP,
     SkelCatalog, ToggleCatalog, ToggleEntry,
 };
-use toolbox_core::features::discover::Apps;
+use toolbox_core::features::discover::{Apps, icon_name};
 pub use toolbox_exec::Build;
 use toolbox_plan::UserConfigEdit;
 
@@ -227,8 +227,11 @@ pub(crate) fn catalog_dir_in(lookup: impl Fn(&str) -> Option<OsString>, build: B
     dir.canonicalize().unwrap_or(dir)
 }
 
-/// The names an icon theme may have `entry`'s picture under: the file name
-/// of its bundled picture without the ending, then the package it checks.
+/// The names an icon theme may have `entry`'s picture under.
+///
+/// They are the file name of its bundled picture without the ending, then
+/// the package it checks, also without the ending of a build, and the ids
+/// KDE and GNOME give their apps.
 pub fn icon_names(entry: &ToggleEntry) -> Vec<String> {
     let stem = entry
         .icon()
@@ -237,11 +240,22 @@ pub fn icon_names(entry: &ToggleEntry) -> Vec<String> {
         .map(str::to_owned);
 
     let package = match entry.check() {
-        Check::Package(name) => Some(name.as_str().to_owned()),
+        Check::Package(name) => Some(name),
         Check::Service(_) | Check::UserService(_) | Check::Group(_) | Check::UserConfig(_) => None,
     };
 
-    let mut names: Vec<String> = stem.into_iter().chain(package).collect();
+    let of_package = package.into_iter().flat_map(|name| {
+        let base = icon_name(name);
+
+        [
+            name.as_str().to_owned(),
+            base.to_owned(),
+            format!("org.kde.{base}"),
+            format!("org.gnome.{base}"),
+        ]
+    });
+
+    let mut names: Vec<String> = stem.into_iter().chain(of_package).collect();
     names.dedup();
     names
 }
