@@ -3,6 +3,9 @@
 //! then keeps the part of the frame the guide talks about.
 
 mod aur;
+mod merges;
+mod review;
+pub mod states;
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Rect, Theme};
@@ -226,7 +229,7 @@ fn boot(theme: Theme) -> RgbaImage {
 }
 
 fn boot_repair(theme: Theme) -> RgbaImage {
-    let mut fixture = crate::bootrepair::app_on(toolbox_plan::Toggle::On, theme);
+    let mut fixture = crate::bootrepair::live_on(theme);
     let harness = fixture.harness();
     crate::bootrepair::open(harness);
     page(harness)
@@ -348,12 +351,10 @@ fn maintenance_reset(theme: Theme) -> RgbaImage {
 
     let harness = fixture.harness();
     open_tab(harness, "Reset Settings");
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Fish")
-        .click();
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Kitty")
-        .click();
+    for app in ["Fish", "Kitty"] {
+        harness.get_by_role_and_label(Role::CheckBox, app).click();
+    }
+
     crate::maintenance::ask_reset(harness);
     dialog(harness, "Reset 2 Settings?")
 }

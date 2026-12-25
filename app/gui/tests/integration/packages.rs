@@ -20,6 +20,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use self::source::{Database, Log};
 use crate::common::{Fixture, SMALLEST, TALL, WIDTH, packages, queued_shown, type_into};
+use crate::look::look_for;
 use crate::system::{first_read, settle, step_until};
 
 const INSTALLED: [&str; 5] = ["babl", "gegl", "gimp", "leftover", "paru"];
@@ -77,6 +78,7 @@ pub fn launch(
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
     let probed = system();
+    let look = look_for(&runtime, theme);
     let system_language = language.map_or(toolbox_gui::i18n::FALLBACK, |tag| tag.parse().unwrap());
 
     let mut harness = crate::common::window(TALL)
@@ -86,6 +88,7 @@ pub fn launch(
             App::new(
                 cc,
                 Setup {
+                    look,
                     queue: Queue::in_memory(ChangeSet::default()),
                     snapshot: Some(snapshot::spawn(
                         &handle,

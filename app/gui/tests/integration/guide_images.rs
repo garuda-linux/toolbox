@@ -8,13 +8,24 @@ mod files;
 
 use egui::Theme;
 
+use self::captures::Capture;
 use crate::look;
 
 #[test]
 fn every_guide_picture_matches_its_render() {
+    matches_its_render(&captures::ALL);
+}
+
+/// Apart from the pages, so the two run beside each other.
+#[test]
+fn every_guide_picture_of_a_dialog_or_tab_matches_its_render() {
+    matches_its_render(&captures::states::ALL);
+}
+
+fn matches_its_render(pictures: &[Capture]) {
     let update = files::updating();
     let mut stale = Vec::new();
-    for capture in &captures::ALL {
+    for capture in pictures {
         for theme in [Theme::Dark, Theme::Light] {
             let picture = look::pictured(|| (capture.render)(theme));
             if let Err(problem) = files::settle(capture.name, theme, &picture, update) {

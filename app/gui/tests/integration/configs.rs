@@ -9,6 +9,7 @@ use egui::Theme;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use tokio::process::Command as Process;
 use tokio::runtime::{Handle, Runtime};
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
 use toolbox_core::ChangeSet;
@@ -16,10 +17,12 @@ use toolbox_gui::configs::ConfigsSetup;
 use toolbox_gui::{App, Setup};
 use toolbox_plan::ConfigFilePath;
 use toolbox_plan::protocol::Mode;
+use toolbox_services::apply::{self, Launcher};
 use toolbox_services::queue::Queue;
-use toolbox_system::{DryRunEditor, EditFolder, HelperFetch, SystemConfigFiles};
+use toolbox_system::{DryRunEditor, EditFolder, Editing, HelperFetch, SystemConfigFiles};
 
 use crate::common::{TALL, window};
+use crate::console::{FakeLauncher, silent_script};
 use crate::look::look_for;
 use crate::system::{settle, step_until};
 
@@ -28,6 +31,9 @@ const FIXTURE: &str = "../../tests/selftest/configs";
 
 /// Every file of the fixture is readable, so the helper is never asked.
 struct NoHelper;
+
+/// A dry run, as anything else starts the editor of this computer.
+struct NoEditor(FakeLauncher);
 
 /// The app on Config Files. The runtime and the folder live as long as
 /// the harness.
@@ -49,6 +55,16 @@ impl HelperFetch for NoHelper {
     }
 }
 
+impl Launcher for NoEditor {
+    fn command(&self) -> Process {
+        self.0.command()
+    }
+
+    fn mode(&self) -> Mode {
+        Mode::DryRun
+    }
+}
+
 /// The self-test's Config Files fixture, read only. Nothing is written, so
 /// the picture needs no folder of its own.
 pub fn read_only(runtime: &Handle) -> ConfigsSetup {
@@ -56,6 +72,12 @@ pub fn read_only(runtime: &Handle) -> ConfigsSetup {
     let copies = EditFolder::new(&std::env::temp_dir().join("garuda-toolbox-coverage"));
 
     setup_for(runtime, &dir, copies)
+}
+
+/// The files below `folder`, `/` as its `root` and the home as its `home`.
+/// They need no catalog, as only Home's merge dialog reads them.
+pub fn on_folder(runtime: &Handle, folder: &Path) -> ConfigsSetup {
+    setup_for(runtime, folder, EditFolder::new(&folder.join("copies")))
 }
 
 fn setup_for(runtime: &Handle, dir: &Path, copies: EditFolder) -> ConfigsSetup {
@@ -93,6 +115,11 @@ pub fn configs() -> Fixture {
 }
 
 pub fn configs_on(theme: Theme) -> Fixture {
+    configs_edited_by(theme, Arc::new(DryRunEditor))
+}
+
+/// With `editing` in place of the editor, whose step a dry run ends.
+pub fn configs_edited_by(theme: Theme, editing: Arc<dyn Editing>) -> Fixture {
     let runtime = Runtime::new().unwrap();
     let folder = tempfile::tempdir().unwrap();
     let dir = folder.path().join("configs");
@@ -100,11 +127,12 @@ pub fn configs_on(theme: Theme) -> Fixture {
     copy_fixture(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE), &dir);
     fs::write(dir.join("home/.bashrc"), "# ~/.bashrc\n").unwrap();
 
-    let setup = setup_for(
-        runtime.handle(),
-        &dir,
-        EditFolder::new(&folder.path().join("copies")),
-    );
+    let handle = runtime.handle().clone();
+    let copies = EditFolder::new(&folder.path().join("copies"));
+    let setup = ConfigsSetup {
+        editing,
+        ..setup_for(&handle, &dir, copies)
+    };
 
     let look = look_for(&runtime, theme);
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
@@ -114,6 +142,11 @@ pub fn configs_on(theme: Theme) -> Fixture {
                 look,
                 queue: Queue::in_memory(ChangeSet::default()),
                 configs: Some(setup),
+                apply: Some(apply::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    Arc::new(NoEditor(FakeLauncher(silent_script()))),
+                )),
                 ..Setup::default()
             },
         )

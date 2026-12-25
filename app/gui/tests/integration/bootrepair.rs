@@ -7,7 +7,7 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::bootrepair::BootRepairSetup;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, snapshot};
 use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
@@ -22,8 +22,25 @@ pub fn app(forced: Toggle) -> Fixture {
 }
 
 pub fn app_on(forced: Toggle, theme: Theme) -> Fixture {
+    launched(forced, theme, false)
+}
+
+/// The app as the live ISO starts it, without the test mode's warnings.
+pub fn live_on(theme: Theme) -> Fixture {
+    let mut fixture = launched(Toggle::Off, theme, true);
+    let harness = fixture.harness();
+    step_until(harness, "the page of the live ISO", |harness| {
+        harness
+            .query_by_role_and_label(Role::Tab, "Boot Repair")
+            .is_some()
+    });
+    fixture
+}
+
+fn launched(forced: Toggle, theme: Theme, live: bool) -> Fixture {
     let runtime = Runtime::new().unwrap();
     let look = look_for(&runtime, theme);
+    let handle = runtime.handle().clone();
     let setup = BootRepairSetup {
         runtime: runtime.handle().clone(),
         source: Arc::new(DryRunRepair),
@@ -37,6 +54,18 @@ pub fn app_on(forced: Toggle, theme: Theme) -> Fixture {
                 look,
                 queue: Queue::in_memory(ChangeSet::default()),
                 boot_repair: Some(setup),
+                snapshot: live.then(|| {
+                    let probe = || {
+                        let host = crate::home::host_with(|host| host.live_iso = true);
+                        (host, Vec::new())
+                    };
+
+                    snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )
+                }),
                 ..Setup::default()
             },
         )
