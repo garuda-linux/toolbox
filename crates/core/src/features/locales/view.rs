@@ -11,16 +11,18 @@ use toolbox_state::locales::{
     CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
 };
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
-use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::probes::{Probe, Read};
 
 use crate::domains::{Packages, SystemLocales};
+use crate::features::locales::packs::is_named_as_pack;
 use crate::features::locales::{
     LanguagePack, LocaleRow, PackOrder, PackRow, Refusal, all_rows, is_enabled, language_packs,
     pack_pick, wanted_enabled, wanted_locale_names,
 };
+use crate::features::missing::part_or_why;
 use crate::features::packages::{clash, queue};
 use crate::features::toggles::Subject;
-use crate::features::{Refused, Rejected, Why, reject};
+use crate::features::{Refused, Rejected, Why, reject, reject_refused};
 use crate::{ChangeSet, Single, Snapshot};
 
 /// The language and territory of a locale, `None` where the system names
@@ -33,23 +35,24 @@ pub fn locales_known(snapshot: &Snapshot) -> bool {
 
 /// The file of the locale list whose read failed.
 pub fn list_unread(snapshot: &Snapshot) -> Option<&'static str> {
-    let failed = snapshot.part::<FailedProbes>()?;
+    let supported = snapshot.part::<SupportedLocales>();
+    let enabled = snapshot.part::<EnabledLocales>();
 
-    [
-        (Probe::SupportedLocales, "/usr/share/i18n/SUPPORTED"),
-        (Probe::EnabledLocales, "/etc/locale.gen"),
-    ]
-    .into_iter()
-    .find(|(probe, _)| failed.contains(*probe))
-    .map(|(_, path)| path)
+    if Read::of(snapshot, supported, &[Probe::SupportedLocales]) == Read::Failed {
+        Some("/usr/share/i18n/SUPPORTED")
+    } else if Read::of(snapshot, enabled, &[Probe::EnabledLocales]) == Read::Failed {
+        Some("/etc/locale.gen")
+    } else {
+        None
+    }
 }
 
 /// Whether the read of `/etc/locale.conf` failed, so which locale the
 /// system uses is not known.
 pub fn system_unread(snapshot: &Snapshot) -> bool {
-    snapshot
-        .part::<FailedProbes>()
-        .is_some_and(|failed| failed.contains(Probe::SystemLocale))
+    let current = snapshot.part::<CurrentSystemLocale>();
+
+    Read::of(snapshot, current, &[Probe::SystemLocale]) == Read::Failed
 }
 
 /// Every locale row, as `features::locales::all_rows` orders them. Empty
@@ -155,7 +158,9 @@ pub(crate) fn drop_stranded_packs(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Option<Vec<Rejected>> {
+    // toolbox-lint: allow(guard-without-reason) `recheck_packs` asks for both lists first, and a click ignores `None`.
     let offered = snapshot.part::<SyncPackages>()?;
+    // toolbox-lint: allow(guard-without-reason) As the line above.
     let installed = snapshot.part::<InstalledPackages>()?;
     let every: BTreeSet<LocaleEntry> = super::known(snapshot).into_iter().collect();
 
@@ -177,6 +182,41 @@ pub(crate) fn drop_stranded_packs(
     });
 
     Some(dropped.collect())
+}
+
+/// The guard of the queued packs: [`drop_stranded_packs`], and without the
+/// package lists or the enabled locales every install that is a pack.
+///
+/// `None` before the first probe.
+pub(crate) fn recheck_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+    let installed = snapshot.part::<InstalledPackages>();
+    let lists = snapshot.part::<SyncPackages>().and(installed);
+    let lists = part_or_why(snapshot, lists, &[Probe::SyncPackages, Probe::Packages])?;
+    let enabled = snapshot.part::<EnabledLocales>();
+    let enabled = part_or_why(snapshot, enabled, &[Probe::EnabledLocales])?;
+
+    let Err(why) = lists.and(enabled) else {
+        return drop_stranded_packs(changes, snapshot);
+    };
+
+    let queued: BTreeSet<PackageName> = changes
+        .queued::<Packages>()
+        .into_iter()
+        .filter(|(_, wish)| wish.is_on())
+        .map(|(package, _)| package)
+        .collect();
+
+    // The installed programs still tell the packs without an infix.
+    let known = installed.map_or_else(Vec::new, |installed| {
+        language_packs(&super::known(snapshot), &SyncPackages(queued), installed)
+    });
+
+    Some(reject_refused::<Packages>(changes, |package, wish, _| {
+        let is_pack =
+            is_named_as_pack(package) || known.iter().any(|pack| pack.package == *package);
+
+        (wish.is_on() && is_pack).then(|| why.clone())
+    }))
 }
 
 fn packs_of(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Vec<LanguagePack>> {

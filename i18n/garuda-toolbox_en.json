@@ -226,7 +226,7 @@
       "string": "{name} cannot be removed, because the system does not start without it."
     },
     "boot-refused-remembers": {
-      "string": "GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry."
+      "string": "The entry booted last starts by default. Switch off Remember the last entry to choose a default entry."
     },
     "boot-refused-kernel-leaving": {
       "string": "The kernel of this entry is queued for removal. Take that removal back first."
@@ -354,7 +354,7 @@
       "string": "The kernel {kernel} already is the default entry."
     },
     "boot-proposal-remember": {
-      "string": "GRUB boots the entry that was booted last. Switch Remember the last entry off to make the kernel {kernel} the default."
+      "string": "The entry booted last starts by default. Switch Remember the last entry off to make the kernel {kernel} the default."
     },
     "boot-proposal-none": {
       "string": "The boot menu has no entry for the kernel {kernel}. Pick the entry yourself, or generate the menu again by applying any change of this page."
@@ -4244,9 +4244,12 @@
     "changes-old-path-password": {
       "string": "paru asks for the password for each step, so it may ask several times."
     },
-    "changes-unread-locks": {
-      "string": "Apply waits: the lock state of the accounts could not be read.",
+    "changes-unread-accounts": {
+      "string": "Apply waits: the accounts of this system could not be read.",
       "developer_comment": "Why Apply is disabled after a read failed, for example when the password\nprompt was closed. The popover shows it with a Read again button."
+    },
+    "changes-unread-locks": {
+      "string": "Apply waits: the lock state of the accounts could not be read."
     },
     "changes-unread-aur": {
       "string": "Apply waits: the package list of the AUR could not be read."
@@ -9657,6 +9660,10 @@
     },
     "users-refused-current-user-home": {
       "string": "{name} is the account you are logged in with. Its home folder cannot change while it runs programs."
+    },
+    "users-refused-own-account-unknown": {
+      "string": "Garuda Toolbox cannot tell which account you are logged in with, and this change could affect it.",
+      "developer_comment": "An account from LDAP or sssd has no name the app can compare with."
     },
     "users-refused-system-account": {
       "string": "{name} is a system account. Only accounts of people can be removed."

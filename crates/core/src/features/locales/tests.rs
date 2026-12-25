@@ -344,7 +344,11 @@ fn a_queued_locale_can_be_taken_back_without_any_enabled_one() {
 fn an_unread_locale_conf_keeps_enabled_locales_and_the_language() {
     let german = locale_entry("de_DE.UTF-8 UTF-8");
     let british = locale_entry("en_GB.UTF-8 UTF-8");
-    let mut unread = snapshot(&["de_DE.UTF-8 UTF-8", "en_US.UTF-8 UTF-8"], None);
+    let mut unread = Snapshot::default();
+    unread.insert(EnabledLocales(entries(&[
+        "de_DE.UTF-8 UTF-8",
+        "en_US.UTF-8 UTF-8",
+    ])));
     unread.insert(FailedProbes::new([Probe::SystemLocale]));
     let mut changes = ChangeSet::default();
 

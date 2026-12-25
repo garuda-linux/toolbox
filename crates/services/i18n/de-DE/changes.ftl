@@ -67,6 +67,7 @@ changes-build-ready =
     }
 changes-build-packages = Pakete
 changes-old-path-password = Da paru das Passwort bei jedem Schritt abfragt, muss es unter Umständen mehrmals eingegeben werden.
+changes-unread-accounts = Übernehmen ist nicht möglich, weil die Konten dieses Systems nicht gelesen werden konnten.
 changes-unread-locks = Übernehmen ist nicht möglich, weil der Sperrstatus der Konten nicht gelesen werden konnte.
 changes-unread-aur = Übernehmen ist nicht möglich, weil die Paketliste des AUR nicht gelesen werden konnte.
 # Why a queued change was taken out of the queue, after its sentence.

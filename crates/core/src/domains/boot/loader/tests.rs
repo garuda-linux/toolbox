@@ -12,7 +12,10 @@ const IMAGE: &str = toolbox_plan::testing::sdboot::LOADER_CONF;
 fn image() -> Snapshot {
     let mut snapshot = Snapshot::default();
 
-    snapshot.insert(CurrentLoader(LoaderSettings::parse(IMAGE)));
+    snapshot.insert(CurrentLoader {
+        settings: LoaderSettings::parse(IMAGE),
+        ..CurrentLoader::default()
+    });
     snapshot
 }
 

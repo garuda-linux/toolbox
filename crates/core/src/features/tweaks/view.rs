@@ -11,7 +11,7 @@ use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
 };
 use toolbox_state::parts::{AvailableShells, CurrentShells};
-use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::probes::{Probe, Read};
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
 use crate::domains::{Dns, GarudaUpdateFlags, Hblock, LoginShells, WifiBackends};
@@ -25,18 +25,6 @@ pub struct Pick<T> {
     pub shown: Option<usize>,
     pub read: Read,
     pub queued: bool,
-}
-
-/// What became of the system's value of a [`Pick`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Read {
-    Known,
-    /// The first probe has not ended yet.
-    NotYet,
-    /// Its probe failed, so the value may still be there.
-    Failed,
-    /// The system lacks the thing.
-    Absent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +77,10 @@ impl Choices {
         Self {
             shell: pick(
                 available,
-                (current_shell, read(snapshot, current_shell, &shell_probes)),
+                (
+                    current_shell,
+                    Read::of(snapshot, current_shell, &shell_probes),
+                ),
                 user.and_then(|user| changes.wish::<LoginShells>(user)),
             ),
             dns: {
@@ -98,7 +89,7 @@ impl Choices {
                     DnsProvider::VARIANTS.to_vec(),
                     (
                         state.and_then(CurrentDns::provider),
-                        read(snapshot, state, &[Probe::Dns]),
+                        Read::of(snapshot, state, &[Probe::Dns]),
                     ),
                     changes.wish::<Dns>(&Single),
                 )
@@ -108,7 +99,7 @@ impl Choices {
                 let current = snapshot.part::<CurrentWifiBackend>().map(|wifi| &wifi.0);
                 pick(
                     WifiBackend::VARIANTS.to_vec(),
-                    (current, read(snapshot, current, &[Probe::WifiBackend])),
+                    (current, Read::of(snapshot, current, &[Probe::WifiBackend])),
                     changes.wish::<WifiBackends>(&Single),
                 )
             },
@@ -190,18 +181,5 @@ where
         options,
         read,
         queued: queued.is_some(),
-    }
-}
-
-/// A snapshot without [`FailedProbes`] was not probed yet.
-fn read<T>(snapshot: &Snapshot, current: Option<&T>, probes: &[Probe]) -> Read {
-    if current.is_some() {
-        return Read::Known;
-    }
-
-    match snapshot.part::<FailedProbes>() {
-        None => Read::NotYet,
-        Some(failed) if probes.iter().any(|probe| failed.contains(*probe)) => Read::Failed,
-        Some(_) => Read::Absent,
     }
 }

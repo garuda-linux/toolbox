@@ -6,7 +6,7 @@ use std::path::Path;
 use toolbox_plan::{AccountKind, HomeChange, HomeDirectory, HomeFiles, UserId, UserName};
 use toolbox_state::accounts::{Accounts, User};
 
-use super::guards::{in_user_range, is_current};
+use super::guards::{in_user_range, not_own};
 use super::{Refusal, accounts, editable};
 use crate::domains::HomeFolders;
 use crate::{ChangeSet, Snapshot};
@@ -45,15 +45,10 @@ pub fn check_uid(
 ///
 /// [`Refusal`] for root, an account outside the user ids of people, an
 /// unknown user and the app's own user (usermod refuses an account that
-/// runs programs).
+/// runs programs), or while that is unknown.
 pub fn home_movable(user: &UserName, snapshot: &Snapshot) -> Result<(), Refusal> {
     in_user_range(editable(user, accounts(snapshot)?)?)?;
-
-    if is_current(user, snapshot) {
-        return Err(Refusal::CurrentUserHome);
-    }
-
-    Ok(())
+    not_own(user, Refusal::CurrentUserHome, snapshot)
 }
 
 /// Whether `change` may be queued for `user`.

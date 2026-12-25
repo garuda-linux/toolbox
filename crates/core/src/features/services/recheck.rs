@@ -19,6 +19,7 @@ use crate::{ChangeSet, Domain, Snapshot};
 ///
 /// `None` before the first probe. A listing that failed drops nothing.
 pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+    // toolbox-lint: allow(guard-without-reason) Every probe run leaves this part, so only the first is waited for.
     snapshot.part::<FailedProbes>()?;
 
     if brings_packages(changes) {

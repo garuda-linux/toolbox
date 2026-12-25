@@ -8,6 +8,7 @@ mod leaving;
 mod listing;
 mod locks;
 mod now;
+mod own_unknown;
 mod recheck;
 mod recheck_groups;
 mod rows;

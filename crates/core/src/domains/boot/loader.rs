@@ -55,7 +55,7 @@ impl Domain for LoaderSettingsDomain {
     }
 
     fn is_satisfied(_item: &LoaderKey, wish: &LoaderSetting, state: &CurrentLoader) -> bool {
-        wish.is_met_by(&state.0)
+        wish.is_met_by(&state.settings)
     }
 
     /// systemd-boot reads the file at each start, so nothing is built

@@ -30,7 +30,7 @@ use std::collections::BTreeSet;
 use strum::IntoEnumIterator as _;
 use toolbox_plan::{PackageName, Reason};
 
-pub use self::guard::{Guard, GuardHold, ReadPart, ReadState};
+pub use self::guard::{Guard, GuardHold, ReadPart, ReadState, ReadStates};
 pub use self::refusal_text::{RefusalText, Refused, protection_text_id};
 pub use self::rejected::{Rejected, Why};
 use self::rejected::{reject, reject_refused};
@@ -95,15 +95,6 @@ impl Unchecked {
         }
     }
 
-    /// The guards of what another program may delete at any time while a
-    /// change of it waits: an account, a group or the unit file of a
-    /// service.
-    pub fn deletable() -> Self {
-        Self {
-            waiting: [Guard::Users, Guard::Memberships, Guard::Services].into(),
-        }
-    }
-
     /// The guards that have not run yet, in the order they run.
     pub fn waiting(&self) -> impl Iterator<Item = Guard> + '_ {
         self.waiting.iter().copied()
@@ -147,6 +138,28 @@ impl Unchecked {
                 self.waiting.remove(&guard);
                 dropped.extend(rejected);
             }
+        }
+
+        dropped
+    }
+
+    /// Runs the guards of what another program may delete at any time while
+    /// a change of it waits: an account, a group or the unit file of a
+    /// service. After a failed read of the accounts theirs wait again, so
+    /// the changes they met before are held until a good one.
+    pub fn recheck_deletable(
+        &mut self,
+        changes: &mut ChangeSet,
+        snapshot: &Snapshot,
+    ) -> Vec<Rejected> {
+        let mut again = Self {
+            waiting: [Guard::Users, Guard::Memberships, Guard::Services].into(),
+        };
+
+        let dropped = again.recheck(changes, snapshot);
+
+        if users::read_state(snapshot) == ReadState::Failed {
+            self.waiting.append(&mut again.waiting);
         }
 
         dropped

@@ -163,6 +163,14 @@ fn base(stem: &str, installed: &InstalledPackages) -> Option<PackageName> {
         .find(|candidate| installed.0.contains(candidate))
 }
 
+/// Whether the name alone tells a pack, where no list of the installed
+/// programs does.
+pub(super) fn is_named_as_pack(package: &PackageName) -> bool {
+    INFIXES
+        .iter()
+        .any(|infix| package.as_str().contains(&format!("{infix}-")))
+}
+
 fn compare(left: &PackRow, right: &PackRow, order: PackOrder) -> Ordering {
     let first = match order {
         PackOrder::Package => Ordering::Equal,

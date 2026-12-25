@@ -9,14 +9,16 @@ mod tests;
 
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::probes::Probe;
 
 use super::queue;
 use crate::domains::Packages;
-use crate::features::{Rejected, Why, reject};
+use crate::features::missing::part_or_why;
+use crate::features::{Rejected, Why, reject, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
-/// Drops the removals the package rules refuse. `None` while a removal
-/// waits for the graph.
+/// Drops the removals the package rules refuse, and each of them without the
+/// graph. `None` while a removal waits for the first probe.
 ///
 /// The removals are checked by name against the batch so far, so of two that
 /// free a protected dependency only together the second by name loses its place
@@ -28,7 +30,12 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
         return Some(Vec::new());
     }
 
-    snapshot.part::<PackageGraph>()?;
+    let graph = snapshot.part::<PackageGraph>();
+    if let Err(why) = part_or_why(snapshot, graph, &[Probe::PackageGraph])? {
+        return Some(reject_refused::<Packages>(changes, |_, wish, _| {
+            (!wish.is_on()).then(|| why.clone())
+        }));
+    }
 
     let mut kept: Vec<PackageName> = Vec::new();
     let mut dropped = Vec::new();

@@ -18,8 +18,10 @@ fn grace(phase: RunPhase) -> PageRun {
     run(RunKind::Password, "grace", phase)
 }
 
+/// The form of `hopper`, past the frame that sent it.
 fn retry() -> Retry<&'static str> {
-    Retry::new("form", RunKind::NewAccount, user_name("hopper"))
+    let sent = Retry::new("form", RunKind::NewAccount, user_name("hopper"));
+    step(sent, &PageRun::None)
 }
 
 fn step(retry: Retry<&'static str>, run: &PageRun) -> Retry<&'static str> {
@@ -51,26 +53,30 @@ fn a_done_run_drops_its_form() {
     assert_eq!(started.step(&hopper(RunPhase::Done)), RetryStep::Forget);
 }
 
-/// Another plan ran, so nothing was added.
+/// Another plan ran, so nothing was added. A run refused as it was sent
+/// never shows as sent.
 #[test]
 fn a_refused_run_gives_its_form_back() {
     let sent = step(retry(), &hopper(RunPhase::Sent));
 
     assert_eq!(sent.step(&PageRun::None), RetryStep::Reopen("form"));
+    assert_eq!(retry().step(&PageRun::None), RetryStep::Reopen("form"));
 }
 
-/// Until its own run started, the outcome of an earlier try or of another
-/// run is not this form's.
+/// In the frame that sends it the page still shows an earlier try.
 #[test]
 fn an_earlier_outcome_is_not_the_forms() {
-    let before = step(retry(), &hopper(RunPhase::Failed));
+    for earlier in [RunPhase::Failed, RunPhase::Done] {
+        let sent = Retry::new("form", RunKind::NewAccount, user_name("hopper"));
 
-    let cleared = step(before, &PageRun::None);
+        assert_eq!(sent.step(&hopper(earlier)), RetryStep::Wait(retry()));
+    }
+}
 
-    let other = step(cleared, &grace(RunPhase::Running));
-
+#[test]
+fn another_run_is_not_the_forms() {
     assert_eq!(
-        other.step(&grace(RunPhase::Failed)),
+        retry().step(&grace(RunPhase::Failed)),
         RetryStep::Wait(retry())
     );
 }
@@ -100,9 +106,15 @@ fn a_sent_run_takes_no_outcome_before_it_started() {
 }
 
 #[test]
-fn a_refused_run_shows_nothing() {
-    assert_eq!(grace(RunPhase::Sent).refused(), PageRun::None);
-    assert_eq!(grace(RunPhase::Running).refused(), grace(RunPhase::Running));
+fn a_refused_run_names_its_user() {
+    assert_eq!(
+        grace(RunPhase::Sent).refused(),
+        (PageRun::None, Some(user_name("grace")))
+    );
+    assert_eq!(
+        grace(RunPhase::Running).refused(),
+        (grace(RunPhase::Running), None)
+    );
 }
 
 /// Only the run the page started has an outcome to show. A later plan,

@@ -2,11 +2,14 @@
 //! applies them once the system is known.
 
 use serde_json::json;
-use toolbox_state::accounts::CurrentUser;
+use toolbox_state::accounts::{Accounts, CurrentUser};
+use toolbox_state::probes::{FailedProbes, Probe};
 
-use super::super::{recheck, recheck_groups, recheck_locks};
+use super::super::{read_state, recheck, recheck_groups, recheck_locks};
 use super::admins::with_admins;
+use super::own_unknown::own_account_unknown;
 use super::{queued, removal, snapshot};
+use crate::features::ReadState;
 use crate::test_support::{count, lock_flags, outcomes, restore_saved, user_name};
 use crate::{Snapshot, StepEnd, planned};
 
@@ -124,8 +127,6 @@ fn without_the_account_files_the_restored_queue_stays() {
 
 #[test]
 fn without_the_current_user_the_restored_queue_waits() {
-    use toolbox_state::accounts::Accounts;
-
     let full = snapshot();
     let accounts = full.part::<Accounts>().unwrap().clone();
     let mut without_current = Snapshot::default();
@@ -271,4 +272,107 @@ fn a_restored_failed_change_stays_failed_through_the_recheck() {
     assert_eq!(outcomes(&changes), failed);
     assert!(failed.iter().all(|(_, outcome)| outcome.is_failed()));
     assert_eq!(failed.len(), 3);
+}
+
+#[test]
+fn what_could_hit_the_own_account_goes_while_that_is_not_known() {
+    let mut changes = restore_saved(&[
+        ("removed-users", json!("grace"), removal("keep")),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "wheel" }),
+            json!("off"),
+        ),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "makers" }),
+            json!("off"),
+        ),
+        (
+            "home-folders",
+            json!("grace"),
+            json!({ "home": "/srv/grace", "files": "leave" }),
+        ),
+        ("full-names", json!("grace"), json!("Grace")),
+        ("full-names", json!("ghost"), json!("Ghost")),
+    ]);
+
+    let dropped = recheck(&mut changes, &own_account_unknown(&[])).unwrap();
+    let reasons: Vec<_> = dropped
+        .iter()
+        .map(|gone| (gone.domain, gone.why.text.unwrap()))
+        .collect();
+
+    assert_eq!(
+        reasons,
+        [
+            ("removed-users", "users-refused-own-account-unknown"),
+            ("groups", "users-refused-own-account-unknown"),
+            ("full-names", "users-refused-unknown-user"),
+            ("home-folders", "users-refused-own-account-unknown"),
+        ]
+    );
+    assert_eq!(
+        queued(&changes),
+        ["groups grace makers", "full-names grace"]
+    );
+}
+
+/// The lock flags decide nothing then, so nobody has to type a password
+/// for them.
+#[test]
+fn locks_go_without_the_flags_while_the_own_account_is_not_known() {
+    let mut changes = restore_saved(&[
+        ("removed-users", json!("ada"), removal("keep")),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "wheel" }),
+            json!("off"),
+        ),
+        ("account-locks", json!("grace"), json!("on")),
+        ("account-locks", json!("ada"), json!("off")),
+        ("account-locks", json!("http"), json!("off")),
+    ]);
+
+    let dropped = recheck_locks(&mut changes, &own_account_unknown(&[])).unwrap();
+
+    assert_eq!(dropped.len(), 4);
+    assert_eq!(queued(&changes), ["account-locks ada"]);
+}
+
+#[test]
+fn a_known_own_account_still_waits_for_the_lock_flags() {
+    let mut changes = restore_saved(&[("account-locks", json!("grace"), json!("on"))]);
+    let mut probed = snapshot();
+    probed.insert(FailedProbes::default());
+
+    assert_eq!(recheck_locks(&mut changes, &probed), None);
+    assert_eq!(changes.len(), 1);
+}
+
+/// The name may come with the next read, so nothing is dropped over it.
+#[test]
+fn a_failed_read_of_the_own_account_keeps_its_changes_until_the_next() {
+    let mut changes = restore_saved(&[
+        ("removed-users", json!("grace"), removal("keep")),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "wheel" }),
+            json!("off"),
+        ),
+        ("account-locks", json!("grace"), json!("on")),
+    ]);
+
+    let failed = own_account_unknown(&[Probe::User]);
+
+    assert_eq!(read_state(&failed), ReadState::Failed);
+    assert_eq!(recheck(&mut changes, &failed), None);
+    assert_eq!(recheck_locks(&mut changes, &failed), None);
+    assert_eq!(recheck_groups(&mut changes, &failed), None);
+    assert_eq!(changes.len(), 3);
+
+    let mut read = failed;
+    read.insert(CurrentUser(user_name("grace")));
+    assert_eq!(read_state(&read), ReadState::Waiting);
+    assert_eq!(count(recheck(&mut changes, &read)), Some(1));
 }

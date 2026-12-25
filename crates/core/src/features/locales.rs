@@ -12,8 +12,10 @@ use toolbox_state::locales::{
     CategoryLocales, CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames,
     SupportedLocales,
 };
+use toolbox_state::probes::Probe;
 
 use crate::domains::{Locales, SystemLocales};
+use crate::features::missing::{part_or_why, reject_all};
 use crate::features::search::{Needle, Searchable};
 use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Single, Snapshot};
@@ -115,10 +117,18 @@ impl Searchable for LocaleRow {
 }
 
 pub fn wanted_enabled(snapshot: &Snapshot, changes: &ChangeSet) -> BTreeSet<LocaleEntry> {
-    known(snapshot)
+    let kept = snapshot
+        .part::<EnabledLocales>()
         .into_iter()
-        .filter(|entry| wanted_on(entry, snapshot, changes))
-        .collect()
+        .flat_map(|enabled| &enabled.0)
+        .filter(|entry| changes.wish::<Locales>(entry) != Some(&Toggle::Off));
+
+    let queued = changes
+        .queued_iter::<Locales>()
+        .filter(|(_, wish)| wish.is_on())
+        .map(|(entry, _)| entry);
+
+    kept.chain(queued).cloned().collect()
 }
 
 /// `sr_rs@latin` of `sr_RS.UTF-8@latin`, so the character sets of one
@@ -231,28 +241,57 @@ pub(super) fn follow(before: &ChangeSet, changes: &mut ChangeSet, snapshot: &Sna
     view::drop_stranded_packs(changes, snapshot);
 }
 
-/// `None` until `/etc/locale.gen` and `/etc/locale.conf` were read, as nothing
-/// can be checked before.
+/// Drops every queued switch-off and system language the page would refuse, and
+/// each of them without the language of the system. Without the enabled locales
+/// every change goes.
+///
+/// `None` before the first probe.
 pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    snapshot.part::<EnabledLocales>()?;
-    snapshot.part::<CurrentSystemLocale>()?;
+    let enabled = snapshot.part::<EnabledLocales>();
+    if let Err(why) = part_or_why(snapshot, enabled, &[Probe::EnabledLocales])? {
+        let mut dropped = reject_all::<Locales>(changes, &why);
+        dropped.extend(reject_all::<SystemLocales>(changes, &why));
+        return Some(dropped);
+    }
 
-    Some(reject_refused::<Locales>(
-        changes,
-        |entry, wish, changes| {
-            if wish.is_on() {
-                return None;
-            }
+    let system = snapshot.part::<CurrentSystemLocale>();
+    if let Err(why) = part_or_why(snapshot, system, &[Probe::SystemLocale])? {
+        let mut dropped =
+            reject_refused::<Locales>(changes, |_, wish, _| (!wish.is_on()).then(|| why.clone()));
 
-            let refusal = refuses_off(entry, snapshot, changes)?;
-            let mut why = Why::of(refusal, entry.label());
-            if let Refusal::Category(categories) = refusal {
-                why.variables = Some(categories.to_string());
-            }
+        dropped.extend(reject_all::<SystemLocales>(changes, &why));
+        return Some(dropped);
+    }
 
-            Some(why)
-        },
-    ))
+    let mut dropped = switch_offs(changes, snapshot);
+    let languages = reject_refused::<SystemLocales>(changes, |_, language, changes| {
+        let refusal = system_allowed(language, changes, snapshot).err()?;
+        Some(Why::of(refusal, language.as_str()))
+    });
+
+    // The current language needs its locale again.
+    if !languages.is_empty() {
+        dropped.extend(languages);
+        dropped.extend(switch_offs(changes, snapshot));
+    }
+
+    Some(dropped)
+}
+
+fn switch_offs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    reject_refused::<Locales>(changes, |entry, wish, changes| {
+        if wish.is_on() {
+            return None;
+        }
+
+        let refusal = refuses_off(entry, snapshot, changes)?;
+        let mut why = Why::of(refusal, entry.label());
+        if let Refusal::Category(categories) = refusal {
+            why.variables = Some(categories.to_string());
+        }
+
+        Some(why)
+    })
 }
 
 fn refuses_off(entry: &LocaleEntry, snapshot: &Snapshot, changes: &ChangeSet) -> Option<Refusal> {
@@ -295,16 +334,23 @@ pub fn choose_system(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    if view::system_unread(snapshot) {
-        return Err(Refusal::SystemUnread);
-    }
-
-    if !provided(&locale, &wanted_enabled(snapshot, changes)) {
-        return Err(Refusal::NotEnabled);
-    }
-
+    system_allowed(&locale, changes, snapshot)?;
     changes.want::<SystemLocales>(Single, locale, snapshot);
     Ok(())
+}
+
+fn system_allowed(
+    locale: &LocaleName,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    if view::system_unread(snapshot) {
+        Err(Refusal::SystemUnread)
+    } else if provided(locale, &wanted_enabled(snapshot, changes)) {
+        Ok(())
+    } else {
+        Err(Refusal::NotEnabled)
+    }
 }
 
 fn wanted_locale_names(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleName> {
@@ -318,12 +364,6 @@ fn wanted_locale_names(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleNa
 
 fn provided(lang: &LocaleName, enabled: &BTreeSet<LocaleEntry>) -> bool {
     is_builtin_locale(lang) || enabled.iter().any(|entry| entry.provides(lang))
-}
-
-fn wanted_on(entry: &LocaleEntry, snapshot: &Snapshot, changes: &ChangeSet) -> bool {
-    changes
-        .wish::<Locales>(entry)
-        .map_or_else(|| is_enabled(entry, snapshot), |wish| wish.is_on())
 }
 
 fn is_enabled(entry: &LocaleEntry, snapshot: &Snapshot) -> bool {

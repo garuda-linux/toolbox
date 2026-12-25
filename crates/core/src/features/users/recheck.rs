@@ -1,32 +1,78 @@
 //! The guards of restored account changes.
 
 use toolbox_plan::GroupName;
-use toolbox_state::accounts::{AccountLockFlags, CurrentUser};
+use toolbox_state::accounts::AccountLockFlags;
+use toolbox_state::probes::{Probe, Read};
 
-use super::guards::{lockable, removable, removable_group, takes_last_admin};
+use super::guards::{
+    leave_ruled, lockable, membership_ruled, own_account, removable, removable_group,
+};
 use super::home::check_home;
-use super::{Accounts, Refusal, accounts, editable, listed_shell, membership_ruled};
+use super::{Accounts, Refusal, accounts, editable, listed_shell};
 use crate::domains::{
     AccountLocks, FullNames, Groups, HomeFolders, LoginShells, NewGroups, RemovedGroups,
     RemovedUsers,
 };
+use crate::features::missing::{part_or_why, reject_all};
 use crate::features::packages::queue::brings_packages;
-use crate::features::{Rejected, Why, reject, reject_refused};
+use crate::features::{ReadState, Rejected, Why, reject, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// Drops every queued removal, leave and account detail the page would
-/// refuse. The locks wait for their flags in [`recheck_locks`].
+/// refuse. The locks wait for their flags in [`recheck_locks`]. On a system
+/// without the account files every one goes, without the own account those
+/// that could hit it.
 ///
-/// `None` without the account files or the current user: nothing can be
-/// checked then and everything stays.
+/// `None` while [`read_state`] tells of no good read.
 pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    let accounts = accounts(snapshot).ok()?;
-    snapshot.part::<CurrentUser>()?;
+    let accounts = match account_files(snapshot)? {
+        Ok(accounts) => accounts,
+        Err(why) => {
+            let mut dropped = reject_all::<RemovedUsers>(changes, &why);
+            dropped.extend(reject_all::<Groups>(changes, &why));
+            dropped.extend(reject_all::<LoginShells>(changes, &why));
+            dropped.extend(reject_all::<FullNames>(changes, &why));
+            dropped.extend(reject_all::<HomeFolders>(changes, &why));
+            return Some(dropped);
+        }
+    };
 
-    let mut dropped = removals(changes, snapshot);
-    dropped.extend(admin_leaves(changes, snapshot));
+    if own_account(snapshot) == Read::NotYet {
+        return None;
+    }
+
+    let mut dropped = lost_admins(changes, snapshot);
     dropped.extend(texts(changes, snapshot, accounts));
     Some(dropped)
+}
+
+/// Whether the account files or the name of the own account could not be
+/// read. The next read may bring them, so the guards wait for it.
+pub fn read_state(snapshot: &Snapshot) -> ReadState {
+    let files = Read::of(snapshot, accounts(snapshot).ok(), &[Probe::Accounts]);
+
+    if files == Read::Failed || own_account(snapshot) == Read::Failed {
+        ReadState::Failed
+    } else {
+        ReadState::Waiting
+    }
+}
+
+/// `None` before the first probe and while [`read_state`] tells of a failed
+/// read.
+fn account_files(snapshot: &Snapshot) -> Option<Result<&Accounts, Why>> {
+    if read_state(snapshot) == ReadState::Failed {
+        return None;
+    }
+
+    part_or_why(snapshot, accounts(snapshot).ok(), &[Probe::Accounts])
+}
+
+/// Drops the removals and the leaves of an admin group the page would refuse.
+fn lost_admins(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    let mut dropped = removals(changes, snapshot);
+    dropped.extend(admin_leaves(changes, snapshot));
+    dropped
 }
 
 fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
@@ -48,19 +94,31 @@ fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
 }
 
 /// Drops the removals and admin-group leaves the lock flags now refuse,
-/// then the queued locks the page would refuse.
+/// then the queued locks the page would refuse. On a system without the
+/// account files every one goes. Without the own account the removals, leaves
+/// and locks go, and what is left needs no flags.
 ///
-/// `None` without the account files, the current user or the lock flags:
-/// nothing can be checked then and all stays.
+/// `None` as [`recheck`], and while the lock flags are not read.
 pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    accounts(snapshot).ok()?;
-    snapshot.part::<CurrentUser>()?;
-    snapshot.part::<AccountLockFlags>()?;
+    if let Err(why) = account_files(snapshot)? {
+        let mut dropped = reject_all::<RemovedUsers>(changes, &why);
+        dropped.extend(reject_all::<Groups>(changes, &why));
+        dropped.extend(reject_all::<AccountLocks>(changes, &why));
+        return Some(dropped);
+    }
+
+    match own_account(snapshot) {
+        Read::NotYet | Read::Failed => return None,
+        Read::Known => {
+            // toolbox-lint: allow(guard-without-reason) No probe reads the flags. `Guard::hold` names their own read, also when it failed.
+            snapshot.part::<AccountLockFlags>()?;
+        }
+        Read::Absent => {}
+    }
 
     // A lock is easily undone and a removal is not, so where they compete
     // for the last unlocked admin the removal is the one dropped.
-    let mut dropped = removals(changes, snapshot);
-    dropped.extend(admin_leaves(changes, snapshot));
+    let mut dropped = lost_admins(changes, snapshot);
     dropped.extend(locks(changes, snapshot));
     Some(dropped)
 }
@@ -68,11 +126,18 @@ pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec
 /// Drops every queued membership and group removal the page would
 /// refuse: root, an unknown user, a primary group, a system group. A
 /// membership of an unknown group goes too, unless something queued may
-/// create the group.
+/// create the group. On a system without the account files every one goes.
 ///
-/// `None` without the account files.
+/// `None` as [`recheck`].
 pub fn recheck_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    let accounts = accounts(snapshot).ok()?;
+    let accounts = match account_files(snapshot)? {
+        Ok(accounts) => accounts,
+        Err(why) => {
+            let mut dropped = reject_all::<Groups>(changes, &why);
+            dropped.extend(reject_all::<RemovedGroups>(changes, &why));
+            return Some(dropped);
+        }
+    };
 
     let mut dropped = memberships(changes, accounts, snapshot);
     dropped.extend(removed_groups(changes, accounts));
@@ -142,17 +207,13 @@ fn admin_leaves(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
     let mut dropped = Vec::new();
 
     for (membership, wish) in changes.queued::<Groups>() {
-        if !membership.group.is_admin() || wish.is_on() {
+        if wish.is_on() || !membership.group.is_admin() {
             continue;
         }
 
         // Counted as a member again, the user shows as the last admin.
         let checked = changes.recheck::<Groups, _>(&membership, |_, changes| {
-            if takes_last_admin(&membership.user, Some(&membership), changes, snapshot) {
-                Err(Refusal::LastAdmin)
-            } else {
-                Ok(())
-            }
+            leave_ruled(&membership, changes, snapshot)
         });
 
         if let Err(refusal) = checked {

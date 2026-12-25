@@ -221,7 +221,7 @@
       "string": "{name} kann nicht entfernt werden, weil das System ohne diesen Parameter kein Root-Dateisystem zum Starten findet."
     },
     "boot-refused-remembers": {
-      "string": "GRUB startet den zuletzt gestarteten Eintrag. „Letzten Eintrag merken“ ausschalten, um einen Standardeintrag zu wählen."
+      "string": "Der zuletzt gestartete Eintrag ist der Standard. „Letzten Eintrag merken“ ausschalten, um einen Standardeintrag zu wählen."
     },
     "boot-refused-kernel-leaving": {
       "string": "Der Kernel dieses Eintrags ist zum Entfernen vorgemerkt. Zuerst das Entfernen zurücknehmen."
@@ -347,7 +347,7 @@
       "string": "Der Kernel {kernel} ist bereits der Standardeintrag."
     },
     "boot-proposal-remember": {
-      "string": "GRUB startet den zuletzt gestarteten Eintrag. „Letzten Eintrag merken“ ausschalten, um den Kernel {kernel} zum Standard zu machen."
+      "string": "Der zuletzt gestartete Eintrag ist der Standard. „Letzten Eintrag merken“ ausschalten, um den Kernel {kernel} zum Standard zu machen."
     },
     "boot-proposal-none": {
       "string": "Im Bootmenü fehlt ein Eintrag für den Kernel {kernel}. Den Eintrag selbst wählen oder das Menü neu erstellen, indem eine beliebige Änderung auf dieser Seite übernommen wird."
@@ -4212,6 +4212,9 @@
     },
     "changes-old-path-password": {
       "string": "Da paru das Passwort bei jedem Schritt abfragt, muss es unter Umständen mehrmals eingegeben werden."
+    },
+    "changes-unread-accounts": {
+      "string": "Übernehmen ist nicht möglich, weil die Konten dieses Systems nicht gelesen werden konnten."
     },
     "changes-unread-locks": {
       "string": "Übernehmen ist nicht möglich, weil der Sperrstatus der Konten nicht gelesen werden konnte."
@@ -9410,6 +9413,9 @@
     },
     "users-refused-current-user-home": {
       "string": "{name} ist das aktuell angemeldete Konto. Das Home-Verzeichnis lässt sich nicht ändern, solange unter diesem Konto Programme laufen."
+    },
+    "users-refused-own-account-unknown": {
+      "string": "Garuda Toolbox kann nicht feststellen, welches Konto aktuell angemeldet ist, und diese Änderung könnte es betreffen."
     },
     "users-refused-system-account": {
       "string": "{name} ist ein Systemkonto. Nur reguläre Benutzerkonten lassen sich entfernen."

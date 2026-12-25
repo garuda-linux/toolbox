@@ -23,7 +23,7 @@ boot-refused-unknown-theme = Dieses Plymouth-Theme ist nicht installiert: { $nam
 boot-refused-no-kernel-cmdline = /etc/kernel/cmdline gibt es auf diesem System nicht. Die Kernel-Parameter stehen in den einzelnen Booteinträgen, daher lässt sich hier nichts ändern.
 boot-refused-custom-kernel-cmdline = Die Kernel-Befehlszeile lässt sich hier nicht ändern. Die Datei /etc/kernel/cmdline auf der Seite „Konfigurationsdateien“ bearbeiten.
 boot-refused-protected-parameter = { $name } kann nicht entfernt werden, weil das System ohne diesen Parameter kein Root-Dateisystem zum Starten findet.
-boot-refused-remembers = GRUB startet den zuletzt gestarteten Eintrag. „Letzten Eintrag merken“ ausschalten, um einen Standardeintrag zu wählen.
+boot-refused-remembers = Der zuletzt gestartete Eintrag ist der Standard. „Letzten Eintrag merken“ ausschalten, um einen Standardeintrag zu wählen.
 boot-refused-kernel-leaving = Der Kernel dieses Eintrags ist zum Entfernen vorgemerkt. Zuerst das Entfernen zurücknehmen.
 boot-refused-empty = Es wurde nichts eingegeben.
 boot-refused-too-long = Die Eingabe ist zu lang: { $name }
@@ -69,7 +69,7 @@ boot-os-prober-detail = Fügt andere installierte Systeme mit os-prober zum Boot
 # A kernel the Kernels page proposed as the default.
 boot-proposal-offer = Der Menüeintrag des Kernels { $kernel } kann Standard werden. Vorgemerkt wird er erst mit „Als Standard vormerken“.
 boot-proposal-same = Der Kernel { $kernel } ist bereits der Standardeintrag.
-boot-proposal-remember = GRUB startet den zuletzt gestarteten Eintrag. „Letzten Eintrag merken“ ausschalten, um den Kernel { $kernel } zum Standard zu machen.
+boot-proposal-remember = Der zuletzt gestartete Eintrag ist der Standard. „Letzten Eintrag merken“ ausschalten, um den Kernel { $kernel } zum Standard zu machen.
 boot-proposal-none = Im Bootmenü fehlt ein Eintrag für den Kernel { $kernel }. Den Eintrag selbst wählen oder das Menü neu erstellen, indem eine beliebige Änderung auf dieser Seite übernommen wird.
 boot-proposal-sdboot-none = Für systemd-boot gibt es noch kein Image des Kernels { $kernel }. Es wird erstellt, wenn der Kernel installiert oder aktualisiert wird. Danach den Eintrag selbst wählen.
 boot-proposal-loading = Der Menüeintrag des Kernels { $kernel } wird gesucht…

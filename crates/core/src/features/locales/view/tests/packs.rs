@@ -1,8 +1,9 @@
 use toolbox_plan::Toggle;
-use toolbox_state::locales::EnabledLocales;
+use toolbox_state::locales::{EnabledLocales, SupportedLocales};
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::probes::{FailedProbes, Probe};
 
-use super::super::{add_missing_packs, pack_rows, packs_known, toggle_pack};
+use super::super::{add_missing_packs, pack_rows, packs_known, recheck_packs, toggle_pack};
 use super::snapshot;
 use crate::domains::{Locales, Packages};
 use crate::test_support::{locale_entry, package, packages};
@@ -104,4 +105,51 @@ fn queue_all_takes_only_the_packs_the_search_lists() {
         changes.wish::<Packages>(&package("firefox-i18n-de")),
         Some(&Toggle::On)
     );
+}
+
+/// Without the sync databases the installed programs still tell a pack from
+/// another package.
+#[test]
+fn a_restored_queue_loses_its_packs_without_the_sync_databases() {
+    let mut unsynced = Snapshot::default();
+    let installed = snapshot().part::<InstalledPackages>().unwrap().clone();
+    let supported = snapshot().part::<SupportedLocales>().unwrap().clone();
+    unsynced.insert(installed);
+    unsynced.insert(supported);
+    unsynced.insert(FailedProbes::default());
+
+    let mut changes = ChangeSet::default();
+    for name in ["firefox-de", "htop"] {
+        changes.want::<Packages>(package(name), Toggle::On, &unsynced);
+    }
+
+    assert_eq!(
+        recheck_packs(&mut changes, &unsynced).map(|dropped| dropped.len()),
+        Some(1)
+    );
+    assert_eq!(changes.wish::<Packages>(&package("firefox-de")), None);
+    assert_eq!(changes.len(), 1);
+}
+
+/// Which languages are enabled is not known then, so none is called unwanted.
+#[test]
+fn a_restored_pack_goes_as_unread_without_the_enabled_locales() {
+    let full = snapshot();
+    let mut unread = Snapshot::default();
+    unread.insert(full.part::<InstalledPackages>().unwrap().clone());
+    unread.insert(full.part::<SyncPackages>().unwrap().clone());
+    unread.insert(full.part::<SupportedLocales>().unwrap().clone());
+
+    let mut changes = ChangeSet::default();
+    changes.want::<Packages>(package("firefox-i18n-de"), Toggle::On, &unread);
+
+    assert_eq!(recheck_packs(&mut changes, &unread), None);
+    assert_eq!(changes.len(), 1, "the first probe is not over");
+
+    unread.insert(FailedProbes::new([Probe::EnabledLocales]));
+    let dropped = recheck_packs(&mut changes, &unread).unwrap();
+
+    assert_eq!(dropped.len(), 1);
+    assert_eq!(dropped[0].why.text, Some("changes-why-part-unread"));
+    assert!(changes.is_empty());
 }

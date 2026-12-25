@@ -21,17 +21,19 @@ use toolbox_state::kernels::{
     RunningKernel, builds, modules,
 };
 use toolbox_state::packages::Origin;
+use toolbox_state::probes::Probe;
 use toolbox_text::OutsideText;
 
 pub(crate) use self::edits::{build_release, builds_for, follow};
 use self::edits::{package_rule, unqueue};
 pub use self::edits::{set_builds, set_headers};
 pub use self::headers::{HeadersRefusal, headers_refusal, install_missing_headers, lacks_headers};
-use self::names::{PREFIX, flavour_match, headers_of, is_base, priority};
+use self::names::{flavour_match, headers_of, is_base, is_named_as_kernel, priority};
 use crate::domains::Packages;
+use crate::features::missing::part_or_why;
 use crate::features::packages::{clash, queue};
 use crate::features::toggles::Subject;
-use crate::features::{Refused, Rejected, Why, boot, reject};
+use crate::features::{Refused, Rejected, Why, boot, reject, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -242,7 +244,7 @@ pub fn toggle(
         }
         (false, false) => unqueue(kernel, Toggle::On, &mut next),
         (true, false) => {
-            removable(kernel, listed, changes)
+            removable(kernel, listed, changes, snapshot)
                 .map_err(|refusal| Refused::new(refusal, Subject::Package(kernel.name.clone())))?;
             let both = [kernel.name.clone(), kernel.headers.clone()];
             queue::protection_allows(&both, changes, snapshot).map_err(package_rule)?;
@@ -255,12 +257,22 @@ pub fn toggle(
 }
 
 /// Drops every queued removal of a kernel the page would refuse, with
-/// the removal of its headers.
+/// the removal of its headers. Without the kernel packages every removal
+/// named as a kernel goes.
 ///
-/// `None` without the kernel packages in `snapshot`: nothing can be
-/// checked then and everything stays.
+/// `None` before the first probe.
 pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    let kernels = kernels(snapshot.part::<LinuxPackages>()?, releases_of(snapshot));
+    let packages = snapshot.part::<LinuxPackages>();
+    let packages = match part_or_why(snapshot, packages, &[Probe::LinuxPackages])? {
+        Ok(packages) => packages,
+        Err(why) => {
+            return Some(reject_refused::<Packages>(changes, |package, wish, _| {
+                (!wish.is_on() && is_named_as_kernel(package)).then(|| why.clone())
+            }));
+        }
+    };
+
+    let kernels = kernels(packages, releases_of(snapshot));
     let listed = Listed {
         kernels: &kernels,
         running: booted(snapshot, &kernels),
@@ -273,7 +285,7 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
             continue;
         }
 
-        if let Err(refusal) = removable(kernel, listed, changes) {
+        if let Err(refusal) = removable(kernel, listed, changes, snapshot) {
             let why = Why::of(refusal, kernel.name.as_str());
             for package in [&kernel.name, &kernel.headers] {
                 if changes.wish::<Packages>(package) == Some(&Toggle::Off) {
@@ -302,13 +314,7 @@ pub fn may_remove(
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
     let Some((kernels, _)) = kernels_of(snapshot) else {
-        let name = package.as_str();
-        let is_kernel = name == PREFIX
-            || name
-                .strip_prefix(PREFIX)
-                .is_some_and(|rest| rest.starts_with('-'));
-
-        return if is_kernel {
+        return if is_named_as_kernel(package) {
             Err(Refusal::RunningUnknown)
         } else {
             Ok(())
@@ -327,14 +333,18 @@ pub fn may_remove(
         running: booted(snapshot, &kernels),
     };
 
-    removable(kernel, listed, changes)
+    removable(kernel, listed, changes, snapshot)
 }
 
-fn removable(kernel: &Kernel, listed: Listed<'_>, changes: &ChangeSet) -> Result<(), Refusal> {
-    match listed.running {
-        None => return Err(Refusal::RunningUnknown),
-        Some(running) if running.name == kernel.name => return Err(Refusal::Running),
-        Some(_) => {}
+fn removable(
+    kernel: &Kernel,
+    listed: Listed<'_>,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    let running = listed.running.ok_or(Refusal::RunningUnknown)?;
+    if running.name == kernel.name {
+        return Err(Refusal::Running);
     }
 
     if !listed
@@ -345,7 +355,7 @@ fn removable(kernel: &Kernel, listed: Listed<'_>, changes: &ChangeSet) -> Result
         return Err(Refusal::LastKernel);
     }
 
-    if boot::default_queued(&kernel.name, changes) {
+    if boot::default_queued(&kernel.name, changes, snapshot) {
         return Err(Refusal::DefaultQueued);
     }
 

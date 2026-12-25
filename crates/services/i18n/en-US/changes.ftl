@@ -89,6 +89,7 @@ changes-build-packages = Packages
 changes-old-path-password = paru asks for the password for each step, so it may ask several times.
 # Why Apply is disabled after a read failed, for example when the password
 # prompt was closed. The popover shows it with a Read again button.
+changes-unread-accounts = Apply waits: the accounts of this system could not be read.
 changes-unread-locks = Apply waits: the lock state of the accounts could not be read.
 changes-unread-aur = Apply waits: the package list of the AUR could not be read.
 # Why a queued change was taken out of the queue, after its sentence.

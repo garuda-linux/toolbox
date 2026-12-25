@@ -8,9 +8,10 @@ mod tests;
 use super::{Recheck, boot, kernels, locales, missing, network, packages, services, users};
 use crate::Domain as _;
 use crate::domains::{
-    AccountLocks, AurPackages, FullNames, Groups, GrubDefaults, Hblock, HomeFolders, Locales,
-    LoginShells, ModuleBlacklist, NewGroups, Packages, PlymouthThemes, RemovedGroups, RemovedUsers,
-    SdBootKernelDomain, SystemUnits, UserUnits, WifiBackends,
+    AccountLocks, AurPackages, FullNames, Groups, GrubDefaults, Hblock, HomeFolders,
+    LoaderSettingsDomain, Locales, LoginShells, ModuleBlacklist, NewGroups, Packages,
+    PlymouthThemes, RemovedGroups, RemovedUsers, SdBootKernelDomain, SystemLocales, SystemUnits,
+    UserUnits, WifiBackends,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumIter)]
@@ -20,6 +21,8 @@ pub enum Guard {
     /// Apart from the users: the lock flags come from the helper once the
     /// Users page asks, long after the account files.
     UserLocks,
+    /// Before the kernels, as a queued default entry keeps its kernel.
+    Grub,
     Kernels,
     Locales,
     LanguagePacks,
@@ -27,7 +30,6 @@ pub enum Guard {
     /// only the removals they kept.
     PackageRemovals,
     Plymouth,
-    Grub,
     ModuleBlacklist,
     NewGroups,
     Hblock,
@@ -47,9 +49,19 @@ pub enum ReadState {
     Waiting,
 }
 
+/// The state of each read whose failure Apply's text names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadStates {
+    /// As [`users::read_state`] tells it of the snapshot.
+    pub accounts: ReadState,
+    pub locks: ReadState,
+    pub aur: ReadState,
+}
+
 impl Guard {
     /// The domains whose changes it may drop, so a plan of them waits
-    /// for it.
+    /// for it. The locks are not dropped by the users' guard, yet their own
+    /// cannot run before it.
     pub const fn domains(self) -> &'static [&'static str] {
         match self {
             Self::Users => &[
@@ -58,13 +70,18 @@ impl Guard {
                 LoginShells::ID,
                 FullNames::ID,
                 HomeFolders::ID,
+                AccountLocks::ID,
             ],
             Self::Memberships => &[Groups::ID, RemovedGroups::ID],
             Self::UserLocks => &[RemovedUsers::ID, Groups::ID, AccountLocks::ID],
             Self::Kernels | Self::LanguagePacks | Self::PackageRemovals => &[Packages::ID],
-            Self::Locales => &[Locales::ID],
+            Self::Locales => &[Locales::ID, SystemLocales::ID],
             Self::Plymouth => &[PlymouthThemes::ID, SdBootKernelDomain::ID],
-            Self::Grub => &[GrubDefaults::ID, SdBootKernelDomain::ID],
+            Self::Grub => &[
+                GrubDefaults::ID,
+                SdBootKernelDomain::ID,
+                LoaderSettingsDomain::ID,
+            ],
             Self::ModuleBlacklist => &[ModuleBlacklist::ID],
             Self::NewGroups => &[NewGroups::ID],
             Self::Hblock => &[Hblock::ID],
@@ -81,7 +98,7 @@ impl Guard {
             Self::UserLocks => users::recheck_locks,
             Self::Kernels => kernels::recheck,
             Self::Locales => locales::recheck,
-            Self::LanguagePacks => locales::view::drop_stranded_packs,
+            Self::LanguagePacks => locales::view::recheck_packs,
             Self::PackageRemovals => packages::recheck::recheck,
             Self::Plymouth => boot::recheck,
             Self::Grub => boot::recheck_grub,
@@ -94,13 +111,16 @@ impl Guard {
         }
     }
 
-    /// Why Apply waits for this guard. Only the locks and the AUR read
-    /// name their own part, the other guards wait for the system as a
-    /// whole.
-    pub const fn hold(self, locks: ReadState, aur: ReadState) -> GuardHold {
+    /// Why Apply waits for this guard. Only the accounts, the locks and the
+    /// AUR read name their own part, the other guards wait for the system as
+    /// a whole.
+    pub fn hold(self, reads: ReadStates) -> GuardHold {
         match self {
-            Self::UserLocks => GuardHold::Part(ReadPart::Locks, locks),
-            Self::AurPackages => GuardHold::Part(ReadPart::Aur, aur),
+            Self::UserLocks => GuardHold::Part(ReadPart::Locks, reads.locks),
+            Self::AurPackages => GuardHold::Part(ReadPart::Aur, reads.aur),
+            Self::Users | Self::Memberships if reads.accounts == ReadState::Failed => {
+                GuardHold::AccountsUnread
+            }
             Self::Users
             | Self::Memberships
             | Self::Kernels
@@ -131,6 +151,8 @@ pub enum ReadPart {
 pub enum GuardHold {
     /// A part read on demand, failed or still due.
     Part(ReadPart, ReadState),
+    /// The last read of the system could not read the accounts.
+    AccountsUnread,
     /// The read of the system as a whole.
     System,
 }
@@ -142,6 +164,7 @@ impl GuardHold {
             Self::Part(ReadPart::Locks, ReadState::Waiting) => "changes-wait-locks",
             Self::Part(ReadPart::Aur, ReadState::Failed) => "changes-unread-aur",
             Self::Part(ReadPart::Aur, ReadState::Waiting) => "changes-wait-aur",
+            Self::AccountsUnread => "changes-unread-accounts",
             Self::System => "changes-wait-read",
         }
     }

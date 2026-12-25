@@ -1,6 +1,7 @@
 //! The codes the UI compares, pinned: they are derived from the variant
 //! names, so a renamed variant would change one without a word.
 
+mod part_missing;
 mod recheck;
 
 use super::{boot, bootrepair, kernels, locales, network, users};
@@ -68,6 +69,7 @@ fn the_codes_of_users_refusal_stay() {
         (users::Refusal::Root, "root"),
         (users::Refusal::CurrentUser, "current-user"),
         (users::Refusal::CurrentUserHome, "current-user-home"),
+        (users::Refusal::OwnAccountUnknown, "own-account-unknown"),
         (users::Refusal::SystemAccount, "system-account"),
         (users::Refusal::LastAdmin, "last-admin"),
         (users::Refusal::LastAdminLock, "last-admin-lock"),

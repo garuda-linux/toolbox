@@ -102,7 +102,7 @@ fn a_guard_runs_once() {
 
     assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 0);
     assert_eq!(changes.len(), 1, "what came later met the page's guard");
-    assert_ne!(unchecked, Unchecked::default(), "the kernels still wait");
+    assert_eq!(unchecked, Unchecked::default(), "the probe is over");
 }
 
 #[test]

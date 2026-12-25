@@ -14,6 +14,7 @@ pub mod view;
 
 use std::sync::LazyLock;
 
+pub use default::leaving_beside_default;
 pub(crate) use default::{default_queued, set_default};
 pub use flags::Flag;
 pub(crate) use flags::free_parameters;
@@ -53,7 +54,7 @@ pub enum Refusal {
     NoKernelCmdline,
     /// [`Refusal::CustomCommandLine`] of `/etc/kernel/cmdline`.
     CustomKernelCmdline,
-    /// GRUB boots the entry booted last, so the page offers no default
+    /// The entry booted last starts, so the page offers no default
     /// entry until remembering is off.
     Remembers,
     /// The entry leaves the menu with its kernel, which waits for its

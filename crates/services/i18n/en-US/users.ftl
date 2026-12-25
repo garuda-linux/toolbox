@@ -78,6 +78,8 @@ users-run-new-account-failed = The account { $user } could not be added. The Con
 users-refused-root = { $name } is a root account. Garuda Toolbox does not change it.
 users-refused-current-user = { $name } is the account you are logged in with. It cannot lock or remove itself.
 users-refused-current-user-home = { $name } is the account you are logged in with. Its home folder cannot change while it runs programs.
+# An account from LDAP or sssd has no name the app can compare with.
+users-refused-own-account-unknown = Garuda Toolbox cannot tell which account you are logged in with, and this change could affect it.
 users-refused-system-account = { $name } is a system account. Only accounts of people can be removed.
 users-refused-outside-user-range = { $name } has a user ID outside 1000 to 60000, so it stays as it is.
 users-refused-last-admin = { $name } is the last administrator. Without one nobody could administer this system.

@@ -143,6 +143,7 @@ impl RefusalText for super::users::Refusal {
             Self::Root => "users-refused-root",
             Self::CurrentUser => "users-refused-current-user",
             Self::CurrentUserHome => "users-refused-current-user-home",
+            Self::OwnAccountUnknown => "users-refused-own-account-unknown",
             Self::SystemAccount => "users-refused-system-account",
             Self::OutsideUserRange => "users-refused-outside-user-range",
             Self::LastAdmin => "users-refused-last-admin",

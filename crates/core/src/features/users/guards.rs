@@ -7,7 +7,7 @@ use std::path::Path;
 use toolbox_plan::{GroupName, HomeDirectory, HomeFolder, ShellPath, Toggle, UserName};
 use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser, User};
 use toolbox_state::parts::AvailableShells;
-use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::probes::{Probe, Read};
 
 use super::home::lives_in;
 use super::{ADMIN_GROUPS, Refusal, accounts, editable};
@@ -55,14 +55,73 @@ pub(super) fn joinable<'group>(
     }
 }
 
+/// [`super::membership_allowed`] for a restored queue, which keeps a membership
+/// beside the removal it came with.
+pub(super) fn membership_ruled(
+    membership: &Membership,
+    wish: Toggle,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    let accounts = accounts(snapshot)?;
+
+    joinable(&membership.user, [&membership.group], wish, accounts)?;
+
+    if accounts.is_primary(&membership.user, &membership.group) {
+        return Err(Refusal::PrimaryGroup);
+    }
+
+    if wish.is_on() {
+        Ok(())
+    } else {
+        leave_ruled(membership, changes, snapshot)
+    }
+}
+
+/// Whether `membership` may end. In a group that is none of the admins'
+/// nobody loses rights.
+pub(super) fn leave_ruled(
+    membership: &Membership,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    leavable(&membership.user, [&membership.group], snapshot)?;
+
+    if takes_last_admin(&membership.user, Some(membership), changes, snapshot) {
+        Err(Refusal::LastAdmin)
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether `user` may lose the rights `groups` give, as far as the own account
+/// is concerned. Only a member has them, so a queued join can be taken back.
+pub(super) fn leavable<'group>(
+    user: &UserName,
+    groups: impl IntoIterator<Item = &'group GroupName>,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    let accounts = accounts(snapshot)?;
+    let leaves = groups.into_iter().any(|group| {
+        group.is_admin() && accounts.is_member(user, group) && !accounts.is_primary(user, group)
+    });
+
+    if leaves && own_account_unknown(snapshot) {
+        Err(Refusal::OwnAccountUnknown)
+    } else {
+        Ok(())
+    }
+}
+
 /// Whether `user` may be removed. A removal of `user` that is queued
 /// already must be taken out first, or the user never counts as an admin.
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, the app's own user, a system account, an unknown
-/// user, the last member of [`ADMIN_GROUPS`] or a folder to delete that is
-/// no [`HomeDirectory`] or holds the home of another account.
+/// [`Refusal`] for root, the app's own user or while that is unknown, a
+/// system account, an unknown user, the last member of [`ADMIN_GROUPS`] or a
+/// folder to delete that is no [`HomeDirectory`] or holds the home of another
+/// account.
 pub(super) fn removable(
     user: &UserName,
     home: HomeFolder,
@@ -72,9 +131,7 @@ pub(super) fn removable(
     let accounts = accounts(snapshot)?;
     let account = editable(user, accounts)?;
 
-    if is_current(user, snapshot) {
-        return Err(Refusal::CurrentUser);
-    }
+    not_own(user, Refusal::CurrentUser, snapshot)?;
 
     if !account.is_regular() {
         return Err(Refusal::SystemAccount);
@@ -123,10 +180,10 @@ fn holds_another(
 /// # Errors
 ///
 /// [`Refusal`] for root, an unknown user, an account outside the user ids
-/// of people, locking the app's own user, locking a member of
-/// [`ADMIN_GROUPS`] while the admins cannot be told,
-/// [`Refusal::LockStateUnknown`] while their lock flags cannot, or
-/// locking the last of them.
+/// of people, locking the app's own user or while that is unknown, locking a
+/// member of [`ADMIN_GROUPS`] while the admins cannot be told,
+/// [`Refusal::LockStateUnknown`] while their lock flags cannot, or locking the
+/// last of them.
 pub(super) fn lockable(
     user: &UserName,
     wish: Toggle,
@@ -141,9 +198,7 @@ pub(super) fn lockable(
         return Ok(());
     }
 
-    if is_current(user, snapshot) {
-        return Err(Refusal::CurrentUser);
-    }
+    not_own(user, Refusal::CurrentUser, snapshot)?;
 
     let admin = in_admin_group(user, None, accounts, changes);
 
@@ -167,6 +222,28 @@ pub(super) fn is_current(user: &UserName, snapshot: &Snapshot) -> bool {
     snapshot
         .part::<CurrentUser>()
         .is_some_and(|current| current.0 == *user)
+}
+
+/// `own` for the account the app runs for, and
+/// [`Refusal::OwnAccountUnknown`] while any account may be that one.
+pub(super) fn not_own(user: &UserName, own: Refusal, snapshot: &Snapshot) -> Result<(), Refusal> {
+    if is_current(user, snapshot) {
+        Err(own)
+    } else if own_account_unknown(snapshot) {
+        Err(Refusal::OwnAccountUnknown)
+    } else {
+        Ok(())
+    }
+}
+
+/// An account from LDAP or sssd is absent, as `/etc/passwd` never names it.
+pub(super) fn own_account(snapshot: &Snapshot) -> Read {
+    Read::of(snapshot, snapshot.part::<CurrentUser>(), &[Probe::User])
+}
+
+/// Whether the probe is over and named no own account.
+fn own_account_unknown(snapshot: &Snapshot) -> bool {
+    matches!(own_account(snapshot), Read::Failed | Read::Absent)
 }
 
 /// The rule behind [`Refusal::LastAdmin`] and [`Refusal::LastAdminLock`]:
@@ -301,21 +378,13 @@ pub(super) fn removable_group(group: &GroupName, accounts: &Accounts) -> Result<
 /// [`Refusal::ShellNotListed`] when it does not, [`Refusal::ShellsUnread`]
 /// when it could not be read.
 pub(super) fn listed_shell(shell: &ShellPath, snapshot: &Snapshot) -> Result<(), Refusal> {
-    let listed = snapshot
-        .part::<AvailableShells>()
-        .is_some_and(|shells| shells.0.contains(shell));
+    let shells = snapshot.part::<AvailableShells>();
 
-    if listed {
-        return Ok(());
-    }
-
-    let unread = snapshot
-        .part::<FailedProbes>()
-        .is_some_and(|failed| failed.contains(Probe::AvailableShells));
-
-    Err(if unread {
-        Refusal::ShellsUnread
+    if shells.is_some_and(|shells| shells.0.contains(shell)) {
+        Ok(())
+    } else if Read::of(snapshot, shells, &[Probe::AvailableShells]) == Read::Failed {
+        Err(Refusal::ShellsUnread)
     } else {
-        Refusal::ShellNotListed
-    })
+        Err(Refusal::ShellNotListed)
+    }
 }

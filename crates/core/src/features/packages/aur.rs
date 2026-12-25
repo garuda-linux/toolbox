@@ -361,6 +361,7 @@ pub fn may_run(
 /// conflicts with an installed package. A build that waits for an order
 /// under a refused route becomes paru's.
 pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+    // toolbox-lint: allow(guard-without-reason) No probe reads the copy. `Guard::hold` names its own read, also when it failed.
     snapshot.part::<AurNames>()?;
 
     let dropped = reject_refused::<AurPackages>(changes, |item, wish, changes| {

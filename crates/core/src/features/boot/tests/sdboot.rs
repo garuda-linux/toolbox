@@ -1,7 +1,9 @@
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
 use toolbox_plan::testing::grub::adds;
-use toolbox_plan::{KernelParameter, KernelParameters, Toggle};
-use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline, PlymouthState, SdBootKernel};
+use toolbox_plan::{KernelParameter, KernelParameters, LoaderDefault, Toggle};
+use toolbox_state::boot::{
+    BootLoader, CmdlineSource, CurrentLoader, KernelCmdline, PlymouthState, SdBootKernel,
+};
 use toolbox_state::parts::InstalledPackages;
 
 use super::super::{
@@ -188,7 +190,8 @@ fn a_restored_theme_plymouth_lacks_is_dropped() {
 
 #[test]
 fn a_restored_command_line_is_dropped_where_the_line_is_left_alone() {
-    let snapshot = image(LIVE, &[]);
+    let mut snapshot = image(LIVE, &[]);
+    snapshot.insert(toolbox_state::probes::FailedProbes::default());
     let mut changes = ChangeSet::default();
 
     SdBootKernelDomain::want(
@@ -218,10 +221,57 @@ fn the_loader_page_shows_each_queued_setting_over_the_file() {
         LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(2))),
         &mut changes,
         &Snapshot::default(),
-    );
+    )
+    .unwrap();
 
     let shown = wanted_loader(&file, &changes);
 
     assert_eq!(shown.timeout, Some(LoaderTimeout::Seconds(2)));
     assert_eq!(shown.editor, Some(Toggle::On));
+}
+
+fn remembering() -> Snapshot {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(CurrentLoader {
+        settings: LoaderSettings {
+            default: Some(LoaderDefault::saved()),
+            ..LoaderSettings::default()
+        },
+        ..CurrentLoader::default()
+    });
+    snapshot
+}
+
+fn entry() -> LoaderSetting {
+    LoaderSetting::Default(Some(LoaderDefault::new("garuda-*-garuda.efi").unwrap()))
+}
+
+#[test]
+fn a_default_entry_waits_until_the_last_one_is_no_longer_remembered() {
+    let snapshot = remembering();
+    let mut changes = ChangeSet::default();
+
+    assert_eq!(
+        set_loader(entry(), &mut changes, &snapshot),
+        Err(Refusal::Remembers)
+    );
+    assert!(changes.is_empty());
+
+    set_loader(LoaderSetting::Default(None), &mut changes, &snapshot).unwrap();
+    set_loader(entry(), &mut changes, &snapshot).unwrap();
+
+    let queued = wanted_loader(&LoaderSettings::default(), &changes);
+    assert_eq!(LoaderSetting::Default(queued.default), entry());
+}
+
+#[test]
+fn a_queued_remember_refuses_a_default_entry_too() {
+    let mut changes = ChangeSet::default();
+    let remember = LoaderSetting::Default(Some(LoaderDefault::saved()));
+    set_loader(remember, &mut changes, &Snapshot::default()).unwrap();
+
+    assert_eq!(
+        set_loader(entry(), &mut changes, &Snapshot::default()),
+        Err(Refusal::Remembers)
+    );
 }

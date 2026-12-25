@@ -20,7 +20,7 @@ boot-refused-unknown-theme = This is not an installed Plymouth theme: { $name }
 boot-refused-no-kernel-cmdline = This system has no /etc/kernel/cmdline. Its boot entries carry their own parameters, so there is nothing to change.
 boot-refused-custom-kernel-cmdline = The kernel command line is not changed here. Edit /etc/kernel/cmdline on the Config Files page.
 boot-refused-protected-parameter = { $name } cannot be removed, because the system does not start without it.
-boot-refused-remembers = GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry.
+boot-refused-remembers = The entry booted last starts by default. Switch off Remember the last entry to choose a default entry.
 boot-refused-kernel-leaving = The kernel of this entry is queued for removal. Take that removal back first.
 boot-refused-empty = Nothing was entered.
 boot-refused-too-long = This is too long: { $name }
@@ -66,7 +66,7 @@ boot-os-prober-detail = Adds other installed systems to the boot menu with os-pr
 # A kernel the Kernels page proposed as the default.
 boot-proposal-offer = The menu entry of the kernel { $kernel } can become the default. Nothing is queued until you choose Queue as Default.
 boot-proposal-same = The kernel { $kernel } already is the default entry.
-boot-proposal-remember = GRUB boots the entry that was booted last. Switch Remember the last entry off to make the kernel { $kernel } the default.
+boot-proposal-remember = The entry booted last starts by default. Switch Remember the last entry off to make the kernel { $kernel } the default.
 boot-proposal-none = The boot menu has no entry for the kernel { $kernel }. Pick the entry yourself, or generate the menu again by applying any change of this page.
 boot-proposal-sdboot-none = systemd-boot has no image of the kernel { $kernel } yet. Its image is built when the kernel is installed or updated. Pick the entry yourself once it is there.
 boot-proposal-loading = Looking for the boot menu entry of the kernel { $kernel }…

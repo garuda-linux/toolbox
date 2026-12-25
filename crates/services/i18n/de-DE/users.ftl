@@ -77,6 +77,7 @@ users-run-new-account-failed = Das Konto { $user } konnte nicht angelegt werden.
 users-refused-root = { $name } ist ein Root-Konto. Garuda Toolbox ändert es nicht.
 users-refused-current-user = { $name } ist das aktuell angemeldete Konto. Es lässt sich nicht sperren oder entfernen.
 users-refused-current-user-home = { $name } ist das aktuell angemeldete Konto. Das Home-Verzeichnis lässt sich nicht ändern, solange unter diesem Konto Programme laufen.
+users-refused-own-account-unknown = Garuda Toolbox kann nicht feststellen, welches Konto aktuell angemeldet ist, und diese Änderung könnte es betreffen.
 users-refused-system-account = { $name } ist ein Systemkonto. Nur reguläre Benutzerkonten lassen sich entfernen.
 users-refused-outside-user-range = Die UID von { $name } liegt nicht zwischen 1000 und 60000, daher bleibt das Konto unverändert.
 users-refused-last-admin = { $name } ist das letzte Administratorkonto. Ohne dieses Konto könnte niemand mehr das System verwalten.

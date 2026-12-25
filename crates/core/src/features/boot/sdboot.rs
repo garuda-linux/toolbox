@@ -3,9 +3,10 @@
 
 use toolbox_plan::sdboot::{LoaderEntry, LoaderSetting, LoaderSettings, SdBootMenu};
 use toolbox_plan::{KernelParameters, LoaderDefault, PackageName};
-use toolbox_state::boot::{BootLoader, SdBootKernel};
+use toolbox_state::boot::{BootLoader, CurrentLoader, SdBootKernel};
 use toolbox_state::kernels::KernelReleases;
 
+use super::default::loader_leaves;
 use super::{Refusal, refused};
 use crate::domains::{LoaderSettingsDomain, SdBootKernelDomain};
 use crate::{ChangeSet, Snapshot};
@@ -75,6 +76,38 @@ pub fn wanted_loader(file: &LoaderSettings, changes: &ChangeSet) -> LoaderSettin
 
 /// Queues a setting of systemd-boot's `loader.conf`, for the window and
 /// the command line alike.
-pub fn set_loader(setting: LoaderSetting, changes: &mut ChangeSet, snapshot: &Snapshot) {
+///
+/// # Errors
+///
+/// [`Refusal::Remembers`] for a default entry, which would switch
+/// remembering off without a word, and [`Refusal::KernelLeaving`].
+pub fn set_loader(
+    setting: LoaderSetting,
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    if let LoaderSetting::Default(Some(default)) = &setting
+        && !default.is_saved()
+    {
+        if remembers(changes, snapshot) {
+            return Err(Refusal::Remembers);
+        }
+
+        if loader_leaves(default, changes, snapshot) {
+            return Err(Refusal::KernelLeaving);
+        }
+    }
+
     LoaderSettingsDomain::want(changes, setting, snapshot);
+    Ok(())
+}
+
+fn remembers(changes: &ChangeSet, snapshot: &Snapshot) -> bool {
+    let file = snapshot
+        .part::<CurrentLoader>()
+        .map_or_else(LoaderSettings::default, |loader| loader.settings.clone());
+
+    wanted_loader(&file, changes)
+        .default
+        .is_some_and(|default| default.is_saved())
 }

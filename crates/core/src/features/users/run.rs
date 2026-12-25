@@ -45,9 +45,10 @@ pub struct Retry<F> {
     form: F,
     kind: RunKind,
     user: UserName,
-    /// The run of this form was seen sent or running. An outcome before
-    /// that belongs to an earlier try.
-    started: bool,
+    /// The page looked at its run since the form was sent. What it saw at
+    /// that first look belongs to an earlier try, as the app sends the run
+    /// only before the next frame.
+    asked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,21 +117,22 @@ impl PageRun {
         }
     }
 
-    /// The apply service refused the sent run, because another plan runs.
+    /// The state once the sent run was refused, because another plan runs,
+    /// and the user it was for.
     #[must_use = "returns the new value, the old one stays as it was"]
-    pub fn refused(self) -> Self {
+    pub fn refused(self) -> (Self, Option<UserName>) {
         match self {
             Self::Run {
                 phase: RunPhase::Sent,
                 kind: _,
-                user: _,
-            } => Self::None,
+                user,
+            } => (Self::None, Some(user)),
             other @ (Self::None
             | Self::Run {
                 kind: _,
                 user: _,
                 phase: _,
-            }) => other,
+            }) => (other, None),
         }
     }
 
@@ -157,7 +159,7 @@ impl<F> Retry<F> {
             form,
             kind,
             user,
-            started: false,
+            asked: false,
         }
     }
 
@@ -165,12 +167,15 @@ impl<F> Retry<F> {
     /// failure or a refusal, gone after success.
     #[must_use = "the form is inside the step"]
     pub fn step(self, run: &PageRun) -> RetryStep<F> {
+        if !self.asked {
+            return RetryStep::Wait(Self {
+                asked: true,
+                ..self
+            });
+        }
+
         let PageRun::Run { kind, user, phase } = run else {
-            return if self.started {
-                RetryStep::Reopen(self.form)
-            } else {
-                RetryStep::Wait(self)
-            };
+            return RetryStep::Reopen(self.form);
         };
 
         if !self.is(*kind, user) {
@@ -178,13 +183,9 @@ impl<F> Retry<F> {
         }
 
         match phase {
-            RunPhase::Sent | RunPhase::Running => RetryStep::Wait(Self {
-                started: true,
-                ..self
-            }),
-            RunPhase::Failed if self.started => RetryStep::Reopen(self.form),
-            RunPhase::Done if self.started => RetryStep::Forget,
-            RunPhase::Done | RunPhase::Failed => RetryStep::Wait(self),
+            RunPhase::Sent | RunPhase::Running => RetryStep::Wait(self),
+            RunPhase::Failed => RetryStep::Reopen(self.form),
+            RunPhase::Done => RetryStep::Forget,
         }
     }
 

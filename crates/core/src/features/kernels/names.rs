@@ -17,6 +17,14 @@ pub(super) fn is_base(name: &PackageName) -> bool {
     name.as_str().starts_with(PREFIX) && !name.as_str().ends_with(HEADERS)
 }
 
+/// Without the package lists the name alone tells a kernel, its headers
+/// included.
+pub(super) fn is_named_as_kernel(name: &PackageName) -> bool {
+    name.as_str()
+        .strip_prefix(PREFIX)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+}
+
 pub(super) fn headers_of(name: &PackageName) -> Option<PackageName> {
     PackageName::new(format!("{name}{HEADERS}")).ok()
 }

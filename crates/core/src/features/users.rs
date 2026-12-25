@@ -20,11 +20,12 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use guards::{
-    in_user_range, joinable, listed_shell, lockable, removable, removable_group, stays,
-    takes_last_admin,
+    in_user_range, joinable, leavable, listed_shell, lockable, membership_ruled, removable,
+    removable_group, stays, takes_last_admin,
 };
 pub(super) use partners::follow;
 use partners::{forget_group, forget_user};
+pub use recheck::read_state;
 pub(crate) use recheck::{recheck, recheck_groups, recheck_locks};
 use toolbox_plan::{GroupMark, GroupName, HomeFolder, ShellPath, Toggle, UserName, UserRemoval};
 use toolbox_state::accounts::{Accounts, User};
@@ -55,6 +56,8 @@ pub enum Refusal {
     /// The home folder of the account the app runs for cannot change
     /// while it runs programs.
     CurrentUserHome,
+    /// The probe named no account the app runs for, and the change could hit it.
+    OwnAccountUnknown,
     /// Only accounts of people are removed.
     SystemAccount,
     /// Locks, passwords, login shells, home folder moves and joins of an admin
@@ -136,8 +139,9 @@ pub fn editable<'accounts>(
 /// # Errors
 ///
 /// [`Refusal`] for root, an unknown user, the primary group, a system account
-/// joining an admin group, the last admin leaving one of [`ADMIN_GROUPS`], or
-/// an account or a group that waits for its removal.
+/// joining an admin group, the last admin leaving one of [`ADMIN_GROUPS`], a
+/// leave of one while the own account is unknown, or an account or a group
+/// that waits for its removal.
 pub(crate) fn membership_allowed(
     membership: &Membership,
     wish: Toggle,
@@ -153,29 +157,6 @@ pub(crate) fn membership_allowed(
     membership_ruled(membership, wish, changes, snapshot)
 }
 
-/// [`membership_allowed`] for a restored queue, which keeps a membership
-/// beside the removal it came with.
-fn membership_ruled(
-    membership: &Membership,
-    wish: Toggle,
-    changes: &ChangeSet,
-    snapshot: &Snapshot,
-) -> Result<(), Refusal> {
-    let accounts = accounts(snapshot)?;
-
-    joinable(&membership.user, [&membership.group], wish, accounts)?;
-
-    if accounts.is_primary(&membership.user, &membership.group) {
-        return Err(Refusal::PrimaryGroup);
-    }
-
-    if !wish.is_on() && takes_last_admin(&membership.user, Some(membership), changes, snapshot) {
-        return Err(Refusal::LastAdmin);
-    }
-
-    Ok(())
-}
-
 /// Queues the groups of `user` to become exactly `wanted` (beside its
 /// primary group, which it cannot leave). Nothing changes when a guard
 /// refuses.
@@ -183,8 +164,9 @@ fn membership_ruled(
 /// # Errors
 ///
 /// [`Refusal`] for root, an unknown user or group, a system account joining an
-/// admin group, the last admin leaving the last of [`ADMIN_GROUPS`], or an
-/// account or a group that waits for its removal.
+/// admin group, the last admin leaving the last of [`ADMIN_GROUPS`], a leave
+/// of one while the own account is unknown, or an account or a group that
+/// waits for its removal.
 pub fn set_groups(
     user: &UserName,
     wanted: &BTreeSet<GroupName>,
@@ -209,6 +191,12 @@ pub fn set_groups(
     {
         return Err(Refusal::UnknownGroup);
     }
+
+    leavable(
+        user,
+        ADMIN_GROUPS.iter().filter(|group| !wanted.contains(group)),
+        snapshot,
+    )?;
 
     if !wanted.iter().any(GroupName::is_admin) && takes_last_admin(user, None, changes, snapshot) {
         return Err(Refusal::LastAdmin);
