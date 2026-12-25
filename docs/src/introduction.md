@@ -1,67 +1,69 @@
 # Introduction
 
-Garuda Toolbox maintains an Arch based system from one window. It updates
-the system, cleans up packages and runs Garuda's repair tools.
+Garuda Toolbox updates, cleans up, configures and repairs Garuda Linux and other
+Arch based systems from one window.
 
-The app runs as you. When a change needs root rights, it asks for your
-password once per apply through the usual password dialog of your desktop.
+The app runs with your own account. If a change needs administrator rights, your
+desktop asks for your password.
 
 ![The Home page with the greeting, the System status section and cards that open the pages](images/home.png)
 
 ## Start the app
 
-Open **Garuda Toolbox** from the application menu, or run `garuda-toolbox`.
-A second start brings the open window back instead of opening a new one. A
-minimized window opens again. On X11 the window comes to the front. On
-Wayland the desktop decides, and the window's taskbar entry asks for your
-attention instead.
+Open **Garuda Toolbox** from the application menu, or run `garuda-toolbox` in a
+terminal. If the app is already open, its window is brought back instead of
+opening a second one.
 
-To open a page directly, start the app with `--page` and the page's id, for
-example `garuda-toolbox --page maintenance`. `garuda-toolbox pages` lists
-every id.
+> [!TIP]
+> To open a page directly, add its name, for example
+> `garuda-toolbox --page maintenance`. `garuda-toolbox pages` lists the names.
 
 ## Find your way
 
-The sidebar on the left lists the pages in three groups:
+The sidebar on the left lists the pages in three groups, with **Home** above
+them:
 
-| Group       | Pages                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| **Install** | Setup Assistant, Components, Gaming, App Catalog                                                   |
-| **System**  | Services, System Tweaks, Kernels, Languages, Users and Groups, Config Files, Network, Boot Options |
-| **Care**    | Maintenance, Boot Repair, Diagnostics                                                              |
+| Group       | What you do there           | Pages                                                                                                                                                                                                                               |
+| ----------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Install** | Add apps and features       | [Setup Assistant](setup-assistant.md), [Components](components.md), [Gaming](gaming.md), [App Catalog](discover.md), [Packages](packages.md)                                                                                        |
+| **System**  | Change how the system works | [Services](services.md), [System Tweaks](system-settings.md), [Kernels](kernels.md), [Languages](locales.md), [Users and Groups](users.md), [Config Files](config-files.md), [Network](network.md), [Boot Options](boot-options.md) |
+| **Care**    | Update, clean up and repair | [Maintenance](maintenance.md), [Boot Repair](boot-repair.md), [Diagnostics](diagnostics.md)                                                                                                                                         |
 
-Home sits above the groups, Settings and About below them. Boot Repair
-shows only on the Garuda live system. **Search** at the top of the sidebar
-opens the [command palette](command-palette.md). The button beside the
-search field collapses the sidebar to its icons.
+**Boot Repair** only shows on the Garuda live system.
 
-Changes you make wait in the queue. The footer under the page counts them.
-See [Review and apply changes](applying.md). The
-[Console](console.md) shows what the programs print while changes are
-applied.
+- **Search** at the top of the sidebar opens the [command
+  palette](command-palette.md), which finds pages, apps and packages.
+- The button beside it collapses the sidebar to its icons.
+- `F1` opens this guide at the page you are on.
 
-The keys that work on every page are listed in
-[Command palette and shortcuts](command-palette.md#keyboard-shortcuts).
+## Change something
 
-## When a page cannot read the system
+Most changes do not happen right away. They wait in a queue until you apply
+them:
 
-A page reads parts of the system when the app starts and after every apply:
-installed packages, services, accounts, settings files. When one of them
-cannot be read, the page says so in a message at the top, with **Read
-Again**. The page then shows that part as not known.
-The status bar at the bottom of the window lists what could not be read,
-for example **Some parts of the system could not be read: user services**.
+1. Make your changes, on as many pages as you want.
+2. Click **Review** at the bottom of the window to see what will happen.
+3. Click **Apply** and enter your password.
 
-A part the system does not have at all, such as GRUB on a machine with
-another boot loader, is not an error. The page says **not available**
-instead.
+The [Console](console.md) opens and shows the progress. See [Review and apply
+changes](applying.md) for details.
 
-Click **Read Again** once the cause is fixed.
-[Troubleshooting](troubleshooting.md#something-could-not-be-read) explains
-the common causes.
+> [!NOTE]
+> Buttons with **Now** in their name, such as **Run Now**, do not wait in the
+> queue. They start at once.
+
+## If a page cannot read the system
+
+If a part of the system cannot be read, the page shows a message at the top. Fix
+the cause and click **Read Again**. See [Something could not be
+read](troubleshooting.md#something-could-not-be-read).
+
+If a page says **not available on this system**, the system does not have what
+the page works with, for example GRUB. This is not an error.
 
 ## See also
 
 - [Review and apply changes](applying.md)
-- [Maintenance](maintenance.md)
+- [Home and system status](home.md)
+- [Troubleshooting](troubleshooting.md)
 - [The command line](cli.md)

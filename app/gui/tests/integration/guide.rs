@@ -1,7 +1,7 @@
 use egui::accesskit::Role;
 use egui::{Key, Theme};
-use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use egui_kittest::{Harness, Node};
 use toolbox_gui::{App, Setup};
 use toolbox_services::page::PageId;
 
@@ -31,13 +31,13 @@ fn guide_page() {
 
 #[test]
 fn guide_page_wide_with_a_table_and_a_warning() {
-    let mut harness = app_on(PageId::Kernels);
+    let mut harness = app_on(PageId::SystemSettings);
 
     harness.set_size(WIDE);
     harness.key_press(Key::F1);
     harness.run();
     harness
-        .get_by_role_and_label(Role::Link, "What the list shows")
+        .get_by_role_and_label(Role::Link, "Set the options for updates")
         .click();
     harness.run();
     harness.run();
@@ -45,8 +45,31 @@ fn guide_page_wide_with_a_table_and_a_warning() {
     harness.snapshot("guide/wide_dark");
 }
 
+fn troubleshooting<'harness>(harness: &'harness Harness<'static, App>) -> Node<'harness> {
+    harness
+        .query_all_by_role_and_label(Role::Link, "Troubleshooting")
+        .next()
+        .expect("the list names the page")
+}
+
 #[test]
 fn guide_page_cuts_a_long_heading_in_its_outline() {
+    let mut harness = app_on(PageId::Guide);
+
+    harness.set_size(WIDE);
+    harness.run();
+
+    // The page is under the end of the list, where a click misses it.
+    troubleshooting(&harness).scroll_to_me();
+    harness.run();
+    troubleshooting(&harness).click();
+    harness.run();
+
+    harness.snapshot("guide/outline_cut_dark");
+}
+
+#[test]
+fn guide_page_with_a_tip() {
     let mut harness = app_on(PageId::Guide);
 
     harness.set_size(WIDE);
@@ -57,6 +80,11 @@ fn guide_page_cuts_a_long_heading_in_its_outline() {
         .expect("the list names the page")
         .click();
     harness.run();
+    harness
+        .get_by_role_and_label(Role::Link, "Find something")
+        .click();
+    harness.run();
+    harness.run();
 
-    harness.snapshot("guide/outline_cut_dark");
+    harness.snapshot("guide/tip_dark");
 }

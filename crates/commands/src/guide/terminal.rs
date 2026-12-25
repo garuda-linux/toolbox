@@ -144,6 +144,7 @@ fn rows(out: &mut String, table: &Table, paint: Paint, width: usize) {
 fn note(out: &mut String, callout: &Callout, paint: Paint, width: usize) {
     let label = match callout.kind {
         CalloutKind::Note => Some("Note:"),
+        CalloutKind::Tip => Some("Tip:"),
         CalloutKind::Warning => Some("Warning:"),
         CalloutKind::Quote => None,
     };

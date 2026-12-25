@@ -187,12 +187,16 @@ const fn ink(word: Word) -> Ink {
     }
 }
 
-/// A note or warning in the look of a banner, a quote on a quiet fill.
+/// A note, tip or warning in the look of a banner, a quote on a quiet fill.
 fn note(ui: &mut Ui, callout: &Callout, reader: &mut Reader<'_>) {
     let tokens = ui.tokens();
     let ctx = ui.ctx().clone();
     let (fill, mark) = match callout.kind {
         CalloutKind::Note => (tokens.accent_soft, Some((Tone::Accent, "guide-note"))),
+        CalloutKind::Tip => (
+            tokens.banner_wash(tokens.success),
+            Some((Tone::Success, "guide-tip")),
+        ),
         CalloutKind::Warning => (
             tokens.banner_wash(tokens.warning),
             Some((Tone::Warning, "guide-warning")),

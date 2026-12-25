@@ -1,308 +1,240 @@
 # Troubleshooting
 
-These are the messages Garuda Toolbox shows when something does not work,
-with why they appear and what to do. Each page's own guide lists the
-messages that only that page shows.
+This page lists the most common problems and how to solve them. If your problem
+is not here, collect a report on [Diagnostics](diagnostics.md) and ask in the
+[Garuda Linux forum](https://forum.garudalinux.org/).
+
+| What happens                    | See                                                                                                                                                                                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Apply** does not work         | [No password dialog](#no-password-dialog-could-be-shown), [password not accepted](#the-password-dialog-was-closed-or-the-password-was-not-accepted), [a step failed](#a-step-failed), [build order](#apply-waits-for-a-build-order) |
+| Changes are missing             | [Not shown](#the-queued-changes-are-not-shown), [not saved](#queued-changes-are-not-saved)                                                                                                                                          |
+| A page shows a message          | [Could not be read](#something-could-not-be-read), [not available](#something-is-not-available-on-this-system), [not known](#not-known-on-home)                                                                                     |
+| The app does not open or closes | [App closed](#a-button-does-nothing-or-the-app-closed), [no graphics driver](#the-window-cannot-open-no-graphics-driver-can-draw-it), [not installed completely](#garuda-toolbox-is-not-installed-completely)                       |
 
 ## No password dialog could be shown
 
 **Symptoms**
 
-- After **Apply**, the Console says: "No password dialog could be shown.
-  Log in to a desktop session with a polkit agent."
+- The Console says "No password dialog could be shown. Log in to a desktop
+  session with a polkit agent."
 
 **Cause**
 
-Changes that need administrator rights ask for a password through polkit.
-Plasma, GNOME and most desktops start the program that shows this dialog.
-Some window managers and remote sessions do not.
+The program that asks for your password is not running. KDE Plasma and GNOME
+start it by themselves, some window managers do not.
 
 **Solution**
 
-1. Install an authentication agent, for example `polkit-kde-agent` or
-   `polkit-gnome`.
-2. Start it with your session, for example from your window manager's
-   autostart file.
-3. Apply the changes again. They stay queued until then.
-
-On the [command line](cli.md) the app asks through `sudo` instead when no
-password dialog can be shown.
+1. Install an [authentication
+   agent](https://wiki.archlinux.org/title/Polkit#Authentication_agents), for
+   example `polkit-kde-agent`.
+2. Add it to the programs your window manager starts, then log out and in again.
+3. Click **Apply** again. Your changes are still in the queue.
 
 ## The password dialog was closed or the password was not accepted
 
 **Symptoms**
 
-- After **Apply**, the Console says: "The password dialog was closed or the
-  password was not accepted. Nothing was changed."
+- The Console says that nothing was changed.
 
 **Cause**
 
-One of:
-
-- **Cancel** was pressed in the password dialog of KDE Plasma, which
-  reports a cancel the same way as a wrong password.
-- The password was wrong or does not belong to an administrator.
-- Your account is in neither the `wheel` nor the `sudo` group.
+The dialog was canceled, the password was wrong, or your account is not an
+administrator.
 
 **Solution**
 
-1. Apply the changes again and enter the password.
-2. If it is still refused, ask an administrator to enter their password in
-   the dialog, or to add your account to `wheel` on the
-   [Users and Groups](users.md) page.
-
-## The password dialog was closed
-
-**Symptoms**
-
-- The Console says: "The password dialog was closed. Nothing was changed."
-
-**Cause**
-
-The dialog was cancelled or closed.
-
-**Solution**
-
-1. Click **Apply** in the footer again and enter the password.
+1. Click **Apply** again and enter your password.
+2. If it is refused again, check that Caps Lock is off and that the keyboard
+   layout is correct.
+3. If your account is not an administrator, ask one to enter their password or
+   to [make you an administrator](users.md#make-a-user-an-administrator).
 
 ## A step failed
 
 **Symptoms**
 
-- The Console says **Not all changes were applied**, and the
-  failed step says **Failed** with its exit code.
-- A desktop notification says: "A step failed. The Console shows what
-  happened."
+- The Console says **Not all changes were applied**, and one step says
+  **Failed**.
 
 **Cause**
 
-A program of that step reported an error. Its own message is in the
-Console's terminal. A common one from pacman is `unable to lock database`:
-another package manager is running, or an earlier run was stopped while it
-held the lock.
+A program reported an error. The reason is in the last lines of the output.
 
 **Solution**
 
-1. Read the program's message in the [Console](console.md).
-2. For `unable to lock database`, wait until any other package manager or
-   update has finished. When none runs and the message stays, use **Remove
-   the pacman lock** on [Maintenance](maintenance.md). It refuses while
-   pacman runs. The Console offers **Open Maintenance** when a run that
-   failed or was stopped left the lock.
-3. Apply the remaining changes again. Steps that already ran stay applied.
+| Message                              | What to do                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unable to lock database`            | Wait until every other update has finished. If none runs, use **Remove the pacman lock** on [Maintenance](maintenance.md#update-and-clean-up).            |
+| `failed retrieving file`             | Check your internet connection, then [update the system](maintenance.md#update-and-clean-up).                                                             |
+| A message about a signature or a key | Use **Refresh keyring** on [Maintenance](maintenance.md#update-and-clean-up).                                                                             |
+| `exists in filesystem`               | See [Failed to commit transaction](https://wiki.archlinux.org/title/Pacman#%22Failed_to_commit_transaction_(conflicting_files)%22_error) in the ArchWiki. |
+| Not enough free disk space           | Use **Clean package cache** on [Maintenance](maintenance.md#update-and-clean-up) or delete large files.                                                   |
+
+Then click **Apply** again. Changes that have worked are not repeated.
+
+If you do not understand the message, [share the
+output](console.md#copy-or-share-the-output) and ask in the forum.
 
 ## Something could not be read
 
 **Symptoms**
 
-- A message at the top of a page says a part could not be read, for
-  example "The GRUB settings could not be read".
-- The status bar at the bottom of the window says **Some parts of the
-  system could not be read** and names them.
-- The status bar says **The system could not be read**, and Kernels,
-  Languages, Users and Groups and the **Drivers** tab of Network say the
-  same with **Read Again** in place of their lists. Components, Gaming,
-  System Tweaks and the Setup Assistant say it with **Read Again** above
-  their lists, which stay. **Apply** waits, and
-  the list of changes says why with **Read Again**. The first read of the
-  system stopped before it ended.
+- A message on a page or at the bottom of the window says that something could
+  not be read.
 
 **Cause**
 
-A program or file the page reads failed. The page shows that part as not
-known. In a session without a user session bus, for example over plain
-SSH, user services cannot be read at all.
+A file or a program that the app needs did not answer.
 
 **Solution**
 
-1. Point at or focus the **i** button after the message in the status bar.
-   It lists each part with the error the system gave, for example
-   `/etc/kernel/install.conf: Permission denied`.
-2. Fix the cause, then click **Read Again** in the message, or press `F5`.
-3. The round arrow in the status bar reads the whole system again.
-
-When the boot loader itself cannot be read, the Boot Options page shows
-neither GRUB nor systemd-boot settings until the read works.
+1. Point at the **i** button beside the message to see the reason.
+2. Fix the cause, if the reason names one.
+3. Click **Read Again**, or press `F5`.
+4. If the message stays, restart the computer.
 
 ## Something is not available on this system
 
 **Symptoms**
 
-- A page or a section says **not available on this system**, for example
-  "Kernels are not available on this system".
+- A page says **not available on this system**.
 
 **Cause**
 
-The system lacks what the page works with: pacman's package databases,
-GRUB, NetworkManager or a Garuda tool on a system that is not Garuda Linux.
-This is not an error.
+Your system does not have what the page works with. For example, some tools only
+exist on Garuda Linux. This is not an error.
 
 **Solution**
 
-1. If you do not need that page, there is nothing to do. Each page's guide
-   names what it needs.
+You do not have to do anything, unless you need the page.
 
 ## Not known on Home
 
 **Symptoms**
 
-- On [Home](home.md), a figure says **Not known**, and a message says how many
-  checks could not run, for example "One check could not run, so its result is
-  missing." **Show Details** names each check, for example the repository
-  updates, and the reason.
+- A tile on [Home](home.md) says **Not known**.
 
 **Cause**
 
-One of the status checks failed, for example `checkupdates` without an
-internet connection.
+A check could not run, most often because there was no internet connection.
 
 **Solution**
 
-1. Click **Read Again** beside **System Status** once the network works.
-2. When it keeps failing, open [Diagnostics](diagnostics.md) and collect
-   the system information for a forum post.
+1. Check your connection on [Network](network.md).
+2. Click **Read Again** beside **System Status**.
+3. If it still fails, click **Show Details** to see the reason.
 
 ## A button does nothing or the app closed
 
 **Symptoms**
 
-- A click has no effect and a page shows old data, or the window closed on
-  its own.
+- A click has no effect, or the window closes by itself.
 
 **Cause**
 
-A bug in Garuda Toolbox. The app writes every such error with the place in
-the code to `~/.local/state/garuda-toolbox/crash.log`. Once the file reaches
-1 MiB, it is renamed to `crash.log.1` and a new one starts.
+This is an error in Garuda Toolbox.
 
 **Solution**
 
-1. Close and reopen the page or the app.
-2. Report the problem in the Garuda Linux forum and attach `crash.log`, and
-   `crash.log.1` if it exists.
-   Only you can read the file, as it may contain paths of your home folder.
+1. Close the app and open it again. Your queued changes are kept.
+2. Report the problem on the [issue
+   tracker](https://gitlab.com/garuda-linux/applications/toolbox/-/issues) and
+   describe what you clicked.
+3. Attach the file `~/.local/state/garuda-toolbox/crash.log`, if it exists. Read
+   it first, since it can contain names of your folders.
 
 ## The window cannot open: no graphics driver can draw it
 
 **Symptoms**
 
-- The window does not open. In a terminal, `garuda-toolbox` prints `error: the
-window cannot open: no graphics driver can draw it`.
+- The app does not open. In a terminal, it says
+  `no graphics driver can draw it`.
 
 **Cause**
 
-The app draws its window with Vulkan or OpenGL, and found a driver for neither.
+There is no working [Vulkan](https://wiki.archlinux.org/title/Vulkan) or OpenGL
+driver.
 
 **Solution**
 
-1. Install the Vulkan driver of your graphics card, or `vulkan-swrast`, which
-   draws without one.
-2. When the variable `WGPU_BACKEND` is set, unset it, as it limits which
-   drivers the app tries.
+1. Install the Vulkan driver of your graphics card, see
+   [Vulkan](https://wiki.archlinux.org/title/Vulkan#Installation) in the
+   ArchWiki.
+2. If this does not help, install `vulkan-swrast`, which works without a
+   graphics card but is slower.
 
 ## Garuda Toolbox is not installed completely
 
 **Symptoms**
 
-- The window shows only **Garuda Toolbox Is Not Installed Completely** and
-  **Quit**.
-- `garuda-toolbox doctor` reports
-  `/usr/share/garuda-toolbox/catalog is missing`.
+- The window only shows **Garuda Toolbox Is Not Installed Completely**.
 
 **Cause**
 
-The folder with the catalogs of apps, components and settings is missing.
-Without it every page would be empty.
+Files of the app are missing.
 
 **Solution**
 
-1. Reinstall the package: `sudo pacman -S garuda-toolbox`.
-2. Start the app again.
-
-Commands that need no catalog, such as `garuda-toolbox status`, keep
-working meanwhile.
+1. Run `sudo pacman -S garuda-toolbox` in a terminal.
+2. Open the app again.
 
 ## Apply waits for a build order
 
 **Symptoms**
 
-- **Apply** is greyed out and its tooltip says it waits for the build orders
-  of the queued AUR packages.
-- The Console does not open, and the queue keeps the AUR package.
+- **Apply** is greyed out while a package from the AUR is in the queue.
 
 **Cause**
 
-Each queued AUR package needs its build order, the list of the packages paru
-builds and installs with it. Garuda Toolbox reads it from paru when you queue
-the package, and again before every apply. While the read runs, **Apply** waits
-for it. The order cannot be read when paru is missing or the build folder of
-your account cannot be used. A package the AUR does not have is taken out of
-the queue with a message.
+Before an AUR package is built, the app asks `paru` which other packages it
+needs. **Apply** waits for the answer.
 
 **Solution**
 
-1. Wait until **Apply** is no longer greyed out. The read takes a moment.
-2. If it stays greyed out, remove the AUR package from the list with its
-   remove button, then apply the rest.
-3. To try the package again, queue it again from the **Packages** page.
-4. If paru is not installed, install it with the package manager first.
-
-**Prevention**
-
-Queue an AUR package only when its page in the AUR lists it. Apply the queue
-once the read has finished.
+1. Wait a moment.
+2. If **Apply** stays greyed out, click **Review** to see the reason beside the
+   package.
+3. If `paru` is missing, install it on [Packages](packages.md).
+4. To apply your other changes, remove the package from the list.
 
 ## The queued changes are not shown
 
 **Symptoms**
 
-- Home says that garuda-toolbox queue apply runs in a terminal, so the queued
-  changes are not shown yet.
-- A click on **Apply** says that Apply waits until garuda-toolbox queue apply
-  in the terminal is done.
+- [Home](home.md) says that `garuda-toolbox queue apply` runs in a terminal.
 
 **Cause**
 
-`garuda-toolbox queue apply` holds the queue for as long as it runs. A
-window that opens meanwhile does not load the queue, so no change runs
-twice.
+The changes are being applied in a terminal. The window waits, so that nothing
+runs twice.
 
 **Solution**
 
-1. Let `garuda-toolbox queue apply` finish in its terminal, or stop it with
-   `Ctrl+c`.
-2. Wait a second. The window loads what is left in the queue by itself and
-   the message on Home goes away. Changes you queued in the window meanwhile
-   stay queued.
-3. Click **Apply** to run what is left.
+1. Wait until the command has finished, or press `Ctrl+c` in the terminal to
+   stop it.
+2. The window then shows the changes that are left.
 
 ## Queued changes are not saved
 
 **Symptoms**
 
 - A dialog **Queued changes are not saved** opens with the window.
-- `garuda-toolbox queue` commands print `error: the queue has no folder:
-set HOME or XDG_STATE_HOME to an absolute folder`.
 
 **Cause**
 
-Garuda Toolbox keeps the queue in `$XDG_STATE_HOME/garuda-toolbox`, or in
-`~/.local/state/garuda-toolbox` without it. When the environment names
-neither an absolute `HOME` nor an absolute `XDG_STATE_HOME`, there is no
-folder for it, which happens when the app is started from a service or with
-`env -i`.
+The app does not know your home folder. This happens if it was not started from
+your desktop, for example by a service.
 
 **Solution**
 
-1. Close the window. The changes queued in it are lost.
-2. Start Garuda Toolbox from your desktop session, or set `HOME` to your home
-   folder, for example `HOME=/home/ada garuda-toolbox`.
-
-> **Note:** Without a folder for the queue the window still works. Changes
-> you queue stay until the window closes, and **Apply** runs them.
+1. Close the window. The changes in the queue are lost.
+2. Open the app from the application menu.
 
 ## See also
 
-- [Review and apply changes](applying.md)
 - [The Console](console.md)
 - [Diagnostics](diagnostics.md)
+- In the ArchWiki: [General
+  troubleshooting](https://wiki.archlinux.org/title/General_troubleshooting),
+  [pacman](https://wiki.archlinux.org/title/Pacman#Troubleshooting)

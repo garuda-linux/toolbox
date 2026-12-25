@@ -1,129 +1,78 @@
 # Setup Assistant
 
-The **Setup Assistant** walks you through the apps most people want on a
-fresh system, one category at a time: music players, browsers, chat and
-mail apps, development tools, games, graphics, input methods, kernels,
-office suites, video tools, virtualization and more. At the end you review
-your choices and install them all at once.
+The **Setup Assistant** helps you choose the apps for a fresh system, one
+category at a time. At the end, everything is installed at once.
 
-Open it from the sidebar or from **Next Steps** on Home. You can also
-start the app with `garuda-toolbox --setup-assistant`, which opens
-the assistant directly.
+Open it from the sidebar or from **Next Steps** on [Home](home.md).
 
 ![One step of the Setup Assistant with its apps and one picked](images/setup-step.png)
 
 ## Pick your apps
 
-1. The first page explains what happens. Click **Next**.
-2. Each step shows the apps of one category as rows with an icon, a name and a
-   short description. Click **Install** on a row to pick the app. The row says
-   **Installs with Apply**, and **Unqueue** drops the pick.
-3. Click **Next** to go on, even when you want nothing from a category. **Back**
-   returns to the step before. Your picks stay.
-4. To go straight to a category, open the list between **Back** and **Next** and
-   choose it. The list holds **Welcome**, every category with its number and the
-   **Summary**, and always shows where you are. Your picks stay here too.
+1. Click **Next** on the first page.
+2. Click **Install** on every app you want. **Unqueue** drops the choice again.
+3. Click **Next** to go to the next category. You can skip a category by
+   choosing nothing.
 
-**Back**, the list and **Next** stay at the bottom of the page, even when a
-category has more apps than fit, so you can reach them without scrolling.
-Above them a thin bar fills up as you go, under a line such as **Step 3 of
-16**. On the first page and the **Summary** the line names the page instead.
+To jump to a category, open the list between **Back** and **Next**. Your choices
+are kept.
 
-The heading names the step, for example "Step 1 of 16: Audio". The count
-is the number of categories. After the last category comes the **Summary**.
+If an app is already installed, its button says **Remove**. The app is then
+removed when you apply.
 
-Nothing is installed while you pick. Every choice goes into the same queue
-the other pages use, and the queue is kept when you leave the assistant or
-close the app.
-
-## Remove apps you do not want
-
-Apps that are already installed say **Installed**. Click **Remove** on one
-and its row says **Removes with Apply**. It is removed together with the
-rest when you apply.
-
-> **Note:** Removing an app also removes the dependencies nothing else
-> needs. Click **Unqueue** before you apply to keep the app.
-
-## What comes along with an app
-
-Some apps bring more than one package, and a few need a service:
-
-- Cockpit, Docker, Podman, GNOME Boxes and Virtual Machine Manager also
-  enable their system service (for example `docker.socket` or
-  `libvirtd.service`), so they work right after the apply. Podman also
-  enables `podman.socket` for your user.
-- The kernels come with their headers, so DKMS modules build for them.
-- The Fcitx5 input methods all bring `fcitx5-configtool`. It stays as long
-  as one of them is picked or installed.
-
-The **Summary** and **Review** show the services next to the apps.
-
-## LibreOffice Fresh or Still
-
-LibreOffice comes in two branches that cannot be installed side by side.
-Picking **LibreOffice Fresh** turns off **LibreOffice Still** and the other
-way round. When the other branch is installed, it is queued for removal.
+> [!NOTE]
+> Nothing is installed while you choose. You can leave the assistant at any time
+> and continue later.
 
 ## Check the summary and apply
 
-1. The **Summary** step lists **Apps to install**, **Apps to remove** and
-   **Services to enable**, each with a count and the names.
-2. Click **Review and Apply**. **Review** opens with every queued change,
-   including those you queued on other pages. The footer is hidden on every
-   step, so **Review and Apply** is the only way to apply here.
-3. Click **Apply**. The app asks for your password once and installs, removes
-   and enables everything in the Console. See
-   [Review and apply changes](applying.md).
+1. The **Summary** lists what will be installed, removed and enabled. Click
+   **Review and Apply**.
+2. Check the list and click **Apply**.
+3. Enter your password.
 
-When the apply worked and the queue is empty again, the assistant shows
-**Done** and recommends a restart. **Restart…** restarts the computer after
-one more question. **Finish Setup** returns to Home. Below them, links open the
-**Garuda forum**, the **Garuda Linux wiki** and the **Arch Linux wiki** in your
-web browser. The footer stays hidden on this page.
+If everything worked, the assistant shows **Done**. Click **Restart…** to
+restart the computer, or **Finish Setup** to go to Home.
 
-When every pick was already in place, the page says so instead of calling
-the system ready. In test mode it says that nothing was installed or
-changed.
+If a step fails, the assistant stays open and the changes that are left stay in
+the queue. See [If a step fails](applying.md#if-a-step-fails).
 
-When you picked nothing, the Summary says so and the button reads **Finish**. It
-shows **Done** without changing anything. Changes you queued on other pages stay
-in the queue, and the page names them.
+## What comes along with an app
 
-When a step of the apply fails, the Console shows the error and the
-assistant stays where it was. What did not run stays in the queue, so you
-can fix the cause and apply again from **Review**.
+Some apps need more than one package to work:
+
+- [Docker](https://wiki.archlinux.org/title/Docker),
+  [Podman](https://wiki.archlinux.org/title/Podman),
+  [Cockpit](https://wiki.archlinux.org/title/Cockpit) and the virtual machine
+  managers also turn on their system service.
+- [Kernels](kernels.md) come with their headers, which drivers such as NVIDIA
+  need.
+- [Fcitx5](https://wiki.archlinux.org/title/Fcitx5) input methods come with
+  their settings program.
+
+[LibreOffice](https://wiki.archlinux.org/title/LibreOffice) exists as
+**LibreOffice Fresh** with the newest features and **LibreOffice Still** with
+fewer changes. Only one of them can be installed, so choosing one drops the
+other.
 
 ## Use the keyboard
 
-| Key         | What it does                                  |
-| ----------- | --------------------------------------------- |
-| `Alt+Right` | **Next**, on the Summary **Review and Apply** |
-| `Alt+Left`  | **Back**                                      |
-| `Tab`       | Moves through the rows and the buttons        |
-| `Space`     | Presses the button of the selected row        |
+| Key         | What it does                       |
+| ----------- | ---------------------------------- |
+| `Alt+Right` | Goes to the next step              |
+| `Alt+Left`  | Goes back                          |
+| `Tab`       | Moves between the rows and buttons |
+| `Space`     | Installs or drops the selected app |
 
-After **Next** or **Back** the focus stays where it was, so the keys work
-from anywhere on the page.
+## If an app or a step is missing
 
-## Why some apps or steps are missing
-
-The assistant only shows apps your system can install: packages the
-repositories in `/etc/pacman.conf` offer, plus anything already installed,
-so you can still remove it. A category without such apps is skipped, and
-the step count shrinks with it.
-
-See [Why some apps are missing](discover.md#why-some-apps-are-missing) on
-**App Catalog** for the reasons. On a system without pacman databases a warning
-at the top says that the state of the apps could not be read.
-
-The icons come from your icon theme, then from the AppStream data of the
-repositories, as on [App Catalog](discover.md).
+The assistant only shows apps that your system can install. See [Why some apps
+are missing](discover.md#why-some-apps-are-missing).
 
 ## See also
 
 - [App Catalog](discover.md)
 - [Gaming](gaming.md)
-- [Components](components.md)
 - [Review and apply changes](applying.md)
-- [The command line](cli.md)
+- [List of applications](https://wiki.archlinux.org/title/List_of_applications)
+  in the ArchWiki

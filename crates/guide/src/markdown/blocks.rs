@@ -1,6 +1,8 @@
 use core::iter::Peekable;
 
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{
+    BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd,
+};
 
 use super::anchor::Anchors;
 use super::inline::{self, Inline};
@@ -9,7 +11,7 @@ use super::{Block, Callout, CalloutKind, Cell, Code, Heading, List, Table};
 type Events<'text> = Peekable<Parser<'text>>;
 
 pub fn parse(markdown: &str) -> Vec<Block> {
-    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
+    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_GFM;
     let mut events = Parser::new_ext(markdown, options).peekable();
     let mut anchors = Anchors::default();
     blocks(&mut events, &mut anchors)
@@ -63,10 +65,13 @@ fn block(event: Event<'_>, events: &mut Events<'_>, anchors: &mut Anchors, out: 
         }));
     } else if let Tag::List(start) = tag {
         out.push(list(start, events, anchors));
-    } else if let Tag::BlockQuote(_) = tag {
+    } else if let Tag::BlockQuote(kind) = tag {
         let inner = blocks(events, anchors);
         skip_to_end(events);
-        out.push(callout(inner));
+        out.push(Block::Callout(Callout {
+            kind: callout(kind),
+            blocks: inner,
+        }));
     } else if let Tag::CodeBlock(kind) = tag {
         out.push(code(kind, events));
     } else if let Tag::Table(_) = tag {
@@ -101,29 +106,13 @@ fn list(start: Option<u64>, events: &mut Events<'_>, anchors: &mut Anchors) -> B
     Block::List(List { start, items })
 }
 
-fn callout(mut blocks: Vec<Block>) -> Block {
-    let mut kind = CalloutKind::Quote;
-    if let Some(Block::Paragraph(spans)) = blocks.first_mut()
-        && let Some(first) = spans.first()
-        && first.style.strong
-    {
-        kind = match first.text.trim() {
-            "Note:" => CalloutKind::Note,
-            "Warning:" => CalloutKind::Warning,
-            _ => CalloutKind::Quote,
-        };
-        if kind != CalloutKind::Quote {
-            spans.remove(0);
-            if let Some(next) = spans.first_mut() {
-                next.text = next.text.trim_start().to_owned();
-                if next.text.is_empty() {
-                    spans.remove(0);
-                }
-            }
-        }
+const fn callout(kind: Option<BlockQuoteKind>) -> CalloutKind {
+    match kind {
+        Some(BlockQuoteKind::Note | BlockQuoteKind::Important) => CalloutKind::Note,
+        Some(BlockQuoteKind::Tip) => CalloutKind::Tip,
+        Some(BlockQuoteKind::Warning | BlockQuoteKind::Caution) => CalloutKind::Warning,
+        None => CalloutKind::Quote,
     }
-
-    Block::Callout(Callout { kind, blocks })
 }
 
 fn code(kind: CodeBlockKind<'_>, events: &mut Events<'_>) -> Block {

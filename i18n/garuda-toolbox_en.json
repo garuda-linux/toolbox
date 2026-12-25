@@ -5649,6 +5649,9 @@
     "guide-note": {
       "string": "Note"
     },
+    "guide-tip": {
+      "string": "Tip"
+    },
     "guide-warning": {
       "string": "Warning"
     },

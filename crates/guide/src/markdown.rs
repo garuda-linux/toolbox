@@ -19,8 +19,8 @@ pub enum Block {
     List(List),
     Table(Table),
     Code(Code),
-    /// A quote, or a note or warning when it starts with `**Note:**` or
-    /// `**Warning:**`, which the label of the callout replaces.
+    /// A quote, or a note, tip or warning when it starts with `[!NOTE]`,
+    /// `[!TIP]` or `[!WARNING]`, the markers mdBook draws too.
     Callout(Callout),
     Image(Image),
     Rule,
@@ -83,6 +83,7 @@ pub struct Callout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalloutKind {
     Note,
+    Tip,
     Warning,
     Quote,
 }

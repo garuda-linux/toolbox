@@ -1,7 +1,7 @@
 # The command line
 
-`garuda-toolbox` without a command opens the window. With a command it
-answers in the terminal:
+`garuda-toolbox` without a command opens the window. With a command it answers
+in the terminal:
 
 ```console
 $ garuda-toolbox
@@ -10,12 +10,15 @@ $ garuda-toolbox status
 $ garuda-toolbox update --yes
 ```
 
-This page is an overview. For all options and limits of a command, add
-`--help` or open its man page, such as `man garuda-toolbox-services-list`.
+> [!TIP]
+> This page is an overview. For all options and limits of a command, add
+> `--help` or open its man page, such as `man garuda-toolbox-services-list`.
 
-The package installs completion for bash, fish and zsh. `Tab` completes
-commands, options and the names your system has, such as services and
-kernels.
+The package installs completion for
+[bash](https://wiki.archlinux.org/title/Bash),
+[fish](https://wiki.archlinux.org/title/Fish) and
+[zsh](https://wiki.archlinux.org/title/Zsh). `Tab` completes commands, options
+and the names your system has, such as services and kernels.
 
 ## Opening the window
 
@@ -26,8 +29,8 @@ kernels.
 | `--setup-assistant` | Opens the Setup Assistant.                                            |
 | `--boot-repair`     | Shows Boot Repair on an installed system too, for testing.            |
 
-If the window is open already, it switches to the page. No second window
-opens. Without a display, for example over SSH, the command ends with
+If the window is open already, it switches to the page. No second window opens.
+Without a display, for example over SSH, the command ends with
 `error: no display to open the window on, WAYLAND_DISPLAY and DISPLAY are not set`.
 
 ## Reading
@@ -59,9 +62,9 @@ These commands change nothing:
 Every `list` takes `--search <text>`. Some take filters, such as
 `services list --failed` or `apps list --installed`.
 
-`status --brief` prints one line for a login message or a status bar, such
-as `2 updates, 1 warning, disk space low`. `status --watch` stays open and
-prints again when something changed.
+`status --brief` prints one line for a login message or a status bar, such as
+`2 updates, 1 warning, disk space low`. `status --watch` stays open and prints
+again when something changed.
 
 On a terminal, long output opens in a pager. To print it directly, add
 `--no-pager`.
@@ -74,10 +77,10 @@ $ garuda-toolbox diagnostics all --upload
 ```
 
 The report is `inxi`, `garuda-health`, `systemd-analyze`, `journalctl`,
-`pacman`, `dmesg` or `all`. `--upload` asks first, replaces
-[personal data](diagnostics.md#what-the-upload-replaces) and puts the report
-on `bin.garudalinux.org` as an encrypted paste. Whoever has the link can read
-it. The command prints a link to delete the paste as well.
+`pacman`, `dmesg` or `all`. `--upload` asks first, replaces [personal
+data](diagnostics.md#what-the-upload-replaces) and puts the report on
+`bin.garudalinux.org` as an encrypted paste. Whoever has the link can read it.
+The command prints a link to delete the paste as well.
 
 ## Changing the system
 
@@ -107,21 +110,23 @@ When the helper runs in test mode, the last line is
 | `--dry-run`   | Prints the plan and changes nothing.                            |
 | `-y`, `--yes` | Runs without the question. Needed in scripts, without terminal. |
 
-Your password is asked in the dialog of your desktop. Without one, for
-example over SSH, it is asked in the terminal.
+Your password is asked in the dialog of your desktop. Without one, for example
+over SSH, it is asked in the terminal.
 
-A change that can lose data or end your session wants its name typed instead
-of `y`. `--yes` skips that question too.
+A change that can lose data or end your session wants its name typed instead of
+`y`. `--yes` skips that question too.
 
-> **Warning:** With `--yes` nothing asks before a removal. Look at the plan
+> [!WARNING]
+> With `--yes` nothing asks before a removal. Look at the plan
 > with `--dry-run` first.
 
-`Ctrl+c` lets the running step end and skips the rest. A second `Ctrl+c`
-stops the step at once. If that step was installing packages, install them
-again, as a warning says.
+`Ctrl+c` lets the running step end and skips the rest. A second `Ctrl+c` stops
+the step at once. If that step was installing packages, install them again, as a
+warning says.
 
-Only one change runs at a time. While the window or another command applies
-changes, the next command waits for it.
+> [!NOTE]
+> Only one change runs at a time. While the window or another command applies
+> changes, the next command waits for it.
 
 ### Update
 
@@ -130,8 +135,8 @@ $ garuda-toolbox update
 $ garuda-toolbox update --aur
 ```
 
-`--aur` also updates the AUR packages. You review their build files first,
-so it needs a terminal and `--yes` does not skip the review.
+`--aur` also updates the AUR packages. You review their build files first, so it
+needs a terminal and `--yes` does not skip the review.
 
 ### The queue
 
@@ -192,10 +197,10 @@ $ garuda-toolbox packages install --aur paru-bin
 $ garuda-toolbox packages remove gimp inkscape
 ```
 
-`remove` also removes the dependencies nothing else needs. `install --aur`
-shows the build files of each package and asks before it builds, also with
-`--yes`. See
-[Install from the AUR on the command line](packages.md#install-from-the-aur-on-the-command-line).
+`remove` also removes the dependencies nothing else needs. `install --aur` shows
+the build files of each package and asks before it builds, also with `--yes`.
+See [Install from the AUR on the command
+line](packages.md#install-from-the-aur-on-the-command-line).
 
 ### Kernels and DKMS
 
@@ -220,9 +225,9 @@ $ garuda-toolbox maintenance reset list
 $ garuda-toolbox maintenance reset fish
 ```
 
-`run` takes the id of a task or repair, which `maintenance list` prints.
-`reset` puts Garuda's defaults over your settings of an app and keeps each
-replaced file as a backup beside it. See [Maintenance](maintenance.md).
+`run` takes the id of a task or repair, which `maintenance list` prints. `reset`
+puts Garuda's defaults over your settings of an app and keeps each replaced file
+as a backup beside it. See [Maintenance](maintenance.md).
 
 ### Users and groups
 
@@ -237,8 +242,8 @@ $ garuda-toolbox groups add media
 
 The password is asked on the terminal, or read from standard input with
 `--password-stdin`. It is never an argument, as other users could see it.
-`remove` keeps the home folder unless you add `--delete-home`. You cannot
-lock or remove your own account. See [Users](users.md).
+`remove` keeps the home folder unless you add `--delete-home`. You cannot lock
+or remove your own account. See [Users](users.md).
 
 ### Languages
 
@@ -248,9 +253,9 @@ $ garuda-toolbox locales system de_DE.UTF-8
 $ garuda-toolbox locales packs install firefox-i18n-de
 ```
 
-`system` sets the language of the system, which has to be enabled first.
-`packs` lists, installs and removes the translations of installed programs.
-See [Languages](locales.md).
+`system` sets the language of the system, which has to be enabled first. `packs`
+lists, installs and removes the translations of installed programs. See
+[Languages](locales.md).
 
 ### Boot options
 
@@ -285,12 +290,12 @@ $ garuda-toolbox merges resolve /etc/pacman.conf.pacnew --take-new
 $ garuda-toolbox merges resolve /etc/locale.gen.pacsave --keep
 ```
 
-`configs edit` opens the file in `$VISUAL` or `$EDITOR`, shows your changes
-and asks before it saves them. Only editors that run in the terminal work,
-such as micro, nano, vim or helix. See [Config files](config-files.md).
+`configs edit` opens the file in `$VISUAL` or `$EDITOR`, shows your changes and
+asks before it saves them. Only editors that run in the terminal work, such as
+micro, nano, vim or helix. See [Config files](config-files.md).
 
-`merges resolve --keep` keeps the file in use and removes the copy.
-`--take-new` puts the copy in its place and keeps the old file in
+`merges resolve --keep` keeps the file in use and removes the copy. `--take-new`
+puts the copy in its place and keeps the old file in
 `/var/lib/garuda-toolbox/backups`. To pick single changes, use the window, see
 [Home](home.md).
 
@@ -306,8 +311,8 @@ $ garuda-toolbox network ping garudalinux.org
 ```
 
 `drivers load` and `unload` last until the next start. `blacklist` keeps a
-driver from loading at every start, `allow` takes that back.
-`public-address` asks geoip.kde.org. See [Network](network.md).
+driver from loading at every start, `allow` takes that back. `public-address`
+asks geoip.kde.org. See [Network](network.md).
 
 ### System Tweaks
 
@@ -343,8 +348,7 @@ $ garuda-toolbox settings set dark-scheme nord
 ```
 
 `setup apply` installs several choices of the assistant in one plan. An open
-window uses a changed setting after its next start. See
-[Settings](settings.md).
+window uses a changed setting after its next start. See [Settings](settings.md).
 
 | Setting                                                                  | Value                                       |
 | ------------------------------------------------------------------------ | ------------------------------------------- |
@@ -380,11 +384,11 @@ window uses a changed setting after its next start. See
 
 ## For scripts
 
-The output is English in every language of the system. Read `--json` rather
-than the text, and tell errors apart by their [exit code](#exit-codes).
+The output is English in every language of the system. Read `--json` rather than
+the text, and tell errors apart by their [exit code](#exit-codes).
 
-Every object has `"schema": 1`. A later version that renames a field raises
-the number. A list holds its rows in `rows`:
+Every object has `"schema": 1`. A later version that renames a field raises the
+number. A list holds its rows in `rows`:
 
 ```json
 {
@@ -401,21 +405,21 @@ the number. A list holds its rows in `rows`:
 }
 ```
 
-`id` is the name the commands take, `name` the one people read. A field
-without a value is `null`. A fact of `status --json` has a `state`: `ok` with
-its `value`, `unavailable` when the system does not have it, or `failed` with
-its `cause`.
+`id` is the name the commands take, `name` the one people read. A field without
+a value is `null`. A fact of `status --json` has a `state`: `ok` with its
+`value`, `unavailable` when the system does not have it, or `failed` with its
+`cause`.
 
 `diagnostics`, `configs show`, `merges show`, `network ping` and
-`network traceroute` print the text of a file or program and refuse
-`--json`. So do the commands that only change the app's own files, such as
-`queue add` and `settings set`.
+`network traceroute` print the text of a file or program and refuse `--json`. So
+do the commands that only change the app's own files, such as `queue add` and
+`settings set`.
 
 ### Errors
 
-An error is a line on standard error that starts with `error:`, with a
-`hint:` line under it when something helps. With `--json` it is an object on
-standard error instead:
+An error is a line on standard error that starts with `error:`, with a `hint:`
+line under it when something helps. With `--json` it is an object on standard
+error instead:
 
 ```json
 {
@@ -428,14 +432,14 @@ standard error instead:
 }
 ```
 
-`hint` and `detail`, the program's own words, are there when they are known.
-A note that does not stop the command is an object with `warning` in place of
+`hint` and `detail`, the program's own words, are there when they are known. A
+note that does not stop the command is an object with `warning` in place of
 `error`.
 
 ### JSON Lines
 
-A change with `--json` needs `--yes` or `--dry-run`, as it cannot ask. It
-prints one object per line on standard output:
+A change with `--json` needs `--yes` or `--dry-run`, as it cannot ask. It prints
+one object per line on standard output:
 
 ```json
 {"schema":1,"event":"plan","steps":[{"step":1,"command":["systemctl restart -- sshd.service"]}]}
@@ -455,8 +459,8 @@ prints one object per line on standard output:
 | `done`     | `ok`                            | Last. `ok` is `true` when every step ended well.          |
 
 A change that is refused before its plan prints only the error object on
-standard error. A step that asks questions, such as the build of an AUR
-package, cannot run with `--json`.
+standard error. A step that asks questions, such as the build of an AUR package,
+cannot run with `--json`.
 
 ### Exit codes
 
@@ -486,3 +490,5 @@ part, it ends with 9.
 - [Applying changes](applying.md)
 - [Console](console.md)
 - [Troubleshooting](troubleshooting.md)
+- In the ArchWiki: [pacman](https://wiki.archlinux.org/title/Pacman),
+  [systemd](https://wiki.archlinux.org/title/Systemd#Using_units)

@@ -90,6 +90,21 @@ fn links_tell_pages_anchors_and_web_addresses_apart() {
     );
 }
 
+/// A link of three spans is three stops for the keyboard, the middle one
+/// without a name.
+#[test]
+fn a_link_broken_across_two_lines_stays_one_link() {
+    let blocks = parse("See [Undo a\nchange](#undo).\n");
+
+    let links: Vec<_> = paragraph(&blocks[0])
+        .iter()
+        .filter(|span| span.link.is_some())
+        .map(|span| span.text.as_str())
+        .collect();
+
+    assert_eq!(links, ["Undo a change"]);
+}
+
 #[test]
 fn an_image_alone_in_its_paragraph_is_an_image_block() {
     let blocks = parse("![The Kernels page](images/kernels.png)\n");
@@ -152,9 +167,9 @@ fn tables_keep_their_head_and_rows() {
 }
 
 #[test]
-fn a_note_or_warning_quote_is_a_callout_without_its_label() {
+fn a_marked_quote_is_a_callout_without_its_marker() {
     let blocks = parse(
-        "> **Warning:** A system without a kernel does not boot.\n\n> **Note:** Fine.\n\n> Plain.\n",
+        "> [!WARNING]\n> A system without a kernel does not boot.\n\n> [!NOTE]\n> Fine.\n\n> [!TIP]\n> Press `F1`.\n\n> Plain.\n",
     );
 
     let callouts: Vec<_> = blocks
@@ -171,7 +186,12 @@ fn a_note_or_warning_quote_is_a_callout_without_its_label() {
     let kinds: Vec<_> = callouts.iter().map(|callout| callout.kind).collect();
     assert_eq!(
         kinds,
-        [CalloutKind::Warning, CalloutKind::Note, CalloutKind::Quote]
+        [
+            CalloutKind::Warning,
+            CalloutKind::Note,
+            CalloutKind::Tip,
+            CalloutKind::Quote
+        ]
     );
 
     assert_eq!(

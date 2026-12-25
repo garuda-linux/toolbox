@@ -1,54 +1,33 @@
 # Gaming
 
-**Gaming** installs game launchers, WINE and Proton tools, performance
+**Gaming** installs game launchers, tools to run Windows games, performance
 tools, controller drivers, games and emulators.
 
 ![The Gaming page with its game and tool rows](images/gaming.png)
 
-## Find an entry
+## Install or remove an app
 
-Type in **Search this page** at the top. Only the rows whose name or
-description holds the text stay. When no row matches, the page shows
-`Nothing matches “…”` with your words, and **Clear Search**.
+1. Find the app, for example with **Search this page**.
+2. Click **Install** or **Remove**.
+3. [Apply your changes](applying.md).
 
-## Install or remove a gaming app
+Until you apply, **Unqueue** takes the change back. To read more about an app,
+choose **Open Website** in its **⋮** menu.
 
-Each row is one package, for example `steam`, `lutris` or `retroarch`. An
-installed one says **Installed**.
+> [!TIP]
+> **Gamemode** and **MangoHud** also install the parts that 32-bit games need.
 
-1. Click **Install** or **Remove** on the row, or press `Space` on it.
-   Nothing changes yet: the row says **Installs with Apply** or **Removes
-   with Apply**.
-2. Click **Unqueue** to take the change out of the queue.
-3. Apply the queue, see [Review and apply changes](applying.md).
+## If an app is missing
 
-## Rows that install more than one package
-
-Some tools need their 32-bit library for 32-bit games. **Gamemode** also
-installs `lib32-gamemode`, and **MangoHud** also installs
-`lib32-mangohud`. **Remove** removes both packages. The row shows the state
-of the main package alone.
-
-A `-git` build of a package counts as installed, and **Remove** removes
-that build. Some rows name a `-git` package themselves, for example
-`luxtorpeda-git`.
-
-## Open a game's website
-
-Many games, such as **0 A.D.**, have **Open Website** in the **⋮** menu of
-their row (**Actions for** and the game's name). It opens the game's site
-in your web browser without changing the queue. With the keyboard, select
-the row and press the `Menu` key. Only `https` sites from the app's own
-list are opened.
-
-## Why some apps are missing
-
-See [Why some apps are missing](discover.md#why-some-apps-are-missing) on
-App Catalog. The same rules apply here.
+The page only shows apps that your system can install. See [Why some apps are
+missing](discover.md#why-some-apps-are-missing).
 
 ## See also
 
 - [Components](components.md)
-- [Review and apply changes](applying.md)
-- [The Console](console.md)
-- [The command line](cli.md)
+- [App Catalog](discover.md)
+- In the ArchWiki: [Gaming](https://wiki.archlinux.org/title/Gaming),
+  [Steam](https://wiki.archlinux.org/title/Steam),
+  [Wine](https://wiki.archlinux.org/title/Wine),
+  [GameMode](https://wiki.archlinux.org/title/GameMode),
+  [MangoHud](https://wiki.archlinux.org/title/MangoHud)

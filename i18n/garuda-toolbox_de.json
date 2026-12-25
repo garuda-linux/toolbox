@@ -5537,6 +5537,9 @@
     "guide-note": {
       "string": "Hinweis"
     },
+    "guide-tip": {
+      "string": "Tipp"
+    },
     "guide-warning": {
       "string": "Warnung"
     },

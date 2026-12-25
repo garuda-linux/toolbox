@@ -26,6 +26,20 @@ impl Inline {
     pub(super) fn text(&self) -> String {
         self.spans.iter().map(|span| span.text.as_str()).collect()
     }
+
+    /// The parser cuts a text at its line breaks. A link cut that way would
+    /// be several links, one of them a blank.
+    fn push(&mut self, span: Span) {
+        if let Some(last) = self.spans.last_mut()
+            && span.link.is_some()
+            && last.link == span.link
+            && last.style == span.style
+        {
+            last.text.push_str(&span.text);
+        } else {
+            self.spans.push(span);
+        }
+    }
 }
 
 impl Open {
@@ -100,13 +114,13 @@ pub(super) fn take(events: &mut Peekable<Parser<'_>>) -> Inline {
                 if let Some(image) = open.image.as_mut() {
                     image.alt.push_str(&text);
                 } else {
-                    inline.spans.push(open.span(text.into_string(), false));
+                    inline.push(open.span(text.into_string(), false));
                 }
             }
-            Event::Code(text) => inline.spans.push(open.span(text.into_string(), true)),
+            Event::Code(text) => inline.push(open.span(text.into_string(), true)),
             Event::SoftBreak | Event::HardBreak => {
                 if open.image.is_none() {
-                    inline.spans.push(open.span(" ".into(), false));
+                    inline.push(open.span(" ".into(), false));
                 }
             }
             Event::InlineHtml(_)

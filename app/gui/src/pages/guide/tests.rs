@@ -76,7 +76,12 @@ fn it_opens_on_the_introduction_with_every_page_listed() {
 fn a_page_in_the_list_opens_in_the_reader() {
     let mut harness = page();
 
-    harness.get_by_role_and_label(Role::Link, "Kernels").click();
+    // The introduction links to the page too. The list comes first.
+    harness
+        .query_all_by_role_and_label(Role::Link, "Kernels")
+        .next()
+        .expect("the list names the page")
+        .click();
     harness.run();
 
     assert!(heading_shows(&harness, "Kernels"));

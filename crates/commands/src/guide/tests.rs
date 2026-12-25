@@ -10,7 +10,7 @@ use crate::out::{Out, OutputSettings};
 
 const SUMMARY: &str = "# Summary\n\n# System\n\n- [Kernels](kernels.md)\n";
 
-const KERNELS: &str = "# Kernels\n\nLists the kernels your repositories offer and the ones you have.\n\n## Install a kernel\n\n1. Turn on the switch.\n2. Apply the queue.\n\n> **Warning:** A system without a kernel does not boot.\n\n| Part | Meaning |\n| --- | --- |\n| `Running` | The kernel the system booted with |\n\n```sh\ngaruda-toolbox kernels list\n```\n\nSee [GitLab](https://gitlab.com/garuda-linux).\n";
+const KERNELS: &str = "# Kernels\n\nLists the kernels your repositories offer and the ones you have.\n\n## Install a kernel\n\n1. Turn on the switch.\n2. Apply the queue.\n\n> [!WARNING]\n> A system without a kernel does not boot.\n\n| Part | Meaning |\n| --- | --- |\n| `Running` | The kernel the system booted with |\n\n```sh\ngaruda-toolbox kernels list\n```\n\nSee [GitLab](https://gitlab.com/garuda-linux).\n";
 
 fn plain() -> Paint {
     Paint::new(Style::Plain)

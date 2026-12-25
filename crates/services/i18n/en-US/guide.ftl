@@ -11,6 +11,7 @@ guide-open-page = Open { $page }
 guide-previous = ← { $page }
 guide-next = { $page } →
 guide-note = Note
+guide-tip = Tip
 guide-warning = Warning
 guide-copy-code = Copy Code
 # What screen readers call a picture, which a click shows large. $alt is its description.
