@@ -5,7 +5,7 @@ use toolbox_state::Snapshot;
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::configs::Configs;
 use crate::page::PageId;
-use crate::page_service::PageService as _;
+use crate::page_service::{Answer, PageService as _};
 
 fn click(configs: &mut Configs, command: ConfigsCommand) -> crate::page_service::Handled {
     configs.receive(
@@ -68,10 +68,10 @@ fn apply_without_an_edit_is_taken_and_runs_nothing() {
 }
 
 #[test]
-fn show_console_is_left_to_app() {
+fn show_console_asks_app_for_it() {
     let mut configs = Configs::default();
 
     let handled = click(&mut configs, ConfigsCommand::ShowConsole);
 
-    assert!(!handled.is_taken());
+    assert_eq!(handled.asked(), [AppCommand::Answer(Answer::ShowConsole)]);
 }

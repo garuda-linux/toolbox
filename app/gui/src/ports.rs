@@ -22,8 +22,8 @@ use toolbox_gui::command::CommandSender;
 use toolbox_gui::configs::ConfigsSetup;
 use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons};
 use toolbox_gui::launch::{DryRunLauncher, ProgramStarter, SystemLauncher};
-use toolbox_gui::maintenance::{MaintenanceSetup, SampleMirrors};
-use toolbox_gui::network::{DryRunActions, DryRunAddress, NetworkSetup};
+use toolbox_gui::maintenance::MaintenanceSetup;
+use toolbox_gui::network::NetworkSetup;
 use toolbox_gui::packages::PackagesSetup;
 use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::pictures::{FALLBACK_THEME, Pictures, SystemPictures};
@@ -40,6 +40,7 @@ use toolbox_services::address::{AddressSource, KdeGeoIp};
 use toolbox_services::apply::{self, ApplyHandle, HelperLauncher, Launcher as _};
 use toolbox_services::boot_menu::kept::Keeping;
 use toolbox_services::diagnostics::{DiagnosticsLink, DryRunTransport};
+use toolbox_services::dry_run::{DryRunActions, DryRunAddress, SampleMirrors};
 use toolbox_services::queue::{self, Queue, Restored};
 use toolbox_system::mirrors::{MirrorRanking, RateMirrors};
 use toolbox_system::{

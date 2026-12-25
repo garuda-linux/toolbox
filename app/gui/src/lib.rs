@@ -44,7 +44,7 @@ pub mod read;
 pub mod reader;
 mod refused;
 pub mod schemes;
-#[cfg(feature = "selftest")]
+#[cfg(any(test, feature = "selftest"))]
 pub mod selftest;
 pub mod settings;
 pub mod share;

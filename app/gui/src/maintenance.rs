@@ -8,7 +8,6 @@
 mod checks;
 mod jobs;
 mod mirrorlist;
-mod sample;
 #[cfg(test)]
 mod tests;
 
@@ -18,7 +17,6 @@ use std::sync::Arc;
 use jobs::Jobs;
 pub use jobs::MaintenanceSetup;
 use mirrorlist::Install;
-pub use sample::SampleMirrors;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::opening::{Next, Opening};
@@ -35,7 +33,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::page_service::{Answer, Handled, Owner, PageService, Run, answers};
 
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -297,7 +295,7 @@ impl PageService for Maintenance {
         }
 
         if let Some(plan) = self.mirrorlist.due() {
-            return answers([Answer::InstallMirrorlist(plan)]);
+            return answers([install(plan)]);
         }
 
         let Some(ranked) = jobs.ranked() else {
@@ -321,7 +319,7 @@ impl PageService for Maintenance {
             }
         };
 
-        answers(plan.map(Answer::InstallMirrorlist))
+        answers(plan.map(install))
     }
 
     /// The run of a plan began, the one this page sent if it waits.
@@ -333,6 +331,7 @@ impl PageService for Maintenance {
     /// Another plan was running, so the install never started.
     fn plan_refused(&mut self) -> Vec<AppCommand> {
         self.opening = self.opening.refused();
+        self.refuse_busy();
         Vec::new()
     }
 
@@ -386,4 +385,9 @@ impl Maintenance {
             ..Self::default()
         }
     }
+}
+
+/// While another plan runs, the list waits for that plan's end.
+const fn install(mirrorlist: Plan) -> Answer {
+    Answer::Run(Run::in_console(mirrorlist, Owner::Mirrorlist))
 }

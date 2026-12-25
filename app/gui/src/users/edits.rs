@@ -1,6 +1,6 @@
-//! The Users and groups page's clicks that edit the queue. A refused one
-//! stays on the page until dismissed or the next click is taken. Also the
-//! lock flags that came in and the runs the page sent.
+//! The Users and groups page's clicks. Most edit the queue, a new account
+//! and a new password run at once. A refused one stays on the page until
+//! dismissed or the next click is taken. Also the lock flags that came in.
 
 #[cfg(test)]
 mod tests;
@@ -8,9 +8,12 @@ mod tests;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::users::account::set_account;
+use toolbox_core::features::users::now::{plan_add_user, plan_set_password};
+use toolbox_core::features::users::run::RunKind;
 use toolbox_core::features::users::{
-    self as core_users, add_group, keep_user, remove_group, remove_user, set_groups,
+    self as core_users, Refusal, add_group, keep_user, remove_group, remove_user, set_groups,
 };
+use toolbox_plan::{Plan, UserName};
 use toolbox_services::locks::Locks;
 use toolbox_state::Snapshot;
 
@@ -18,8 +21,8 @@ use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers};
-use crate::refused::{AnySlot, queue, queue_or_refuse};
+use crate::page_service::{Answer, Handled, Output, Owner, PageService, Run, answers};
+use crate::refused::{AnySlot, Refused, queue, queue_or_refuse};
 
 impl PageService for Users {
     fn handle(
@@ -46,15 +49,21 @@ impl PageService for Users {
                 self.dismiss_run();
                 Handled::taken()
             }
-            UsersCommand::AddUser {
-                user: _,
-                password: _,
+            UsersCommand::AddUser { user, password } => {
+                let plan = plan_add_user((**user).clone(), password.clone());
+                self.run_now(plan, RunKind::NewAccount, &user.parts().name)
             }
-            | UsersCommand::SetPassword {
-                user: _,
-                password: _,
+            UsersCommand::SetPassword { user, password } => {
+                match plan_set_password(user, password.clone(), snapshot) {
+                    Ok(plan) => self.run_now(plan, RunKind::Password, user),
+                    Err(refusal) => {
+                        let refused = Refused::new(refusal, user.to_string());
+                        self.set_refusal(Some(refused));
+                        Handled::taken()
+                    }
+                }
             }
-            | UsersCommand::ShowConsole => Handled::Passed,
+            UsersCommand::ShowConsole => Handled::answer(Answer::ShowConsole),
         }
     }
 
@@ -92,7 +101,13 @@ impl PageService for Users {
     }
 
     fn plan_refused(&mut self) -> Vec<AppCommand> {
-        self.run = core::mem::take(&mut self.run).refused();
+        let (run, user) = core::mem::take(&mut self.run).refused();
+        self.run = run;
+        if let Some(user) = user {
+            let refused = Refused::new(Refusal::Busy, user.to_string());
+            self.set_refusal(Some(refused));
+        }
+
         Vec::new()
     }
 
@@ -110,6 +125,17 @@ impl PageService for Users {
 }
 
 impl Users {
+    /// The Console stays closed, as the page shows how the run went.
+    fn run_now(&mut self, plan: Plan, kind: RunKind, user: &UserName) -> Handled {
+        self.set_refusal(None);
+        self.started(kind, user.clone());
+        Handled::answer(Answer::Run(Run {
+            plan,
+            owner: Owner::Users,
+            output: Output::Page,
+        }))
+    }
+
     fn edit(&mut self, edit: &UserEdit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {
         let subject = match edit {
             UserEdit::SetLocked { user, lock: _ }

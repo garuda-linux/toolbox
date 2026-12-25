@@ -1,15 +1,16 @@
-//! The Services page's clicks that need no Console: a unit's boot and
-//! mask state, which wait in the queue, and a new list. A control and the
-//! journal run at once, which App does, unless the unit refuses the control
-//! now. Also the lists that came in.
+//! The Services page's clicks: a unit's boot and mask state, which wait in
+//! the queue, and a new list. A control and the journal run at once, unless
+//! the unit refuses the control now. Also the lists that came in.
 
 #[cfg(test)]
 mod tests;
 
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
-use toolbox_core::features::services::{self, UnitNow, UnitWish, WishRefusal};
-use toolbox_plan::{UnitName, UnitOperation, UnitScope};
+use toolbox_core::features::services::{
+    self, UnitNow, UnitWish, WishRefusal, plan_control, plan_logs,
+};
+use toolbox_plan::{Plan, UnitName, UnitOperation, UnitScope};
 use toolbox_services::queue::clicked::on_copy;
 use toolbox_state::Snapshot;
 use toolbox_state::services::UnitInfo;
@@ -17,7 +18,7 @@ use toolbox_state::services::UnitInfo;
 use super::{Units, UnitsHandle, UnitsProblem};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService};
+use crate::page_service::{Answer, Handled, Owner, PageService, Run};
 use crate::refused::AnySlot;
 
 impl PageService for Units {
@@ -36,6 +37,11 @@ impl PageService for Units {
             self.lists = lists;
         }
 
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.set_problem(Some(UnitsProblem::Busy));
         Vec::new()
     }
 
@@ -69,7 +75,9 @@ impl PageService for Units {
                 unit,
                 operation,
             } => return self.control(*scope, unit, *operation),
-            ServiceCommand::Logs { scope: _, unit: _ } => return Handled::Passed,
+            ServiceCommand::Logs { scope, unit } => {
+                return self.run_now(plan_logs(*scope, unit.clone()));
+            }
         };
 
         let Some(now) = self
@@ -112,18 +120,28 @@ impl Units {
     }
 
     /// A control runs at once, past the queue, so the mask systemd has now
-    /// judges it, as on the command line. App runs one that passes.
+    /// judges it, as on the command line.
     fn control(&mut self, scope: UnitScope, unit: &UnitName, operation: UnitOperation) -> Handled {
         let refusal = self.listed(scope, unit).and_then(|listed| {
             let mask = listed.file_state.mask();
             services::control_refusal(operation, listed.active, mask, listed.reload)
         });
 
-        let Some(refusal) = refusal else {
-            return Handled::Passed;
-        };
+        if let Some(refusal) = refusal {
+            self.set_problem(Some(UnitsProblem::Refused(refusal)));
+            return Handled::taken();
+        }
 
-        self.set_problem(Some(UnitsProblem::Refused(refusal)));
-        Handled::taken()
+        let handled = self.run_now(plan_control(operation, scope, unit.clone()));
+        self.starting = matches!(operation, UnitOperation::Start | UnitOperation::Restart)
+            .then(|| (scope, unit.clone()));
+
+        handled
+    }
+
+    fn run_now(&mut self, plan: Plan) -> Handled {
+        self.set_problem(None);
+        self.starting = None;
+        Handled::answer(Answer::Run(Run::in_console(plan, Owner::Units)))
     }
 }

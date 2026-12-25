@@ -75,7 +75,7 @@ impl Boot {
     /// unknown.
     pub fn loader(&self) -> Option<CurrentLoader> {
         let menu = self.menu.sdboot().filter(|_| !self.stale)?;
-        Some(CurrentLoader(menu.settings.clone()))
+        Some(CurrentLoader::from(menu))
     }
 
     /// Reads the menu again, if the page ever asked for it.

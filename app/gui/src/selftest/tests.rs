@@ -10,7 +10,26 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use toolbox_gui_kit::widgets::NumberField;
 
-use super::{RESULT_FILE, Runner, SUITES, SelftestError, Step, requested, steps};
+use super::{
+    ARCH_SUITES, HELD_SUITES, RESULT_FILE, Runner, SUITES, SYSTEMD_SUITES, SelftestError, Step,
+    requested, steps,
+};
+
+/// The texts that show with data in the labels: a text, its placeable and the
+/// data. Every other label is a text as it stands: `Reading { $path }…` would
+/// take the place of a lost "Reading the system…".
+const WITH_DATA: [(&str, &str, &str); 4] = [
+    (AUR_QUESTION, "{ $package }", "yay-bin"),
+    (AUR_QUESTION, "{ $package }", "octopi-git"),
+    (AUR_QUESTION, "{ $package }", "toolbox-sample-git"),
+    (
+        "{ $file }  (new)",
+        "{ $file }",
+        "~/.config/micro/settings.json",
+    ),
+];
+
+const AUR_QUESTION: &str = "Build { $package } from the AUR?";
 
 struct Playground {
     pressed: bool,
@@ -201,6 +220,59 @@ fn a_shot_waits_out_every_slide_and_fade() {
             "{seconds} s is still moving"
         );
     }
+}
+
+/// The text of a line of a Fluent file, a message or a variant of one.
+fn text_of(line: &str) -> Option<&str> {
+    let line = line.trim_start().trim_start_matches('*');
+    let (_, text) = match line.strip_prefix('[') {
+        Some(variant) => variant.split_once("] ")?,
+        None => line.split_once(" = ")?,
+    };
+
+    Some(text)
+}
+
+/// The English texts of one line, with their placeables.
+fn english_texts() -> Vec<String> {
+    fs::read_dir(Path::new(toolbox_services::i18n::DIR).join("en-US"))
+        .unwrap()
+        .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+        .flat_map(|file| {
+            file.lines()
+                .filter_map(text_of)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// A label no text has is gone from the start, so its wait would pass
+/// without waiting.
+#[test]
+fn every_label_a_suite_waits_to_leave_is_a_text() {
+    let texts = english_texts();
+    let known = |label: &str| {
+        texts.iter().any(|text| {
+            text == label
+                || WITH_DATA.iter().any(|(with_data, placeable, data)| {
+                    text == with_data && text.replace(placeable, data) == label
+                })
+        })
+    };
+
+    let suites = SUITES
+        .iter()
+        .chain(&ARCH_SUITES)
+        .chain(&SYSTEMD_SUITES)
+        .chain(&HELD_SUITES);
+
+    let stale: Vec<_> = suites
+        .flat_map(|(suite, steps)| steps().into_iter().map(move |step| (*suite, step)))
+        .filter(|(_, step)| matches!(step, Step::WaitGone(label) if !known(label)))
+        .collect();
+
+    assert!(stale.is_empty(), "no English text reads {stale:?}");
 }
 
 /// Its Review and Apply… refuses only while nothing is queued, and later

@@ -9,6 +9,8 @@ mod ink;
 mod painted_icons;
 mod rows;
 #[cfg(test)]
+pub(crate) mod small_window;
+#[cfg(test)]
 mod tests;
 
 use std::sync::Arc;

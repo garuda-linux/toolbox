@@ -7,7 +7,7 @@ use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::bootrepair::Refusal;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
-use toolbox_plan::Toggle;
+use toolbox_plan::{RepairRoot, Toggle, VolumeDevice};
 use toolbox_state::Snapshot;
 use toolbox_state::bootrepair::RepairFacts;
 use toolbox_system::{DryRunRepair, ProbeError, RepairSource};
@@ -166,9 +166,26 @@ fn forget_is_the_services_and_a_refusal_goes_when_dismissed() {
     assert!(repair.refusal().is_none());
 }
 
+/// Without facts there is nothing to build a plan from.
 #[test]
-fn show_console_is_left_to_app() {
-    let mut repair = BootRepair::default();
+fn a_repair_before_the_disks_are_read_is_refused() {
+    let command = || BootRepairCommand::Repair {
+        system: RepairRoot::Open {
+            device: VolumeDevice::new("/dev/sda2").unwrap(),
+        },
+        layout: None,
+        passphrase: None,
+        target: None,
+    };
 
-    assert!(!handle(&mut repair, BootRepairCommand::ShowConsole));
+    let mut hidden = BootRepair::default();
+    let mut unread = BootRepair::showing(Offer::Live, Facts::NotAsked, Progress::None);
+
+    assert!(handle(&mut hidden, command()));
+    assert!(handle(&mut unread, command()));
+
+    let why = |repair: &BootRepair| repair.refusal().map(|refused| refused.refusal);
+    assert_eq!(why(&hidden), Some(Refusal::NotOffered));
+    assert_eq!(why(&unread), Some(Refusal::Unavailable));
+    assert_eq!(unread.progress(), Progress::None);
 }

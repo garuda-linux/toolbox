@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use fluent_templates::LanguageIdentifier;
 use toolbox_core::domains::{AurPackages, AurWish, waiting_orders};
-use toolbox_core::features::ReadState;
+use toolbox_core::features::ReadStates;
 use toolbox_core::features::packages::aur::{needing_orders, route_refusal};
 use toolbox_gui_kit::toasts;
 use toolbox_plan::PackageName;
@@ -14,9 +14,10 @@ use toolbox_services::aur_orders::{Ask, route_text_id};
 use toolbox_state::aur::RouteKind;
 
 use crate::app::App;
+use crate::app::apply_wait::{ApplyWait, Focus};
 use crate::i18n::{self, Arg};
 use crate::packages::Landing;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, Run};
 use crate::pages::Running;
 use crate::queue::Looked;
 use crate::shell::{BuildNote, Hold, HoldReason, focus_console_on_open};
@@ -25,27 +26,17 @@ use crate::shell::{BuildNote, Hold, HoldReason, focus_console_on_open};
 pub(in crate::app) type Holds = (Option<Hold>, Vec<(PackageName, BuildNote)>);
 
 /// Everything [`App::holds`] is made of. The snapshot counts by the route's
-/// refusal alone, the one part of it they read.
+/// refusal and by whether the accounts were read, all they read of it.
 #[derive(Debug, PartialEq)]
 pub(in crate::app) struct HoldsKey {
     queue: u64,
     missing: u64,
     route: Option<RouteKind>,
-    locks: ReadState,
-    aur: ReadState,
+    reads: ReadStates,
     reading: bool,
     first_read: Option<HoldReason>,
     running: Option<Running>,
     language: LanguageIdentifier,
-}
-
-/// An Apply that found the queue's file being written.
-#[derive(Clone, Copy, Debug)]
-pub(in crate::app) struct HeldPlan {
-    /// The queue's when Apply was clicked, so an edit meanwhile drops it.
-    revision: u64,
-    /// The Console takes the keyboard focus once it opens.
-    focus: bool,
 }
 
 impl App {
@@ -57,14 +48,13 @@ impl App {
             return;
         }
 
-        let forced = self.services.packages.apply_revision().is_some();
+        let forced = self.apply_wait.for_orders();
         let ask = if forced { Ask::Every } else { Ask::Waiting };
         let packages = &mut self.services.packages;
         let started = packages.ask_orders(self.queue.changes(), &self.seen, ask);
 
         if forced && !started && !packages.reading_orders() {
-            packages.end_apply();
-            self.run_queue_plan(ctx);
+            self.run_queue_plan(ctx, Focus::Left);
         }
     }
 
@@ -77,14 +67,11 @@ impl App {
             return;
         };
 
-        let waiting = packages.apply_revision();
-        let kept = waiting == Some(self.queue.revision()) && !matches!(landing, Landing::Failed);
-
+        let failed = matches!(landing, Landing::Failed);
+        let before = self.queue.revision();
         let asked = self.queue.edit(&self.seen, |changes, snapshot| {
             packages.land_orders(changes, snapshot, landing)
         });
-
-        let forced = asked == Some(Ask::Every);
 
         for name in packages.take_dropped_builds() {
             let name = Arg::from(name.as_str());
@@ -92,94 +79,77 @@ impl App {
             self.toasts.add(toasts::Kind::Error, dropped);
         }
 
-        match (waiting, forced) {
-            (Some(_), true) if kept => {
-                packages.end_apply();
-                self.run_queue_plan(ctx);
-            }
-            // The window's own fill changed the queue, which is no edit of the
-            // user, so the waiting Apply keeps its place.
-            (Some(_), false) if kept => packages.wait_apply(self.queue.revision()),
-            (Some(_), _) => packages.end_apply(),
-            (None, _) => {}
+        let read = asked.filter(|_| !failed);
+        let after = self.queue.revision();
+        if self.apply_wait.landed(read, before, after) {
+            self.run_queue_plan(ctx, Focus::Left);
         }
     }
 
     /// Apply in the queue's window: a queue with AUR builds reads their
     /// orders first, a queue without them runs at once.
-    pub(in crate::app) fn apply_queue(&mut self, ctx: &egui::Context) -> bool {
+    pub(in crate::app) fn apply_queue(&mut self, ctx: &egui::Context) {
         if self.first_read()
             || self.console.running()
-            || self.services.packages.apply_revision().is_some()
+            || self.apply_wait.for_orders()
             || matches!(self.look_at_queue(ctx), Looked::Applied | Looked::Changed)
         {
-            return false;
+            return;
         }
 
-        if !needing_orders(self.queue.changes()).is_empty() {
-            self.services.packages.wait_apply(self.queue.revision());
-            self.ask_orders(ctx);
-            return false;
+        if needing_orders(self.queue.changes()).is_empty() {
+            self.run_queue_plan(ctx, Focus::Taken);
+            return;
         }
 
-        let runs = self.run_queue_plan(ctx);
-        if let Some(held) = &mut self.held_plan {
-            held.focus = true;
-        }
-
-        runs
+        self.apply_wait = ApplyWait::Orders {
+            revision: self.queue.revision(),
+        };
+        self.ask_orders(ctx);
     }
 
-    /// Plans the queue and runs the plan. `false` when the queue refuses,
-    /// is empty, a `queue apply` started since the click or the plan waits
-    /// for [`Self::run_held_plan`].
-    fn run_queue_plan(&mut self, ctx: &egui::Context) -> bool {
-        self.held_plan = None;
+    /// Plans the queue and runs the plan, which ends the wait for it. No
+    /// plan runs when the queue refuses or is empty, or a `queue apply`
+    /// started since the click. While the queue's file is written, the plan
+    /// waits for [`Self::try_held_plan`].
+    fn run_queue_plan(&mut self, ctx: &egui::Context, focus: Focus) {
+        self.apply_wait = ApplyWait::None;
         if self.console.running() {
-            return false;
+            return;
         }
 
         match self.look_at_queue(ctx) {
             Looked::Same => {}
-            Looked::Applied | Looked::Changed => return false,
+            Looked::Applied | Looked::Changed => return,
             Looked::Busy => {
-                self.held_plan = Some(HeldPlan {
+                self.apply_wait = ApplyWait::File {
                     revision: self.queue.revision(),
-                    focus: false,
-                });
+                    focus,
+                };
                 ctx.request_repaint();
-                return false;
+                return;
             }
         }
 
         let Ok(plan) = self.queue.plan() else {
-            return false;
+            return;
         };
 
         if plan.is_empty() {
-            return false;
+            return;
         }
 
         self.queue.sent(&plan);
-        self.run_owned(plan, Owner::Queue)
+        let sent = self.run_owned(ctx, Run::in_console(plan, Owner::Queue));
+        if sent && focus == Focus::Taken {
+            focus_console_on_open(ctx);
+        }
     }
 
     /// Tries the plan again that found the queue's file being written.
-    pub(in crate::app) fn run_held_plan(&mut self, ctx: &egui::Context) {
-        let Some(held) = self.held_plan.take() else {
-            return;
-        };
-
-        if held.revision != self.queue.revision() {
-            return;
-        }
-
-        if self.run_queue_plan(ctx) && held.focus {
-            focus_console_on_open(ctx);
-        }
-
-        if let Some(again) = &mut self.held_plan {
-            again.focus = held.focus;
+    pub(in crate::app) fn try_held_plan(&mut self, ctx: &egui::Context) {
+        if let Some(focus) = self.apply_wait.file_again(self.queue.revision()) {
+            self.run_queue_plan(ctx, focus);
         }
     }
 
@@ -188,8 +158,7 @@ impl App {
     /// with the popover shut is kept.
     pub(in crate::app) const fn drop_dismissed_apply(&mut self) {
         if self.changes_ui.take_dismissed() {
-            self.services.packages.end_apply();
-            self.held_plan = None;
+            self.apply_wait = ApplyWait::None;
         }
     }
 
@@ -215,8 +184,7 @@ impl App {
             queue: self.queue.revision(),
             missing: packages.order_missing_revision(),
             route: route_refusal(&self.seen),
-            locks: self.services.users.locks().read_state(),
-            aur: packages.aur().read_state(),
+            reads: self.read_states(),
             reading: packages.reading_orders(),
             first_read: self.first_read_hold(),
             running: self.console.running().then_some(self.plans.running),

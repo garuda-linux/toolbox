@@ -20,7 +20,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::configs::{ConfigEntrySpec, Found, Listing};
 use toolbox_system::{ConfigFileSource, ConfigReadError, DryRunEditor, EditFolder};
 
-use super::{Act, Configs, ConfigsSetup};
+use super::{Configs, ConfigsSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
 use crate::page_service::{Answer, PageService as _};
@@ -115,18 +115,21 @@ impl ConfigFileSource for Machine {
 /// the user on the page again.
 #[derive(Debug, Default)]
 struct Taken {
-    acts: Vec<Act>,
+    acts: Vec<Answer>,
     review: bool,
 }
 
 impl Taken {
     fn add(&mut self, answers: Vec<AppCommand>) {
         for answer in answers {
-            if let AppCommand::Answer(Answer::Configs(act)) = answer {
-                self.acts.push(act);
-            } else {
-                assert_eq!(answer, AppCommand::Answer(Answer::CloseConsole));
+            let AppCommand::Answer(answer) = answer else {
+                panic!("no step of an edit: {answer:?}");
+            };
+
+            if answer == Answer::CloseConsole {
                 self.review = true;
+            } else {
+                self.acts.push(answer);
             }
         }
     }
@@ -169,17 +172,18 @@ fn settle(configs: &mut Configs, done: impl Fn(&Configs, &Taken) -> bool) -> Tak
     all
 }
 
-fn only(act: &Act) -> Option<&PlannedAction> {
-    match act {
-        Act::Run(plan) => match plan.steps() {
-            [step] => Some(&step.action),
-            _ => None,
-        },
-        Act::Cancel => None,
+fn only(act: &Answer) -> Option<&PlannedAction> {
+    let Answer::Run(run) = act else {
+        return None;
+    };
+
+    match run.plan.steps() {
+        [step] => Some(&step.action),
+        _ => None,
     }
 }
 
-fn is_editor(act: &Act) -> bool {
+fn is_editor(act: &Answer) -> bool {
     matches!(
         only(act),
         Some(PlannedAction::User(UserAction::EditFile {

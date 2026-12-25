@@ -2,14 +2,17 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::bootrepair::page::Progress;
+use toolbox_core::features::maintenance::Operation;
+use toolbox_core::features::maintenance::page::Repair;
 use toolbox_plan::{Plan, RootAction, UnitName, UnitScope};
+use toolbox_services::programs::Programs;
 
 use super::{finished, launch, send, started};
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, PlanId, Report};
-use crate::command::{AppCommand, Command, ServiceCommand, UiCommand};
+use crate::command::{AppCommand, Command, MaintenanceCommand, ServiceCommand, UiCommand};
 use crate::page::PageId;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, Run};
 use crate::queue::{Queue, Restored};
 use crate::shell::HoldReason;
 use crate::units::UnitsProblem;
@@ -36,10 +39,11 @@ fn a_refused_plan_never_takes_the_run_of_the_one_before() {
 
     harness.run();
 
+    let ctx = harness.ctx.clone();
     let app = harness.state_mut();
     let first = app.run_at_once(plan()).unwrap();
     app.services.boot_repair.started();
-    assert!(app.run_owned(plan(), Owner::BootRepair));
+    assert!(app.run_owned(&ctx, Run::in_console(plan(), Owner::BootRepair)));
     let second = first.next();
 
     reports.send(Report::PlanStarted {
@@ -54,6 +58,41 @@ fn a_refused_plan_never_takes_the_run_of_the_one_before() {
         harness.state().services.boot_repair.progress(),
         Progress::Busy
     );
+}
+
+/// Maintenance does not wait for these runs, so the Console is the one place
+/// that tells of a refusal that comes later.
+#[test]
+fn a_late_refusal_of_a_maintenance_run_shows_in_the_console() {
+    let commands = [
+        MaintenanceCommand::RunOperation(Operation::UpgradeSystem),
+        MaintenanceCommand::RunRepair(Repair::HealthCheck),
+        MaintenanceCommand::InstallMissing,
+    ];
+
+    for command in commands {
+        let (reports, apply) = ApplyHandle::feeding(Wake::none());
+        let mut harness = launch(Setup {
+            apply: Some(apply),
+            ..Setup::default()
+        });
+
+        let home = &mut harness.state_mut().services.home;
+        home.set_programs(Programs::found(|_| false));
+
+        send(&mut harness, AppCommand::Maintenance(command.clone()));
+        reports.send(Report::Busy {
+            plan: PlanId::new(1),
+        });
+        harness.run();
+
+        assert!(
+            harness
+                .query_by_label_contains("Other changes are still being applied")
+                .is_some(),
+            "{command:?}"
+        );
+    }
 }
 
 #[test]

@@ -106,12 +106,9 @@ impl PageService for Packages {
                 self.ask_orders(changes, snapshot, Ask::Every);
                 Handled::taken()
             }
-            PackagesCommand::CancelApply => {
-                self.end_apply();
-                Handled::taken()
-            }
-            // Home's status and facts count packages too, which App reads.
-            PackagesCommand::Refresh => Handled::Passed,
+            // The waiting Apply is App's, and Home's status and facts count
+            // packages too, which App reads.
+            PackagesCommand::CancelApply | PackagesCommand::Refresh => Handled::Passed,
         }
     }
 }

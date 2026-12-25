@@ -84,6 +84,7 @@ tracy-client-sys = { workspace = true, optional = true }
 egui_kittest = { workspace = true, optional = true }
 
 [dev-dependencies]
+toolbox-appmenu = { workspace = true, features = ["client"] }
 toolbox-fs = { workspace = true, features = ["testing"] }
 toolbox-gui-kit = { workspace = true, features = ["testing"] }
 toolbox-services = { workspace = true, features = ["testing"] }
@@ -96,6 +97,7 @@ tempfile.workspace = true
 futures-lite = { workspace = true, features = ["alloc"] }
 toolbox-exec = { workspace = true, features = ["testing"] }
 egui_kittest.workspace = true
+kittest.workspace = true
 image.workspace = true
 dify.workspace = true
 

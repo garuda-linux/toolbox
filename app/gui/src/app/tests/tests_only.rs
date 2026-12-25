@@ -10,7 +10,7 @@ use super::finished;
 use super::named_runs::{STEP, cancel, one_step};
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, Report};
-use crate::command::NetworkCommand;
+use crate::command::{AppCommand, NetworkCommand};
 use crate::page::PageId;
 use crate::shell::HoldReason;
 use crate::waking::{Wake, Waking};
@@ -26,11 +26,13 @@ pub(super) fn pinging() -> (Harness<'static, App>, Waking<Report>) {
         ..Setup::default()
     });
 
-    harness.state_mut().run_network(NetworkCommand::Ping {
+    let ping = NetworkCommand::Ping {
         host: HostName::new("192.0.2.1").unwrap(),
         count: PingCount::new(100).unwrap(),
         timeout: PingTimeout::new(5).unwrap(),
-    });
+    };
+
+    super::send(&mut harness, AppCommand::Network(ping));
 
     reports.send(one_step("ping -c 100 -- 192.0.2.1", Area::Network));
     reports.send(Report::Step(Event::Started { step: STEP }));

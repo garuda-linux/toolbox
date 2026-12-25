@@ -1,5 +1,5 @@
 //! The window's reads of build orders for the queue: one read off the frame,
-//! landed into the queue by App, and the Apply that waits for a fresh one.
+//! landed into the queue by App.
 
 use core::fmt::Display;
 use std::sync::Arc;
@@ -125,21 +125,5 @@ impl Packages {
     /// Moves with every change of [`Packages::order_missing`].
     pub const fn order_missing_revision(&self) -> u64 {
         self.orders.revision()
-    }
-
-    /// An Apply waits for a fresh read of every order, which starts with
-    /// [`Packages::ask_orders`]. `revision` is the queue's when Apply was
-    /// clicked, so a queue edit meanwhile drops the Apply.
-    pub const fn wait_apply(&mut self, revision: u64) {
-        self.apply = Some(revision);
-    }
-
-    /// The queue's revision when the waiting Apply was clicked.
-    pub const fn apply_revision(&self) -> Option<u64> {
-        self.apply
-    }
-
-    pub const fn end_apply(&mut self) {
-        self.apply = None;
     }
 }

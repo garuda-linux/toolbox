@@ -9,6 +9,7 @@ use toolbox_services::testing::until;
 use toolbox_state::Snapshot;
 
 use super::orders::{app_with_queue, click_apply, gated, plan_sent, queued};
+use crate::app::apply_wait::ApplyWait;
 use crate::app::{App, Setup};
 use crate::pages::home::HomeProblem;
 use crate::queue::{Queue, Restored, lock, store};
@@ -102,12 +103,12 @@ fn an_apply_waiting_for_orders_checks_the_lock_before_it_sends() {
     release.send(()).unwrap();
     until("the apply never ended", || {
         harness.step();
-        let packages = &harness.state().services.packages;
-        !packages.reading_orders() && packages.apply_revision().is_none()
+        let app = harness.state();
+        !app.services.packages.reading_orders() && app.apply_wait == ApplyWait::None
     });
     harness.run();
 
     assert!(!plan_sent(&harness));
     assert_eq!(harness.state().toasts.texts(), [WAITS]);
-    assert_eq!(harness.state().services.packages.apply_revision(), None);
+    assert_eq!(harness.state().apply_wait, ApplyWait::None);
 }

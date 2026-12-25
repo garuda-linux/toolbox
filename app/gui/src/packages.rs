@@ -82,9 +82,6 @@ pub struct Packages {
     orders: OrderReads,
     /// The read that landed, until App applies it to the queue.
     landing: Option<Landing>,
-    /// The queue's revision when an Apply waits for a fresh read of the
-    /// orders, see [`Packages::wait_apply`].
-    apply: Option<u64>,
     /// Home's AUR upgrade, from the read of its build orders to its plan.
     upgrade: UpgradeRead,
 }

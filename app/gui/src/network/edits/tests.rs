@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use toolbox_core::ChangeSet;
-use toolbox_core::features::network::{HOTSPOT_PACKAGE, Refusal};
+use toolbox_core::features::network::{HOTSPOT_PACKAGE, Refusal, plan_unload};
 use toolbox_core::features::packages::queue::Refusal as PackageRefusal;
 use toolbox_plan::{KernelModule, UnitScope};
 use toolbox_state::Snapshot;
@@ -10,7 +10,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::network::{Address, Network};
 use crate::page::PageId;
-use crate::page_service::PageService as _;
+use crate::page_service::{Answer, Owner, PageService as _, Run};
 use crate::refused::Refused;
 
 #[test]
@@ -115,19 +115,26 @@ fn the_address_clicks_are_the_services() {
     assert_eq!(network.address(), &Address::NotAsked);
 }
 
-/// A run at once needs App's Console.
 #[test]
-fn a_driver_load_is_left_to_app() {
+fn a_refused_driver_load_names_the_driver() {
     let mut network = Network::default();
+    let r8169 = KernelModule::new("r8169").unwrap();
 
     let handled = network.handle(
         &AppCommand::Network(NetworkCommand::LoadDriver {
-            module: KernelModule::new("r8169").unwrap(),
-            action: DriverAction::Load,
+            module: r8169.clone(),
+            action: DriverAction::Unload,
         }),
         &ChangeSet::default(),
         &Snapshot::default(),
     );
 
-    assert!(!handled.is_taken());
+    let run = Run::in_console(plan_unload(&r8169), Owner::Network);
+    assert_eq!(handled.asked(), [AppCommand::Answer(Answer::Run(run))]);
+    assert_eq!(network.refusal(), None);
+
+    network.plan_refused();
+
+    let busy = Refused::new(Refusal::Busy, "r8169".to_owned());
+    assert_eq!(network.refusal(), Some(&busy));
 }

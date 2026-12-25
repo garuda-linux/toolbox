@@ -128,17 +128,33 @@ fn a_stop_and_a_reload_ask_nothing() {
     for operation in [UnitOperation::Stop, UnitOperation::Reload] {
         let mut fixture = Fixture::new();
         fixture.control(operation, UnitScope::System);
+        fixture.reports.send(started());
+        fixture.harness.step();
 
         assert_eq!(fixture.asked.try_iter().count(), 0, "{operation:?}");
     }
 }
 
+/// The page's next run starts after the refusal, which is when a question
+/// left behind would go out.
 #[test]
 fn a_refused_restart_asks_nothing() {
     let mut fixture = Fixture::new();
     fixture.reports.send(started());
     fixture.harness.step();
     fixture.control(UnitOperation::Restart, UnitScope::System);
+    fixture.reports.send(finished(true));
+    fixture.harness.step();
 
+    let logs = ServiceCommand::Logs {
+        scope: UnitScope::System,
+        unit: UnitName::new("cups.service").unwrap(),
+    };
+
+    send(&mut fixture.harness, AppCommand::Service(logs));
+    fixture.reports.send(started());
+    fixture.harness.step();
+
+    assert!(fixture.shows("Reading the log of cups.service"));
     assert_eq!(fixture.asked.try_iter().count(), 0);
 }

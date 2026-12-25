@@ -68,6 +68,9 @@ pub struct Units {
     /// queued. It stays on the page until dismissed or the next one goes
     /// through.
     problem: Slot<UnitsProblem>,
+    /// The unit the last sent run starts, whose file is asked about once
+    /// the run began.
+    starting: Option<(UnitScope, UnitName)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,15 +157,15 @@ impl Units {
         }
     }
 
-    /// Asks whether systemd still uses an older file of `unit`, which the
-    /// plan `run` starts.
-    pub fn ask_file(&self, run: PlanId, scope: UnitScope, unit: UnitName) {
-        if let Some(handle) = &self.handle {
+    /// The page's run began as the plan `run`. For one that starts a unit
+    /// this asks whether systemd still uses an older file of it.
+    pub fn run_started(&mut self, run: PlanId) {
+        if let (Some((scope, unit)), Some(handle)) = (self.starting.take(), &self.handle) {
             handle.files.ask(run, scope, unit);
         }
     }
 
-    /// What [`Self::ask_file`] found since the last call.
+    /// What [`Self::run_started`] found since the last call.
     pub fn older_file(&self) -> Option<OlderFile> {
         self.handle.as_ref()?.files.older()
     }

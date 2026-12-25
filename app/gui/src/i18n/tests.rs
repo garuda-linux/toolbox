@@ -216,7 +216,7 @@ fn every_maintenance_question_has_its_text_in_each_language() {
 /// their read and the rest from the app.
 #[test]
 fn every_apply_hold_has_its_text_in_each_language() {
-    use toolbox_core::features::{Guard, ReadState};
+    use toolbox_core::features::{Guard, ReadState, ReadStates};
 
     use crate::shell::HoldReason;
 
@@ -231,10 +231,14 @@ fn every_apply_hold_has_its_text_in_each_language() {
     ];
 
     for guard in Guard::iter() {
-        for locks in states {
-            for aur in states {
-                ids.push(HoldReason::Guard(guard.hold(locks, aur)).text_id());
-            }
+        for state in states {
+            let hold = guard.hold(ReadStates {
+                accounts: state,
+                locks: state,
+                aur: state,
+            });
+
+            ids.push(HoldReason::Guard(hold).text_id());
         }
     }
 

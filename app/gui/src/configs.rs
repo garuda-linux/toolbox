@@ -22,14 +22,8 @@ use toolbox_state::configs::Listing;
 
 pub use self::jobs::ConfigsSetup;
 use self::jobs::Jobs;
+use crate::page_service::{Answer, Owner, Run};
 use crate::refused::{Refused, Slot};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Act {
-    /// Runs in the Console: the editor, or the write as root.
-    Run(Plan),
-    Cancel,
-}
 
 #[derive(Debug)]
 pub struct Configs {
@@ -205,7 +199,7 @@ impl Configs {
     ///
     /// [`Refusal::Busy`] while another edit is open, [`Refusal::Unknown`] for a row that is
     /// no file, [`Refusal::ReadOnly`] for a file the catalog only shows.
-    pub fn edit(&mut self, key: &ConfigKey) -> Result<Option<Act>, Refusal> {
+    pub fn edit(&mut self, key: &ConfigKey) -> Result<Option<Answer>, Refusal> {
         let file: EditedFile = match self.target(key).ok_or(Refusal::Unknown)? {
             // The row offers no edit. A caller that asks anyway learns why
             // before the user edits a copy the helper would never write.
@@ -244,18 +238,18 @@ impl Configs {
         self.viewing.close();
     }
 
-    pub fn apply(&mut self) -> Option<Act> {
+    pub fn apply(&mut self) -> Option<Answer> {
         let work = self.session.apply()?;
         self.perform(work)
     }
 
-    pub fn reread(&mut self) -> Option<Act> {
+    pub fn reread(&mut self) -> Option<Answer> {
         let work = self.session.reread()?;
         self.perform(work)
     }
 
     /// A running editor is stopped first.
-    pub fn discard(&mut self) -> Option<Act> {
+    pub fn discard(&mut self) -> Option<Answer> {
         let work = self.session.discard()?;
         self.perform(work)
     }
@@ -278,18 +272,18 @@ impl Configs {
 
     /// Carries out what a step of the edit asks for: work on a thread
     /// here, or what the app does.
-    fn perform(&self, work: Work) -> Option<Act> {
+    fn perform(&self, work: Work) -> Option<Answer> {
         let jobs = self.jobs.as_ref();
         match work {
             Work::Fetch(path) => jobs.map(|jobs| jobs.fetch(path)).and(None),
-            Work::RunEditor(editor, copy) => Some(Act::Run(edit_plan(editor, copy))),
+            Work::RunEditor(editor, copy) => Some(run(edit_plan(editor, copy))),
             Work::Compare(copy, original) => {
                 jobs.map(|jobs| jobs.compare(copy, original)).and(None)
             }
             Work::Reread(path, edited) => jobs.map(|jobs| jobs.reread(path, edited)).and(None),
-            Work::Write(write) => Some(Act::Run(write_plan(write))),
+            Work::Write(write) => Some(run(write_plan(write))),
             Work::RemoveCopy(copy) => jobs.map(|jobs| jobs.remove(copy)).and(None),
-            Work::Cancel => Some(Act::Cancel),
+            Work::Cancel => Some(Answer::CancelRun),
         }
     }
 }
@@ -310,4 +304,9 @@ impl Configs {
         self.viewing = viewing;
         self
     }
+}
+
+/// The editor, or the write as root.
+const fn run(plan: Plan) -> Answer {
+    Answer::Run(Run::in_console(plan, Owner::Configs))
 }

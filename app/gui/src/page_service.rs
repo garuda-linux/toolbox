@@ -49,15 +49,15 @@ macro_rules! provides {
 /// What a service asks of App once its work came in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The install of a ranked mirrorlist, which runs at once in the
-    /// Console. While another plan runs it waits for that plan's end.
-    InstallMirrorlist(Plan),
+    /// Runs a plan at once, past the queue.
+    Run(Run),
+    /// Stops the plan that runs, as the page needs its end.
+    CancelRun,
     /// A part of the system came in: the snapshot is joined again and the
     /// queue meets it.
     Recombine,
     EditBoot(Edit),
-    /// The Config Files page's next step, see [`crate::configs::Act`].
-    Configs(crate::configs::Act),
+    ShowConsole,
     /// The edit needs the user on the page, which the Console would cover.
     CloseConsole,
     /// Copied to the clipboard when the settings ask for it, with the toast
@@ -71,6 +71,34 @@ pub enum Answer {
     /// A page asks for another one, as Boot options for a kernel the
     /// Kernels page proposes.
     ShowPage(PageId),
+}
+
+/// A plan its page starts at once. `owner` hears that it started, or that
+/// another plan runs and it never will.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    pub plan: Plan,
+    pub owner: Owner,
+    pub output: Output,
+}
+
+/// Where the user follows a [`Run`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// The Console opens with the start.
+    Console,
+    /// The Console stays as it is, the page shows how the run went.
+    Page,
+}
+
+impl Run {
+    pub const fn in_console(plan: Plan, owner: Owner) -> Self {
+        Self {
+            plan,
+            owner,
+            output: Output::Console,
+        }
+    }
 }
 
 /// What a service made of a command.
@@ -107,6 +135,11 @@ impl Handled {
             edit: None,
             answers,
         }
+    }
+
+    /// The service ran the command, and App does what `answer` asks.
+    pub fn answer(answer: Answer) -> Self {
+        Self::answers(vec![AppCommand::Answer(answer)])
     }
 }
 
@@ -294,6 +327,8 @@ impl Services {
             Owner::Users => Some(&mut self.users),
             Owner::Configs => Some(&mut self.configs),
             Owner::BootRepair => Some(&mut self.boot_repair),
+            Owner::Units => Some(&mut self.units),
+            Owner::Network => Some(&mut self.network),
         }
     }
 

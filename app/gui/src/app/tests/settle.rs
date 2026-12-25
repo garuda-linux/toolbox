@@ -20,9 +20,8 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use super::{finished, launch, package_step, started};
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, PlanId, Report};
-use crate::configs::Act;
 use crate::console::Status;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, Run};
 use crate::queue::Queue;
 use crate::snapshot::SnapshotHandle;
 use crate::waking::Wake;
@@ -131,11 +130,12 @@ fn left_after_no_orphan(mode: Mode) -> usize {
         ..Setup::default()
     });
 
+    let ctx = harness.ctx.clone();
     let app = harness.state_mut();
     let plan = app.queue.plan().unwrap();
     let step = plan.steps()[0].id;
     app.queue.sent(&plan);
-    assert!(app.run_owned(plan, Owner::Queue));
+    assert!(app.run_owned(&ctx, Run::in_console(plan, Owner::Queue)));
 
     reports.send(Report::PlanStarted {
         plan: PlanId::new(1),
@@ -174,7 +174,7 @@ fn an_editor_ends_without_a_read() {
     let ctx = harness.ctx.clone();
     harness
         .state_mut()
-        .act_configs(&ctx, Act::Run(edit_kdeglobals()));
+        .run_owned(&ctx, Run::in_console(edit_kdeglobals(), Owner::Configs));
     reports.send(started());
     reports.send(finished(true));
     for _ in 0..3_u8 {

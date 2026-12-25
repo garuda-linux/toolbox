@@ -27,6 +27,8 @@ mod taken_back;
 mod tested_run;
 mod tests_only;
 mod typed_merge;
+mod unread_accounts;
+mod users_runs;
 mod wake;
 
 use egui_kittest::Harness;

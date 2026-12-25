@@ -7,12 +7,10 @@ use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_https::RequestError;
 use toolbox_services::address::{AddressSource, lookup_address};
 use toolbox_state::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 use toolbox_system::{
-    CallError, Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
-    SourceError, connectivity,
+    CallError, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError, SourceError,
 };
 
 use super::{Address, Hardware, StatusRead, live, settled};
@@ -20,26 +18,12 @@ use crate::lane::Lane;
 use crate::read::Read;
 use crate::waking::{self, Waking};
 
-/// An address no machine has (TEST-NET-3 of RFC 5737), so a self-test
-/// screenshot never shows a real one.
-const STAND_IN_ANSWER: &str = "<Response><Ip>203.0.113.7</Ip><Status>OK</Status></Response>";
-
 pub struct NetworkSetup {
     pub runtime: Handle,
     pub source: Arc<dyn NetworkSource>,
     pub actions: Arc<dyn NetworkActions>,
     pub address: Arc<dyn AddressSource>,
 }
-
-/// Stands in for the address service in a dry run: no request leaves
-/// the machine.
-#[derive(Clone, Copy, Debug)]
-pub struct DryRunAddress;
-
-/// Reads the last internet check and switches no radio, for the dry run
-/// and its self-test.
-#[derive(Clone, Copy, Debug)]
-pub struct DryRunActions;
 
 pub enum Landed {
     Status(StatusRead),
@@ -70,33 +54,6 @@ pub struct Jobs {
     /// The live watcher's answers, which wake the frame as the lane's do.
     pub(super) answers: Waking<Landed>,
     live: Receiver<Landed>,
-}
-
-impl AddressSource for DryRunAddress {
-    fn answer(&self) -> Result<String, RequestError> {
-        Ok(STAND_IN_ANSWER.to_owned())
-    }
-}
-
-impl NetworkActions for DryRunActions {
-    fn connectivity(&self, _check: ConnectivityCheck) -> Checked {
-        Box::pin(connectivity(ConnectivityCheck::Last))
-    }
-
-    #[cfg(feature = "selftest")]
-    fn interface_cards(&self) -> Cards {
-        Box::pin(core::future::ready(Ok(super::samples::cards())))
-    }
-
-    #[cfg(not(feature = "selftest"))]
-    fn interface_cards(&self) -> Cards {
-        Box::pin(toolbox_system::system_cards())
-    }
-
-    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
-        tracing::info!("dry run: {target:?} would get {switch:?}");
-        Ok(())
-    }
 }
 
 impl fmt::Debug for NetworkSetup {

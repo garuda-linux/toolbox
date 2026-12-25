@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use parking_lot::Mutex;
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
@@ -205,6 +206,9 @@ fn an_apply_that_waited_for_the_write_runs() {
         window.harness.step();
         plan_sent(&window.harness)
     });
+
+    window.harness.step();
+    assert!(window.harness.get_by_label("Hide the Console").is_focused());
 }
 
 #[test]

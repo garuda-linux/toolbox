@@ -123,16 +123,10 @@ impl Console {
             && self.steps.iter().all(|row| row.state == StepState::NotRun)
     }
 
-    /// The answer may come before the run starts or after it ended.
+    /// The answer may come after the run ended, or once another one shows.
     pub fn set_older_file(&mut self, older: OlderFile) {
-        let run = if older.run == self.runs.shown_id {
-            Some(&mut self.runs.shown)
-        } else {
-            self.runs.sent.get_mut(&older.run)
-        };
-
-        if let Some(run) = run {
-            run.older_file = Some(older.scope);
+        if older.run == self.runs.shown_id {
+            self.runs.shown.older_file = Some(older.scope);
         }
     }
 

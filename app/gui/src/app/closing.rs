@@ -3,7 +3,7 @@
 //! would drop the edit, so the window asks first. The app shortcuts that
 //! could close it wait while a program in the Console owns the keys.
 
-use egui::{Context, Id, Label, ViewportCommand};
+use egui::{Context, Id, Label, Ui, ViewportCommand};
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_core::features::console::run::RunName;
 use toolbox_gui_kit::fonts::{BODY, Weight};
@@ -114,13 +114,14 @@ impl App {
         let tokens = tokens::current(ctx);
         let question = i18n::text(ctx, texts.question);
         let close = i18n::text(ctx, "dialog-close");
+        let body = |ui: &mut Ui| {
+            let detail = i18n::text_with(ctx, texts.detail, &[("files", Arg::from(&files))]);
+            ui.add(Label::new(rich(ui, &detail, Weight::Regular, BODY, tokens.secondary)).wrap());
+        };
+
         let modal = Modal::new(Id::unique("toolbox_gui::app::closing"), &question)
             .title_bar(&close)
-            .show(ctx, |ui| {
-                let detail = i18n::text_with(ctx, texts.detail, &[("files", Arg::from(&files))]);
-                ui.add(
-                    Label::new(rich(ui, &detail, Weight::Regular, BODY, tokens.secondary)).wrap(),
-                );
+            .show_answered(ctx, body, |ui| {
                 confirm_buttons_iconed(
                     ui,
                     &i18n::text(ctx, texts.keep),

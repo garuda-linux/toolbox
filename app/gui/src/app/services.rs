@@ -8,8 +8,8 @@ mod orders;
 use std::sync::Arc;
 
 use toolbox_core::StepEnd;
-use toolbox_core::features::PlanEnd;
 use toolbox_core::features::packages::aur::AurNames;
+use toolbox_core::features::{PlanEnd, ReadStates, users};
 use toolbox_gui_kit::toasts;
 use toolbox_plan::StepId;
 #[cfg(feature = "testing")]
@@ -20,7 +20,7 @@ use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::boot::{BootLoader, CurrentLoader};
 
-pub(in crate::app) use self::orders::{HeldPlan, Holds, HoldsKey};
+pub(in crate::app) use self::orders::{Holds, HoldsKey};
 use super::App;
 use crate::apply::{ApplyCommand, Report};
 use crate::console::StepState;
@@ -261,13 +261,16 @@ impl App {
         self.queue
             .holding()
             .next()
-            .map(|guard| {
-                HoldReason::Guard(guard.hold(
-                    self.services.users.locks().read_state(),
-                    self.services.packages.aur().read_state(),
-                ))
-            })
+            .map(|guard| HoldReason::Guard(guard.hold(self.read_states())))
             .or_else(|| self.queue.ready().is_err().then_some(HoldReason::Orders))
+    }
+
+    pub(super) fn read_states(&self) -> ReadStates {
+        ReadStates {
+            accounts: users::read_state(&self.seen),
+            locks: self.services.users.locks().read_state(),
+            aur: self.services.packages.aur().read_state(),
+        }
     }
 
     /// No probe reads the lock flags, the AUR's names or the loader's
@@ -322,7 +325,7 @@ impl App {
 
         self.take_freed_queue(ctx);
         self.take_outside_edits(ctx);
-        self.run_held_plan(ctx);
+        self.try_held_plan(ctx);
         self.take_orders(ctx);
         self.take_aur_upgrade();
         self.take_output_share(ctx);

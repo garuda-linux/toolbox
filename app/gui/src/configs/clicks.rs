@@ -1,5 +1,5 @@
 //! The Config Files page's clicks. A step that runs in the Console goes
-//! back to App as an [`super::Act`]. A refused open, edit or view stays on the
+//! back to App as an [`Answer`]. A refused open, edit or view stays on the
 //! page until dismissed or the next one is taken. Also the work that came
 //! in and the steps a plan's run brings.
 
@@ -12,8 +12,8 @@ use toolbox_core::features::configs::session::Phase;
 use toolbox_core::features::configs::{ConfigKey, Refusal};
 use toolbox_state::Snapshot;
 
+use super::Configs;
 use super::jobs::{Jobs, Landed};
-use super::{Act, Configs};
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::page::PageId;
 use crate::page_service::{Answer, Handled, PageService, answers};
@@ -64,18 +64,18 @@ impl PageService for Configs {
             );
 
         let review = review.then_some(Answer::CloseConsole);
-        answers(acts.into_iter().map(Answer::Configs).chain(review))
+        answers(acts.into_iter().chain(review))
     }
 
     fn plan_started(&mut self) -> Vec<AppCommand> {
         let work = self.session.plan_started();
-        act_answers(work.and_then(|next| self.perform(next)))
+        answers(work.and_then(|next| self.perform(next)))
     }
 
     /// A plan was refused because another one runs.
     fn plan_refused(&mut self) -> Vec<AppCommand> {
         let work = self.session.plan_refused();
-        act_answers(work.and_then(|next| self.perform(next)))
+        answers(work.and_then(|next| self.perform(next)))
     }
 
     /// A plan ended. Any plan may have added or removed a file of the
@@ -86,7 +86,7 @@ impl PageService for Configs {
         }
 
         let work = self.session.plan_finished(end);
-        act_answers(work.and_then(|next| self.perform(next)))
+        answers(work.and_then(|next| self.perform(next)))
     }
 
     fn handle(
@@ -134,11 +134,10 @@ impl PageService for Configs {
                 self.dismiss();
                 None
             }
-            // The Console is App's.
-            ConfigsCommand::ShowConsole => return Handled::Passed,
+            ConfigsCommand::ShowConsole => Some(Answer::ShowConsole),
         };
 
-        Handled::answers(act_answers(act))
+        Handled::answers(answers(act))
     }
 }
 
@@ -150,8 +149,4 @@ impl Configs {
 
         self.set_refusal(refusal);
     }
-}
-
-fn act_answers(act: Option<Act>) -> Vec<AppCommand> {
-    answers(act.map(Answer::Configs))
 }

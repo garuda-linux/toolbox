@@ -9,15 +9,13 @@
 mod edits;
 mod jobs;
 mod live;
-#[cfg(any(test, feature = "selftest"))]
-pub mod samples;
 #[cfg(test)]
 mod tests;
 
 use core::net::IpAddr;
 
 use jobs::Jobs;
-pub use jobs::{DryRunActions, DryRunAddress, NetworkSetup};
+pub use jobs::NetworkSetup;
 use toolbox_services::address::AddressProblem;
 use toolbox_state::network::hardware::Device;
 use toolbox_state::network::{
@@ -68,6 +66,8 @@ pub struct Network {
     /// The radios and routes are read and their answer is not in yet.
     status_reading: bool,
     refusal: Slot<NetworkRefusal>,
+    /// What the last run the page sent was about.
+    sent: Option<String>,
     /// `None` in tests that need no reads.
     jobs: Option<Jobs>,
 }

@@ -153,49 +153,6 @@ pub(super) fn gated() -> (mpsc::Sender<()>, Arc<GatedAurOrders>) {
 }
 
 #[test]
-fn a_second_apply_while_the_read_runs_is_ignored() {
-    let runtime = Runtime::new().unwrap();
-    let (release, orders) = gated();
-
-    let mut harness = app_with(&runtime, orders, queued(&["octopi-git"]));
-    harness.run();
-
-    click_apply(&mut harness);
-    click_apply(&mut harness);
-    assert!(!plan_sent(&harness));
-
-    // The read that the queue started itself, then the apply's own read.
-    release.send(()).unwrap();
-    release.send(()).unwrap();
-    until("the plan was never sent", || {
-        harness.step();
-        plan_sent(&harness)
-    });
-    assert_eq!(harness.state().services.packages.apply_revision(), None);
-}
-
-#[test]
-fn a_queue_edit_during_the_read_drops_the_apply() {
-    let runtime = Runtime::new().unwrap();
-    let (release, orders) = gated();
-
-    let mut harness = app_with(&runtime, orders, queued(&["octopi-git"]));
-    harness.run();
-
-    click_apply(&mut harness);
-    harness.state_mut().queue.clear();
-
-    release.send(()).unwrap();
-    until("the read never landed", || {
-        harness.step();
-        !harness.state().services.packages.reading_orders()
-    });
-
-    assert!(!plan_sent(&harness));
-    assert_eq!(harness.state().services.packages.apply_revision(), None);
-}
-
-#[test]
 fn an_unread_order_holds_apply_and_sends_no_plan() {
     let runtime = Runtime::new().unwrap();
     let orders = Arc::new(FakeAurOrders::new(vec![(
@@ -210,7 +167,7 @@ fn an_unread_order_holds_apply_and_sends_no_plan() {
     until("the read never landed", || {
         harness.step();
         !harness.state().services.packages.reading_orders()
-            && harness.state().services.packages.apply_revision().is_none()
+            && !harness.state().apply_wait.for_orders()
     });
 
     assert!(!plan_sent(&harness));

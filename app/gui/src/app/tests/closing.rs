@@ -1,9 +1,10 @@
-use egui::{ViewportCommand, ViewportEvent, ViewportId};
+use egui::{Id, ViewportCommand, ViewportEvent, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::{finished, started};
 use crate::app::{App, Setup};
+use crate::testing::small_window::{assert_answers_in_sight, show_smallest_german};
 
 const QUESTION: &str = "Quit While Changes Are Being Applied?";
 
@@ -67,4 +68,25 @@ fn ctrl_q_in_the_console_terminal_goes_to_the_program_only() {
     harness.step();
 
     assert!(!closes(&harness));
+}
+
+#[test]
+fn the_smallest_window_shows_the_answers_to_the_quit_question() {
+    let mut width = None;
+    for times in [1.0, 1.5, 2.0] {
+        let mut harness = running();
+        show_smallest_german(&mut harness, times);
+        ask_to_close(&mut harness);
+
+        assert_answers_in_sight(&harness, &["close-running-quit", "close-running-keep"]);
+        let dialog = Id::unique("toolbox_gui::app::closing");
+        let area = harness.ctx.memory(|memory| memory.area_rect(dialog));
+        let now = area.unwrap().width();
+        let first = *width.get_or_insert(now);
+        assert!((now - first).abs() < 1.0, "font times {times}: {now} wide");
+
+        harness.set_size(vec2(480.0, 480.0));
+        harness.run();
+        assert_answers_in_sight(&harness, &["close-running-quit", "close-running-keep"]);
+    }
 }

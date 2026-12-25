@@ -84,8 +84,8 @@ fn take(maintenance: &mut Maintenance) -> Option<Plan> {
         .take(PageId::Home, &Snapshot::default())
         .into_iter()
         .find_map(|answer| {
-            if let AppCommand::Answer(Answer::InstallMirrorlist(plan)) = answer {
-                Some(plan)
+            if let AppCommand::Answer(Answer::Run(run)) = answer {
+                Some(run.plan)
             } else {
                 None
             }
@@ -282,13 +282,6 @@ fn a_missing_rate_mirrors_is_installed_and_then_ranks() {
 
     let ranked = landed(&mut maintenance).or_else(|| settle(&mut maintenance));
     assert!(ranked.is_some(), "the ranking ends in a plan");
-}
-
-#[test]
-fn the_dry_run_ranks_a_fixed_list_at_once() {
-    let mirrorlist = super::SampleMirrors.rank(&Arc::default()).unwrap();
-
-    assert!(mirrorlist.as_str().contains("Server = https://"));
 }
 
 #[test]

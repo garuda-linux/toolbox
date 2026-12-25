@@ -10,7 +10,7 @@ use toolbox_state::parts::InstalledPackages;
 use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
 
 use crate::command::{AppCommand, ServiceCommand};
-use crate::page_service::{Handled, PageService as _};
+use crate::page_service::{Answer, Handled, Owner, PageService as _};
 use crate::units::{UnitListing, UnitLists, Units, UnitsProblem};
 
 fn sshd() -> UnitName {
@@ -175,18 +175,30 @@ fn a_boot_wish_refused_for_a_queued_mask_goes_with_the_mask() {
     assert_eq!(units.problem(), Some(&UnitsProblem::Busy));
 }
 
-/// A control runs at once in App's Console.
 #[test]
-fn a_control_is_left_to_app() {
+fn a_control_runs_at_once_and_a_refused_run_says_so() {
     let command = AppCommand::Service(ServiceCommand::Control {
         scope: UnitScope::System,
         unit: sshd(),
         operation: UnitOperation::Restart,
     });
 
-    let handled = Units::default().handle(&command, &ChangeSet::default(), &Snapshot::default());
+    let mut units = Units::default();
+    let handled = units.handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(!handled.is_taken());
+    assert!(runs(&handled));
+    assert_eq!(units.problem(), None);
+
+    units.plan_refused();
+
+    assert_eq!(units.problem(), Some(&UnitsProblem::Busy));
+}
+
+fn runs(handled: &Handled) -> bool {
+    matches!(
+        handled.asked(),
+        [AppCommand::Answer(Answer::Run(run))] if run.owner == Owner::Units
+    )
 }
 
 /// A control runs at once, past the queue, so the mask systemd has now
@@ -208,14 +220,14 @@ fn a_start_of_a_unit_masked_now_is_refused_even_with_its_unmask_queued() {
 }
 
 #[test]
-fn a_start_of_a_unit_unmasked_now_is_left_to_app_even_with_its_mask_queued() {
+fn a_start_of_a_unit_unmasked_now_runs_even_with_its_mask_queued() {
     let mut units = listed(FileState::Disabled);
     let snapshot = Snapshot::default();
     let masked = queue_of(&units.handle(&mask(Toggle::On), &ChangeSet::default(), &snapshot));
 
     let handled = units.handle(&start(), &masked, &snapshot);
 
-    assert!(!handled.is_taken());
+    assert!(runs(&handled));
     assert_eq!(units.problem(), None);
 }
 

@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
-use toolbox_core::features::boot::edit::{Edit, edit};
+use toolbox_core::features::boot::edit::{Edit, EditCode, edit};
 use toolbox_core::features::boot::{grub, set_loader};
+use toolbox_plan::sdboot::LoaderSetting;
 use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
 use toolbox_state::boot::BootLoader;
@@ -21,7 +22,7 @@ use super::{Boot, Chooser, FileKind};
 use crate::command::{AppCommand, BootCommand};
 use crate::page::PageId;
 use crate::page_service::{Answer, Handled, PageService, answers};
-use crate::refused::{AnySlot, queue, queue_or_refuse};
+use crate::refused::{AnySlot, queue_or_refuse};
 
 impl PageService for Boot {
     fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
@@ -93,9 +94,7 @@ impl PageService for Boot {
 
         match command {
             BootCommand::Edit(change) => self.edit(change.clone(), changes, snapshot),
-            BootCommand::Loader(setting) => queue(changes, |changes| {
-                set_loader(setting.clone(), changes, snapshot);
-            }),
+            BootCommand::Loader(setting) => self.set_loader(setting, changes, snapshot),
             BootCommand::Refresh => {
                 self.refresh();
                 Handled::answers(vec![AppCommand::ReadSystem])
@@ -128,6 +127,19 @@ impl Boot {
         let command = AppCommand::Boot(BootCommand::Edit(change.clone()));
         queue_or_refuse(&mut self.refusal, (command, value), changes, |changes| {
             edit(change, changes, snapshot).map_err(|problem| problem.code())
+        })
+    }
+
+    fn set_loader(
+        &mut self,
+        setting: &LoaderSetting,
+        changes: &ChangeSet,
+        snapshot: &Snapshot,
+    ) -> Handled {
+        let command = AppCommand::Boot(BootCommand::Loader(setting.clone()));
+        let subject = setting.loader_key().into_str().to_owned();
+        queue_or_refuse(&mut self.refusal, (command, subject), changes, |changes| {
+            set_loader(setting.clone(), changes, snapshot).map_err(EditCode::Refused)
         })
     }
 }

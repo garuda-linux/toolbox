@@ -14,9 +14,9 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
-use toolbox_core::features::bootrepair::Refusal;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
-use toolbox_plan::Toggle;
+use toolbox_core::features::bootrepair::{Refusal, Target, Wish, plan_regenerate, plan_reinstall};
+use toolbox_plan::{Plan, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::bootrepair::RepairFacts;
 use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
@@ -24,7 +24,7 @@ use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{self, Handled, PageService, answers};
+use crate::page_service::{self, Handled, Owner, PageService, Run, answers};
 use crate::refused::{AnySlot, Refused, Slot};
 
 type Answer = Result<RepairFacts, ProbeError>;
@@ -154,6 +154,22 @@ impl BootRepair {
         self.progress = self.progress.forgotten();
     }
 
+    /// The plan of a repair, from what the page last read.
+    fn repair(&self, wish: Wish, target: Option<&Target>) -> Result<Plan, Refusal> {
+        if self.offer == Offer::Hidden {
+            return Err(Refusal::NotOffered);
+        }
+
+        let facts = self.facts.known(self.offer).ok_or(Refusal::Unavailable)?;
+        let (plan, what) = match target {
+            Some(target) => (plan_reinstall(facts, wish, target)?, "installing GRUB"),
+            None => (plan_regenerate(facts, wish)?, "generating a boot menu"),
+        };
+
+        tracing::info!("boot repair: {what}");
+        Ok(plan)
+    }
+
     /// A hidden page reads nothing.
     fn read(&mut self) {
         if self.offer == Offer::Hidden {
@@ -231,7 +247,6 @@ impl PageService for BootRepair {
         Vec::new()
     }
 
-    /// A repair runs at once in App's Console, as does its output.
     fn handle(
         &mut self,
         command: &AppCommand,
@@ -245,13 +260,31 @@ impl PageService for BootRepair {
         match command {
             BootRepairCommand::Refresh => self.refresh(),
             BootRepairCommand::Forget => self.forget(),
-            BootRepairCommand::Repair {
-                system: _,
-                layout: _,
-                passphrase: _,
-                target: _,
+            BootRepairCommand::ShowConsole => {
+                return Handled::answer(page_service::Answer::ShowConsole);
             }
-            | BootRepairCommand::ShowConsole => return Handled::Passed,
+            BootRepairCommand::Repair {
+                system,
+                layout,
+                passphrase,
+                target,
+            } => {
+                let wish = Wish {
+                    system: system.clone(),
+                    layout: *layout,
+                    passphrase: passphrase.clone(),
+                };
+
+                match self.repair(wish, target.as_ref()) {
+                    Ok(plan) => {
+                        self.set_refusal(None);
+                        self.started();
+                        let run = Run::in_console(plan, Owner::BootRepair);
+                        return Handled::answer(page_service::Answer::Run(run));
+                    }
+                    Err(refusal) => self.set_refusal(Some(refusal)),
+                }
+            }
         }
 
         Handled::taken()

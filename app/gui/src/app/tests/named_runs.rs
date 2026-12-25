@@ -15,11 +15,11 @@ use toolbox_system::testing::notify::Recorder;
 
 use super::closing::ask_to_close;
 use super::settle::{edit_kdeglobals, removing_cowsay};
-use super::{finished, launch};
+use super::{finished, launch, send};
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, Listed, PlanId, Problem, Report};
-use crate::command::ServiceCommand;
-use crate::configs::Act;
+use crate::command::{AppCommand, ServiceCommand};
+use crate::page_service::{Owner, Run};
 use crate::queue::Queue;
 use crate::waking::{Wake, Waking};
 
@@ -58,7 +58,7 @@ fn editing_after(
     let ctx = harness.ctx.clone();
     harness
         .state_mut()
-        .act_configs(&ctx, Act::Run(edit_kdeglobals()));
+        .run_owned(&ctx, Run::in_console(edit_kdeglobals(), Owner::Configs));
     reports.send(one_step("micro", Area::ConfigFiles));
     reports.send(Report::Step(Event::Started { step: STEP }));
     harness.run_steps(40);
@@ -144,7 +144,7 @@ fn service_run(
         ..Setup::default()
     });
 
-    harness.state_mut().run_service(command);
+    send(&mut harness, AppCommand::Service(command));
     reports.send(one_step(line, Area::Services));
     harness.run_steps(40);
     (harness, reports)

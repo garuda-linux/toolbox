@@ -109,7 +109,6 @@ impl Users {
         self.refusal.get()
     }
 
-    /// For a run the page starts at once, which App sends.
     pub fn set_refusal(&mut self, refusal: Option<UsersRefusal>) {
         self.refusal.set(refusal);
     }

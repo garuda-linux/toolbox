@@ -2,11 +2,10 @@
 //! frame loop.
 
 mod answers;
+mod apply_wait;
 mod appmenu;
-mod bootrepair;
 mod closing;
 mod commands;
-mod configs;
 mod console;
 mod dropped;
 mod fold;
@@ -22,8 +21,6 @@ mod services;
 mod setup;
 #[cfg(test)]
 mod tests;
-mod units;
-mod users;
 
 use std::sync::Arc;
 
@@ -39,9 +36,10 @@ use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
 use toolbox_system::Notifier;
 
+use self::apply_wait::ApplyWait;
 pub use self::preferences::PreferencesSetup;
 use self::preferences::{Desktop, Preferences};
-use self::services::{HeldPlan, Holds, HoldsKey};
+use self::services::{Holds, HoldsKey};
 pub use self::setup::{FIXED_VERSION, Setup};
 use crate::apply::ApplyHandle;
 use crate::artwork::Artwork;
@@ -99,8 +97,7 @@ pub struct App {
     fold: fold::Fold,
     console: Console,
     apply: Option<ApplyHandle>,
-    /// An Apply that waits a frame or two while the queue's file is written.
-    held_plan: Option<HeldPlan>,
+    apply_wait: ApplyWait,
     notifier: Option<Arc<dyn Notifier>>,
     snapshot: Option<SnapshotHandle>,
     system_files: Option<watch::Receiver<()>>,
@@ -184,7 +181,7 @@ impl App {
             fold: fold::Fold::default(),
             console: Console::knowing(ShareLink::known_of(setup.output_share.as_ref())),
             apply: setup.apply,
-            held_plan: None,
+            apply_wait: ApplyWait::default(),
             notifier: setup.notifier,
             reading: match setup.snapshot {
                 Some(_) => Reading::Loading { previous: None },

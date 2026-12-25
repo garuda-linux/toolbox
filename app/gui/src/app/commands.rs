@@ -7,10 +7,11 @@ use toolbox_gui_kit::{motion, toasts};
 use toolbox_plan::Plan;
 
 use super::App;
+use super::apply_wait::ApplyWait;
 use crate::apply::{ApplyCommand, PlanId};
 use crate::command::{AppCommand, Command, DiscoverCommand, PackagesCommand, Sent, UiCommand};
 use crate::page::PageId;
-use crate::page_service::Owner;
+use crate::page_service::{Output, Owner, Run};
 use crate::page_ui;
 use crate::refused::Shown as _;
 use crate::shell::Clear;
@@ -121,9 +122,7 @@ impl App {
             return;
         }
 
-        if self.apply_queue(ctx) {
-            crate::shell::focus_console_on_open(ctx);
-        }
+        self.apply_queue(ctx);
     }
 
     fn zoom(&mut self, ctx: &egui::Context, zoom: Zoom) {
@@ -210,20 +209,20 @@ impl App {
             | AppCommand::Boot(_)
             | AppCommand::Locale(_)
             | AppCommand::Tweak(_)
-            | AppCommand::Diagnostics(_) => {
+            | AppCommand::Diagnostics(_)
+            | AppCommand::Service(_)
+            | AppCommand::Users(_)
+            | AppCommand::Configs(_)
+            | AppCommand::BootRepair(_) => {
                 tracing::warn!("no page service took {command:?}");
             }
             AppCommand::Toast { kind, text } => self.toasts.add(kind, text),
             AppCommand::Home(home) => self.run_home(&home),
-            AppCommand::Service(service) => self.run_service(service),
             AppCommand::Discover(discover) => self.run_discover(ctx, discover),
             AppCommand::Reveal(reveal) => self.run_reveal(ctx, &reveal),
             AppCommand::Maintenance(maintenance) => self.run_maintenance(ctx, &maintenance),
-            AppCommand::Network(network) => self.run_network(network),
+            AppCommand::Network(network) => self.run_network(&network),
             AppCommand::Packages(packages) => self.run_packages(&packages),
-            AppCommand::Users(users) => self.run_users(users),
-            AppCommand::Configs(configs) => self.run_configs(&configs),
-            AppCommand::BootRepair(repair) => self.run_boot_repair(repair),
             AppCommand::Console(console) => self.run_console(console),
             AppCommand::Answer(answer) => self.answer(ctx, answer),
             // `run` takes these first, as they need the window.
@@ -246,33 +245,31 @@ impl App {
         Some(id)
     }
 
-    /// [`Self::run_at_once`] for a plan whose start `owner` waits for.
-    pub(super) fn run_owned(&mut self, plan: Plan, owner: Owner) -> bool {
-        let sent = self.run_unseen(plan, owner);
-        if sent {
-            self.show_run();
-        }
+    /// [`Self::run_at_once`] for a plan whose owner waits for its start.
+    /// Returns whether it was sent.
+    pub(super) fn run_owned(&mut self, ctx: &egui::Context, run: Run) -> bool {
+        let Run {
+            plan,
+            owner,
+            output,
+        } = run;
 
-        sent
-    }
-
-    /// Runs `plan` past the queue with the Console closed, for a page that
-    /// shows the outcome itself and waits for the start as `owner`.
-    pub(super) fn run_unseen(&mut self, plan: Plan, owner: Owner) -> bool {
-        let name = match owner {
-            Owner::Queue => RunName::Queue,
-            Owner::Maintenance
-            | Owner::Mirrorlist
-            | Owner::Users
-            | Owner::Configs
-            | Owner::BootRepair => RunName::of(&plan),
+        let name = if owner == Owner::Queue {
+            RunName::Queue
+        } else {
+            RunName::of(&plan)
         };
 
         let Some(id) = self.send_plan(plan, name) else {
+            self.owner_refused(ctx, owner);
             return false;
         };
 
         self.services.waiting.sent(id, owner);
+        if output == Output::Console {
+            self.show_run();
+        }
+
         true
     }
 
@@ -324,11 +321,11 @@ impl App {
                 self.read_system();
                 self.services.home.refresh_packages();
             }
+            PackagesCommand::CancelApply => self.apply_wait = ApplyWait::None,
             // The service takes these, see `hand_to_services`.
             PackagesCommand::Show(_)
             | PackagesCommand::OpenAur
             | PackagesCommand::ReadOrders
-            | PackagesCommand::CancelApply
             | PackagesCommand::Toggle {
                 package: _,
                 wish: _,

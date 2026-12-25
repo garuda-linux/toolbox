@@ -5,7 +5,7 @@ use toolbox_plan::{Plan, Toggle};
 use super::App;
 use crate::command::MaintenanceCommand;
 use crate::page::PageId;
-use crate::page_service::{Owner, PageService as _};
+use crate::page_service::{Owner, Run};
 
 impl App {
     pub(super) fn run_maintenance(&mut self, ctx: &egui::Context, command: &MaintenanceCommand) {
@@ -24,7 +24,7 @@ impl App {
                 let plan = self.services.maintenance.open_tool(tool, tools);
 
                 if let Some(plan) = plan {
-                    self.run_for_maintenance(plan);
+                    self.run_owned(ctx, Run::in_console(plan, Owner::Maintenance));
                 }
             }
             MaintenanceCommand::InstallMissing => {
@@ -48,14 +48,6 @@ impl App {
                 self.services.home.refresh_programs();
                 self.read_system();
             }
-        }
-    }
-
-    /// A plan the page waits for: one the Console refused never started.
-    fn run_for_maintenance(&mut self, plan: Plan) {
-        if !self.run_owned(plan, Owner::Maintenance) {
-            self.services.maintenance.plan_refused();
-            self.services.maintenance.refuse_busy();
         }
     }
 

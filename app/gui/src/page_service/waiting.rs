@@ -18,6 +18,8 @@ pub enum Owner {
     Users,
     Configs,
     BootRepair,
+    Units,
+    Network,
 }
 
 #[derive(Debug, Default)]

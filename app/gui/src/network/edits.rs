@@ -1,7 +1,7 @@
-//! The Network page's clicks that need no run: the queued blacklist and
-//! hotspot tool, the radios and the address. A refused one stays on the
-//! page until dismissed or the next blacklist click is taken. Also the
-//! reads that came in.
+//! The Network page's clicks: the queued blacklist and hotspot tool, the
+//! radios, the address, and the driver loads, service starts and tests that
+//! run at once. A refused one stays on the page until dismissed or the next
+//! blacklist click is taken. Also the reads that came in.
 
 #[cfg(test)]
 mod tests;
@@ -9,19 +9,21 @@ mod tests;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::network::{
-    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, queue_blacklist,
+    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, driver_kind, plan_load, plan_ping, plan_start,
+    plan_traceroute, plan_unload, queue_blacklist,
 };
 use toolbox_core::features::packages::queue::toggle;
-use toolbox_plan::{KernelModule, PackageName, Toggle, UnitScope};
+use toolbox_plan::{KernelModule, PackageName, Plan, Toggle, UnitScope};
 use toolbox_state::Snapshot;
 use toolbox_state::network::RadioSwitch;
+use toolbox_state::network::drivers::ModuleFacts;
 use toolbox_system::ConnectivityCheck;
 
 use super::jobs::{Jobs, Landed};
 use super::{Address, Network, NetworkRefusal};
-use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
+use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService};
+use crate::page_service::{Answer, Handled, Owner, PageService, Run};
 use crate::refused::{AnySlot, Refused, queue_or_keep, queue_or_refuse};
 
 impl Network {
@@ -31,6 +33,12 @@ impl Network {
 
     pub fn set_refusal(&mut self, refusal: Option<NetworkRefusal>) {
         self.refusal.set(refusal);
+    }
+
+    /// Runs in the Console. A refusal names `subject`.
+    fn run_now(&mut self, plan: Plan, subject: &str) -> Handled {
+        self.sent = Some(subject.to_owned());
+        Handled::answer(Answer::Run(Run::in_console(plan, Owner::Network)))
     }
 
     fn blacklist(
@@ -118,18 +126,28 @@ impl PageService for Network {
                 self.forget_address();
                 Handled::taken()
             }
-            NetworkCommand::StartService(_)
-            | NetworkCommand::LoadDriver {
-                module: _,
-                action: _,
+            NetworkCommand::StartService(unit) => plan_start(*unit)
+                .map_or_else(Handled::taken, |plan| self.run_now(plan, unit.unit())),
+            NetworkCommand::LoadDriver { module, action } => {
+                let plan = match action {
+                    DriverAction::Load => {
+                        plan_load(module, driver_kind(module, snapshot.part::<ModuleFacts>()))
+                    }
+                    DriverAction::Unload => plan_unload(module),
+                };
+
+                self.run_now(plan, module.as_str())
             }
-            | NetworkCommand::Ping {
-                host: _,
-                count: _,
-                timeout: _,
+            NetworkCommand::Ping {
+                host,
+                count,
+                timeout,
+            } => self.run_now(plan_ping(host.clone(), *count, *timeout), host.as_str()),
+            NetworkCommand::Traceroute { host, hops } => {
+                self.run_now(plan_traceroute(host.clone(), *hops), host.as_str())
             }
-            | NetworkCommand::Traceroute { host: _, hops: _ }
-            | NetworkCommand::OpenHotspot => Handled::Passed,
+            // The launcher is App's.
+            NetworkCommand::OpenHotspot => Handled::Passed,
         }
     }
 
@@ -178,6 +196,14 @@ impl PageService for Network {
                     }
                 }
             }
+        }
+
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        if let Some(subject) = self.sent.take() {
+            self.set_refusal(Some(Refused::new(Refusal::Busy, subject)));
         }
 
         Vec::new()

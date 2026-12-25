@@ -9,7 +9,7 @@ use toolbox_gui_kit::toasts;
 use toolbox_state::Snapshot;
 
 use super::App;
-use crate::apply::PlanId;
+use crate::apply::{ApplyCommand, PlanId};
 use crate::catalogs::Catalogs;
 use crate::command::AppCommand;
 use crate::i18n::Arg;
@@ -20,17 +20,16 @@ use crate::{i18n, page_ui};
 impl App {
     pub(super) fn answer(&mut self, ctx: &egui::Context, answer: Answer) {
         match answer {
-            Answer::InstallMirrorlist(plan) => {
-                if !self.run_owned(plan, Owner::Mirrorlist) {
-                    self.services.maintenance.mirrorlist_refused();
-                }
+            Answer::Run(run) => {
+                self.run_owned(ctx, run);
             }
+            Answer::CancelRun => self.send_apply(ApplyCommand::Cancel),
             Answer::Recombine => {
                 self.combine();
                 self.meet_queue(ctx);
             }
             Answer::EditBoot(edit) => self.edit_boot(ctx, edit),
-            Answer::Configs(act) => self.act_configs(ctx, act),
+            Answer::ShowConsole => self.state.console_open = true,
             Answer::CloseConsole => self.state.console_open = false,
             Answer::Copy { text, toast } => {
                 if self.prefs.setup.settings.diagnostics.copy_to_clipboard {
@@ -146,21 +145,35 @@ impl App {
         match owner {
             Owner::Queue => self.queue.plan_started(),
             Owner::Mirrorlist => self.services.maintenance.mirrorlist_started(),
-            Owner::Maintenance | Owner::Users | Owner::Configs | Owner::BootRepair => {}
+            Owner::Units => self.services.units.run_started(plan),
+            Owner::Maintenance
+            | Owner::Users
+            | Owner::Configs
+            | Owner::BootRepair
+            | Owner::Network => {}
         }
 
         self.ask_owner(ctx, owner, |service| service.plan_started());
     }
 
     pub(super) fn services_plan_refused(&mut self, ctx: &egui::Context, plan: PlanId) {
-        let Some(owner) = self.services.waiting.answered(plan) else {
-            return;
-        };
+        if let Some(owner) = self.services.waiting.answered(plan) {
+            self.owner_refused(ctx, owner);
+        }
+    }
 
+    /// The plan `owner` sent never starts, refused by App as it was sent or
+    /// by the apply service later.
+    pub(super) fn owner_refused(&mut self, ctx: &egui::Context, owner: Owner) {
         match owner {
             Owner::Queue => self.queue.plan_refused(),
             Owner::Mirrorlist => self.services.maintenance.mirrorlist_refused(),
-            Owner::Maintenance | Owner::Users | Owner::Configs | Owner::BootRepair => {}
+            Owner::Maintenance
+            | Owner::Users
+            | Owner::Configs
+            | Owner::BootRepair
+            | Owner::Units
+            | Owner::Network => {}
         }
 
         self.ask_owner(ctx, owner, |service| service.plan_refused());

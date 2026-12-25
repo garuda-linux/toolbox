@@ -12,6 +12,7 @@ mod tests;
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::borrow::Cow;
+use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
@@ -19,7 +20,9 @@ use std::thread::JoinHandle;
 use egui::Context;
 use serde::{Deserialize, Serialize};
 use toolbox_catalog::SchemeMode;
-use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings};
+use toolbox_config::{
+    Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings, SettingsError,
+};
 use toolbox_gui_kit::palette::Palettes;
 use toolbox_gui_kit::toasts::{self, raise};
 use toolbox_plan::{SchemeId, Toggle};
@@ -96,6 +99,16 @@ enum Job {
     State(WindowState),
 }
 
+#[derive(Debug, thiserror::Error)]
+enum NotSavedError {
+    #[error(transparent)]
+    Settings(#[from] SettingsError),
+    #[error(transparent)]
+    Autostart(io::Error),
+    #[error("{}: {error}", file.display())]
+    State { file: PathBuf, error: io::Error },
+}
+
 impl FileStore {
     /// A failure to save raises a note in `ctx`'s window. Without a
     /// `state` file the window's state stays in memory.
@@ -111,7 +124,7 @@ impl FileStore {
                     let (failed, tell) = match job {
                         Job::Save(change) => (
                             Settings::update(&path, |settings| change.apply(settings))
-                                .map_err(|error| error.to_string())
+                                .map_err(NotSavedError::from)
                                 .err(),
                             true,
                         ),
@@ -122,14 +135,17 @@ impl FileStore {
                                 autostart.disable()
                             };
 
-                            (done.map_err(|error| error.to_string()).err(), true)
+                            (done.map_err(NotSavedError::Autostart).err(), true)
                         }
                         // The state is kept at every change of it, so an
                         // unwritable folder would raise a note each time.
                         Job::State(kept) => {
                             let failed = state.as_deref().and_then(|file| {
                                 window_state::write(file, &kept)
-                                    .map_err(|error| format!("{}: {error}", file.display()))
+                                    .map_err(|error| NotSavedError::State {
+                                        file: file.to_path_buf(),
+                                        error,
+                                    })
                                     .err()
                             });
 
@@ -142,6 +158,7 @@ impl FileStore {
                     if let Some(error) = failed {
                         tracing::warn!("a setting was not saved: {error}");
                         if tell {
+                            let error = error.to_string();
                             let cause = [("cause", i18n::Arg::from(&error))];
                             let text = i18n::text_with(&window, "settings-not-saved", &cause);
                             tell_window(&window, text);
