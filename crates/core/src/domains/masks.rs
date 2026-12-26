@@ -17,6 +17,7 @@ use super::units::USER_TEARDOWN;
 use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 const SYSTEM_MASK: Stage = Stage::TEARDOWN.after(5);
 const USER_MASK: Stage = USER_TEARDOWN.after(5);
@@ -27,8 +28,6 @@ pub struct SystemUnitMasks;
 #[derive(Debug)]
 pub struct UserUnitMasks;
 
-impl crate::domain::Sealed for SystemUnitMasks {}
-
 impl Domain for SystemUnitMasks {
     type Item = UnitName;
     type State = MaskedUnits;
@@ -36,10 +35,12 @@ impl Domain for SystemUnitMasks {
 
     const ID: &'static str = "unit-masks";
     const STAGE: Stage = Stage::SERVICES.before(10);
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::UnitMask, SummaryCode::UnitUnmask];
+    const GUARDS: Guarded = Guarded::By(&[Guard::SystemMasks]);
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &MaskedUnits) -> bool {
-        toggled(item, *wish, state)
+        toggled(item, *wish, &state.0)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
@@ -68,8 +69,6 @@ impl Domain for SystemUnitMasks {
     }
 }
 
-impl crate::domain::Sealed for UserUnitMasks {}
-
 impl Domain for UserUnitMasks {
     type Item = UnitName;
     type State = MaskedUserUnits;
@@ -77,10 +76,12 @@ impl Domain for UserUnitMasks {
 
     const ID: &'static str = "user-unit-masks";
     const STAGE: Stage = Stage::USER_SESSION.before(10);
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::UserUnitMask, SummaryCode::UserUnitUnmask];
+    const GUARDS: Guarded = Guarded::By(&[Guard::UserMasks]);
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &MaskedUserUnits) -> bool {
-        toggled(item, *wish, state)
+        toggled(item, *wish, &state.0)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {

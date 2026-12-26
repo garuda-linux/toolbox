@@ -118,16 +118,6 @@ fn a_restored_blacklist_change_is_rescanned_with_the_facts_it_has() {
 }
 
 #[test]
-fn a_restored_blacklist_change_waits_for_the_module_facts() {
-    let mut changes = ChangeSet::default();
-
-    changes.want::<ModuleBlacklist>(module("b43"), Toggle::Off, &Snapshot::default());
-
-    assert_eq!(recheck_blacklist(&mut changes, &Snapshot::default()), None);
-    assert_eq!(changes.len(), 1);
-}
-
-#[test]
 fn a_restored_dash_spelling_is_one_item_with_the_underscore_one_and_is_dropped() {
     let state = with_facts(facts(vec![entry("iwl_wifi", BROADCOM_FILE)]));
     let saved = crate::SavedChanges {
@@ -142,9 +132,7 @@ fn a_restored_dash_spelling_is_one_item_with_the_underscore_one_and_is_dropped()
 
     let mut changes = ChangeSet::default();
 
-    crate::domains::all()
-        .unwrap()
-        .restore(&mut changes, &saved, &Snapshot::default());
+    crate::domains::all().restore(&mut changes, &saved, &Snapshot::default());
     changes.want::<ModuleBlacklist>(module("iwl_wifi"), Toggle::On, &Snapshot::default());
 
     assert_eq!(changes.len(), 1);

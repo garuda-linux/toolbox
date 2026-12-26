@@ -221,7 +221,7 @@ fn a_tampered_queue_file_cannot_smuggle_a_value_in() {
     let mut restored = ChangeSet::default();
     let state = snapshot(DEFAULTS, "bgrt");
 
-    let problems = domains::all().unwrap().restore(
+    let problems = domains::all().restore(
         &mut restored,
         &serde_json::from_str(&saved).unwrap(),
         &state,
@@ -268,9 +268,7 @@ fn a_saved_setting_comes_back_under_its_own_variable() {
     .unwrap();
 
     let mut restored = ChangeSet::default();
-    let problems = domains::all()
-        .unwrap()
-        .restore(&mut restored, &saved, &Snapshot::default());
+    let problems = domains::all().restore(&mut restored, &saved, &Snapshot::default());
 
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(
@@ -279,27 +277,6 @@ fn a_saved_setting_comes_back_under_its_own_variable() {
     );
     assert_eq!(restored.views()[0].key, "timeout");
     assert_eq!(restored.len(), 1);
-}
-
-#[test]
-fn a_setting_saved_under_another_variable_is_refused() {
-    let saved = serde_json::from_value(serde_json::json!({
-        "version": crate::SAVED_VERSION,
-        "changes": [{
-            "domain": "grub-settings",
-            "item": "theme",
-            "wish": { "key": "timeout", "value": 3_i64 },
-        }],
-    }))
-    .unwrap();
-
-    let mut restored = ChangeSet::default();
-    let problems = domains::all()
-        .unwrap()
-        .restore(&mut restored, &saved, &Snapshot::default());
-
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(restored.is_empty());
 }
 
 #[test]

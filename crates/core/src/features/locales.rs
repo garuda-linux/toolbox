@@ -15,7 +15,7 @@ use toolbox_state::locales::{
 use toolbox_state::probes::Probe;
 
 use crate::domains::{Locales, SystemLocales};
-use crate::features::missing::{part_or_why, reject_all};
+use crate::features::missing::{Wait, part_or_why, reject_all};
 use crate::features::search::{Needle, Searchable};
 use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Single, Snapshot};
@@ -245,13 +245,15 @@ pub(super) fn follow(before: &ChangeSet, changes: &mut ChangeSet, snapshot: &Sna
 /// each of them without the language of the system. Without the enabled locales
 /// every change goes.
 ///
-/// `None` before the first probe.
-pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     let enabled = snapshot.part::<EnabledLocales>();
     if let Err(why) = part_or_why(snapshot, enabled, &[Probe::EnabledLocales])? {
         let mut dropped = reject_all::<Locales>(changes, &why);
         dropped.extend(reject_all::<SystemLocales>(changes, &why));
-        return Some(dropped);
+        return Ok(dropped);
     }
 
     let system = snapshot.part::<CurrentSystemLocale>();
@@ -260,7 +262,7 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
             reject_refused::<Locales>(changes, |_, wish, _| (!wish.is_on()).then(|| why.clone()));
 
         dropped.extend(reject_all::<SystemLocales>(changes, &why));
-        return Some(dropped);
+        return Ok(dropped);
     }
 
     let mut dropped = switch_offs(changes, snapshot);
@@ -275,7 +277,7 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
         dropped.extend(switch_offs(changes, snapshot));
     }
 
-    Some(dropped)
+    Ok(dropped)
 }
 
 fn switch_offs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {

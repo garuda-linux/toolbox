@@ -14,6 +14,7 @@ use toolbox_state::parts::OwnBlacklist;
 
 use crate::domains::Membership;
 use crate::features::Rejected;
+use crate::features::missing::Wait;
 use crate::{
     ChangeSet, Outcome, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot, StepEnd,
     Summary, domains, plan, planned,
@@ -34,9 +35,9 @@ pub fn group_name(name: &str) -> GroupName {
     GroupName::new(name).unwrap()
 }
 
-/// How many changes a guard dropped, `None` while it waits for a probe.
-pub fn count(dropped: Option<Vec<Rejected>>) -> Option<usize> {
-    dropped.map(|dropped| dropped.len())
+/// How many changes a guard dropped, `None` while it waits.
+pub fn count(dropped: Result<Vec<Rejected>, Wait>) -> Option<usize> {
+    dropped.ok().map(|dropped| dropped.len())
 }
 
 pub fn package(name: &str) -> PackageName {
@@ -186,7 +187,7 @@ pub fn views(changes: &ChangeSet) -> Vec<(&'static str, String, Summary)> {
 pub fn restored(changes: &ChangeSet, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreError>) {
     let json = serde_json::to_string(&changes.to_saved()).unwrap();
     let mut restored = ChangeSet::default();
-    let problems = domains::all().unwrap().restore(
+    let problems = domains::all().restore(
         &mut restored,
         &serde_json::from_str(&json).unwrap(),
         snapshot,
@@ -212,9 +213,7 @@ pub fn restore_saved(saved: &[(&str, Value, Value)]) -> ChangeSet {
     };
 
     let mut changes = ChangeSet::default();
-    let problems = domains::all()
-        .unwrap()
-        .restore(&mut changes, &saved, &Snapshot::default());
+    let problems = domains::all().restore(&mut changes, &saved, &Snapshot::default());
 
     assert!(problems.is_empty(), "{problems:?}");
     changes

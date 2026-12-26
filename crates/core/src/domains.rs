@@ -18,7 +18,31 @@ mod units;
 mod user_configs;
 mod users;
 
+pub(crate) mod sealed {
+    /// What only the `domains!` list implements. The planner, the saved file and
+    /// the registry trust what a domain gives.
+    #[diagnostic::on_unimplemented(
+        message = "the domain `{Self}` is not listed",
+        note = "add it to `domains!` in `crates/core/src/domains.rs`"
+    )]
+    pub trait Sealed {
+        const LISTED: Listed;
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    pub struct Listed(pub(super) ());
+
+    #[cfg(test)]
+    impl Listed {
+        /// For a domain of a test, which no saved file names.
+        pub const fn for_a_test() -> Self {
+            Self(())
+        }
+    }
+}
+
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, waiting_orders};
 pub(crate) use aur::{carried_by_builds, queued_builds};
@@ -38,7 +62,6 @@ pub use network::{Dns, WifiBackends};
 pub use packages::Packages;
 pub use shells::LoginShells;
 use toolbox_plan::{PackageName, PlannedAction, RootAction, TargetList, Toggle};
-use toolbox_state::SetPart;
 pub use units::{SystemUnits, UserUnits};
 pub use user_configs::{UserConfigWish, UserConfigs};
 pub use users::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};
@@ -48,42 +71,99 @@ use crate::domain::{Domain, Stage, Staged};
 #[cfg(test)]
 mod tests;
 
-/// Every domain the app knows, for restoring saved changes.
-///
-/// # Errors
-///
-/// When two of them share an id, a stage or a change code.
-pub fn all() -> Result<crate::Domains, crate::RegistryError> {
-    crate::Domains::default()
-        .with::<Packages>()?
-        .with::<AurPackages>()?
-        .with::<Groups>()?
-        .with::<SystemUnits>()?
-        .with::<UserUnits>()?
-        .with::<SystemUnitMasks>()?
-        .with::<UserUnitMasks>()?
-        .with::<LoginShells>()?
-        .with::<Dns>()?
-        .with::<Hblock>()?
-        .with::<WifiBackends>()?
-        .with::<GarudaUpdateFlags>()?
-        .with::<UserConfigs>()?
-        .with::<DkmsBuilds>()?
-        .with::<Locales>()?
-        .with::<SystemLocales>()?
-        .with::<NewGroups>()?
-        .with::<AccountLocks>()?
-        .with::<FullNames>()?
-        .with::<HomeFolders>()?
-        .with::<RemovedUsers>()?
-        .with::<RemovedGroups>()?
-        .with::<ModuleBlacklist>()?
-        .with::<ConfigMerges>()?
-        .with::<GrubDefaults>()?
-        .with::<LoaderSettingsDomain>()?
-        .with::<SdBootKernelDomain>()?
-        .with::<PlymouthThemes>()?
-        .with::<crate::features::maintenance::Operations>()
+/// Registers every domain. One that is not listed does not compile, nor do two
+/// with one id, which would send the saved changes of one back as the
+/// other's, or with one stage.
+macro_rules! domains {
+    ($($domain:ty),+ $(,)?) => {
+        const LISTED: &[(&str, Stage)] = &[$((<$domain>::ID, <$domain>::STAGE)),+];
+
+        $(impl sealed::Sealed for $domain {
+            const LISTED: sealed::Listed = sealed::Listed(());
+        })+
+
+        $(const _: () = assert!(
+            is_alone((<$domain>::ID, <$domain>::STAGE), LISTED),
+            concat!(
+                "the domain `",
+                stringify!($domain),
+                "` shares its id or its stage with another one"
+            )
+        );)+
+
+        /// Every domain the app knows, for restoring saved changes.
+        pub fn all() -> crate::Domains {
+            crate::Domains::default()$(.with::<$domain>())+
+        }
+
+        /// The codes of every domain, in the order of the list.
+        #[cfg(test)]
+        fn codes() -> Vec<crate::SummaryCode> {
+            [$(<$domain>::CODES),+].concat()
+        }
+    };
+}
+
+domains![
+    Packages,
+    AurPackages,
+    Groups,
+    SystemUnits,
+    UserUnits,
+    SystemUnitMasks,
+    UserUnitMasks,
+    LoginShells,
+    Dns,
+    Hblock,
+    WifiBackends,
+    GarudaUpdateFlags,
+    UserConfigs,
+    DkmsBuilds,
+    Locales,
+    SystemLocales,
+    NewGroups,
+    AccountLocks,
+    FullNames,
+    HomeFolders,
+    RemovedUsers,
+    RemovedGroups,
+    ModuleBlacklist,
+    ConfigMerges,
+    GrubDefaults,
+    LoaderSettingsDomain,
+    SdBootKernelDomain,
+    PlymouthThemes,
+    crate::features::maintenance::Operations,
+];
+
+/// Whether `domains` holds the id and the stage of `domain` only once.
+const fn is_alone(domain: (&str, Stage), domains: &[(&str, Stage)]) -> bool {
+    let mut rest = domains;
+    let mut found = 0_usize;
+
+    while let [(id, stage), tail @ ..] = rest {
+        if same(id, domain.0) || stage.rank() == domain.1.rank() {
+            found += 1;
+        }
+
+        rest = tail;
+    }
+
+    found == 1
+}
+
+const fn same(left: &str, right: &str) -> bool {
+    let mut texts = (left.as_bytes(), right.as_bytes());
+
+    while let ([first, left_rest @ ..], [second, right_rest @ ..]) = texts {
+        if *first != *second {
+            return false;
+        }
+
+        texts = (left_rest, right_rest);
+    }
+
+    texts.0.is_empty() && texts.1.is_empty()
 }
 
 /// `pacman -S --needed` of one package.
@@ -132,13 +212,13 @@ where
     (items(on), items(off))
 }
 
-/// Whether `state` has `item` as `wish` asks, for a toggle domain whose
-/// state is the set of what is on.
-fn toggled<S>(item: &S::Of, wish: Toggle, state: &S) -> bool
+/// Whether `item` is as `wish` asks, for a toggle domain whose state is the
+/// set of what is `on`.
+fn toggled<T>(item: &T, wish: Toggle, on: &BTreeSet<T>) -> bool
 where
-    S: SetPart,
+    T: Ord,
 {
-    state.set().contains(item) == wish.is_on()
+    on.contains(item) == wish.is_on()
 }
 
 /// The batches of a toggle domain: what goes off, then what comes on,

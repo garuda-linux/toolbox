@@ -19,7 +19,7 @@ use crate::features::locales::{
     LanguagePack, LocaleRow, PackOrder, PackRow, Refusal, all_rows, is_enabled, language_packs,
     pack_pick, wanted_enabled, wanted_locale_names,
 };
-use crate::features::missing::part_or_why;
+use crate::features::missing::{Wait, part_or_why};
 use crate::features::packages::{clash, queue};
 use crate::features::toggles::Subject;
 use crate::features::{Refused, Rejected, Why, reject, reject_refused};
@@ -153,21 +153,19 @@ pub fn add_missing_packs(search: &str, changes: &mut ChangeSet, snapshot: &Snaps
 }
 
 /// Drops the queued installs of language packs whose locale is no longer
-/// wanted. `None` without the package lists.
-pub(crate) fn drop_stranded_packs(
-    changes: &mut ChangeSet,
-    snapshot: &Snapshot,
-) -> Option<Vec<Rejected>> {
-    // toolbox-lint: allow(guard-without-reason) `recheck_packs` asks for both lists first, and a click ignores `None`.
-    let offered = snapshot.part::<SyncPackages>()?;
-    // toolbox-lint: allow(guard-without-reason) As the line above.
-    let installed = snapshot.part::<InstalledPackages>()?;
+/// wanted, none without the package lists.
+pub(crate) fn drop_stranded_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    let (Some(offered), Some(installed), Some(packs)) = (
+        snapshot.part::<SyncPackages>(),
+        snapshot.part::<InstalledPackages>(),
+        packs_of(snapshot, changes),
+    ) else {
+        return Vec::new();
+    };
+
     let every: BTreeSet<LocaleEntry> = super::known(snapshot).into_iter().collect();
 
-    let kept: BTreeSet<PackageName> = packs_of(snapshot, changes)?
-        .into_iter()
-        .map(|pack| pack.package)
-        .collect();
+    let kept: BTreeSet<PackageName> = packs.into_iter().map(|pack| pack.package).collect();
 
     let stranded: Vec<PackageName> = language_packs(&every, offered, installed)
         .into_iter()
@@ -176,19 +174,25 @@ pub(crate) fn drop_stranded_packs(
         .filter(|package| changes.wish::<Packages>(package) == Some(&Toggle::On))
         .collect();
 
-    let dropped = stranded.iter().map(|package| {
-        let why = Why::text("changes-why-locale-unwanted", package.as_str());
-        reject::<Packages>(changes, package, &Toggle::On, why)
-    });
-
-    Some(dropped.collect())
+    stranded
+        .iter()
+        .map(|package| {
+            let why = Why::text("changes-why-locale-unwanted", package.as_str());
+            reject::<Packages>(changes, package, &Toggle::On, why)
+        })
+        .collect()
 }
 
 /// The guard of the queued packs: [`drop_stranded_packs`], and without the
 /// package lists or the enabled locales every install that is a pack.
 ///
-/// `None` before the first probe.
-pub(crate) fn recheck_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub(crate) fn recheck_packs(
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<Vec<Rejected>, Wait> {
     let installed = snapshot.part::<InstalledPackages>();
     let lists = snapshot.part::<SyncPackages>().and(installed);
     let lists = part_or_why(snapshot, lists, &[Probe::SyncPackages, Probe::Packages])?;
@@ -196,7 +200,7 @@ pub(crate) fn recheck_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Opt
     let enabled = part_or_why(snapshot, enabled, &[Probe::EnabledLocales])?;
 
     let Err(why) = lists.and(enabled) else {
-        return drop_stranded_packs(changes, snapshot);
+        return Ok(drop_stranded_packs(changes, snapshot));
     };
 
     let queued: BTreeSet<PackageName> = changes
@@ -211,7 +215,7 @@ pub(crate) fn recheck_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Opt
         language_packs(&super::known(snapshot), &SyncPackages(queued), installed)
     });
 
-    Some(reject_refused::<Packages>(changes, |package, wish, _| {
+    Ok(reject_refused::<Packages>(changes, |package, wish, _| {
         let is_pack =
             is_named_as_pack(package) || known.iter().any(|pack| pack.package == *package);
 

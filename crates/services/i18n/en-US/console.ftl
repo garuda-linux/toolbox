@@ -73,7 +73,7 @@ console-test-stopped = Test stopped
 
 console-busy = Other changes are still being applied, here or in a terminal. Apply these once they are done.
 # The window was killed or crashed during a run, the next one says so.
-console-cut-off = The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes that did not run are still in the queue.
+console-cut-off = The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes of that run that may be unfinished are still in the queue, marked “Cut off”.
 # $unit is the name of the unit, $command what to type, such as systemctl --user daemon-reload.
 console-older-unit-file = The unit file of { $unit } changed on disk, and systemd still uses the older one. Run { $command } in a terminal, then restart the service.
 console-cancel-waits = The run stops once the password dialog is answered.
@@ -128,6 +128,8 @@ notify-failed-body = A step failed. The Console shows what happened.
 
 # An install failed as a mirror no longer has a package file.
 console-mirror-missing = A mirror no longer has a file this install needs: the package databases are older than the mirror. A system update brings them up to date.
+# The same where the plan also removes packages, or where a build needs the missing file. The changes may come from the queue or not. The button beside it is home-update-now.
+console-mirror-missing-queued = A mirror no longer has a file these changes need: the package databases are older than the mirror. A system update brings them up to date. After the update, start these changes again. Changes in the queue are still there.
 console-update-and-retry = Update the System and Try Again
 
 # A step that failed or was stopped left the lock file of pacman.

@@ -22,10 +22,11 @@ use super::graph::dependency_name;
 use super::list::RowState;
 use super::queue::{Refusal, part_for};
 use crate::domains::{AurPackages, AurWish, BuildOrder, Packages, queued_builds};
+use crate::features::missing::Wait;
 use crate::features::search::ranked::Rank as SearchRank;
 use crate::features::search::{Needle, folded};
 use crate::features::toggles::Subject;
-use crate::features::{Refused, Rejected, Why, reject_refused};
+use crate::features::{ReadPart, Refused, Rejected, Why, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// The dump with its texts folded once, so a keystroke compares without
@@ -355,14 +356,19 @@ pub fn may_run(
 }
 
 /// Holds a queued AUR build from the session bus or a saved file to what a
-/// click checks. `None` until the snapshot holds the copy's names.
+/// click checks.
 ///
 /// A name the AUR's copy lacks is dropped, and so is a split build that
 /// conflicts with an installed package. A build that waits for an order
 /// under a refused route becomes paru's.
-pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    // toolbox-lint: allow(guard-without-reason) No probe reads the copy. `Guard::hold` names its own read, also when it failed.
-    snapshot.part::<AurNames>()?;
+///
+/// # Errors
+///
+/// [`Wait`] until the snapshot holds the copy's names.
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
+    if snapshot.part::<AurNames>().is_none() {
+        return Err(Wait::OnDemand(ReadPart::Aur));
+    }
 
     let dropped = reject_refused::<AurPackages>(changes, |item, wish, changes| {
         let refused = may_run(item, wish, snapshot, changes).err()?;
@@ -374,11 +380,11 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
         })
     });
 
-    if matches!(snapshot.part::<AurRoute>(), Some(AurRoute::Refused(_))) {
+    if route_refusal(snapshot).is_some() {
         for package in needing_orders(changes) {
             changes.want::<AurPackages>(package, AurWish::Paru, snapshot);
         }
     }
 
-    Some(dropped)
+    Ok(dropped)
 }

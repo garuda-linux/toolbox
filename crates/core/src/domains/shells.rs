@@ -9,11 +9,10 @@ use toolbox_state::parts::CurrentShells;
 use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 #[derive(Debug)]
 pub struct LoginShells;
-
-impl crate::domain::Sealed for LoginShells {}
 
 impl Domain for LoginShells {
     type Item = UserName;
@@ -23,6 +22,7 @@ impl Domain for LoginShells {
     const ID: &'static str = "login-shells";
     const STAGE: Stage = Stage::ACCOUNTS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::LoginShell];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users]);
 
     fn is_satisfied(item: &UserName, wish: &ShellPath, state: &CurrentShells) -> bool {
         state.0.get(item) == Some(wish)

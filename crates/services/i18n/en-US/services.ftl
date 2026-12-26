@@ -117,4 +117,9 @@ services-file-bad-hint = systemd could not read its file.
 services-file-unknown-hint = No file was listed for this service.
 services-file-other-hint = systemd reports a file state this app does not know yet.
 services-ask-title = { $verb } { $unit }?
-services-ask-why = Your session needs { $unit }. Stopping it can close your open programs or cut the network connection.
+# $unit names one service or several, $count is how many.
+services-ask-why =
+    { $count ->
+        [one] Your session needs { $unit }. Without it, your open programs can close or the network connection can drop.
+       *[other] Your session needs { $unit }. Without them, your open programs can close or the network connection can drop.
+    }

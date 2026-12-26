@@ -6,7 +6,7 @@ mod tests;
 use toolbox_plan::procedure::Program;
 
 use super::Operation;
-use super::page::{OPERATIONS, Repair};
+use super::page::{Repair, ordered_operations};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunTask {
@@ -22,11 +22,11 @@ pub enum RunTask {
 impl RunTask {
     /// In the order `maintenance list` prints them.
     pub fn all() -> impl Iterator<Item = Self> {
-        OPERATIONS
+        ordered_operations()
             .into_iter()
             .map(Self::Operation)
             .chain([Self::AurUpgrade, Self::RankMirrors, Self::Chroot])
-            .chain(Repair::ALL.into_iter().map(Self::Repair))
+            .chain(Repair::all().map(Self::Repair))
     }
 
     pub fn from_key(key: &str) -> Option<Self> {

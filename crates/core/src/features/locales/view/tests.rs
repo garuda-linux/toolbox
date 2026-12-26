@@ -19,7 +19,7 @@ use crate::features::Refused;
 use crate::features::locales::tests::supported;
 use crate::features::locales::{Filter, PackOrder, Refusal, pack_pick, pick, toggle};
 use crate::features::toggles::Subject;
-use crate::test_support::{count, locale, locale_entry, package, packages};
+use crate::test_support::{locale, locale_entry, package, packages};
 use crate::{ChangeSet, Single, Snapshot};
 
 /// What the page reads of a pack row.
@@ -376,11 +376,11 @@ fn a_restored_queue_loses_the_packs_of_locales_it_no_longer_has() {
     changes.want::<Packages>(package("firefox-i18n-de"), Toggle::On, &snapshot);
     changes.want::<Packages>(package("firefox-i18n-en-us"), Toggle::On, &snapshot);
 
-    assert_eq!(count(drop_stranded_packs(&mut changes, &snapshot)), Some(1));
+    assert_eq!(drop_stranded_packs(&mut changes, &snapshot).len(), 1);
     assert_eq!(changes.wish::<Packages>(&package("firefox-i18n-de")), None);
     assert_eq!(
         drop_stranded_packs(&mut changes, &Snapshot::default()),
-        None,
+        [],
         "without the package lists nothing is checked"
     );
 }

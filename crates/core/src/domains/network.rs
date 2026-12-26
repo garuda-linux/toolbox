@@ -15,6 +15,7 @@ use toolbox_state::settings::{CurrentDns, CurrentWifiBackend};
 use super::{each, install};
 use crate::SummaryCode;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 static IWD: LazyLock<PackageName> = LazyLock::new(|| const { KnownPackage::new("iwd") }.name());
 
@@ -26,8 +27,6 @@ pub struct Dns;
 #[derive(Debug)]
 pub struct WifiBackends;
 
-impl crate::domain::Sealed for Dns {}
-
 impl Domain for Dns {
     type Item = Single;
     type State = CurrentDns;
@@ -36,6 +35,9 @@ impl Domain for Dns {
     const ID: &'static str = "dns";
     const STAGE: Stage = Stage::FILES;
     const CODES: &'static [SummaryCode] = &[SummaryCode::Dns];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "the page refuses no provider either",
+    };
 
     fn is_satisfied(_item: &Single, wish: &DnsProvider, state: &CurrentDns) -> bool {
         state.provider() == Some(wish)
@@ -56,8 +58,6 @@ impl Domain for Dns {
     }
 }
 
-impl crate::domain::Sealed for WifiBackends {}
-
 impl Domain for WifiBackends {
     type Item = Single;
     type State = CurrentWifiBackend;
@@ -66,6 +66,7 @@ impl Domain for WifiBackends {
     const ID: &'static str = "wifi-backend";
     const STAGE: Stage = Stage::SERVICES.after(20);
     const CODES: &'static [SummaryCode] = &[SummaryCode::WifiBackend];
+    const GUARDS: Guarded = Guarded::By(&[Guard::WifiBackend]);
 
     fn is_satisfied(_item: &Single, wish: &WifiBackend, state: &CurrentWifiBackend) -> bool {
         state.0 == *wish

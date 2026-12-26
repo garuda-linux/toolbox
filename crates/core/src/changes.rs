@@ -10,12 +10,13 @@ use core::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::fmt;
 
-use queue::{DomainQueue, Entry, Queue, is_satisfied};
+use queue::{DomainQueue, Entry, Queue, is_done, is_satisfied};
 use toolbox_plan::{PlannedAction, StepId};
 
 use crate::Snapshot;
 use crate::domain::{ChangeView, Domain, Staged};
 use crate::domains::carried_by_builds;
+use crate::features::Guard;
 use crate::outcome::{Outcome, Owners, StepEnd};
 use crate::saved::{SAVED_VERSION, SavedChanges};
 
@@ -59,8 +60,7 @@ impl ChangeSet {
         }
     }
 
-    /// A saved change. A failed one comes back even when the system shows
-    /// its wish, as its plan did not finish.
+    /// A saved change. It comes back unless [`is_done`].
     pub(crate) fn restore<D>(
         &mut self,
         item: D::Item,
@@ -70,20 +70,13 @@ impl ChangeSet {
     ) where
         D: Domain,
     {
-        if outcome.is_failed() {
-            if let Some(queue) = self.queue_mut::<D>() {
-                queue.changes.insert(item, Entry { wish, outcome });
-            }
-
+        if is_done::<D>(&item, &wish, outcome, snapshot) {
+            self.remove::<D>(&item);
             return;
         }
 
-        self.want::<D>(item.clone(), wish, snapshot);
-        if let Some(entry) = self
-            .queue_mut::<D>()
-            .and_then(|queue| queue.changes.get_mut(&item))
-        {
-            entry.outcome = outcome;
+        if let Some(queue) = self.queue_mut::<D>() {
+            queue.changes.insert(item, Entry { wish, outcome });
         }
     }
 
@@ -119,6 +112,19 @@ impl ChangeSet {
         Ok(())
     }
 
+    /// Another wish for the queued `item`, whose outcome stays.
+    pub(crate) fn replace_wish<D>(&mut self, item: &D::Item, wish: D::Wish)
+    where
+        D: Domain,
+    {
+        if let Some(entry) = self
+            .queue_mut::<D>()
+            .and_then(|queue| queue.changes.get_mut(item))
+        {
+            entry.wish = wish;
+        }
+    }
+
     pub fn wish<D>(&self, item: &D::Item) -> Option<&D::Wish>
     where
         D: Domain,
@@ -147,13 +153,9 @@ impl ChangeSet {
     where
         D: Domain,
     {
-        self.queue::<D>().map_or_else(Vec::new, |queue| {
-            queue
-                .changes
-                .iter()
-                .map(|(item, entry)| (item.clone(), entry.wish.clone()))
-                .collect()
-        })
+        self.queued_iter::<D>()
+            .map(|(item, wish)| (item.clone(), wish.clone()))
+            .collect()
     }
 
     pub(crate) fn remove<D>(&mut self, item: &D::Item)
@@ -171,9 +173,10 @@ impl ChangeSet {
     }
 
     /// Drops every change the system now fulfils, after an apply or when
-    /// something outside the app changed the system. A change whose last apply
-    /// failed stays: its first step may show the wish while a later one never
-    /// ran. Domains with [`Domain::SHOWN_IS_DONE`] are the exception.
+    /// something outside the app changed the system. A change whose last
+    /// apply failed or was cut off stays: its first step may show the wish
+    /// while a later one never ran. Domains with [`Domain::SHOWN_IS_DONE`]
+    /// are the exception.
     pub fn reconcile(&mut self, snapshot: &Snapshot) {
         #[expect(
             clippy::iter_over_hash_type,
@@ -193,9 +196,30 @@ impl ChangeSet {
         }
     }
 
+    /// Marks the changes the plan `owners` came with is about to carry out,
+    /// in what is saved before the plan is sent. One that failed before
+    /// stays failed.
+    pub fn started(&mut self, owners: &Owners) {
+        for (domain, key, _) in owners.outcomes(|_| StepEnd::NeverRan) {
+            if let Some(queue) = self.queue_of_mut(domain) {
+                queue.set_outcome(key, Outcome::Started);
+            }
+        }
+    }
+
+    /// Takes the marks of [`Self::started`] back. Each change has the
+    /// outcome again that it has in `earlier`.
+    pub fn unmark_started(&mut self, earlier: &Self) {
+        for view in earlier.views() {
+            if let Some(queue) = self.queue_of_mut(view.domain) {
+                queue.unmark_started(&view.key, view.outcome);
+            }
+        }
+    }
+
     /// Records how the plan `owners` came with ended for each change it
-    /// carried out, `end` how each step did. One that failed before stays
-    /// failed when none of its steps ran.
+    /// carried out, `end` how each step did. One that failed or was cut off
+    /// before stays so when none of its steps ran.
     pub fn finished(&mut self, owners: &Owners, end: impl Fn(StepId) -> StepEnd) {
         for (domain, key, outcome) in owners.outcomes(end) {
             if let Some(queue) = self.queue_of_mut(domain) {
@@ -227,7 +251,15 @@ impl ChangeSet {
         self.len() == 0
     }
 
+    /// Whether a queued change is one `guard` may drop.
+    pub(crate) fn waits_for(&self, guard: Guard) -> bool {
+        self.queues
+            .values()
+            .any(|queue| queue.guards().names(guard) && queue.len() > 0)
+    }
+
     /// Whether a change of the domain with the id `domain` is queued.
+    #[cfg(any(test, feature = "testing"))]
     pub fn holds(&self, domain: &str) -> bool {
         self.queues
             .values()

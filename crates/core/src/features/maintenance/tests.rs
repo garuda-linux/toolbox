@@ -1,3 +1,4 @@
+mod restored;
 mod run_now;
 
 use strum::VariantArray as _;
@@ -11,7 +12,7 @@ use super::{
     plan_aur_upgrade, plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
 };
 use crate::domain::Summary;
-use crate::test_support::{package, packages, restored};
+use crate::test_support::{actions, package, packages, restored, views};
 use crate::{ChangeSet, Snapshot, domains, plan};
 
 const UPGRADE: Task = Task::UpgradeSystem {
@@ -100,14 +101,8 @@ fn a_successful_apply_empties_the_operations_queue() {
 #[test]
 fn only_one_offs_whose_steps_succeeded_leave_the_queue() {
     let mut changes = queue(&[UPGRADE, Task::RemoveOrphans]);
-    let upgrade = plan(&queue(&[UPGRADE]));
-    let done: Vec<PlannedAction> = upgrade
-        .steps()
-        .iter()
-        .map(|step| step.action.clone())
-        .collect();
 
-    changes.drop_done_one_offs(&done);
+    changes.drop_done_one_offs(&actions(&queue(&[UPGRADE])));
 
     assert_eq!(changes.len(), 1);
     assert!(
@@ -194,12 +189,6 @@ fn operations_have_stable_kebab_case_keys() {
         Task::CleanPackageCache,
     ]);
 
-    let views: Vec<(&str, String, Summary)> = changes
-        .views()
-        .into_iter()
-        .map(|view| (view.domain, view.key, view.summary))
-        .collect();
-
     let operation = |operation: Operation| {
         (
             "operations",
@@ -209,7 +198,7 @@ fn operations_have_stable_kebab_case_keys() {
     };
 
     assert_eq!(
-        views,
+        views(&changes),
         [
             operation(Operation::RefreshKeyring),
             operation(Operation::RemoveDatabaseLock),
@@ -237,30 +226,13 @@ fn queued_operations_survive_a_restart() {
     );
 }
 
-/// A task names its operation itself, so one filed under another is
-/// ignored, and refused when it comes from a saved queue.
+/// A task names its operation itself, so one filed under another is ignored.
 #[test]
 fn a_task_is_filed_under_its_own_operation() {
     let mut changes = ChangeSet::default();
 
     changes.want::<Operations>(Operation::RemoveOrphans, UPGRADE, &Snapshot::default());
-    assert!(changes.is_empty());
 
-    let saved = serde_json::from_value(serde_json::json!({
-        "version": crate::SAVED_VERSION,
-        "changes": [{
-            "domain": "operations",
-            "item": "remove-orphans",
-            "wish": { "kind": "upgrade-system", "upgrader": "pacman" },
-        }],
-    }))
-    .unwrap();
-
-    let problems = domains::all()
-        .unwrap()
-        .restore(&mut changes, &saved, &Snapshot::default());
-
-    assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(changes.is_empty());
 }
 

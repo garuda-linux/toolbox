@@ -208,7 +208,7 @@
       "string": "Add the Parameter"
     },
     "boot-refused-custom-command-line": {
-      "string": "The kernel command line is not changed here. Edit /etc/default/grub on the Config Files page."
+      "string": "The kernel command line holds quotes, other characters or a second line with += that are not changed here. Edit /etc/default/grub on the Config Files page."
     },
     "boot-refused-too-many-parameters": {
       "string": "The kernel command line is full."
@@ -387,7 +387,7 @@
       "string": "No parameters."
     },
     "boot-parameters-custom": {
-      "string": "The kernel command line holds quotes or other characters this page does not change: {line} Edit /etc/default/grub on the Config Files page instead."
+      "string": "The kernel command line holds quotes, other characters or a second line with += that this page does not change: {line} Edit /etc/default/grub on the Config Files page instead."
     },
     "boot-parameter-new": {
       "string": "New kernel parameter"
@@ -4176,6 +4176,10 @@
     "changes-apply": {
       "string": "Apply"
     },
+    "changes-ask-title": {
+      "string": "Change What Your Session Needs?",
+      "developer_comment": "The question before a queue is applied that blocks what the session lives on or turns it off."
+    },
     "changes-remove-all-title": {
       "string": "{count, plural, one {Remove the Change} other {Remove All Changes}}",
       "developer_comment": "The title of the question that removes every queued change."
@@ -4186,6 +4190,10 @@
     "change-unfinished": {
       "string": "Did not finish",
       "developer_comment": "Tag of a change whose last apply stopped before all its steps ended well."
+    },
+    "change-cut-off": {
+      "string": "Cut off",
+      "developer_comment": "Tag of a change whose last apply was cut off, as when the computer lost\npower. Nobody knows how far it came."
     },
     "change-not-run": {
       "string": "Not run",
@@ -4254,6 +4262,9 @@
     "changes-unread-aur": {
       "string": "Apply waits: the package list of the AUR could not be read."
     },
+    "changes-unread-system": {
+      "string": "Apply waits: the services or the installed packages could not be read."
+    },
     "changes-why-part-unread": {
       "string": "This part of the system could not be read.",
       "developer_comment": "Why a queued change was taken out of the queue, after its sentence."
@@ -4267,8 +4278,24 @@
     "changes-why-aur-gone": {
       "string": "{name} is no longer in the AUR."
     },
+    "changes-why-unit-alias": {
+      "string": "{name} is only another name of a unit. Mask the unit under its own name."
+    },
     "changes-why-unit-gone": {
       "string": "The unit file of {name} is gone."
+    },
+    "changes-why-unit-type": {
+      "string": "The app masks only services, sockets and timers."
+    },
+    "changes-why-setting-gone": {
+      "string": "The app no longer offers this setting, or only in another form. Set it again if you still want it."
+    },
+    "changes-why-settings-unread": {
+      "string": "The app could not read its list of settings, so it cannot check this one. Reinstall garuda-toolbox, then set it again."
+    },
+    "changes-update-with-pacman": {
+      "string": "The update now runs with pacman, as garuda-update is no longer installed.",
+      "developer_comment": "A queued system update after garuda-update was removed."
     },
     "change-account-lock": {
       "string": "Lock the account {name}"
@@ -5215,7 +5242,7 @@
       "string": "Other changes are still being applied, here or in a terminal. Apply these once they are done."
     },
     "console-cut-off": {
-      "string": "The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes that did not run are still in the queue.",
+      "string": "The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes of that run that may be unfinished are still in the queue, marked “Cut off”.",
       "developer_comment": "The window was killed or crashed during a run, the next one says so."
     },
     "console-older-unit-file": {
@@ -5344,6 +5371,10 @@
     "console-mirror-missing": {
       "string": "A mirror no longer has a file this install needs: the package databases are older than the mirror. A system update brings them up to date.",
       "developer_comment": "An install failed as a mirror no longer has a package file."
+    },
+    "console-mirror-missing-queued": {
+      "string": "A mirror no longer has a file these changes need: the package databases are older than the mirror. A system update brings them up to date. After the update, start these changes again. Changes in the queue are still there.",
+      "developer_comment": "The same where the plan also removes packages, or where a build needs the missing file. The changes may come from the queue or not. The button beside it is home-update-now."
     },
     "console-update-and-retry": {
       "string": "Update the System and Try Again"
@@ -8103,7 +8134,8 @@
       "string": "{verb} {unit}?"
     },
     "services-ask-why": {
-      "string": "Your session needs {unit}. Stopping it can close your open programs or cut the network connection."
+      "string": "{count, plural, one {Your session needs {unit}. Without it, your open programs can close or the network connection can drop.} other {Your session needs {unit}. Without them, your open programs can close or the network connection can drop.}}",
+      "developer_comment": "$unit names one service or several, $count is how many."
     }
   },
   "settings": {
@@ -8725,6 +8757,10 @@
     },
     "toast-boot-repair-hidden": {
       "string": "Boot Repair is only offered on the live system. To test it here, close this window and start the app with --boot-repair."
+    },
+    "toast-upload-question-open": {
+      "string": "An upload question is open, so no new report was collected. Answer it first.",
+      "developer_comment": "Another start of the app asked for a report."
     },
     "toast-tool-failed": {
       "string": "{name} ended with an error. The log file says why.",

@@ -17,7 +17,7 @@ boot-refused-unavailable = /etc/default/grub fehlt oder konnte nicht gelesen wer
 boot-risky-title = { $value } hinzufügen?
 boot-risky-body = Dieser Parameter öffnet beim Start eine Root-Shell oder schaltet eine Schutzfunktion ab. Damit könnte jeder, der Zugang zum Computer hat, die Kontrolle übernehmen. Nur hinzufügen, wenn bekannt ist, wozu er gebraucht wird.
 boot-risky-confirm = Parameter hinzufügen
-boot-refused-custom-command-line = Die Kernel-Befehlszeile lässt sich hier nicht ändern. Die Datei /etc/default/grub auf der Seite „Konfigurationsdateien“ bearbeiten.
+boot-refused-custom-command-line = Die Kernel-Befehlszeile enthält Anführungszeichen, andere Zeichen oder eine zweite Zeile mit +=, die sich hier nicht ändern lassen. Die Datei /etc/default/grub auf der Seite „Konfigurationsdateien“ bearbeiten.
 boot-refused-too-many-parameters = Die Kernel-Befehlszeile ist voll.
 boot-refused-unknown-theme = Dieses Plymouth-Theme ist nicht installiert: { $name }
 boot-refused-no-kernel-cmdline = /etc/kernel/cmdline gibt es auf diesem System nicht. Die Kernel-Parameter stehen in den einzelnen Booteinträgen, daher lässt sich hier nichts ändern.
@@ -81,7 +81,7 @@ boot-kernel = Kernel-Parameter
 boot-parameters = Parameter für den Kernel
 boot-parameters-detail = Jeder Parameter ist ein Wort wie nowatchdog oder loglevel=3.
 boot-parameters-none = Keine Parameter.
-boot-parameters-custom = Die Kernel-Befehlszeile enthält Anführungszeichen oder andere Zeichen, die diese Seite nicht bearbeiten kann: { $line } Stattdessen die Datei /etc/default/grub auf der Seite „Konfigurationsdateien“ bearbeiten.
+boot-parameters-custom = Die Kernel-Befehlszeile enthält Anführungszeichen, andere Zeichen oder eine zweite Zeile mit +=, die diese Seite nicht bearbeiten kann: { $line } Stattdessen die Datei /etc/default/grub auf der Seite „Konfigurationsdateien“ bearbeiten.
 boot-parameter-new = Neuer Kernel-Parameter
 boot-parameter-hint = Neuer Parameter
 boot-parameter-add = Hinzufügen

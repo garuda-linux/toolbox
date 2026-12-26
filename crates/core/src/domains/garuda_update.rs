@@ -11,11 +11,10 @@ use toolbox_state::settings::GarudaUpdateConfig;
 use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::Guarded;
 
 #[derive(Debug)]
 pub struct GarudaUpdateFlags;
-
-impl crate::domain::Sealed for GarudaUpdateFlags {}
 
 impl Domain for GarudaUpdateFlags {
     type Item = GarudaUpdateFlag;
@@ -28,9 +27,12 @@ impl Domain for GarudaUpdateFlags {
         SummaryCode::GarudaUpdateFlagOff,
         SummaryCode::GarudaUpdateFlagOn,
     ];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "the page refuses no switch either",
+    };
 
     fn is_satisfied(item: &GarudaUpdateFlag, wish: &Toggle, state: &GarudaUpdateConfig) -> bool {
-        super::toggled(item, *wish, state)
+        super::toggled(item, *wish, &state.0)
     }
 
     /// One edit per switch keeps each step's Console output readable.

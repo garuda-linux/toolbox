@@ -1,3 +1,4 @@
+use toolbox_plan::WebUrl;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageIndex,
 };
@@ -110,18 +111,15 @@ fn the_copied_file_list_has_one_path_per_line() {
 
 #[test]
 fn a_web_address_shows_without_its_scheme_and_closing_slash() {
-    assert_eq!(
-        web_address("https://www.mozilla.org/firefox/").as_deref(),
-        Some("www.mozilla.org/firefox")
-    );
-    assert_eq!(web_address("http://gimp.org").as_deref(), Some("gimp.org"));
-}
-
-#[test]
-fn an_address_that_is_no_web_link_is_no_link() {
-    assert_eq!(web_address("file:///etc/passwd"), None);
-    assert_eq!(web_address("--help"), None);
-    assert_eq!(web_address("https://"), None);
+    for (url, shown) in [
+        (
+            "https://www.mozilla.org/firefox/",
+            "www.mozilla.org/firefox",
+        ),
+        ("http://gimp.org", "gimp.org"),
+    ] {
+        assert_eq!(web_address(&WebUrl::new(url).unwrap()), shown);
+    }
 }
 
 #[test]

@@ -19,6 +19,10 @@ pub enum Outcome {
     /// The apply ended before the first step of the change started. Only the
     /// window that ran it says so, the saved queue holds it as untried.
     NotRun,
+    /// Its plan was sent and has not told its end. Only the saved queue says
+    /// so while the plan runs. After that the run was cut off, maybe between
+    /// two steps of the change.
+    Started,
     Succeeded,
     /// `step` is the first step of the change that did not end well. A probe
     /// that sees the wish drops such a change only with
@@ -31,11 +35,26 @@ pub enum Outcome {
 impl Outcome {
     /// Whether the saved queue leaves it out.
     pub const fn is_unsaved(&self) -> bool {
-        matches!(self, Self::Untried | Self::NotRun)
+        match self {
+            Self::Untried | Self::NotRun => true,
+            Self::Started | Self::Succeeded | Self::Failed { step: _ } => false,
+        }
     }
 
-    pub const fn is_failed(&self) -> bool {
-        matches!(self, Self::Failed { step: _ })
+    /// Whether a step of the change may be missing although a probe sees its
+    /// wish.
+    pub const fn is_unfinished(&self) -> bool {
+        match self {
+            Self::Started | Self::Failed { step: _ } => true,
+            Self::Untried | Self::NotRun | Self::Succeeded => false,
+        }
+    }
+
+    pub const fn is_started(&self) -> bool {
+        match self {
+            Self::Started => true,
+            Self::Untried | Self::NotRun | Self::Succeeded | Self::Failed { step: _ } => false,
+        }
     }
 
     /// After the change's first step.
@@ -51,7 +70,11 @@ impl Outcome {
     const fn then(self, step: StepId, end: StepEnd) -> Self {
         match (self, end) {
             (Self::Succeeded, StepEnd::Badly | StepEnd::NeverRan) => Self::Failed { step },
-            (earlier, _) => earlier,
+            (Self::Succeeded, StepEnd::Well) => Self::Succeeded,
+            (
+                earlier @ (Self::Untried | Self::NotRun | Self::Started | Self::Failed { step: _ }),
+                StepEnd::Well | StepEnd::Badly | StepEnd::NeverRan,
+            ) => earlier,
         }
     }
 }

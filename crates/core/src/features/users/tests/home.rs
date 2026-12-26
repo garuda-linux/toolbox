@@ -1,7 +1,7 @@
 use serde_json::json;
 use toolbox_plan::{
-    AccountKind, HomeChange, HomeDirectory, HomeFiles, HomeFolder, NewHome, NewUserParts,
-    PlannedAction, UserId, UserName,
+    AccountKind, HomeChange, HomeDirectory, HomeFiles, HomeFolder, NewHome, NewUserParts, UserId,
+    UserName,
 };
 use toolbox_state::accounts::Accounts;
 use toolbox_text::OutsideText;
@@ -14,7 +14,7 @@ use super::super::{Refusal, recheck, remove_user};
 use super::now::hopper;
 use super::{queued, snapshot};
 use crate::domains::HomeFolders;
-use crate::test_support::{count, restore_saved, user, user_name};
+use crate::test_support::{commands, count, restore_saved, user, user_name};
 use crate::{ChangeSet, Snapshot, plan};
 
 pub(super) fn home(path: &str) -> HomeDirectory {
@@ -29,6 +29,7 @@ pub(super) fn change(path: &str, files: HomeFiles) -> HomeChange {
     HomeChange {
         home: home(path),
         files,
+        from: None,
     }
 }
 
@@ -289,30 +290,19 @@ fn a_new_home_queues_with_its_choice_and_the_old_path_takes_it_back() {
     .unwrap();
 
     assert_eq!(queued(&changes), ["home-folders grace"]);
-    assert_eq!(
-        changes.wish::<HomeFolders>(&grace),
-        Some(&change("/srv/grace", HomeFiles::Move))
-    );
+    let moving = HomeChange {
+        from: Some(home("/home/grace")),
+        ..change("/srv/grace", HomeFiles::Move)
+    };
+
+    assert_eq!(changes.wish::<HomeFolders>(&grace), Some(&moving));
 
     let rows = user_rows(accounts, &snapshot, &changes, true);
 
-    assert_eq!(
-        rows.first().unwrap().queued.home,
-        Some(change("/srv/grace", HomeFiles::Move))
-    );
-
-    let shown: Vec<String> = plan(&changes)
-        .steps()
-        .iter()
-        .flat_map(|step| match &step.action {
-            PlannedAction::Root(action) => action.procedure(),
-            PlannedAction::User(action) => action.procedure(),
-        })
-        .map(|invocation| invocation.to_string())
-        .collect();
+    assert_eq!(rows.first().unwrap().queued.home, Some(moving));
 
     assert_eq!(
-        shown.last().unwrap(),
+        commands(&plan(&changes)).last().unwrap(),
         "usermod -d /srv/grace -m -- grace  # runs to its end, also after a stop"
     );
 

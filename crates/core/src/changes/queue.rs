@@ -8,6 +8,7 @@ use toolbox_plan::PlannedAction;
 
 use crate::Snapshot;
 use crate::domain::{ChangeView, Domain, Stage, Staged};
+use crate::features::Guarded;
 use crate::outcome::Outcome;
 use crate::saved::SavedChange;
 
@@ -19,6 +20,7 @@ pub(super) trait Queue: Any + Send + Sync {
     fn domain(&self) -> &'static str;
     fn stage(&self) -> Stage;
     fn one_off(&self) -> bool;
+    fn guards(&self) -> Guarded;
     fn len(&self) -> usize;
     fn reconcile(&mut self, snapshot: &Snapshot);
     fn drop_done(&mut self, done: &[PlannedAction]);
@@ -29,6 +31,7 @@ pub(super) trait Queue: Any + Send + Sync {
     fn save(&self) -> Vec<SavedChange>;
     fn remove_key(&mut self, key: &str) -> bool;
     fn set_outcome(&mut self, key: &str, outcome: Outcome);
+    fn unmark_started(&mut self, key: &str, earlier: Outcome);
     fn boxed_clone(&self) -> Box<dyn Queue>;
 }
 
@@ -77,6 +80,13 @@ where
             .map(|(item, entry)| (item, &entry.wish))
             .collect()
     }
+
+    fn outcome_mut(&mut self, key: &str) -> Option<&mut Outcome> {
+        self.changes
+            .iter_mut()
+            .find(|(item, _)| D::key(item) == key)
+            .map(|(_, entry)| &mut entry.outcome)
+    }
 }
 
 impl<D> Queue for DomainQueue<D>
@@ -95,15 +105,17 @@ where
         D::ONE_OFF
     }
 
+    fn guards(&self) -> Guarded {
+        D::GUARDS
+    }
+
     fn len(&self) -> usize {
         self.changes.len()
     }
 
     fn reconcile(&mut self, snapshot: &Snapshot) {
-        self.changes.retain(|item, entry| {
-            let retry = entry.outcome.is_failed() && !D::SHOWN_IS_DONE;
-            retry || !is_satisfied::<D>(item, &entry.wish, snapshot)
-        });
+        self.changes
+            .retain(|item, entry| !is_done::<D>(item, &entry.wish, entry.outcome, snapshot));
     }
 
     /// Planned alone, each change names its own actions.
@@ -202,13 +214,25 @@ where
     }
 
     fn set_outcome(&mut self, key: &str, outcome: Outcome) {
-        if let Some(entry) = self
-            .changes
-            .iter_mut()
-            .find_map(|(item, entry)| (D::key(item) == key).then_some(entry))
-            && (outcome != Outcome::NotRun || !entry.outcome.is_failed())
+        let Some(kept) = self.outcome_mut(key) else {
+            return;
+        };
+
+        let nothing_ran = match outcome {
+            Outcome::NotRun | Outcome::Started => true,
+            Outcome::Untried | Outcome::Succeeded | Outcome::Failed { step: _ } => false,
+        };
+
+        if !nothing_ran || !kept.is_unfinished() {
+            *kept = outcome;
+        }
+    }
+
+    fn unmark_started(&mut self, key: &str, earlier: Outcome) {
+        if let Some(kept) = self.outcome_mut(key)
+            && kept.is_started()
         {
-            entry.outcome = outcome;
+            *kept = earlier;
         }
     }
 
@@ -225,4 +249,18 @@ where
     D: Domain,
 {
     D::state(snapshot).is_some_and(|state| D::is_satisfied(item, wish, state))
+}
+
+/// Whether the change leaves the queue: the system shows its wish, and its
+/// last plan finished or needs no second try ([`Domain::SHOWN_IS_DONE`]).
+pub(super) fn is_done<D>(
+    item: &D::Item,
+    wish: &D::Wish,
+    outcome: Outcome,
+    snapshot: &Snapshot,
+) -> bool
+where
+    D: Domain,
+{
+    (D::SHOWN_IS_DONE || !outcome.is_unfinished()) && is_satisfied::<D>(item, wish, snapshot)
 }

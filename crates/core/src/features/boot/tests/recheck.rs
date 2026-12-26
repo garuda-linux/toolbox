@@ -13,6 +13,7 @@ use super::{LIMA, system, with_plymouth};
 use crate::domains::{
     GrubDefaults, KernelSetting, LoaderSettingsDomain, PlymouthThemes, SdBootKernelDomain,
 };
+use crate::features::missing::Wait;
 use crate::test_support::{count, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 
@@ -59,7 +60,10 @@ fn a_restored_plymouth_theme_waits_for_the_theme_list() {
 
     changes.want::<PlymouthThemes>(Single, plymouth_theme("no-such-theme"), &snapshot);
 
-    assert_eq!(recheck(&mut changes, &snapshot), None);
+    assert!(matches!(
+        recheck(&mut changes, &snapshot),
+        Err(Wait::FirstProbe(_))
+    ));
     assert_eq!(changes.len(), 1);
 }
 
@@ -97,16 +101,6 @@ fn a_restored_command_line_over_a_plain_one_stays() {
         count(recheck_grub(&mut changes, &probed(system(LIMA, &[])))),
         Some(0)
     );
-    assert_eq!(changes.len(), 1);
-}
-
-#[test]
-fn a_restored_grub_setting_waits_for_the_file() {
-    let mut changes = ChangeSet::default();
-
-    restore_line(&mut changes, "quiet splash");
-
-    assert_eq!(recheck_grub(&mut changes, &Snapshot::default()), None);
     assert_eq!(changes.len(), 1);
 }
 

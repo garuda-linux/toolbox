@@ -5,7 +5,6 @@ use serde_json::json;
 
 use super::super::{Refusal, recheck_groups};
 use super::{queued, snapshot};
-use crate::Snapshot;
 use crate::features::Why;
 use crate::test_support::{count, restore_saved};
 
@@ -93,12 +92,4 @@ fn a_restored_removal_of_a_system_or_primary_group_is_dropped() {
 
     assert_eq!(count(recheck_groups(&mut changes, &snapshot())), Some(2));
     assert_eq!(queued(&changes), ["removed-groups makers"]);
-}
-
-#[test]
-fn without_the_account_files_the_restored_groups_wait() {
-    let mut changes = restore_saved(&[("removed-groups", json!("http"), json!(null))]);
-
-    assert_eq!(recheck_groups(&mut changes, &Snapshot::default()), None);
-    assert_eq!(changes.len(), 1);
 }

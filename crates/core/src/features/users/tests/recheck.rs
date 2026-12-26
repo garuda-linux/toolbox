@@ -5,11 +5,12 @@ use serde_json::json;
 use toolbox_state::accounts::{Accounts, CurrentUser};
 use toolbox_state::probes::{FailedProbes, Probe};
 
-use super::super::{read_state, recheck, recheck_groups, recheck_locks};
+use super::super::{read_state, recheck, recheck_groups, recheck_locks, recheck_new_groups};
 use super::admins::with_admins;
 use super::own_unknown::own_account_unknown;
 use super::{queued, removal, snapshot};
-use crate::features::ReadState;
+use crate::features::missing::Wait;
+use crate::features::{ReadPart, ReadState};
 use crate::test_support::{count, lock_flags, outcomes, restore_saved, user_name};
 use crate::{Snapshot, StepEnd, planned};
 
@@ -118,14 +119,6 @@ fn an_allowed_restored_removal_keeps_its_wish() {
 }
 
 #[test]
-fn without_the_account_files_the_restored_queue_stays() {
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
-
-    assert_eq!(recheck(&mut changes, &Snapshot::default()), None);
-    assert_eq!(changes.len(), 1);
-}
-
-#[test]
 fn without_the_current_user_the_restored_queue_waits() {
     let full = snapshot();
     let accounts = full.part::<Accounts>().unwrap().clone();
@@ -134,7 +127,10 @@ fn without_the_current_user_the_restored_queue_waits() {
     without_current.insert(accounts);
     let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
 
-    assert_eq!(recheck(&mut changes, &without_current), None);
+    assert!(matches!(
+        recheck(&mut changes, &without_current),
+        Err(Wait::FirstProbe(_))
+    ));
     assert_eq!(changes.len(), 1);
 
     assert_eq!(count(recheck(&mut changes, &full)), Some(1));
@@ -270,7 +266,7 @@ fn a_restored_failed_change_stays_failed_through_the_recheck() {
     assert_eq!(count(recheck(&mut changes, &snapshot())), Some(0));
     assert_eq!(count(recheck_groups(&mut changes, &snapshot())), Some(0));
     assert_eq!(outcomes(&changes), failed);
-    assert!(failed.iter().all(|(_, outcome)| outcome.is_failed()));
+    assert!(failed.iter().all(|(_, outcome)| outcome.is_unfinished()));
     assert_eq!(failed.len(), 3);
 }
 
@@ -346,7 +342,10 @@ fn a_known_own_account_still_waits_for_the_lock_flags() {
     let mut probed = snapshot();
     probed.insert(FailedProbes::default());
 
-    assert_eq!(recheck_locks(&mut changes, &probed), None);
+    assert_eq!(
+        recheck_locks(&mut changes, &probed),
+        Err(Wait::OnDemand(ReadPart::Locks))
+    );
     assert_eq!(changes.len(), 1);
 }
 
@@ -366,13 +365,24 @@ fn a_failed_read_of_the_own_account_keeps_its_changes_until_the_next() {
     let failed = own_account_unknown(&[Probe::User]);
 
     assert_eq!(read_state(&failed), ReadState::Failed);
-    assert_eq!(recheck(&mut changes, &failed), None);
-    assert_eq!(recheck_locks(&mut changes, &failed), None);
-    assert_eq!(recheck_groups(&mut changes, &failed), None);
+    assert_eq!(recheck(&mut changes, &failed), Err(Wait::Unread));
+    assert_eq!(recheck_locks(&mut changes, &failed), Err(Wait::Unread));
+    assert_eq!(recheck_groups(&mut changes, &failed), Err(Wait::Unread));
     assert_eq!(changes.len(), 3);
 
     let mut read = failed;
     read.insert(CurrentUser(user_name("grace")));
     assert_eq!(read_state(&read), ReadState::Waiting);
     assert_eq!(count(recheck(&mut changes, &read)), Some(1));
+}
+
+/// A new group cannot hit the own account.
+#[test]
+fn a_new_group_waits_for_the_account_files_alone() {
+    let mut changes = restore_saved(&[("new-groups", json!("crafts"), json!(null))]);
+
+    let dropped = recheck_new_groups(&mut changes, &own_account_unknown(&[Probe::User]));
+
+    assert_eq!(count(dropped), Some(0));
+    assert_eq!(changes.len(), 1);
 }

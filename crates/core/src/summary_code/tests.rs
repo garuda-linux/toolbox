@@ -19,27 +19,3 @@ fn every_code_has_its_own_kebab_case_id() {
         );
     }
 }
-
-#[test]
-fn removals_masks_and_blacklists_show_before_they_apply() {
-    let destructive: Vec<&str> = SummaryCode::iter()
-        .filter(|code| code.destructive())
-        .map(SummaryCode::as_str)
-        .collect();
-
-    assert_eq!(
-        destructive,
-        [
-            "config-merge-discard",
-            "config-merge-take",
-            "driver-blacklist",
-            "group-leave",
-            "group-remove",
-            "package-remove",
-            "unit-mask",
-            "user-remove-keep-home",
-            "user-remove-with-home",
-            "user-unit-mask",
-        ]
-    );
-}

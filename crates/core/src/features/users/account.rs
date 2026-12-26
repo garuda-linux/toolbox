@@ -19,6 +19,7 @@ use crate::{ChangeSet, Domain as _, Snapshot};
 pub struct AccountEdit {
     pub full_name: Option<FullName>,
     pub shell: Option<ShellPath>,
+    /// [`set_account`] fills in [`HomeChange::from`].
     pub home: Option<HomeChange>,
 }
 
@@ -79,6 +80,7 @@ impl Changes {
             home: home.map(|home| HomeChange {
                 home,
                 files: self.files,
+                from: None,
             }),
         })
     }
@@ -154,8 +156,20 @@ pub fn set_account(
     }
 
     if let Some(home) = home {
-        changes.want::<HomeFolders>(user.clone(), home, snapshot);
+        let from = moved_from(user, &home, snapshot);
+        changes.want::<HomeFolders>(user.clone(), HomeChange { from, ..home }, snapshot);
     }
 
     Ok(())
+}
+
+/// The folder `change` moves the files out of. After a run that was cut off
+/// behind the new entry, only the queue still knows it.
+fn moved_from(user: &UserName, change: &HomeChange, snapshot: &Snapshot) -> Option<HomeDirectory> {
+    if change.files == HomeFiles::Leave {
+        return None;
+    }
+
+    let account = accounts(snapshot).ok()?.user(user)?;
+    account.home.as_ref().ok().cloned()
 }

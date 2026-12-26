@@ -4,8 +4,9 @@ use toolbox_plan::{ConfigText, Fingerprint, MergeChoice, MergeCopy, Resolution};
 
 use super::{ConfigMerges, MergeCopies};
 use crate::domain::{Domain as _, Summary};
+use crate::domains::all;
 use crate::test_support::{commands, views};
-use crate::{ChangeSet, Snapshot, SummaryCode, plan};
+use crate::{ChangeSet, Snapshot, SummaryCode, plan, planned};
 
 fn copy(path: &str) -> MergeCopy {
     MergeCopy::new(path).unwrap()
@@ -158,4 +159,31 @@ fn keeping_the_file_removes_a_saved_copy_as_a_discard() {
             ("/etc/pacman.conf.pacorig", SummaryCode::ConfigMergeDiscard),
         ]
     );
+}
+
+/// The copy is gone after the merge, so a second try could only fail and
+/// would stop every later step.
+#[test]
+fn a_merge_whose_run_was_cut_off_leaves_once_its_copy_is_gone() {
+    let path = "/etc/pacman.conf.pacnew";
+    let mut changes = ChangeSet::default();
+    changes.want::<ConfigMerges>(
+        copy(path),
+        choice(Resolution::KeepCurrent {
+            current: Some(old()),
+        }),
+        &waiting(&[path]),
+    );
+
+    let (_, owners) = planned(&changes);
+    changes.started(&owners);
+    changes.reconcile(&waiting(&[path]));
+    assert_eq!(changes.len(), 1, "the copy still waits");
+
+    let mut restored = ChangeSet::default();
+    all().restore(&mut restored, &changes.to_saved(), &waiting(&[]));
+    changes.reconcile(&waiting(&[]));
+
+    assert!(changes.is_empty());
+    assert!(restored.is_empty());
 }

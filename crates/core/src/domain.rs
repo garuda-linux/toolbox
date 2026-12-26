@@ -4,13 +4,7 @@
 //! change targets, what the user wishes for it, the part of the system snapshot
 //! it compares with, where it runs in a plan, the actions that carry it out and
 //! how the list of changes shows it. Beside it the core needs only its codes in
-//! [`SummaryCode`] and its line in [`crate::domains::all`].
-
-mod sealed {
-    /// Only this crate's types are domains: the planner, the saved file and
-    /// the registry trust what a domain gives.
-    pub trait Sealed {}
-}
+//! [`SummaryCode`] and its line in the `domains!` list of [`crate::domains`].
 
 use core::fmt::Debug;
 use std::borrow::Cow;
@@ -19,8 +13,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{EntryId, PlannedAction, Toggle};
 
-pub use self::sealed::Sealed;
 use crate::Snapshot;
+use crate::domains::sealed::Sealed;
+use crate::features::Guarded;
 use crate::outcome::Outcome;
 use crate::summary_code::SummaryCode;
 
@@ -180,12 +175,16 @@ pub trait Domain: Sealed + 'static {
     /// Stable name: the saved queue and the edits between windows and commands
     /// find the domain by it.
     const ID: &'static str;
-    /// Where the domain's changes are listed and, unless `plan` says
-    /// otherwise for an action, where they run.
+    /// Where the domain's changes are listed and, unless `plan` says otherwise
+    /// for an action, where they run. No other domain has it, as the planner
+    /// orders by it alone.
     const STAGE: Stage;
     /// Every code [`Domain::summary`] can give, so each code has one
     /// domain that words it.
     const CODES: &'static [SummaryCode];
+    /// What checks a change that did not come through the page, from the
+    /// saved file or another program. Apply waits for it.
+    const GUARDS: Guarded;
     /// One-off work (clean the cache, upgrade the system) rather than a
     /// state of the system. No probe sees that it ran, so
     /// [`crate::ChangeSet::drop_done_one_offs`] drops it once the steps of
@@ -194,11 +193,13 @@ pub trait Domain: Sealed + 'static {
     /// with another change (`changes/tests/one_offs.rs`).
     const ONE_OFF: bool = false;
 
-    /// The state a change asks for shows only once all of its work is
-    /// done, as pacman records a package last, or a second try could only
-    /// fail, as for an account that is gone, or the changes of one step are
-    /// done one by one, as for services. Such a change leaves the queue
-    /// when the system shows it, even after an apply that failed.
+    /// Whether a change leaves the queue when the system shows it, even after
+    /// an apply that failed. That fits where
+    ///
+    /// - the state shows only once all of the work is done, as pacman records
+    ///   a package last
+    /// - a second try could only fail, as for an account that is gone
+    /// - the changes of one step are done one by one, as for services
     const SHOWN_IS_DONE: bool = false;
 
     /// This domain's part of `snapshot`, `None` while no probe delivered it
@@ -221,9 +222,9 @@ pub trait Domain: Sealed + 'static {
     /// stage. Batching (one pacman call for many packages) happens here.
     ///
     /// An action that a plan without a change lacks is that change's, any other
-    /// belongs to all. One that does not end well keeps its changes with
-    /// [`Outcome::Failed`], also when [`Domain::is_satisfied`] holds, unless
-    /// [`Domain::SHOWN_IS_DONE`] is set.
+    /// belongs to all. A change with one that failed or was cut off stays, also
+    /// when [`Domain::is_satisfied`] holds, unless [`Domain::SHOWN_IS_DONE`]
+    /// is set.
     fn plan(changes: &[(&Self::Item, &Self::Wish)]) -> Vec<Staged>;
 
     /// Never taken apart again: what a sentence names comes from

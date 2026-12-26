@@ -49,7 +49,7 @@ fn paru_and_waiting_wishes_are_saved_and_read_back_as_they_were() {
 
     let read = SavedChanges::parse(&text).unwrap();
     let mut restored = ChangeSet::default();
-    let domains = crate::domains::all().unwrap();
+    let domains = crate::domains::all();
     let problems = domains.restore(&mut restored, &read, &Snapshot::default());
 
     assert!(problems.is_empty(), "{problems:?}");
@@ -73,7 +73,7 @@ fn a_built_wish_is_saved_as_waiting_and_its_order_is_not_written() {
 fn a_built_wish_in_a_saved_file_comes_back_waiting_and_plans_no_root_step() {
     let read = SavedChanges::parse(&saved_file_with_an_extra_repository_package()).unwrap();
     let mut restored = ChangeSet::default();
-    let domains = crate::domains::all().unwrap();
+    let domains = crate::domains::all();
 
     let problems = domains.restore(&mut restored, &read, &Snapshot::default());
 
@@ -93,7 +93,7 @@ fn a_saved_queue_of_version_five_restores_nothing() {
     let saved: SavedChanges = serde_json::from_str(text).unwrap();
     let mut changes = ChangeSet::default();
 
-    let domains = crate::domains::all().unwrap();
+    let domains = crate::domains::all();
     let problems = domains.restore(&mut changes, &saved, &Snapshot::default());
 
     assert!(

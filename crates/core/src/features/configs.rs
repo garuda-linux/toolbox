@@ -21,7 +21,7 @@ pub use key::{ConfigKey, ConfigKeyError};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
 use toolbox_plan::{
     ConfigEntryLocation, ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal,
-    Plan, RootAction, UserAction,
+    Plan, RootAction, UserAction, WebUrl,
 };
 use toolbox_state::configs::{Found, Link, Listing};
 
@@ -69,7 +69,7 @@ pub struct EntryRow {
     pub name: String,
     pub path: String,
     pub description: Option<String>,
-    pub url: Option<String>,
+    pub url: Option<WebUrl>,
     /// The file belongs to root: saving an edit needs an administrator.
     pub admin: bool,
     /// Shown but never edited here: the file hands out root or the
@@ -279,7 +279,7 @@ fn entry_rows(
         name: entry.name().to_owned(),
         path: target.shown(),
         description: entry.description().map(str::to_owned),
-        url: entry.url().map(str::to_owned),
+        url: entry.url().cloned(),
         admin: matches!(target, ConfigEntryLocation::Root(_)),
         read_only,
     };

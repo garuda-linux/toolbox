@@ -35,6 +35,8 @@ changes-remove-all-question =
        *[other] Alle { $count } vorgemerkten Änderungen verwerfen?
     }
 changes-apply = Übernehmen
+# The question before a queue is applied that blocks what the session lives on or turns it off.
+changes-ask-title = Benötigte Dienste ändern?
 # The title of the question that removes every queued change.
 changes-remove-all-title =
     { $count ->
@@ -44,6 +46,9 @@ changes-remove-all-title =
 changes-keep = Behalten
 # Tag of a change whose last apply stopped before all its steps ended well.
 change-unfinished = Nicht abgeschlossen
+# Tag of a change whose last apply was cut off, as when the computer lost
+# power. Nobody knows how far it came.
+change-cut-off = Unterbrochen
 # Tag of a change whose last apply stopped before the change was started.
 change-not-run = Nicht ausgeführt
 changes-wait-read = Übernehmen ist erst möglich, wenn das System eingelesen ist.
@@ -70,12 +75,19 @@ changes-old-path-password = Da paru das Passwort bei jedem Schritt abfragt, muss
 changes-unread-accounts = Übernehmen ist nicht möglich, weil die Konten dieses Systems nicht gelesen werden konnten.
 changes-unread-locks = Übernehmen ist nicht möglich, weil der Sperrstatus der Konten nicht gelesen werden konnte.
 changes-unread-aur = Übernehmen ist nicht möglich, weil die Paketliste des AUR nicht gelesen werden konnte.
+changes-unread-system = Übernehmen ist nicht möglich, weil die Dienste oder die installierten Pakete nicht gelesen werden konnten.
 # Why a queued change was taken out of the queue, after its sentence.
 changes-why-part-unread = Dieser Teil des Systems konnte nicht gelesen werden.
 changes-why-part-missing = Auf diesem System fehlen die Voraussetzungen für diese Änderung.
 changes-why-locale-unwanted = Die Sprache, zu der { $name } gehört, ist nicht mehr aktiviert.
 changes-why-aur-gone = { $name } gibt es im AUR nicht mehr.
+changes-why-unit-alias = { $name } ist nur ein anderer Name einer Unit. Die Unit unter ihrem eigenen Namen maskieren.
 changes-why-unit-gone = Die Unit-Datei von { $name } gibt es nicht mehr.
+changes-why-unit-type = Die App maskiert nur Dienste, Sockets und Timer.
+changes-why-setting-gone = Die App bietet diese Einstellung nicht mehr oder nur noch in anderer Form an. Falls sie weiterhin gewünscht ist, die Einstellung erneut vornehmen.
+changes-why-settings-unread = Die App konnte ihre Liste der Einstellungen nicht lesen und diese daher nicht prüfen. Das Paket garuda-toolbox neu installieren und die Einstellung danach erneut vornehmen.
+# A queued system update after garuda-update was removed.
+changes-update-with-pacman = Die Aktualisierung läuft jetzt über pacman, weil garuda-update nicht mehr installiert ist.
 
 # $name is what the change is about.
 

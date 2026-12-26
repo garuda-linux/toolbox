@@ -9,6 +9,8 @@ use super::super::{Refusal, membership_allowed, recheck, recheck_locks, remove_u
 use super::admins::{with_admins, with_wheel};
 use super::{queued, removal, snapshot};
 use crate::domains::{AccountLocks, RemovedUsers};
+use crate::features::ReadPart;
+use crate::features::missing::Wait;
 use crate::test_support::{count, lock_flags, membership, restore_saved, user, user_name};
 use crate::{ChangeSet, Snapshot};
 
@@ -235,7 +237,10 @@ fn restored_lock(user: &str) -> ChangeSet {
 fn a_restored_lock_of_the_last_unlocked_admin_waits_for_the_flags() {
     let mut changes = restored_lock("ada");
 
-    assert_eq!(recheck_locks(&mut changes, &two_admins(None)), None);
+    assert_eq!(
+        recheck_locks(&mut changes, &two_admins(None)),
+        Err(Wait::OnDemand(ReadPart::Locks))
+    );
     assert_eq!(changes.len(), 1, "the lock state is not known yet");
 
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", true)])));

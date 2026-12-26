@@ -245,10 +245,11 @@ fn the_splash_queues_plymouth_while_it_is_missing() {
 /// A command line the page could not write back word for word stays as
 /// the administrator wrote it.
 #[test]
-fn a_command_line_with_quotes_or_a_variable_is_left_alone() {
+fn a_command_line_with_quotes_a_variable_or_an_extension_is_left_alone() {
     for line in [
         "GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'",
         "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $EXTRA\"",
+        "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet\"\nGRUB_CMDLINE_LINUX_DEFAULT+=\" splash\"",
     ] {
         let state = system(&lima_line(line), &[]);
         let mut changes = ChangeSet::default();

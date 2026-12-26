@@ -77,6 +77,8 @@ toast-user-gone = { $user } wurde bereits entfernt. /home/{ $user } ist nicht vo
 # list of the changes words it, $why the sentence of that page.
 toast-change-rejected = Nicht mehr vorgemerkt: { $change }. { $why }
 toast-boot-repair-hidden = Die Boot-Reparatur ist nur im Live-System verfügbar. Um sie hier zu testen, dieses Fenster schließen und die App mit --boot-repair starten.
+# Another start of the app asked for a report.
+toast-upload-question-open = Eine Frage zum Hochladen ist noch offen, daher wurde kein neuer Bericht erstellt. Zuerst diese Frage beantworten.
 # A program the app started, such as the installer or a Maintenance tool,
 # ended with an error. $name is its program name.
 toast-tool-failed = { $name } wurde mit einem Fehler beendet. Details stehen in der Logdatei.

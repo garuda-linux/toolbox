@@ -12,12 +12,11 @@ use toolbox_plan::{DkmsBuild, RootAction};
 
 use super::each;
 use crate::domain::{Domain, Queued, Stage, Staged, Summary};
+use crate::features::Guarded;
 use crate::{Snapshot, SummaryCode};
 
 #[derive(Debug)]
 pub struct DkmsBuilds;
-
-impl crate::domain::Sealed for DkmsBuilds {}
 
 impl Domain for DkmsBuilds {
     type Item = DkmsBuild;
@@ -28,6 +27,9 @@ impl Domain for DkmsBuilds {
     const ONE_OFF: bool = true;
     const STAGE: Stage = Stage::DKMS_BUILDS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::DkmsBuild];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "dkms itself refuses a module or a kernel that is gone",
+    };
 
     fn state(_snapshot: &Snapshot) -> Option<&()> {
         Some(&())

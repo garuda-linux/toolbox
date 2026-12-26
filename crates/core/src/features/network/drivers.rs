@@ -11,7 +11,7 @@ use toolbox_state::settings::CurrentWifiBackend;
 use toolbox_text::OutsideText;
 
 use crate::domains::ModuleBlacklist;
-use crate::features::missing::{part_or_why, reject_all};
+use crate::features::missing::{Wait, part_or_why, reject_all};
 use crate::features::search::{Needle, Searchable, filter as found};
 use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Snapshot};
@@ -252,15 +252,20 @@ pub fn queue_blacklist(
 /// Drops every queued blacklist change the page would refuse: a module
 /// only another modprobe file blacklists, and each without the module facts.
 ///
-/// `None` before the first probe.
-pub fn recheck_blacklist(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub fn recheck_blacklist(
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<Vec<Rejected>, Wait> {
     let facts = snapshot.part::<ModuleFacts>();
     let facts = match part_or_why(snapshot, facts, &[Probe::ModuleBlacklist])? {
         Ok(facts) => facts,
-        Err(why) => return Some(reject_all::<ModuleBlacklist>(changes, &why)),
+        Err(why) => return Ok(reject_all::<ModuleBlacklist>(changes, &why)),
     };
 
-    Some(reject_refused::<ModuleBlacklist>(
+    Ok(reject_refused::<ModuleBlacklist>(
         changes,
         |module, _, _| {
             only_another_file(module, facts).then(|| Why::of(Refusal::OtherFile, module.as_str()))

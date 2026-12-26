@@ -13,11 +13,10 @@ use toolbox_state::parts::OwnBlacklist;
 use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 #[derive(Debug)]
 pub struct ModuleBlacklist;
-
-impl crate::domain::Sealed for ModuleBlacklist {}
 
 impl Domain for ModuleBlacklist {
     type Item = KernelModule;
@@ -27,9 +26,10 @@ impl Domain for ModuleBlacklist {
     const ID: &'static str = "module-blacklist";
     const STAGE: Stage = Stage::FILES.after(2);
     const CODES: &'static [SummaryCode] = &[SummaryCode::DriverAllow, SummaryCode::DriverBlacklist];
+    const GUARDS: Guarded = Guarded::By(&[Guard::ModuleBlacklist]);
 
     fn is_satisfied(item: &KernelModule, wish: &Toggle, state: &OwnBlacklist) -> bool {
-        super::toggled(item, *wish, state)
+        super::toggled(item, *wish, &state.0)
     }
 
     /// One edit per module keeps each step's Console output readable.

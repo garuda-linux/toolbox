@@ -3,7 +3,7 @@
 //! pass their results in.
 //!
 //! A new kind of change is a new [`Domain`] (see `domains/`). To survive a
-//! restart, it also needs its line in [`domains::all`].
+//! restart, it also needs its line in the list of [`domains`].
 
 mod changes;
 mod domain;
@@ -22,6 +22,6 @@ pub use changes::ChangeSet;
 pub use domain::{ChangeView, Domain, Queued, Single, Stage, Staged, Summary};
 pub use outcome::{Outcome, Owners, StepEnd};
 pub use planner::{plan, planned};
-pub use saved::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
+pub use saved::{Domains, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
 pub use summary_code::SummaryCode;
 use toolbox_state::Snapshot;

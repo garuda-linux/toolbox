@@ -1,3 +1,4 @@
+mod cut_run;
 mod one_offs;
 
 use std::borrow::Cow;
@@ -8,7 +9,9 @@ use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 
 use super::ChangeSet;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::domains::sealed::Listed;
 use crate::domains::{Groups, Packages, SystemUnits, UserUnits};
+use crate::features::Guarded;
 use crate::test_support::{ada_in, membership, package, unit, views};
 use crate::{Snapshot, SummaryCode};
 
@@ -16,7 +19,9 @@ use crate::{Snapshot, SummaryCode};
 /// needs no probe and is done once an apply succeeded.
 struct Chores;
 
-impl crate::domain::Sealed for Chores {}
+impl crate::domains::sealed::Sealed for Chores {
+    const LISTED: Listed = Listed::for_a_test();
+}
 
 impl Domain for Chores {
     type Item = String;
@@ -27,6 +32,9 @@ impl Domain for Chores {
     const ONE_OFF: bool = true;
     const STAGE: Stage = Stage::REPOSITORIES;
     const CODES: &'static [SummaryCode] = &[SummaryCode::HblockOn, SummaryCode::HblockOff];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "a test domain",
+    };
 
     fn state(_snapshot: &Snapshot) -> Option<&()> {
         Some(&())
@@ -72,7 +80,9 @@ impl<'de> serde::Deserialize<'de> for BadWish {
 
 struct BadSave;
 
-impl crate::domain::Sealed for BadSave {}
+impl crate::domains::sealed::Sealed for BadSave {
+    const LISTED: Listed = Listed::for_a_test();
+}
 
 impl Domain for BadSave {
     type Item = String;
@@ -82,6 +92,9 @@ impl Domain for BadSave {
     const ID: &'static str = "bad-save";
     const STAGE: Stage = Stage::REPOSITORIES;
     const CODES: &'static [SummaryCode] = &[SummaryCode::PackageInstall];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "a test domain",
+    };
 
     fn state(_snapshot: &Snapshot) -> Option<&()> {
         Some(&())
@@ -271,37 +284,4 @@ fn a_clone_is_a_copy_the_queue_does_not_share() {
     copy.want::<Packages>(package("vlc"), Toggle::On, &Snapshot::default());
     assert_eq!(copy.len(), 2);
     assert_eq!(changes.len(), 1);
-}
-
-/// The planner orders changes by stage alone, so a second domain on a
-/// stage would fall back to an order nobody chose.
-#[test]
-fn the_registry_refuses_a_second_domain_at_the_same_stage() {
-    let refused = crate::Domains::default()
-        .with::<Chores>()
-        .and_then(crate::Domains::with::<BadSave>)
-        .err();
-
-    assert_eq!(
-        refused,
-        Some(crate::RegistryError::SharedStage(
-            Stage::REPOSITORIES.rank()
-        ))
-    );
-}
-
-/// Two domains giving one code would word two kinds of change alike.
-#[test]
-fn the_registry_refuses_a_second_domain_with_the_same_code() {
-    let refused = crate::Domains::default()
-        .with::<Packages>()
-        .and_then(crate::Domains::with::<BadSave>)
-        .err();
-
-    assert_eq!(
-        refused,
-        Some(crate::RegistryError::SharedCode(
-            SummaryCode::PackageInstall
-        ))
-    );
 }

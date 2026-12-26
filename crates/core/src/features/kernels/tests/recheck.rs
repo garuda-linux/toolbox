@@ -6,8 +6,8 @@ use toolbox_plan::Toggle;
 use super::super::{RunningKernel, recheck};
 use super::guard::two_kernels;
 use super::wish;
+use crate::ChangeSet;
 use crate::test_support::{count, restore_saved};
-use crate::{ChangeSet, Snapshot};
 
 fn restored_removals(names: &[&str]) -> ChangeSet {
     let saved: Vec<(&str, Value, Value)> = names
@@ -45,12 +45,4 @@ fn without_the_running_kernel_every_restored_kernel_removal_is_dropped() {
     assert_eq!(wish(&changes, "linux-lts"), None);
     assert_eq!(wish(&changes, "linux-lts-headers"), None);
     assert_eq!(wish(&changes, "vlc"), Some(Toggle::Off));
-}
-
-#[test]
-fn without_the_kernel_packages_the_restored_queue_stays() {
-    let mut changes = restored_removals(&["linux"]);
-
-    assert_eq!(recheck(&mut changes, &Snapshot::default()), None);
-    assert_eq!(changes.len(), 1);
 }

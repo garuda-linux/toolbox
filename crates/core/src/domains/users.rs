@@ -16,6 +16,7 @@ use toolbox_state::accounts::Accounts;
 
 use super::{accounts, each};
 use crate::domain::{Domain, Queued, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 use crate::{Snapshot, SummaryCode};
 
 /// Before the memberships, so one apply can add a group and fill it.
@@ -45,8 +46,6 @@ pub struct RemovedUsers;
 #[derive(Debug)]
 pub struct RemovedGroups;
 
-impl crate::domain::Sealed for NewGroups {}
-
 impl Domain for NewGroups {
     type Item = GroupName;
     type State = Accounts;
@@ -56,6 +55,7 @@ impl Domain for NewGroups {
     const STAGE: Stage = accounts::NEW_GROUPS;
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::GroupAdd];
+    const GUARDS: Guarded = Guarded::By(&[Guard::NewGroups]);
 
     fn is_satisfied(item: &GroupName, _wish: &Queued, state: &Accounts) -> bool {
         state.group(item).is_some()
@@ -76,8 +76,6 @@ impl Domain for NewGroups {
     }
 }
 
-impl crate::domain::Sealed for AccountLocks {}
-
 impl Domain for AccountLocks {
     type Item = UserName;
     type State = ();
@@ -87,6 +85,9 @@ impl Domain for AccountLocks {
     const ONE_OFF: bool = true;
     const STAGE: Stage = accounts::LOCKS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::AccountLock, SummaryCode::AccountUnlock];
+    /// The users' guard drops no lock, yet the locks' own cannot run
+    /// before it.
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users, Guard::UserLocks]);
 
     fn state(_snapshot: &Snapshot) -> Option<&()> {
         Some(&())
@@ -120,8 +121,6 @@ impl Domain for AccountLocks {
     }
 }
 
-impl crate::domain::Sealed for FullNames {}
-
 impl Domain for FullNames {
     type Item = UserName;
     type State = Accounts;
@@ -130,6 +129,7 @@ impl Domain for FullNames {
     const ID: &'static str = "full-names";
     const STAGE: Stage = accounts::FULL_NAMES;
     const CODES: &'static [SummaryCode] = &[SummaryCode::FullNameClear, SummaryCode::FullNameSet];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users]);
 
     fn is_satisfied(item: &UserName, wish: &FullName, state: &Accounts) -> bool {
         state
@@ -159,8 +159,6 @@ impl Domain for FullNames {
     }
 }
 
-impl crate::domain::Sealed for HomeFolders {}
-
 impl Domain for HomeFolders {
     type Item = UserName;
     type State = Accounts;
@@ -169,6 +167,7 @@ impl Domain for HomeFolders {
     const ID: &'static str = "home-folders";
     const STAGE: Stage = accounts::HOME_FOLDERS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::HomeFolder, SummaryCode::HomeFolderEntry];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users]);
 
     fn is_satisfied(item: &UserName, wish: &HomeChange, state: &Accounts) -> bool {
         // A home that is no valid path is shown cleaned, which is not where
@@ -201,8 +200,6 @@ impl Domain for HomeFolders {
     }
 }
 
-impl crate::domain::Sealed for RemovedUsers {}
-
 impl Domain for RemovedUsers {
     type Item = UserName;
     type State = Accounts;
@@ -215,6 +212,7 @@ impl Domain for RemovedUsers {
         SummaryCode::UserRemoveKeepHome,
         SummaryCode::UserRemoveWithHome,
     ];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users, Guard::UserLocks]);
 
     fn is_satisfied(item: &UserName, _wish: &UserRemoval, state: &Accounts) -> bool {
         state.user(item).is_none()
@@ -243,8 +241,6 @@ impl Domain for RemovedUsers {
     }
 }
 
-impl crate::domain::Sealed for RemovedGroups {}
-
 impl Domain for RemovedGroups {
     type Item = GroupName;
     type State = Accounts;
@@ -254,6 +250,7 @@ impl Domain for RemovedGroups {
     const STAGE: Stage = accounts::REMOVED_GROUPS;
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::GroupRemove];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Memberships]);
 
     fn is_satisfied(item: &GroupName, _wish: &GroupMark, state: &Accounts) -> bool {
         state.group(item).is_none()

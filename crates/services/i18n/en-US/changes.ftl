@@ -40,6 +40,8 @@ changes-remove-all-question =
        *[other] Remove all { $count } queued changes?
     }
 changes-apply = Apply
+# The question before a queue is applied that blocks what the session lives on or turns it off.
+changes-ask-title = Change What Your Session Needs?
 # The title of the question that removes every queued change.
 changes-remove-all-title =
     { $count ->
@@ -53,6 +55,9 @@ changes-keep =
     }
 # Tag of a change whose last apply stopped before all its steps ended well.
 change-unfinished = Did not finish
+# Tag of a change whose last apply was cut off, as when the computer lost
+# power. Nobody knows how far it came.
+change-cut-off = Cut off
 # Tag of a change whose last apply stopped before the change was started.
 change-not-run = Not run
 # Why Apply is disabled. A queue restored from an earlier run waits until
@@ -92,12 +97,19 @@ changes-old-path-password = paru asks for the password for each step, so it may 
 changes-unread-accounts = Apply waits: the accounts of this system could not be read.
 changes-unread-locks = Apply waits: the lock state of the accounts could not be read.
 changes-unread-aur = Apply waits: the package list of the AUR could not be read.
+changes-unread-system = Apply waits: the services or the installed packages could not be read.
 # Why a queued change was taken out of the queue, after its sentence.
 changes-why-part-unread = This part of the system could not be read.
 changes-why-part-missing = This system lacks what the change needs.
 changes-why-locale-unwanted = The language { $name } belongs to is no longer enabled.
 changes-why-aur-gone = { $name } is no longer in the AUR.
+changes-why-unit-alias = { $name } is only another name of a unit. Mask the unit under its own name.
 changes-why-unit-gone = The unit file of { $name } is gone.
+changes-why-unit-type = The app masks only services, sockets and timers.
+changes-why-setting-gone = The app no longer offers this setting, or only in another form. Set it again if you still want it.
+changes-why-settings-unread = The app could not read its list of settings, so it cannot check this one. Reinstall garuda-toolbox, then set it again.
+# A queued system update after garuda-update was removed.
+changes-update-with-pacman = The update now runs with pacman, as garuda-update is no longer installed.
 
 # $name is what the change is about.
 

@@ -30,16 +30,17 @@ use std::collections::BTreeSet;
 use strum::IntoEnumIterator as _;
 use toolbox_plan::{PackageName, Reason};
 
-pub use self::guard::{Guard, GuardHold, ReadPart, ReadState, ReadStates};
+pub use self::guard::{Guard, GuardHold, Guarded, ReadPart, ReadState, ReadStates};
+use self::missing::Wait;
 pub use self::refusal_text::{RefusalText, Refused, protection_text_id};
 pub use self::rejected::{Rejected, Why};
 use self::rejected::{reject, reject_refused};
 use crate::domains::waiting_orders;
 use crate::{ChangeSet, Snapshot};
 
-/// What a [`Guard`] runs: the changes it dropped, or `None` while the snapshot
-/// lacks the part it checks against.
-pub(crate) type Recheck = fn(&mut ChangeSet, &Snapshot) -> Option<Vec<Rejected>>;
+/// What a [`Guard`] runs: the changes it dropped, or what it waits
+/// for before it can check them.
+pub(crate) type Recheck = fn(&mut ChangeSet, &Snapshot) -> Result<Vec<Rejected>, Wait>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -100,11 +101,6 @@ impl Unchecked {
         self.waiting.iter().copied()
     }
 
-    /// Whether `guard` has not run yet.
-    fn waits(&self, guard: Guard) -> bool {
-        self.waiting.contains(&guard)
-    }
-
     /// # Errors
     ///
     /// [`Refusal::GuardsWaiting`] while a guard that has not run yet may
@@ -120,21 +116,17 @@ impl Unchecked {
     /// `changes` holds, in the order they run, so a caller reads every
     /// part they wait for at once.
     pub fn holding<'a>(&'a self, changes: &'a ChangeSet) -> impl Iterator<Item = Guard> + 'a {
-        self.waiting()
-            .filter(|guard| guard.domains().iter().any(|domain| changes.holds(domain)))
+        self.waiting().filter(|guard| changes.waits_for(*guard))
     }
 
     /// Runs the waiting guards `snapshot` has the parts for. Returns the
     /// changes they dropped, each with a line in the log.
+    #[must_use = "the user has to learn of each change a guard dropped"]
     pub fn recheck(&mut self, changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
         let mut dropped = Vec::new();
 
-        for guard in Guard::iter() {
-            if !self.waits(guard) {
-                continue;
-            }
-
-            if let Some(rejected) = guard.recheck()(changes, snapshot) {
+        for guard in self.waiting.clone() {
+            if let Ok(rejected) = guard.recheck()(changes, snapshot) {
                 self.waiting.remove(&guard);
                 dropped.extend(rejected);
             }
@@ -147,6 +139,7 @@ impl Unchecked {
     /// a change of it waits: an account, a group or the unit file of a
     /// service. After a failed read of the accounts theirs wait again, so
     /// the changes they met before are held until a good one.
+    #[must_use = "the user has to learn of each change a guard dropped"]
     pub fn recheck_deletable(
         &mut self,
         changes: &mut ChangeSet,

@@ -3,6 +3,7 @@ mod checks;
 mod gaming;
 mod git;
 mod kernels;
+mod restored;
 mod setup;
 mod swap;
 mod unmet;

@@ -12,11 +12,10 @@ use toolbox_state::parts::InstalledPackages;
 use super::{split, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 #[derive(Debug)]
 pub struct Packages;
-
-impl crate::domain::Sealed for Packages {}
 
 impl Domain for Packages {
     type Item = PackageName;
@@ -28,9 +27,11 @@ impl Domain for Packages {
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] =
         &[SummaryCode::PackageInstall, SummaryCode::PackageRemove];
+    const GUARDS: Guarded =
+        Guarded::By(&[Guard::Kernels, Guard::LanguagePacks, Guard::PackageRemovals]);
 
     fn is_satisfied(item: &PackageName, wish: &Toggle, state: &InstalledPackages) -> bool {
-        toggled(item, *wish, state)
+        toggled(item, *wish, &state.0)
     }
 
     /// Removals first: a replacement must not conflict with what it

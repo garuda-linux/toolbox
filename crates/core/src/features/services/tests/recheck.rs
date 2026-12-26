@@ -34,7 +34,9 @@ fn at_boot(names: &[&str]) -> ChangeSet {
 
 /// The keys that leave the queue, `None` while the guard waits.
 fn dropped(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<String>> {
-    recheck(changes, snapshot).map(|dropped| dropped.into_iter().map(|gone| gone.key).collect())
+    recheck(changes, snapshot)
+        .ok()
+        .map(|dropped| dropped.into_iter().map(|gone| gone.key).collect())
 }
 
 #[test]

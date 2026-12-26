@@ -4,6 +4,7 @@ mod tests;
 pub mod ids;
 pub mod opening;
 pub mod page;
+mod recheck;
 mod run_task;
 
 use std::borrow::Cow;
@@ -17,9 +18,12 @@ use toolbox_plan::{
 use toolbox_state::parts::InstalledPackages;
 
 use self::page::upgrader;
+pub(super) use self::recheck::recheck;
+pub use self::recheck::{fell_back_to_pacman, queued_upgrader};
 pub use self::run_task::RunTask;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::live::plan_chroot;
+use crate::features::{Guard, Guarded};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
 static GARUDA_UPDATE_PACKAGE: LazyLock<PackageName> =
@@ -52,7 +56,15 @@ pub const CLEANUP_OPERATIONS: [Operation; 2] =
 #[serde(tag = "kind", rename_all = "kebab-case")]
 #[strum_discriminants(
     name(Operation),
-    derive(Hash, PartialOrd, Ord, Serialize, Deserialize, strum::IntoStaticStr),
+    derive(
+        Hash,
+        PartialOrd,
+        Ord,
+        Serialize,
+        Deserialize,
+        strum::IntoStaticStr,
+        strum::VariantArray
+    ),
     serde(rename_all = "kebab-case"),
     strum(serialize_all = "kebab-case", const_into_str)
 )]
@@ -191,8 +203,6 @@ impl Operations {
     }
 }
 
-impl crate::domain::Sealed for Operations {}
-
 impl Domain for Operations {
     type Item = Operation;
     type State = ();
@@ -208,6 +218,7 @@ impl Domain for Operations {
         SummaryCode::RemoveOrphans,
         SummaryCode::UpgradeSystem,
     ];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Upgrade]);
 
     fn state(_snapshot: &Snapshot) -> Option<&()> {
         Some(&())

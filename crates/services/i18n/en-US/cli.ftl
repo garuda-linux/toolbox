@@ -65,7 +65,7 @@ cli-boot-needs-confirm =
     `{ $value }` opens a root shell at boot or switches a security layer off
     pass --force if that is what you want
 cli-boot-unavailable = /etc/default/grub is missing or could not be read, so there is nothing to change
-cli-boot-custom-command-line = the kernel command line is not changed here, edit /etc/default/grub instead
+cli-boot-custom-command-line = the kernel command line holds quotes, other characters or a second line with += that are not changed here, edit /etc/default/grub instead
 cli-boot-too-many-parameters = the kernel command line is full
 cli-boot-unknown-theme = `{ $value }` is not an installed Plymouth theme
 cli-boot-no-kernel-cmdline = this system has no /etc/kernel/cmdline, its boot entries carry their own parameters

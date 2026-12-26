@@ -15,6 +15,7 @@ fn everything(home: &str) -> AccountEdit {
         home: Some(HomeChange {
             home: HomeDirectory::new(home).unwrap(),
             files: HomeFiles::Move,
+            from: None,
         }),
     }
 }
@@ -51,6 +52,7 @@ fn a_moved_folder_takes_the_move_flag_along() {
         Some(HomeChange {
             home: HomeDirectory::new("/srv/grace").unwrap(),
             files: HomeFiles::Move,
+            from: None,
         })
     );
 }
@@ -198,6 +200,7 @@ fn a_value_the_account_has_passes_every_guard() {
         home: Some(HomeChange {
             home: HomeDirectory::new(home).unwrap(),
             files: HomeFiles::Move,
+            from: None,
         }),
     };
 

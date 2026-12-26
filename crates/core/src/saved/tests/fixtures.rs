@@ -2,6 +2,9 @@
 //! domain's serde shape fails here, instead of dropping the users' queued
 //! changes with a log line.
 
+use strum::IntoEnumIterator as _;
+
+use crate::features::Guard;
 use crate::{ChangeSet, SavedChanges, Snapshot};
 
 /// Each written by `queue add` of the command in
@@ -96,14 +99,30 @@ const SAVED: &[(&str, &str)] = &[
 fn every_domain_has_a_saved_fixture() {
     let ids: Vec<&str> = SAVED.iter().map(|(id, _text)| *id).collect();
 
-    assert_eq!(ids, crate::domains::all().unwrap().ids());
+    assert_eq!(ids, crate::domains::all().ids());
+}
+
+/// Apply waits for no guard that no domain names.
+#[test]
+fn every_guard_checks_a_domain() {
+    let domains = crate::domains::all();
+    let mut changes = ChangeSet::default();
+
+    for (_id, text) in SAVED {
+        let saved: SavedChanges = serde_json::from_str(text).unwrap();
+        domains.restore(&mut changes, &saved, &Snapshot::default());
+    }
+
+    for guard in Guard::iter() {
+        assert!(changes.waits_for(guard), "{guard:?}");
+    }
 }
 
 /// Nothing the empty snapshot fulfils, so every change comes back and is
 /// saved as the same bytes.
 #[test]
 fn every_saved_fixture_restores_and_saves_the_same() {
-    let domains = crate::domains::all().unwrap();
+    let domains = crate::domains::all();
 
     for (id, text) in SAVED {
         let saved: SavedChanges = serde_json::from_str(text).unwrap();

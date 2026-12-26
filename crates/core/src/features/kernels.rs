@@ -30,7 +30,7 @@ pub use self::edits::{set_builds, set_headers};
 pub use self::headers::{HeadersRefusal, headers_refusal, install_missing_headers, lacks_headers};
 use self::names::{flavour_match, headers_of, is_base, is_named_as_kernel, priority};
 use crate::domains::Packages;
-use crate::features::missing::part_or_why;
+use crate::features::missing::{Wait, part_or_why};
 use crate::features::packages::{clash, queue};
 use crate::features::toggles::Subject;
 use crate::features::{Refused, Rejected, Why, boot, reject, reject_refused};
@@ -71,6 +71,10 @@ impl Kernel {
             headers_offered: false,
         }
     }
+
+    pub const fn is_installed(&self) -> bool {
+        self.installed.is_some()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,12 +97,6 @@ pub enum Refusal {
     /// The rule every package removal meets, such as a protected
     /// dependency the removal would take along.
     Package(queue::Refusal),
-}
-
-impl Kernel {
-    pub const fn is_installed(&self) -> bool {
-        self.installed.is_some()
-    }
 }
 
 /// The kernels to list: installed ones first, each group with those offered
@@ -256,17 +254,17 @@ pub fn toggle(
     clash::commit(changes, next, snapshot).map_err(package_rule)
 }
 
-/// Drops every queued removal of a kernel the page would refuse, with
-/// the removal of its headers. Without the kernel packages every removal
-/// named as a kernel goes.
+/// Drops every queued kernel removal the page would refuse, with that of its
+/// headers. Without the kernel packages every one goes.
 ///
-/// `None` before the first probe.
-pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
-    let packages = snapshot.part::<LinuxPackages>();
-    let packages = match part_or_why(snapshot, packages, &[Probe::LinuxPackages])? {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
+    let packages = match part_or_why(snapshot, snapshot.part(), &[Probe::LinuxPackages])? {
         Ok(packages) => packages,
         Err(why) => {
-            return Some(reject_refused::<Packages>(changes, |package, wish, _| {
+            return Ok(reject_refused::<Packages>(changes, |package, wish, _| {
                 (!wish.is_on() && is_named_as_kernel(package)).then(|| why.clone())
             }));
         }
@@ -296,7 +294,7 @@ pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Ve
         }
     }
 
-    Some(dropped)
+    Ok(dropped)
 }
 
 /// Refuses to remove an installed kernel the Kernels page keeps.

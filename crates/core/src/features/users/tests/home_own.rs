@@ -7,8 +7,9 @@ use toolbox_text::OutsideText;
 use super::super::{Refusal, recheck};
 use super::home::{change, home, living_in, set_home};
 use super::snapshot;
+use crate::domains::{HomeFolders, all};
 use crate::test_support::{count, restore_saved, user_name};
-use crate::{ChangeSet, Snapshot};
+use crate::{ChangeSet, Snapshot, planned};
 
 fn grace_in(home: &Result<HomeDirectory, OutsideText>) -> Snapshot {
     living_in(snapshot(), "grace", home)
@@ -77,4 +78,26 @@ fn a_restored_move_into_or_around_the_own_home_goes() {
         );
         assert_eq!(changes.is_empty(), dropped, "{path} {files}");
     }
+}
+
+/// The account names the new home already, so only the queue still knows
+/// where the helper has to look for the files.
+#[test]
+fn a_cut_move_stays_queued_with_the_folder_it_started_from() {
+    let grace = user_name("grace");
+    let mut changes = ChangeSet::default();
+    let moving = change("/srv/grace", HomeFiles::Move);
+    set_home(&grace, moving, &mut changes, &snapshot()).unwrap();
+    let (_, owners) = planned(&changes);
+    changes.started(&owners);
+
+    let met = living_in(snapshot(), "grace", &Ok(home("/srv/grace")));
+    let mut restored = ChangeSet::default();
+    let problems = all().restore(&mut restored, &changes.to_saved(), &met);
+    assert!(problems.is_empty(), "{problems:?}");
+    restored.reconcile(&met);
+
+    assert_eq!(count(recheck(&mut restored, &met)), Some(0));
+    let kept = restored.wish::<HomeFolders>(&grace).unwrap();
+    assert_eq!(kept.from, Some(home("/home/grace")));
 }

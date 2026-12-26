@@ -5,11 +5,6 @@ use super::{install, staged};
 use crate::SummaryCode;
 use crate::domain::{Stage, Staged};
 
-#[test]
-fn every_domain_registers_once() {
-    super::all().unwrap();
-}
-
 fn step(stage: Stage, name: &str) -> Staged {
     let package = PackageName::new(name).unwrap();
     Staged::at(stage, PlannedAction::Root(install(&package)))
@@ -26,13 +21,30 @@ fn staged_keeps_the_given_order_and_drops_empty_batches() {
 }
 
 /// A code no domain gives would never be worded. Two domains sharing one
-/// are refused by the registry itself.
+/// would word two kinds of change alike.
 #[test]
 fn every_change_code_belongs_to_one_domain() {
-    let domains = super::all().unwrap();
-    let missing: Vec<SummaryCode> = SummaryCode::iter()
-        .filter(|code| !domains.covers(*code))
-        .collect();
+    let mut given = super::codes();
+    given.sort_unstable();
 
-    assert_eq!(missing, []);
+    let mut codes: Vec<SummaryCode> = SummaryCode::iter().collect();
+    codes.sort_unstable();
+
+    assert_eq!(given, codes);
+}
+
+#[test]
+fn a_domain_with_the_id_or_the_stage_of_another_is_not_alone() {
+    let packages = ("packages", Stage::PACKAGES);
+    let units = ("units", Stage::SERVICES);
+
+    assert!(super::is_alone(
+        packages,
+        &[packages, ("pack", Stage::FILES), ("packs", Stage::BOOT)]
+    ));
+
+    for other in [("packages", Stage::FILES), ("pack", Stage::PACKAGES)] {
+        assert!(!super::is_alone(packages, &[packages, units, other]));
+        assert!(super::is_alone(units, &[packages, units, other]));
+    }
 }

@@ -12,6 +12,7 @@ use toolbox_state::boot::SdBootKernel;
 
 use super::parameters::ParameterCodes;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
 const PARAMETERS: ParameterCodes = ParameterCodes {
@@ -76,8 +77,6 @@ impl SdBootKernelDomain {
     }
 }
 
-impl crate::domain::Sealed for SdBootKernelDomain {}
-
 impl Domain for SdBootKernelDomain {
     type Item = KernelKey;
     type State = SdBootKernel;
@@ -93,6 +92,7 @@ impl Domain for SdBootKernelDomain {
         SummaryCode::SdbootParametersRemove,
         SummaryCode::SdbootPlymouthTheme,
     ];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Grub, Guard::Plymouth]);
 
     fn fits(item: &KernelKey, wish: &KernelSetting) -> bool {
         wish.key() == *item

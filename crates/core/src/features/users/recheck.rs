@@ -5,7 +5,7 @@ use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::probes::{Probe, Read};
 
 use super::guards::{
-    leave_ruled, lockable, membership_ruled, own_account, removable, removable_group,
+    in_user_range, leave_ruled, lockable, membership_ruled, own_account, removable, removable_group,
 };
 use super::home::check_home;
 use super::{Accounts, Refusal, accounts, editable, listed_shell};
@@ -13,9 +13,9 @@ use crate::domains::{
     AccountLocks, FullNames, Groups, HomeFolders, LoginShells, NewGroups, RemovedGroups,
     RemovedUsers,
 };
-use crate::features::missing::{part_or_why, reject_all};
+use crate::features::missing::{Wait, ended, part_or_wait, part_or_why, reject_all};
 use crate::features::packages::queue::brings_packages;
-use crate::features::{ReadState, Rejected, Why, reject, reject_refused};
+use crate::features::{ReadPart, ReadState, Rejected, Why, reject, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// Drops every queued removal, leave and account detail the page would
@@ -23,8 +23,10 @@ use crate::{ChangeSet, Snapshot};
 /// without the account files every one goes, without the own account those
 /// that could hit it.
 ///
-/// `None` while [`read_state`] tells of no good read.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] while [`read_state`] tells of no good read.
+pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     let accounts = match account_files(snapshot)? {
         Ok(accounts) => accounts,
         Err(why) => {
@@ -33,17 +35,34 @@ pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejec
             dropped.extend(reject_all::<LoginShells>(changes, &why));
             dropped.extend(reject_all::<FullNames>(changes, &why));
             dropped.extend(reject_all::<HomeFolders>(changes, &why));
-            return Some(dropped);
+            return Ok(dropped);
         }
     };
 
-    if own_account(snapshot) == Read::NotYet {
-        return None;
-    }
+    ended(own_account(snapshot))?;
 
     let mut dropped = lost_admins(changes, snapshot);
     dropped.extend(texts(changes, snapshot, accounts));
-    Some(dropped)
+    Ok(dropped)
+}
+
+/// A new group needs only the account files, so nothing drops it while they
+/// are there.
+///
+/// # Errors
+///
+/// [`Wait`] before the first probe and while the account files could not be
+/// read.
+pub fn recheck_new_groups(
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<Vec<Rejected>, Wait> {
+    let files = part_or_wait(snapshot, accounts(snapshot).ok(), Probe::Accounts)?;
+
+    Ok(match files {
+        Ok(_) => Vec::new(),
+        Err(why) => reject_all::<NewGroups>(changes, &why),
+    })
 }
 
 /// Whether the account files or the name of the own account could not be
@@ -58,14 +77,20 @@ pub fn read_state(snapshot: &Snapshot) -> ReadState {
     }
 }
 
-/// `None` before the first probe and while [`read_state`] tells of a failed
+/// # Errors
+///
+/// [`Wait`] before the first probe and while [`read_state`] tells of a failed
 /// read.
-fn account_files(snapshot: &Snapshot) -> Option<Result<&Accounts, Why>> {
+fn account_files(snapshot: &Snapshot) -> Result<Result<&Accounts, Why>, Wait> {
     if read_state(snapshot) == ReadState::Failed {
-        return None;
+        return Err(Wait::Unread);
     }
 
-    part_or_why(snapshot, accounts(snapshot).ok(), &[Probe::Accounts])
+    Ok(part_or_why(
+        snapshot,
+        accounts(snapshot).ok(),
+        &[Probe::Accounts],
+    )?)
 }
 
 /// Drops the removals and the leaves of an admin group the page would refuse.
@@ -98,29 +123,29 @@ fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
 /// account files every one goes. Without the own account the removals, leaves
 /// and locks go, and what is left needs no flags.
 ///
-/// `None` as [`recheck`], and while the lock flags are not read.
-pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] as [`recheck`], and while the lock flags are not read.
+pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     if let Err(why) = account_files(snapshot)? {
         let mut dropped = reject_all::<RemovedUsers>(changes, &why);
         dropped.extend(reject_all::<Groups>(changes, &why));
         dropped.extend(reject_all::<AccountLocks>(changes, &why));
-        return Some(dropped);
+        return Ok(dropped);
     }
 
-    match own_account(snapshot) {
-        Read::NotYet | Read::Failed => return None,
-        Read::Known => {
-            // toolbox-lint: allow(guard-without-reason) No probe reads the flags. `Guard::hold` names their own read, also when it failed.
-            snapshot.part::<AccountLockFlags>()?;
-        }
-        Read::Absent => {}
+    let own = own_account(snapshot);
+    ended(own)?;
+
+    if own == Read::Known && snapshot.part::<AccountLockFlags>().is_none() {
+        return Err(Wait::OnDemand(ReadPart::Locks));
     }
 
     // A lock is easily undone and a removal is not, so where they compete
     // for the last unlocked admin the removal is the one dropped.
     let mut dropped = lost_admins(changes, snapshot);
     dropped.extend(locks(changes, snapshot));
-    Some(dropped)
+    Ok(dropped)
 }
 
 /// Drops every queued membership and group removal the page would
@@ -128,20 +153,22 @@ pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec
 /// membership of an unknown group goes too, unless something queued may
 /// create the group. On a system without the account files every one goes.
 ///
-/// `None` as [`recheck`].
-pub fn recheck_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] as [`recheck`].
+pub fn recheck_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     let accounts = match account_files(snapshot)? {
         Ok(accounts) => accounts,
         Err(why) => {
             let mut dropped = reject_all::<Groups>(changes, &why);
             dropped.extend(reject_all::<RemovedGroups>(changes, &why));
-            return Some(dropped);
+            return Ok(dropped);
         }
     };
 
     let mut dropped = memberships(changes, accounts, snapshot);
     dropped.extend(removed_groups(changes, accounts));
-    Some(dropped)
+    Ok(dropped)
 }
 
 fn memberships(changes: &mut ChangeSet, accounts: &Accounts, snapshot: &Snapshot) -> Vec<Rejected> {
@@ -231,11 +258,10 @@ fn admin_leaves(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
 /// folder the second keeps it.
 fn texts(changes: &mut ChangeSet, snapshot: &Snapshot, accounts: &Accounts) -> Vec<Rejected> {
     let shells = reject_refused::<LoginShells>(changes, |user, shell, _| {
-        let refusal = match editable(user, accounts) {
-            Err(refusal) => refusal,
-            Ok(account) if !account.is_regular() => Refusal::OutsideUserRange,
-            Ok(_) => listed_shell(shell, snapshot).err()?,
-        };
+        let refusal = editable(user, accounts)
+            .and_then(in_user_range)
+            .and_then(|()| listed_shell(shell, snapshot))
+            .err()?;
 
         Some(Why::of(refusal, user.as_str()))
     });

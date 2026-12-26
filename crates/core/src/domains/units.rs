@@ -12,6 +12,7 @@ use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 pub(super) const USER_TEARDOWN: Stage = Stage::TEARDOWN.before(10);
 
@@ -23,8 +24,6 @@ pub struct SystemUnits;
 #[derive(Debug)]
 pub struct UserUnits;
 
-impl crate::domain::Sealed for SystemUnits {}
-
 impl Domain for SystemUnits {
     type Item = UnitName;
     type State = EnabledUnits;
@@ -34,9 +33,10 @@ impl Domain for SystemUnits {
     const STAGE: Stage = Stage::SERVICES;
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::UnitDisable, SummaryCode::UnitEnable];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Services]);
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &EnabledUnits) -> bool {
-        toggled(item, *wish, state)
+        toggled(item, *wish, &state.0)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
@@ -65,8 +65,6 @@ impl Domain for SystemUnits {
     }
 }
 
-impl crate::domain::Sealed for UserUnits {}
-
 impl Domain for UserUnits {
     type Item = UnitName;
     type Wish = Toggle;
@@ -77,9 +75,10 @@ impl Domain for UserUnits {
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] =
         &[SummaryCode::UserUnitDisable, SummaryCode::UserUnitEnable];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Services]);
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &EnabledUserUnits) -> bool {
-        toggled(item, *wish, state)
+        toggled(item, *wish, &state.0)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {

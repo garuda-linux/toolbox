@@ -34,7 +34,7 @@ fn a_waiting_wish_under_a_refused_route_becomes_a_paru_build() {
     let snapshot = with_route(&[], Some(refused_route()), copy);
     let mut changes = waiting("octopi-git", &snapshot);
 
-    recheck(&mut changes, &snapshot);
+    recheck(&mut changes, &snapshot).unwrap();
 
     assert_eq!(
         changes.wish::<AurPackages>(&package("octopi-git")),

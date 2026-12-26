@@ -22,15 +22,6 @@ const GARUDA_HEALTH: &str = procedure::Program::GarudaHealth.path();
 /// mirrors.
 pub const RATE_MIRRORS_PROGRAM: &str = "/usr/bin/rate-mirrors";
 
-/// The operations in the order the page lists them, the update first.
-pub(super) const OPERATIONS: [Operation; 5] = [
-    Operation::UpgradeSystem,
-    Operation::RemoveOrphans,
-    Operation::CleanPackageCache,
-    Operation::RefreshKeyring,
-    Operation::RemoveDatabaseLock,
-];
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OperationRow {
     pub operation: Operation,
@@ -70,16 +61,12 @@ pub enum PageTool {
 
 impl Repair {
     /// In the order the page lists them.
-    pub const ALL: [Self; 8] = [
-        Self::HealthCheck,
-        Self::HealthFix,
-        Self::Remote(RemoteAction::Fix),
-        Self::Remote(RemoteAction::Keyring),
-        Self::Remote(RemoteAction::FullFix),
-        Self::Remote(RemoteAction::ResetAudio),
-        Self::Remote(RemoteAction::ResetSnapper),
-        Self::Remote(RemoteAction::Reinstall),
-    ];
+    pub fn all() -> impl Iterator<Item = Self> {
+        let remote = RemoteAction::VARIANTS.iter().copied().map(Self::Remote);
+        [Self::HealthCheck, Self::HealthFix]
+            .into_iter()
+            .chain(remote)
+    }
 
     /// The page's id. A remote action's (`remote-full-fix`) differs from
     /// its garuda-update argument (`fullfix`).
@@ -213,8 +200,22 @@ pub fn upgrader(snapshot: &Snapshot, program: Program) -> Upgrader {
         .map_or_else(|| program.upgrader(), upgrader_for)
 }
 
+/// Every operation in the order the page lists them, the update first.
+pub(super) fn ordered_operations() -> Vec<Operation> {
+    let mut operations = Operation::VARIANTS.to_vec();
+    operations.sort_by_key(|operation| match operation {
+        Operation::UpgradeSystem => 0_u8,
+        Operation::RemoveOrphans => 1,
+        Operation::CleanPackageCache => 2,
+        Operation::RefreshKeyring => 3,
+        Operation::RemoveDatabaseLock => 4,
+    });
+
+    operations
+}
+
 pub fn operations(changes: &ChangeSet) -> Vec<OperationRow> {
-    OPERATIONS
+    ordered_operations()
         .into_iter()
         .map(|operation| OperationRow {
             operation,
@@ -249,8 +250,7 @@ pub fn repairs<F>(exists: F) -> Vec<RepairRow>
 where
     F: Fn(&Path) -> bool,
 {
-    Repair::ALL
-        .into_iter()
+    Repair::all()
         .map(|repair| RepairRow {
             repair,
             available: exists(Path::new(repair.program())),

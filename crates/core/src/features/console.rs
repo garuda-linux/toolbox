@@ -7,7 +7,7 @@ pub mod run;
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::{PlannedAction, UserAction};
+use toolbox_plan::{Asks, PlannedAction};
 
 /// Lines the Console keeps above its screen while a review shows. A review
 /// that fills them is stopped, as its start may be gone unread.
@@ -50,9 +50,9 @@ impl HelperFailure {
 
 impl StepKind {
     pub const fn of(action: &PlannedAction) -> Self {
-        match action {
-            PlannedAction::User(UserAction::ReviewAur { bases: _ }) => Self::Review,
-            PlannedAction::Root(_) | PlannedAction::User(_) => Self::Plain,
+        match action.asks() {
+            Asks::Review => Self::Review,
+            Asks::Nothing | Asks::Typing => Self::Plain,
         }
     }
 }

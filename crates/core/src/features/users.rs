@@ -26,7 +26,7 @@ use guards::{
 pub(super) use partners::follow;
 use partners::{forget_group, forget_user};
 pub use recheck::read_state;
-pub(crate) use recheck::{recheck, recheck_groups, recheck_locks};
+pub(crate) use recheck::{recheck, recheck_groups, recheck_locks, recheck_new_groups};
 use toolbox_plan::{GroupMark, GroupName, HomeFolder, ShellPath, Toggle, UserName, UserRemoval};
 use toolbox_state::accounts::{Accounts, User};
 

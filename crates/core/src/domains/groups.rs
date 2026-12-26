@@ -10,6 +10,7 @@ use toolbox_state::accounts::Accounts;
 use super::{accounts, each};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Membership {
@@ -26,8 +27,6 @@ impl Membership {
 #[derive(Debug)]
 pub struct Groups;
 
-impl crate::domain::Sealed for Groups {}
-
 impl Domain for Groups {
     type Item = Membership;
     type State = Accounts;
@@ -36,6 +35,7 @@ impl Domain for Groups {
     const ID: &'static str = "groups";
     const STAGE: Stage = accounts::MEMBERSHIPS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::GroupJoin, SummaryCode::GroupLeave];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Users, Guard::Memberships, Guard::UserLocks]);
 
     fn is_satisfied(item: &Membership, wish: &Toggle, state: &Accounts) -> bool {
         state.is_member(&item.user, &item.group) == wish.is_on()

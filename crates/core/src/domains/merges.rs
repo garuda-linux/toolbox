@@ -13,11 +13,10 @@ use toolbox_state::parts::MergeCopies;
 
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::Guarded;
 
 #[derive(Debug)]
 pub struct ConfigMerges;
-
-impl crate::domain::Sealed for ConfigMerges {}
 
 impl Domain for ConfigMerges {
     type Item = MergeCopy;
@@ -26,12 +25,17 @@ impl Domain for ConfigMerges {
 
     const ID: &'static str = "config-merges";
     const STAGE: Stage = Stage::FILES.after(3);
+    /// A second try could only fail, as the copy it reads is gone.
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::ConfigMergeDiscard,
         SummaryCode::ConfigMergeKeep,
         SummaryCode::ConfigMergeTake,
         SummaryCode::ConfigMergeWrite,
     ];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "the helper refuses a copy or a file whose fingerprint changed",
+    };
 
     fn fits(item: &MergeCopy, wish: &MergeChoice) -> bool {
         wish.fits(item)

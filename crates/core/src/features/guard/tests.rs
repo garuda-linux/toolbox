@@ -6,12 +6,14 @@ const DUE: ReadStates = ReadStates {
     accounts: ReadState::Waiting,
     locks: ReadState::Waiting,
     aur: ReadState::Waiting,
+    system: ReadState::Waiting,
 };
 
 const FAILED: ReadStates = ReadStates {
     accounts: ReadState::Failed,
     locks: ReadState::Failed,
     aur: ReadState::Failed,
+    system: ReadState::Failed,
 };
 
 #[test]
@@ -49,7 +51,7 @@ fn the_aur_read_decides_the_aur_guard_alone() {
 
 #[test]
 fn unread_accounts_are_named_and_due_ones_wait_for_the_system() {
-    for guard in [Guard::Users, Guard::Memberships] {
+    for guard in [Guard::Users, Guard::Memberships, Guard::NewGroups] {
         let failed = guard.hold(ReadStates {
             accounts: ReadState::Failed,
             ..DUE
@@ -61,11 +63,26 @@ fn unread_accounts_are_named_and_due_ones_wait_for_the_system() {
 }
 
 #[test]
+fn an_unread_part_of_the_system_is_no_wait_for_the_first_read() {
+    for guard in [Guard::SystemMasks, Guard::UserMasks, Guard::Upgrade] {
+        assert_eq!(guard.hold(FAILED).text_id(), "changes-unread-system");
+        assert_eq!(guard.hold(DUE), GuardHold::System, "{guard:?}");
+    }
+}
+
+#[test]
 fn a_guard_without_a_read_of_its_own_waits_for_the_system() {
     let others = Guard::iter().filter(|guard| {
         !matches!(
             guard,
-            Guard::Users | Guard::Memberships | Guard::UserLocks | Guard::AurPackages
+            Guard::Users
+                | Guard::Memberships
+                | Guard::NewGroups
+                | Guard::UserLocks
+                | Guard::AurPackages
+                | Guard::SystemMasks
+                | Guard::UserMasks
+                | Guard::Upgrade
         )
     });
 

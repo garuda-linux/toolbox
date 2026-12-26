@@ -17,6 +17,7 @@ use super::{batch, staged};
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::packages::aur::build;
 use crate::features::packages::clash::{Room, with_rooms};
+use crate::features::{Guard, Guarded};
 use crate::{ChangeSet, SummaryCode};
 
 #[derive(Debug)]
@@ -117,8 +118,6 @@ impl<'de> Deserialize<'de> for AurWish {
     }
 }
 
-impl crate::domain::Sealed for AurPackages {}
-
 impl Domain for AurPackages {
     type Item = PackageName;
     type Wish = AurWish;
@@ -128,6 +127,7 @@ impl Domain for AurPackages {
     const STAGE: Stage = Stage::AUR_BUILDS;
     const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::AurInstall];
+    const GUARDS: Guarded = Guarded::By(&[Guard::AurPackages]);
 
     fn fits(item: &PackageName, wish: &AurWish) -> bool {
         match wish {

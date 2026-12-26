@@ -45,8 +45,8 @@ static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
 pub enum Refusal {
     /// No `/etc/default/grub`, so GRUB is not the boot loader.
     Unavailable,
-    /// Quotes or a `$` cannot be written back word for word, so the page
-    /// leaves the line alone.
+    /// Quotes, a `$` or a second line with `+=` cannot be written back word
+    /// for word, so the page leaves the line alone.
     CustomCommandLine,
     TooManyParameters,
     UnknownTheme,

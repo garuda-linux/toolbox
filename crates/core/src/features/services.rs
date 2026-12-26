@@ -5,6 +5,7 @@
 //! [`crate::domains::SystemUnits`] and [`crate::domains::SystemUnitMasks`] (and
 //! their user twins).
 
+mod asks;
 mod recheck;
 mod states;
 #[cfg(test)]
@@ -15,7 +16,8 @@ mod wish;
 use core::cmp::Ordering;
 use std::path::Path;
 
-pub(crate) use recheck::recheck;
+pub use asks::{Answer, AsksFirst, Unasked, asked_units};
+pub(crate) use recheck::{recheck, recheck_system_masks, recheck_user_masks};
 pub use states::{SubCode, sub_code};
 use toolbox_plan::{
     Plan, PlannedAction, RootAction, TargetList, UnitName, UnitOperation, UnitScope, UserAction,
@@ -104,6 +106,22 @@ pub enum ControlRefusal {
     OwnFile,
     /// The queue enables the unit, and systemd enables no masked unit.
     StartsWithApply,
+}
+
+impl ControlRefusal {
+    pub const fn text_id(self) -> &'static str {
+        match self {
+            Self::Masked => "services-why-masked",
+            Self::MaskedAtBoot => "services-why-masked-at-boot",
+            Self::MaskedAtRuntime => "services-why-masked-at-runtime",
+            Self::NotRunning => "services-why-not-running",
+            Self::CannotReload => "services-why-no-reload",
+            Self::Running => "services-why-running",
+            Self::Stopped => "services-why-stopped",
+            Self::OwnFile => "services-why-own-file",
+            Self::StartsWithApply => "services-why-starts-with-apply",
+        }
+    }
 }
 
 impl Shown {

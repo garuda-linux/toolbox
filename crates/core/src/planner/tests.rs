@@ -6,7 +6,9 @@ use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 
 use super::{plan, planned};
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::domains::sealed::Listed;
 use crate::domains::{Groups, Packages, SystemUnitMasks, SystemUnits, UserUnits};
+use crate::features::Guarded;
 use crate::features::maintenance::{Operation, Operations, Task};
 use crate::outcome::StepEnd;
 use crate::test_support::{ada_in, membership, package, sided, unit};
@@ -16,7 +18,9 @@ use crate::{ChangeSet, Snapshot, SummaryCode};
 /// take it as any other.
 struct Keyring;
 
-impl crate::domain::Sealed for Keyring {}
+impl crate::domains::sealed::Sealed for Keyring {
+    const LISTED: Listed = Listed::for_a_test();
+}
 
 impl Domain for Keyring {
     type Item = String;
@@ -26,6 +30,9 @@ impl Domain for Keyring {
     const ID: &'static str = "keyring";
     const STAGE: Stage = Stage::REPOSITORIES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::RefreshKeyring];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "a test domain",
+    };
 
     fn is_satisfied(_item: &String, _wish: &String, (): &()) -> bool {
         false
@@ -50,7 +57,9 @@ impl Domain for Keyring {
 /// Two domains at one stage: the id decides, whatever the queue order was.
 struct Mirrors;
 
-impl crate::domain::Sealed for Mirrors {}
+impl crate::domains::sealed::Sealed for Mirrors {
+    const LISTED: Listed = Listed::for_a_test();
+}
 
 impl Domain for Mirrors {
     type Item = String;
@@ -60,6 +69,9 @@ impl Domain for Mirrors {
     const ID: &'static str = "a-mirrors";
     const STAGE: Stage = Keyring::STAGE;
     const CODES: &'static [SummaryCode] = &[SummaryCode::RefreshKeyring];
+    const GUARDS: Guarded = Guarded::Not {
+        why: "a test domain",
+    };
 
     fn is_satisfied(_item: &String, _wish: &String, (): &()) -> bool {
         false
@@ -165,7 +177,10 @@ fn a_swap_whose_download_failed_keeps_both_changes() {
 
     let left = changes.views();
     assert_eq!(left.len(), 2);
-    assert!(left.iter().all(|view| view.outcome.is_failed()), "{left:?}");
+    assert!(
+        left.iter().all(|view| view.outcome.is_unfinished()),
+        "{left:?}"
+    );
 }
 
 #[test]

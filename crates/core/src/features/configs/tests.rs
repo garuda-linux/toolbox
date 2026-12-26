@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, EntryId, FetchRefusal, HomePath,
-    HomeWrite, PlannedAction, RootAction, UserAction, WritableConfigPath,
+    HomeWrite, PlannedAction, RootAction, UserAction, WebUrl, WritableConfigPath,
 };
 
 use super::session::EditWrite;
@@ -252,7 +252,10 @@ fn an_expanded_folder_lists_its_files() {
     );
 
     assert_eq!(
-        (child.description.as_deref(), child.url.as_deref()),
+        (
+            child.description.as_deref(),
+            child.url.as_ref().map(WebUrl::as_str)
+        ),
         (
             Some("Kernel module options"),
             Some("https://wiki.archlinux.org/title/Kernel_module")

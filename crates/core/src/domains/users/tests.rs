@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use toolbox_plan::{
-    FullName, GroupMark, HomeChange, HomeDirectory, HomeFiles, HomeFolder, PlannedAction,
-    ShellPath, Toggle,
+    FullName, GroupMark, HomeChange, HomeDirectory, HomeFiles, HomeFolder, ShellPath, Toggle,
 };
 use toolbox_state::accounts::Accounts;
 use toolbox_state::parts::CurrentShells;
@@ -10,7 +9,9 @@ use toolbox_state::parts::CurrentShells;
 use super::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};
 use crate::domain::{Domain as _, Queued, Summary};
 use crate::domains::{Groups, LoginShells};
-use crate::test_support::{group, group_name, membership, restored, user, user_name, views};
+use crate::test_support::{
+    commands, group, group_name, membership, restored, user, user_name, views,
+};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 
 fn snapshot() -> Snapshot {
@@ -35,14 +36,8 @@ fn snapshot() -> Snapshot {
 }
 
 fn shown(changes: &ChangeSet) -> Vec<String> {
-    plan(changes)
-        .steps()
-        .iter()
-        .flat_map(|step| match &step.action {
-            PlannedAction::Root(action) => action.procedure(),
-            PlannedAction::User(action) => action.procedure(),
-        })
-        .map(|invocation| invocation.to_string())
+    commands(&plan(changes))
+        .into_iter()
         .filter(|command| !command.starts_with("check "))
         .collect()
 }
@@ -60,6 +55,7 @@ fn account_changes_run_in_an_order_that_works() {
         HomeChange {
             home: HomeDirectory::new("/srv/people/ada").unwrap(),
             files: HomeFiles::Move,
+            from: None,
         },
         &snapshot,
     );
@@ -259,9 +255,10 @@ fn a_move_to_what_a_home_with_a_hidden_character_looks_like_is_not_done_yet() {
     let wish = HomeChange {
         home: HomeDirectory::new("/home/ada").unwrap(),
         files: HomeFiles::Move,
+        from: None,
     };
 
-    assert!(!<HomeFolders as crate::Domain>::is_satisfied(
+    assert!(!HomeFolders::is_satisfied(
         &user_name("ada"),
         &wish,
         &accounts
@@ -277,7 +274,14 @@ fn a_new_home_folder_says_whether_the_files_move() {
         (HomeFiles::Leave, SummaryCode::HomeFolderEntry),
     ] {
         let home = HomeDirectory::new("/srv/ada").unwrap();
-        let summary = HomeFolders::summary(&user, &HomeChange { home, files });
+        let summary = HomeFolders::summary(
+            &user,
+            &HomeChange {
+                home,
+                files,
+                from: None,
+            },
+        );
 
         assert_eq!(summary, Summary::pair(code, "ada", "/srv/ada"));
     }

@@ -14,7 +14,7 @@ boot-refused-unavailable = /etc/default/grub is missing or could not be read, so
 boot-risky-title = Add { $value }?
 boot-risky-body = This parameter opens a root shell at boot or switches a security layer off. Anyone at the computer could then take it over. Add it only if you know why you need it.
 boot-risky-confirm = Add the Parameter
-boot-refused-custom-command-line = The kernel command line is not changed here. Edit /etc/default/grub on the Config Files page.
+boot-refused-custom-command-line = The kernel command line holds quotes, other characters or a second line with += that are not changed here. Edit /etc/default/grub on the Config Files page.
 boot-refused-too-many-parameters = The kernel command line is full.
 boot-refused-unknown-theme = This is not an installed Plymouth theme: { $name }
 boot-refused-no-kernel-cmdline = This system has no /etc/kernel/cmdline. Its boot entries carry their own parameters, so there is nothing to change.
@@ -78,7 +78,7 @@ boot-kernel = Kernel Parameters
 boot-parameters = Parameters passed to the kernel
 boot-parameters-detail = Each parameter is one word, such as nowatchdog or loglevel=3.
 boot-parameters-none = No parameters.
-boot-parameters-custom = The kernel command line holds quotes or other characters this page does not change: { $line } Edit /etc/default/grub on the Config Files page instead.
+boot-parameters-custom = The kernel command line holds quotes, other characters or a second line with += that this page does not change: { $line } Edit /etc/default/grub on the Config Files page instead.
 boot-parameter-new = New kernel parameter
 boot-parameter-hint = New parameter
 boot-parameter-add = Add

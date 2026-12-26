@@ -7,7 +7,7 @@ use super::{MaskedUnits, MaskedUserUnits, SystemUnitMasks, UserUnitMasks};
 use crate::domain::{Domain as _, Summary};
 use crate::domains::{SystemUnits, UserUnits};
 use crate::test_support::{restored, sided, unit};
-use crate::{ChangeSet, Snapshot, SummaryCode};
+use crate::{ChangeSet, Snapshot, SummaryCode, planned};
 
 fn snapshot() -> Snapshot {
     let mut snapshot = Snapshot::default();
@@ -23,6 +23,21 @@ fn a_mask_matching_the_system_drops_out() {
     let mut changes = ChangeSet::default();
     changes.want::<SystemUnitMasks>(unit("cups.service"), Toggle::On, &snapshot());
     changes.want::<UserUnitMasks>(unit("psd.service"), Toggle::On, &snapshot());
+
+    assert_eq!(changes.views(), Vec::new());
+}
+
+/// The run was cut after the masks. What the system shows needs no second try,
+/// and a guard would drop a mask of a critical unit with a wrong reason.
+#[test]
+fn a_mask_in_place_after_a_cut_run_is_done() {
+    let mut changes = ChangeSet::default();
+    changes.want::<SystemUnitMasks>(unit("cups.service"), Toggle::On, &Snapshot::default());
+    changes.want::<UserUnitMasks>(unit("psd.service"), Toggle::On, &Snapshot::default());
+    let (_, owners) = planned(&changes);
+    changes.started(&owners);
+
+    changes.reconcile(&snapshot());
 
     assert_eq!(changes.views(), Vec::new());
 }

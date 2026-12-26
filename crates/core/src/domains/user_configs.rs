@@ -13,10 +13,11 @@ use toolbox_plan::{
     ConfigReload, EntryId, PlannedAction, TargetList, Toggle, UnitName, UnitOperation, UserAction,
     UserConfigEdit,
 };
-use toolbox_state::parts::UserConfigStates;
+use toolbox_state::parts::{OfferedConfig, UserConfigStates};
 
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 /// Whether the edit should be in place, and what must read it again.
 ///
@@ -47,14 +48,18 @@ impl UserConfigWish {
         }
     }
 
+    /// What a click on the entry of `config` queues.
+    pub(crate) fn of(config: &OfferedConfig, toggle: Toggle) -> Self {
+        Self::new(config.entry.clone(), toggle, config.restart.iter().cloned())
+            .with_reload(config.reload)
+    }
+
     #[must_use = "returns the new value, the old one stays as it was"]
     pub(crate) fn with_reload(mut self, reload: Option<ConfigReload>) -> Self {
         self.reload.extend(reload);
         self
     }
 }
-
-impl crate::domain::Sealed for UserConfigs {}
 
 impl Domain for UserConfigs {
     type Item = UserConfigEdit;
@@ -64,6 +69,7 @@ impl Domain for UserConfigs {
     const ID: &'static str = "user-configs";
     const STAGE: Stage = Stage::USER_SESSION;
     const CODES: &'static [SummaryCode] = &[SummaryCode::UserConfigOff, SummaryCode::UserConfigOn];
+    const GUARDS: Guarded = Guarded::By(&[Guard::UserConfigs]);
 
     fn is_satisfied(
         item: &UserConfigEdit,

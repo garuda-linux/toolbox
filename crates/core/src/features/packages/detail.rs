@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, WebUrl};
 
 use super::graph::dependency_name;
 use super::list::Catalog;
@@ -99,13 +99,9 @@ where
 }
 
 /// A web link as the detail page shows it, without `https://` and a
-/// closing slash. `None` for anything that is no web link, which then
-/// shows as plain text and never opens.
-pub fn web_address(url: &str) -> Option<String> {
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))?;
-
-    let shown = rest.strip_suffix('/').unwrap_or(rest);
-    (!shown.is_empty()).then(|| shown.to_owned())
+/// closing slash.
+pub fn web_address(url: &WebUrl) -> &str {
+    let url = url.as_str();
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.strip_suffix('/').unwrap_or(rest)
 }

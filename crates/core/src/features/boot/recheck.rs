@@ -10,15 +10,17 @@ use crate::domains::{
     GrubDefaults, KernelKey, KernelSetting, LoaderSettingsDomain, PlymouthThemes,
     SdBootKernelDomain,
 };
-use crate::features::missing::{part_or_why, reject_all};
+use crate::features::missing::{Wait, part_or_why, reject_all};
 use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// Drops every queued theme Plymouth does not have installed, and all of
 /// them where the installed ones cannot be read.
 ///
-/// `None` before the first probe.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     let installed = snapshot.part::<PlymouthState>();
     let missing = part_or_why(snapshot, installed, &[Probe::Plymouth])?.err();
 
@@ -38,7 +40,7 @@ pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejec
         },
     ));
 
-    Some(dropped)
+    Ok(dropped)
 }
 
 /// Drops a queued command line when the file holds one the page leaves
@@ -47,8 +49,10 @@ pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejec
 /// `loader.conf` where systemd-boot does not start the system or the boot
 /// loader could not be read.
 ///
-/// `None` before the first probe.
-pub fn recheck_grub(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+/// # Errors
+///
+/// [`Wait`] before the first probe.
+pub fn recheck_grub(changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<Vec<Rejected>, Wait> {
     let grub = part_or_why(snapshot, snapshot.part::<CurrentGrub>(), &[Probe::Grub])?;
     let kernel = part_or_why(
         snapshot,
@@ -87,5 +91,5 @@ pub fn recheck_grub(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<
         |_, _, _| no_sdboot.clone(),
     ));
 
-    Some(dropped)
+    Ok(dropped)
 }

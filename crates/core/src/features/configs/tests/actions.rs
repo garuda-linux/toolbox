@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::{ConfigFileCatalog, SectionId};
+use toolbox_plan::WebUrl;
 
 use super::super::{Action, EntryKind, Found, Link, Listing, Row, rows, view_target};
 use super::{CATALOG, entry, key_of, shown};
@@ -51,7 +52,7 @@ fn rows_say_how_a_file_opens_and_who_owns_it() {
         Some("GRUB configuration variables")
     );
     assert_eq!(
-        grub.url.as_deref(),
+        grub.url.as_ref().map(WebUrl::as_str),
         Some("https://wiki.archlinux.org/title/GRUB")
     );
     assert!(!grub.read_only);

@@ -1,22 +1,21 @@
 mod aur;
 mod fixtures;
 
-use std::collections::BTreeSet;
-
 use serde_json::json;
-use toolbox_plan::Toggle;
+use toolbox_plan::{LocaleEntry, Toggle};
+use toolbox_state::locales::EnabledLocales;
 use toolbox_state::parts::InstalledPackages;
 
-use super::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
-use crate::domains::{Groups, NewGroups, Packages};
+use super::{Domains, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
+use crate::domains::{Groups, Locales, NewGroups, Packages};
 use crate::test_support::{membership, package};
 use crate::{ChangeSet, Outcome, Queued, Snapshot, StepEnd, planned};
 
 fn domains() -> Domains {
     Domains::default()
         .with::<Packages>()
-        .and_then(Domains::with::<Groups>)
-        .unwrap()
+        .with::<Groups>()
+        .with::<Locales>()
 }
 
 #[test]
@@ -58,7 +57,7 @@ fn a_change_the_system_meanwhile_fulfils_is_not_restored() {
     changes.want::<Packages>(package("mpv"), Toggle::On, &Snapshot::default());
     let saved = changes.to_saved();
     let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([package("mpv")])));
+    snapshot.insert(InstalledPackages([package("mpv")].into()));
 
     let mut restored = ChangeSet::default();
     domains().restore(&mut restored, &saved, &snapshot);
@@ -126,17 +125,6 @@ fn a_file_of_another_version_restores_nothing() {
 }
 
 #[test]
-fn a_second_domain_with_the_same_id_is_refused() {
-    let refused = domains().with::<Packages>().err();
-
-    assert_eq!(refused, Some(RegistryError::DuplicateDomain("packages")));
-    assert_eq!(
-        refused.map(|problem| problem.to_string()),
-        Some("two domains share the id `packages`".to_owned())
-    );
-}
-
-#[test]
 fn work_to_do_is_saved_without_a_wish() {
     let mut changes = ChangeSet::default();
     changes.want::<NewGroups>(
@@ -156,12 +144,13 @@ fn work_to_do_is_saved_without_a_wish() {
 
 #[test]
 fn a_failed_change_comes_back_failed_although_the_system_shows_it() {
+    let locale = LocaleEntry::parse("de_DE.UTF-8 UTF-8").unwrap();
     let mut changes = ChangeSet::default();
-    changes.want::<Packages>(package("mpv"), Toggle::On, &Snapshot::default());
+    changes.want::<Locales>(locale.clone(), Toggle::On, &Snapshot::default());
     let (_, owners) = planned(&changes);
     changes.finished(&owners, |_| StepEnd::Badly);
     let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([package("mpv")])));
+    snapshot.insert(EnabledLocales([locale].into()));
 
     let json = serde_json::to_string(&changes.to_saved()).unwrap();
     let mut restored = ChangeSet::default();
@@ -253,9 +242,7 @@ fn text_that_is_no_queue_is_unreadable() {
 /// A file edited by hand could pair an operation with another's task.
 #[test]
 fn a_wish_for_another_item_is_refused() {
-    let domains = Domains::default()
-        .with::<crate::features::maintenance::Operations>()
-        .unwrap();
+    let domains = Domains::default().with::<crate::features::maintenance::Operations>();
 
     let saved = SavedChanges {
         version: SAVED_VERSION,
@@ -276,4 +263,19 @@ fn a_wish_for_another_item_is_refused() {
         "{problems:?}"
     );
     assert!(restored.is_empty());
+}
+
+/// The file of the release before `started` was saved.
+#[test]
+fn a_file_of_version_nine_is_read_as_it_is() {
+    let nine = r#"{"version":9,"changes":[
+        {"domain":"packages","item":"firefox","wish":"on"},
+        {"domain":"packages","item":"vlc","wish":"on","outcome":{"failed":{"step":2}}}
+    ]}"#;
+
+    let read = SavedChanges::parse(nine).unwrap();
+    let ten = nine.replace("\"version\":9", "\"version\":10");
+
+    assert_eq!(read, SavedChanges::parse(&ten).unwrap());
+    assert_eq!(read.changes.len(), 2);
 }

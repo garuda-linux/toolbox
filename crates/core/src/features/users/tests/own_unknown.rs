@@ -37,6 +37,7 @@ fn what_could_hit_the_own_account_is_refused() {
     let home = HomeChange {
         home: HomeDirectory::new("/srv/grace").unwrap(),
         files: HomeFiles::Leave,
+        from: None,
     };
 
     for snapshot in both() {

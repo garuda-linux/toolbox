@@ -23,6 +23,7 @@ use self::parameters::ParameterCodes;
 use super::each;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
 use crate::features::boot::FIRST_ENTRY;
+use crate::features::{Guard, Guarded};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
 const GRUB_PARAMETERS: ParameterCodes = ParameterCodes {
@@ -52,8 +53,6 @@ impl GrubDefaults {
 #[derive(Debug)]
 pub struct PlymouthThemes;
 
-impl crate::domain::Sealed for GrubDefaults {}
-
 impl Domain for GrubDefaults {
     type Item = GrubKey;
     type State = CurrentGrub;
@@ -82,6 +81,7 @@ impl Domain for GrubDefaults {
         SummaryCode::GrubTimeoutKey,
         SummaryCode::GrubTimeoutNone,
     ];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Grub]);
 
     fn fits(item: &GrubKey, wish: &GrubSetting) -> bool {
         wish.key() == *item
@@ -164,8 +164,6 @@ impl Domain for GrubDefaults {
     }
 }
 
-impl crate::domain::Sealed for PlymouthThemes {}
-
 impl Domain for PlymouthThemes {
     type Item = Single;
     type State = PlymouthState;
@@ -174,6 +172,7 @@ impl Domain for PlymouthThemes {
     const ID: &'static str = "plymouth-theme";
     const STAGE: Stage = Stage::BOOT.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::PlymouthTheme];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Plymouth]);
 
     fn is_satisfied(_item: &Single, wish: &PlymouthTheme, state: &PlymouthState) -> bool {
         state.current.as_ref() == Some(wish)

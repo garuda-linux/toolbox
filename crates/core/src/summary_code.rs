@@ -104,20 +104,99 @@ impl SummaryCode {
 
     /// Applying it takes away something the user has or can reach, so a
     /// queue with one shows before it is applied.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per code, a new code fails to compile until it says whether it takes something away"
+    )]
     pub const fn destructive(self) -> bool {
-        matches!(
-            self,
+        match self {
             Self::ConfigMergeDiscard
-                | Self::ConfigMergeTake
-                | Self::DriverBlacklist
-                | Self::GroupLeave
-                | Self::GroupRemove
-                | Self::PackageRemove
-                | Self::UnitMask
-                | Self::UserRemoveKeepHome
-                | Self::UserRemoveWithHome
-                | Self::UserUnitMask
-        )
+            | Self::ConfigMergeTake
+            | Self::DriverBlacklist
+            | Self::GroupLeave
+            | Self::GroupRemove
+            | Self::PackageRemove
+            | Self::UnitMask
+            | Self::UserRemoveKeepHome
+            | Self::UserRemoveWithHome
+            | Self::UserUnitMask => true,
+            Self::AccountLock
+            | Self::AccountUnlock
+            | Self::AurInstall
+            | Self::CleanPackageCache
+            | Self::ConfigMergeKeep
+            | Self::ConfigMergeWrite
+            | Self::DkmsBuild
+            | Self::Dns
+            | Self::DriverAllow
+            | Self::FullNameClear
+            | Self::FullNameSet
+            | Self::GarudaUpdateFlagOff
+            | Self::GarudaUpdateFlagOn
+            | Self::GroupAdd
+            | Self::GroupJoin
+            | Self::GrubBackground
+            | Self::GrubBackgroundNone
+            | Self::GrubDefault
+            | Self::GrubDefaultFirst
+            | Self::GrubDefaultSaved
+            | Self::GrubOsProberOff
+            | Self::GrubOsProberOn
+            | Self::GrubParametersAdd
+            | Self::GrubParametersChange
+            | Self::GrubParametersRemove
+            | Self::GrubSaveDefaultOff
+            | Self::GrubSaveDefaultOn
+            | Self::GrubSubmenusOff
+            | Self::GrubSubmenusOn
+            | Self::GrubTheme
+            | Self::GrubThemeNone
+            | Self::GrubTimeout
+            | Self::GrubTimeoutKey
+            | Self::GrubTimeoutNone
+            | Self::HblockOff
+            | Self::HblockOn
+            | Self::HomeFolder
+            | Self::HomeFolderEntry
+            | Self::LoaderAutoEntriesOff
+            | Self::LoaderAutoEntriesOn
+            | Self::LoaderAutoEntriesUnset
+            | Self::LoaderAutoFirmwareOff
+            | Self::LoaderAutoFirmwareOn
+            | Self::LoaderAutoFirmwareUnset
+            | Self::LoaderDefault
+            | Self::LoaderDefaultSaved
+            | Self::LoaderDefaultUnset
+            | Self::LoaderEditorOff
+            | Self::LoaderEditorOn
+            | Self::LoaderEditorUnset
+            | Self::LoaderTimeout
+            | Self::LoaderTimeoutMenu
+            | Self::LoaderTimeoutUnset
+            | Self::LocaleDisable
+            | Self::LocaleEnable
+            | Self::LoginShell
+            | Self::PackageInstall
+            | Self::PlymouthTheme
+            | Self::RefreshKeyring
+            | Self::RemoveDatabaseLock
+            | Self::RemoveOrphans
+            | Self::SdbootParametersAdd
+            | Self::SdbootParametersChange
+            | Self::SdbootParametersRemove
+            | Self::SdbootPlymouthTheme
+            | Self::SystemLocale
+            | Self::UnitDisable
+            | Self::UnitEnable
+            | Self::UnitUnmask
+            | Self::UpgradeSystem
+            | Self::UserConfigOff
+            | Self::UserConfigOn
+            | Self::UserUnitDisable
+            | Self::UserUnitEnable
+            | Self::UserUnitUnmask
+            | Self::WifiBackend => false,
+        }
     }
 
     /// The names of the sentence's values, in their order. One value is

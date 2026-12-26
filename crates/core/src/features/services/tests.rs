@@ -2,6 +2,7 @@ use toolbox_plan::{PlannedAction, RootAction, TargetList, UnitOperation, UnitSco
 
 mod control;
 mod critical;
+mod masks;
 mod queue;
 mod recheck;
 mod shown;

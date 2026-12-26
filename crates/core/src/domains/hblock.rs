@@ -13,6 +13,7 @@ use toolbox_state::settings::HblockState;
 use super::install;
 use crate::SummaryCode;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 static HBLOCK: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("hblock") }.name());
@@ -25,8 +26,6 @@ static HBLOCK: LazyLock<PackageName> =
 #[derive(Debug)]
 pub struct Hblock;
 
-impl crate::domain::Sealed for Hblock {}
-
 impl Domain for Hblock {
     type Item = Single;
     type State = HblockState;
@@ -35,6 +34,7 @@ impl Domain for Hblock {
     const ID: &'static str = "hblock";
     const STAGE: Stage = Stage::SERVICES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::HblockOff, SummaryCode::HblockOn];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Hblock]);
 
     fn is_satisfied(_item: &Single, wish: &Toggle, state: &HblockState) -> bool {
         state.0 == *wish

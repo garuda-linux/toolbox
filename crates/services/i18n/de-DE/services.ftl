@@ -118,4 +118,9 @@ services-file-unknown-hint = Zu diesem Dienst meldet systemd keine Datei.
 services-file-other-hint = systemd meldet einen Dateizustand, den diese App noch nicht kennt.
 # $verb is the action (Stop, Restart, Mask), $unit the unit.
 services-ask-title = { $unit }: { $verb }?
-services-ask-why = Die laufende Sitzung braucht { $unit }. Beim Stoppen können offene Programme beendet werden oder die Netzwerkverbindung abbrechen.
+# $unit names one service or several.
+services-ask-why =
+    { $count ->
+        [one] Die laufende Sitzung braucht { $unit }. Ohne diesen Dienst können offene Programme beendet werden oder die Netzwerkverbindung abbrechen.
+       *[other] Die laufende Sitzung braucht { $unit }. Ohne diese Dienste können offene Programme beendet werden oder die Netzwerkverbindung abbrechen.
+    }

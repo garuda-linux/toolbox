@@ -137,17 +137,6 @@ fn restored_locks_wait_for_the_lock_flags() {
     assert!(changes.is_empty());
 }
 
-#[test]
-fn every_guard_names_known_domains() {
-    let known = crate::domains::all().unwrap().ids();
-
-    for guard in Guard::iter() {
-        for domain in guard.domains() {
-            assert!(known.contains(domain), "{guard:?}: {domain}");
-        }
-    }
-}
-
 /// An AUR build from the bus or a file waits for the AUR's copy, then
 /// goes when the copy has no package of that name.
 #[test]
@@ -182,7 +171,7 @@ fn every_guard_runs_on_a_snapshot_with_every_part() {
 
     for guard in Guard::iter() {
         assert!(
-            guard.recheck()(&mut ChangeSet::default(), &snapshot).is_some(),
+            guard.recheck()(&mut ChangeSet::default(), &snapshot).is_ok(),
             "{guard:?} waits"
         );
     }
@@ -196,7 +185,7 @@ fn a_waiting_guard_holds_back_the_plan_of_its_domains() {
     snapshot.insert(LinuxPackages::default());
     changes.want::<AccountLocks>(user_name("ada"), Toggle::On, &Snapshot::default());
 
-    unchecked.recheck(&mut changes, &snapshot);
+    assert_eq!(unchecked.recheck(&mut changes, &snapshot), []);
 
     assert_eq!(changes.len(), 1, "the lock waits for the flags");
     assert_eq!(
@@ -215,7 +204,7 @@ fn a_waiting_guard_holds_back_no_other_domain() {
     snapshot.insert(LinuxPackages::default());
     changes.want::<Packages>(package("htop"), Toggle::On, &Snapshot::default());
 
-    unchecked.recheck(&mut changes, &snapshot);
+    assert_eq!(unchecked.recheck(&mut changes, &snapshot), []);
 
     assert_eq!(
         unchecked.waiting().collect::<Vec<_>>(),
@@ -243,7 +232,7 @@ fn every_guard_that_holds_a_change_back_is_named() {
     changes.want::<AccountLocks>(user_name("ada"), Toggle::On, &Snapshot::default());
     changes.want::<AurPackages>(package("yay-bin"), AurWish::Paru, &Snapshot::default());
 
-    unchecked.recheck(&mut changes, &snapshot);
+    assert_eq!(unchecked.recheck(&mut changes, &snapshot), []);
 
     assert_eq!(
         unchecked.holding(&changes).collect::<Vec<_>>(),

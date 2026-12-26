@@ -87,6 +87,8 @@ toast-user-gone = { $user } was removed already. There is no /home/{ $user } to 
 # list of the changes words it, $why the sentence of that page.
 toast-change-rejected = Taken out of the queue: { $change }. { $why }
 toast-boot-repair-hidden = Boot Repair is only offered on the live system. To test it here, close this window and start the app with --boot-repair.
+# Another start of the app asked for a report.
+toast-upload-question-open = An upload question is open, so no new report was collected. Answer it first.
 # A program the app started, such as the installer or a Maintenance tool,
 # ended with an error. $name is its program name.
 toast-tool-failed = { $name } ended with an error. The log file says why.

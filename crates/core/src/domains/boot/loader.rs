@@ -8,6 +8,7 @@ use toolbox_plan::{PlannedAction, RootAction, Toggle};
 use toolbox_state::boot::CurrentLoader;
 
 use crate::domain::{Domain, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
 #[derive(Debug)]
@@ -22,8 +23,6 @@ impl LoaderSettingsDomain {
         changes.want::<Self>(setting.loader_key(), setting, snapshot);
     }
 }
-
-impl crate::domain::Sealed for LoaderSettingsDomain {}
 
 impl Domain for LoaderSettingsDomain {
     type Item = LoaderKey;
@@ -49,6 +48,7 @@ impl Domain for LoaderSettingsDomain {
         SummaryCode::LoaderTimeoutMenu,
         SummaryCode::LoaderTimeoutUnset,
     ];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Grub]);
 
     fn fits(item: &LoaderKey, wish: &LoaderSetting) -> bool {
         wish.loader_key() == *item

@@ -1,6 +1,7 @@
-use toolbox_plan::{PackageName, Plan, PlannedAction, RootAction, TargetList, Upgrader};
+use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, TargetList, Upgrader};
 
-use super::{mirror_missing, retry_after_upgrade};
+use super::{MirrorRetry, mirror_missing};
+use crate::test_support::package;
 
 /// What pacman 7 printed in a terminal when the mirror answered 404 for
 /// `cowsay`, colours and carriage returns included.
@@ -56,23 +57,68 @@ fn a_404_outside_a_download_failure_is_not_one() {
     assert!(!mirror_missing(""));
 }
 
+fn upgrade() -> PlannedAction {
+    PlannedAction::Root(RootAction::UpgradeSystem {
+        upgrader: Upgrader::GarudaUpdate,
+    })
+}
+
+fn retries(plan: &Plan) -> Vec<(StepId, MirrorRetry)> {
+    MirrorRetry::of(plan).collect()
+}
+
 #[test]
 fn the_retry_updates_the_system_then_installs_the_same_packages() {
-    let packages = TargetList::new(
-        ["firefox", "mesa"]
-            .map(|name| PackageName::new(name).unwrap_or_else(|error| panic!("{name}: {error}"))),
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
+    let packages = TargetList::new(["firefox", "mesa"].map(package)).unwrap();
+    let install = RootAction::InstallPackages {
+        packages: packages.clone(),
+    };
 
-    let plan = retry_after_upgrade(packages.clone(), Upgrader::GarudaUpdate);
+    let plan = Plan::new([upgrade(), PlannedAction::Root(install.clone())]);
+    let retry = MirrorRetry::Install(packages);
+
+    assert_eq!(retries(&plan), [(StepId::new(2), retry.clone())]);
+    assert_eq!(
+        retry.plan(Upgrader::GarudaUpdate),
+        Plan::new([upgrade(), PlannedAction::Root(install)])
+    );
+}
+
+/// The removal of a swap and the build of an AUR package stay queued.
+#[test]
+fn a_plan_that_removes_or_builds_packages_is_not_repeated() {
+    let packages = || TargetList::one(package("cowsay"));
+    let removed = || TargetList::one(package("ponysay"));
+    let swap = Plan::new(
+        [
+            RootAction::DownloadPackages {
+                packages: packages(),
+                removed: removed(),
+            },
+            RootAction::RemovePackages {
+                packages: removed(),
+            },
+            RootAction::InstallPackages {
+                packages: packages(),
+            },
+        ]
+        .map(PlannedAction::Root),
+    );
+
+    let dependencies = Plan::root(RootAction::InstallDependencies {
+        packages: packages(),
+    });
 
     assert_eq!(
-        plan,
-        Plan::new([
-            PlannedAction::Root(RootAction::UpgradeSystem {
-                upgrader: Upgrader::GarudaUpdate,
-            }),
-            PlannedAction::Root(RootAction::InstallPackages { packages }),
-        ])
+        retries(&swap),
+        [1, 3].map(|step| (StepId::new(step), MirrorRetry::Update))
+    );
+    assert_eq!(
+        retries(&dependencies),
+        [(StepId::new(1), MirrorRetry::Update)]
+    );
+    assert_eq!(
+        MirrorRetry::Update.plan(Upgrader::GarudaUpdate),
+        Plan::new([upgrade()])
     );
 }

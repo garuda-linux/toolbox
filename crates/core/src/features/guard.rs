@@ -1,17 +1,13 @@
 //! Each page's checks of changes that did not come through the page. The
-//! variants run in their written order, and a new page that queues changes adds
-//! its own.
+//! variants run in their written order. `Domain::GUARDS` names those of a
+//! change.
 
 #[cfg(test)]
 mod tests;
 
-use super::{Recheck, boot, kernels, locales, missing, network, packages, services, users};
-use crate::Domain as _;
-use crate::domains::{
-    AccountLocks, AurPackages, FullNames, Groups, GrubDefaults, Hblock, HomeFolders,
-    LoaderSettingsDomain, Locales, LoginShells, ModuleBlacklist, NewGroups, Packages,
-    PlymouthThemes, RemovedGroups, RemovedUsers, SdBootKernelDomain, SystemLocales, SystemUnits,
-    UserUnits, WifiBackends,
+use super::{
+    Recheck, boot, kernels, locales, maintenance, missing, network, packages, services, toggles,
+    users,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumIter)]
@@ -39,6 +35,23 @@ pub enum Guard {
     /// After every guard that may drop an install, as an install that
     /// waits keeps the services it may bring.
     Services,
+    /// After the services, as a mask cannot go with a queued start.
+    SystemMasks,
+    UserMasks,
+    UserConfigs,
+    /// The other operations read what they work on when they run.
+    Upgrade,
+}
+
+/// The guards of a domain's changes, or why it needs none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guarded {
+    /// Every guard that may drop a change of the domain, so a plan of it
+    /// waits for them.
+    By(&'static [Guard]),
+    Not {
+        why: &'static str,
+    },
 }
 
 /// How a read a guard waits for came out. Apply's text tells a failed read
@@ -56,41 +69,20 @@ pub struct ReadStates {
     pub accounts: ReadState,
     pub locks: ReadState,
     pub aur: ReadState,
+    /// As [`missing::read_state`] tells it of the snapshot.
+    pub system: ReadState,
+}
+
+impl Guarded {
+    pub(crate) fn names(self, guard: Guard) -> bool {
+        match self {
+            Self::By(guards) => guards.contains(&guard),
+            Self::Not { why: _ } => false,
+        }
+    }
 }
 
 impl Guard {
-    /// The domains whose changes it may drop, so a plan of them waits
-    /// for it. The locks are not dropped by the users' guard, yet their own
-    /// cannot run before it.
-    pub const fn domains(self) -> &'static [&'static str] {
-        match self {
-            Self::Users => &[
-                RemovedUsers::ID,
-                Groups::ID,
-                LoginShells::ID,
-                FullNames::ID,
-                HomeFolders::ID,
-                AccountLocks::ID,
-            ],
-            Self::Memberships => &[Groups::ID, RemovedGroups::ID],
-            Self::UserLocks => &[RemovedUsers::ID, Groups::ID, AccountLocks::ID],
-            Self::Kernels | Self::LanguagePacks | Self::PackageRemovals => &[Packages::ID],
-            Self::Locales => &[Locales::ID, SystemLocales::ID],
-            Self::Plymouth => &[PlymouthThemes::ID, SdBootKernelDomain::ID],
-            Self::Grub => &[
-                GrubDefaults::ID,
-                SdBootKernelDomain::ID,
-                LoaderSettingsDomain::ID,
-            ],
-            Self::ModuleBlacklist => &[ModuleBlacklist::ID],
-            Self::NewGroups => &[NewGroups::ID],
-            Self::Hblock => &[Hblock::ID],
-            Self::WifiBackend => &[WifiBackends::ID],
-            Self::AurPackages => &[AurPackages::ID],
-            Self::Services => &[SystemUnits::ID, UserUnits::ID],
-        }
-    }
-
     pub(crate) fn recheck(self) -> Recheck {
         match self {
             Self::Users => users::recheck,
@@ -103,23 +95,33 @@ impl Guard {
             Self::Plymouth => boot::recheck,
             Self::Grub => boot::recheck_grub,
             Self::ModuleBlacklist => network::recheck_blacklist,
-            Self::NewGroups => missing::recheck_new_groups,
+            Self::NewGroups => users::recheck_new_groups,
             Self::Hblock => missing::recheck_hblock,
             Self::WifiBackend => missing::recheck_wifi_backend,
             Self::AurPackages => packages::aur::recheck,
             Self::Services => services::recheck,
+            Self::SystemMasks => services::recheck_system_masks,
+            Self::UserMasks => services::recheck_user_masks,
+            Self::UserConfigs => toggles::recheck,
+            Self::Upgrade => maintenance::recheck,
         }
     }
 
     /// Why Apply waits for this guard. Only the accounts, the locks and the
-    /// AUR read name their own part, the other guards wait for the system as
-    /// a whole.
+    /// AUR read name their own part.
     pub fn hold(self, reads: ReadStates) -> GuardHold {
         match self {
             Self::UserLocks => GuardHold::Part(ReadPart::Locks, reads.locks),
             Self::AurPackages => GuardHold::Part(ReadPart::Aur, reads.aur),
-            Self::Users | Self::Memberships if reads.accounts == ReadState::Failed => {
+            Self::Users | Self::Memberships | Self::NewGroups
+                if reads.accounts == ReadState::Failed =>
+            {
                 GuardHold::AccountsUnread
+            }
+            Self::SystemMasks | Self::UserMasks | Self::Upgrade
+                if reads.system == ReadState::Failed =>
+            {
+                GuardHold::SystemUnread
             }
             Self::Users
             | Self::Memberships
@@ -133,7 +135,11 @@ impl Guard {
             | Self::NewGroups
             | Self::Hblock
             | Self::WifiBackend
-            | Self::Services => GuardHold::System,
+            | Self::Services
+            | Self::SystemMasks
+            | Self::UserMasks
+            | Self::UserConfigs
+            | Self::Upgrade => GuardHold::System,
         }
     }
 }
@@ -153,6 +159,8 @@ pub enum GuardHold {
     Part(ReadPart, ReadState),
     /// The last read of the system could not read the accounts.
     AccountsUnread,
+    /// The last read of the system could not read another part.
+    SystemUnread,
     /// The read of the system as a whole.
     System,
 }
@@ -165,6 +173,7 @@ impl GuardHold {
             Self::Part(ReadPart::Aur, ReadState::Failed) => "changes-unread-aur",
             Self::Part(ReadPart::Aur, ReadState::Waiting) => "changes-wait-aur",
             Self::AccountsUnread => "changes-unread-accounts",
+            Self::SystemUnread => "changes-unread-system",
             Self::System => "changes-wait-read",
         }
     }

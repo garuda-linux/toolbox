@@ -13,6 +13,7 @@ use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
 use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
+use crate::features::{Guard, Guarded};
 
 #[derive(Debug)]
 pub struct Locales;
@@ -22,8 +23,6 @@ pub struct Locales;
 #[derive(Debug)]
 pub struct SystemLocales;
 
-impl crate::domain::Sealed for Locales {}
-
 impl Domain for Locales {
     type Item = LocaleEntry;
     type State = EnabledLocales;
@@ -32,9 +31,10 @@ impl Domain for Locales {
     const ID: &'static str = "locales";
     const STAGE: Stage = Stage::LOCALES;
     const CODES: &'static [SummaryCode] = &[SummaryCode::LocaleDisable, SummaryCode::LocaleEnable];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Locales]);
 
     fn is_satisfied(item: &LocaleEntry, wish: &Toggle, state: &EnabledLocales) -> bool {
-        super::toggled(item, *wish, state)
+        super::toggled(item, *wish, &state.0)
     }
 
     /// One `locale-gen` after all edits: it rebuilds every enabled locale
@@ -66,8 +66,6 @@ impl Domain for Locales {
     }
 }
 
-impl crate::domain::Sealed for SystemLocales {}
-
 impl Domain for SystemLocales {
     type Item = Single;
     type State = CurrentSystemLocale;
@@ -76,6 +74,7 @@ impl Domain for SystemLocales {
     const ID: &'static str = "system-locale";
     const STAGE: Stage = Stage::LOCALES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::SystemLocale];
+    const GUARDS: Guarded = Guarded::By(&[Guard::Locales]);
 
     fn is_satisfied(_item: &Single, wish: &LocaleName, state: &CurrentSystemLocale) -> bool {
         state

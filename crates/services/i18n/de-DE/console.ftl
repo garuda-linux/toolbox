@@ -73,7 +73,7 @@ console-test-stopped = Test gestoppt
 
 console-busy = Es werden noch andere Änderungen übernommen, hier oder in einem Terminal. Erneut versuchen, sobald sie abgeschlossen sind.
 # The window was killed or crashed during a run, the next one says so.
-console-cut-off = Der letzte Vorgang wurde abgebrochen, weil das Fenster vorzeitig beendet wurde. Der Schritt, der gerade lief, wurde möglicherweise noch abgeschlossen, die folgenden wurden nicht ausgeführt. Nicht ausgeführte Änderungen bleiben vorgemerkt.
+console-cut-off = Der letzte Vorgang wurde unterbrochen, weil das Fenster vorzeitig beendet wurde. Der Schritt, der gerade lief, wurde möglicherweise noch abgeschlossen, die folgenden wurden nicht ausgeführt. Vorgemerkte Änderungen, die dabei vielleicht nicht fertig wurden, bleiben vorgemerkt und tragen den Hinweis „Unterbrochen“.
 # $unit is the name of the unit, $command what to type, such as systemctl --user daemon-reload.
 console-older-unit-file = Die Unit-Datei von { $unit } wurde geändert, systemd verwendet aber noch die ältere Fassung. Zuerst { $command } in einem Terminal ausführen, danach den Dienst neu starten.
 console-cancel-waits = Der Vorgang wird gestoppt, sobald die Passwortabfrage beantwortet ist.
@@ -128,6 +128,7 @@ notify-failed-body = Ein Schritt ist fehlgeschlagen. Details stehen in der Konso
 
 # An install failed as a mirror no longer has a package file.
 console-mirror-missing = Der Mirror bietet eine Datei für diese Installation nicht mehr an, weil die lokalen Paketdatenbanken veraltet sind. Nach einer Systemaktualisierung sind sie wieder auf dem neuesten Stand.
+console-mirror-missing-queued = Der Mirror bietet eine Datei für diese Änderungen nicht mehr an, weil die lokalen Paketdatenbanken veraltet sind. Nach einer Systemaktualisierung sind sie wieder auf dem neuesten Stand. Danach lassen sich diese Änderungen erneut starten. Vorgemerkte Änderungen bleiben erhalten.
 console-update-and-retry = System aktualisieren und erneut versuchen
 
 # A step that failed or was stopped left the lock file of pacman.

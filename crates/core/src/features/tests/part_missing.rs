@@ -1,11 +1,13 @@
 //! The probe is over and a guard's part is not there. It never comes then,
-//! so its changes leave the queue with a reason. Account changes stay after a
-//! failed read, as one of a file like `/etc/passwd` passes.
+//! so its changes leave the queue with a reason. Changes of accounts and masks
+//! and a system update stay after a failed read, as one of a file like
+//! `/etc/passwd` passes.
 
 use serde_json::{Value, json};
 use strum::IntoEnumIterator as _;
 use toolbox_state::probes::{FailedProbes, Probe};
 
+use crate::features::missing::Wait;
 use crate::features::{Guard, Unchecked};
 use crate::test_support::restore_saved;
 use crate::{ChangeSet, Snapshot};
@@ -14,7 +16,15 @@ use crate::{ChangeSet, Snapshot};
 const WAITING: [Guard; 1] = [Guard::AurPackages];
 
 /// The guards that wait for the next read after a failed one.
-const HELD: [Guard; 3] = [Guard::Users, Guard::Memberships, Guard::UserLocks];
+const HELD: [Guard; 7] = [
+    Guard::Users,
+    Guard::Memberships,
+    Guard::UserLocks,
+    Guard::NewGroups,
+    Guard::SystemMasks,
+    Guard::UserMasks,
+    Guard::Upgrade,
+];
 
 type Saved = (&'static str, Value, Value);
 
@@ -37,7 +47,7 @@ fn rows() -> Vec<Row> {
     rows
 }
 
-fn account_rows() -> [Row; 3] {
+fn account_rows() -> [Row; 4] {
     let removal = json!({ "home": "keep", "account": null });
     let makers = json!({ "user": "grace", "group": "makers" });
 
@@ -74,11 +84,34 @@ fn account_rows() -> [Row; 3] {
                 ("account-locks", json!("grace"), json!("off")),
             ],
         ),
+        (
+            Guard::NewGroups,
+            Probe::Accounts,
+            vec![("new-groups", json!("crafts"), Value::Null)],
+        ),
     ]
 }
 
-fn boot_and_module_rows() -> [Row; 5] {
+fn boot_and_module_rows() -> [Row; 8] {
+    let discord = json!({ "kind": "json-flag", "path": ".config/x.json", "key": "SKIP" });
+    let on = json!({ "toggle": "on", "restart": [], "reload": [], "entry": "discord" });
+
     [
+        (
+            Guard::UserConfigs,
+            Probe::UserConfigs,
+            vec![("user-configs", discord, on)],
+        ),
+        (
+            Guard::SystemMasks,
+            Probe::MaskedUnits,
+            vec![("unit-masks", json!("cups.service"), json!("on"))],
+        ),
+        (
+            Guard::UserMasks,
+            Probe::MaskedUserUnits,
+            vec![("user-unit-masks", json!("cups.service"), json!("off"))],
+        ),
         (
             Guard::Plymouth,
             Probe::Plymouth,
@@ -114,10 +147,16 @@ fn boot_and_module_rows() -> [Row; 5] {
     ]
 }
 
-fn package_and_locale_rows() -> [Row; 5] {
+fn package_and_locale_rows() -> [Row; 6] {
     let pack = || vec![("packages", json!("firefox-i18n-de"), json!("on"))];
+    let update = json!({ "kind": "upgrade-system", "upgrader": "garuda-update" });
 
     [
+        (
+            Guard::Upgrade,
+            Probe::Packages,
+            vec![("operations", json!("upgrade-system"), update)],
+        ),
         (
             Guard::Kernels,
             Probe::LinuxPackages,
@@ -174,7 +213,7 @@ fn a_part_that_never_comes_drops_its_changes_with_the_reason() {
             assert_eq!(changes.len(), saved.len(), "{guard:?}");
 
             let dropped = guard.recheck()(&mut changes, &probed(&failed))
-                .unwrap_or_else(|| panic!("{guard:?} waits"));
+                .unwrap_or_else(|wait| panic!("{guard:?} waits: {wait:?}"));
 
             assert!(changes.is_empty(), "{guard:?}: {changes:?}");
             assert_eq!(dropped.len(), saved.len(), "{guard:?}");
@@ -182,12 +221,17 @@ fn a_part_that_never_comes_drops_its_changes_with_the_reason() {
                 dropped.iter().all(|gone| gone.why.text == Some(reason)),
                 "{guard:?}: {dropped:?}"
             );
-            assert!(
-                dropped
-                    .iter()
-                    .all(|gone| guard.domains().contains(&gone.domain)),
-                "{guard:?}: {dropped:?}"
-            );
+        }
+    }
+}
+
+#[test]
+fn a_domain_names_every_guard_that_drops_its_changes() {
+    for (guard, _, saved) in rows() {
+        for change in saved {
+            let changes = restore_saved(core::slice::from_ref(&change));
+
+            assert!(changes.waits_for(guard), "{guard:?}: {}", change.0);
         }
     }
 }
@@ -213,7 +257,7 @@ fn packages_no_guard_has_to_check_stay_without_the_package_lists() {
 }
 
 #[test]
-fn a_failed_read_of_the_accounts_keeps_their_changes_and_holds_them() {
+fn a_failed_read_that_may_pass_keeps_its_changes_and_holds_them() {
     let rows = rows();
     let held = rows.iter().filter(|(guard, ..)| HELD.contains(guard));
 
@@ -233,10 +277,11 @@ fn before_the_first_probe_the_same_changes_wait() {
     for (guard, _, saved) in rows() {
         let mut changes = restore_saved(&saved);
 
-        assert_eq!(
-            guard.recheck()(&mut changes, &Snapshot::default()),
-            None,
-            "{guard:?}"
+        let answer = guard.recheck()(&mut changes, &Snapshot::default());
+
+        assert!(
+            matches!(answer, Err(Wait::FirstProbe(_))),
+            "{guard:?}: {answer:?}"
         );
         assert_eq!(changes.len(), saved.len(), "{guard:?}");
     }
@@ -245,12 +290,21 @@ fn before_the_first_probe_the_same_changes_wait() {
 #[test]
 fn no_other_guard_waits_once_the_probe_is_over() {
     let every: Vec<Probe> = Probe::iter().collect();
-    let after_failures = HELD.into_iter().chain(WAITING).collect();
+
+    // It waits only for a queued update.
+    let mut after_failures: Vec<Guard> = HELD
+        .into_iter()
+        .filter(|guard| *guard != Guard::Upgrade)
+        .chain(WAITING)
+        .collect();
+
+    after_failures.sort_unstable();
 
     for (failed, waiting) in [(&[][..], WAITING.to_vec()), (&every, after_failures)] {
         let mut unchecked = Unchecked::all();
-        unchecked.recheck(&mut ChangeSet::default(), &probed(failed));
+        let dropped = unchecked.recheck(&mut ChangeSet::default(), &probed(failed));
 
+        assert_eq!(dropped, []);
         assert_eq!(unchecked.waiting().collect::<Vec<_>>(), waiting);
     }
 }

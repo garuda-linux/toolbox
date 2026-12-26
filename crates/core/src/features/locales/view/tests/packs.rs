@@ -6,7 +6,8 @@ use toolbox_state::probes::{FailedProbes, Probe};
 use super::super::{add_missing_packs, pack_rows, packs_known, recheck_packs, toggle_pack};
 use super::snapshot;
 use crate::domains::{Locales, Packages};
-use crate::test_support::{locale_entry, package, packages};
+use crate::features::missing::Wait;
+use crate::test_support::{count, locale_entry, package, packages};
 use crate::{ChangeSet, Snapshot};
 
 #[test]
@@ -123,10 +124,7 @@ fn a_restored_queue_loses_its_packs_without_the_sync_databases() {
         changes.want::<Packages>(package(name), Toggle::On, &unsynced);
     }
 
-    assert_eq!(
-        recheck_packs(&mut changes, &unsynced).map(|dropped| dropped.len()),
-        Some(1)
-    );
+    assert_eq!(count(recheck_packs(&mut changes, &unsynced)), Some(1));
     assert_eq!(changes.wish::<Packages>(&package("firefox-de")), None);
     assert_eq!(changes.len(), 1);
 }
@@ -143,7 +141,10 @@ fn a_restored_pack_goes_as_unread_without_the_enabled_locales() {
     let mut changes = ChangeSet::default();
     changes.want::<Packages>(package("firefox-i18n-de"), Toggle::On, &unread);
 
-    assert_eq!(recheck_packs(&mut changes, &unread), None);
+    assert!(matches!(
+        recheck_packs(&mut changes, &unread),
+        Err(Wait::FirstProbe(_))
+    ));
     assert_eq!(changes.len(), 1, "the first probe is not over");
 
     unread.insert(FailedProbes::new([Probe::EnabledLocales]));

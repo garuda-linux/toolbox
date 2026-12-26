@@ -6,6 +6,7 @@ use toolbox_state::parts::InstalledPackages;
 
 use super::recheck;
 use crate::domains::Packages;
+use crate::features::missing::Wait;
 use crate::test_support::{count, package};
 use crate::testing::features::packages::node;
 use crate::{ChangeSet, Snapshot};
@@ -92,6 +93,9 @@ fn it_waits_for_the_graph() {
     let mut without_graph = Snapshot::default();
     without_graph.insert(InstalledPackages(BTreeSet::from([package("grub-tools")])));
 
-    assert_eq!(recheck(&mut changes, &without_graph), None);
+    assert!(matches!(
+        recheck(&mut changes, &without_graph),
+        Err(Wait::FirstProbe(_))
+    ));
     assert_eq!(queued(&changes), BTreeSet::from([package("grub-tools")]));
 }

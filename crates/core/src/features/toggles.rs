@@ -8,6 +8,7 @@
 mod also;
 mod guards;
 mod partners;
+mod recheck;
 mod refusal;
 pub mod shown;
 mod subject;
@@ -24,6 +25,8 @@ use toolbox_state::parts::{
 };
 
 pub(super) use self::partners::follow;
+pub use self::recheck::offered;
+pub(super) use self::recheck::recheck;
 pub use self::refusal::{Refusal, StaysOn};
 pub use self::subject::Subject;
 pub use self::unmet::unmet;
@@ -314,12 +317,7 @@ fn want(
         }
         Check::UserConfig(edit) => changes.want::<UserConfigs>(
             edit.clone(),
-            UserConfigWish::new(
-                entry.id().clone(),
-                wish,
-                entry.restart_user_units().iter().cloned(),
-            )
-            .with_reload(entry.reload()),
+            UserConfigWish::of(&offered(entry, edit), wish),
             snapshot,
         ),
     }
