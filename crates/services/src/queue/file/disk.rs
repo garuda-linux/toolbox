@@ -149,15 +149,12 @@ impl Disk {
 
     fn merged(&self, changes: &ChangeSet) -> ChangeSet {
         let mut merged = changes.clone();
-        match domains::all() {
-            Ok(domains) => {
-                for edit in &self.found {
-                    for problem in edit.apply(&mut merged, &domains, &Snapshot::default()) {
-                        tracing::warn!("dropped a change of another writer: {problem}");
-                    }
-                }
+        let domains = domains::all();
+
+        for edit in &self.found {
+            for problem in edit.apply(&mut merged, &domains, &Snapshot::default()) {
+                tracing::warn!("dropped a change of another writer: {problem}");
             }
-            Err(error) => tracing::error!("the change domains are broken: {error}"),
         }
 
         merged

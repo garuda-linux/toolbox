@@ -12,7 +12,7 @@ use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 
 use super::{keys, package};
-use crate::queue::{Looked, Queue, Restored, lock, read, store};
+use crate::queue::{Flushed, Looked, Queue, Restored, lock, read, store};
 use crate::testing::until;
 use crate::waking::Wake;
 
@@ -68,9 +68,9 @@ fn a_change_of_each_window_is_kept() {
     let (mut first, mut second) = (desk.window(), desk.window());
 
     install(&mut second, "figlet");
-    second.flush().unwrap();
+    assert_eq!(second.flush().unwrap(), Flushed::Kept);
     install(&mut first, "cmatrix");
-    first.flush().unwrap();
+    assert_eq!(first.flush().unwrap(), Flushed::Kept);
 
     assert_eq!(in_file(&desk.path), ["cmatrix", "figlet"]);
     assert!(first.take_outside(), "the other change came to light");
@@ -83,7 +83,7 @@ fn a_change_taken_back_elsewhere_does_not_come_back() {
     let desk = Desk::new();
     let mut first = desk.window();
     install(&mut first, "figlet");
-    first.flush().unwrap();
+    assert_eq!(first.flush().unwrap(), Flushed::Kept);
     let mut second = desk.window();
     assert_eq!(keys(&second), ["figlet"]);
 
@@ -92,7 +92,7 @@ fn a_change_taken_back_elsewhere_does_not_come_back() {
     assert!(second.changes().is_empty());
 
     install(&mut first, "cmatrix");
-    first.flush().unwrap();
+    assert_eq!(first.flush().unwrap(), Flushed::Kept);
     assert_eq!(in_file(&desk.path), ["cmatrix"]);
 }
 
@@ -102,7 +102,7 @@ fn a_look_while_the_task_writes_says_so_and_loses_nothing() {
     let desk = Desk::new();
     let mut window = desk.window();
     install(&mut window, "figlet");
-    window.flush().unwrap();
+    assert_eq!(window.flush().unwrap(), Flushed::Kept);
     store(&desk.path, &ChangeSet::default().to_saved()).unwrap();
 
     let writing = window.writing().unwrap();
@@ -122,7 +122,7 @@ fn an_own_write_is_no_change_from_outside() {
     let mut window = desk.window();
 
     install(&mut window, "figlet");
-    window.flush().unwrap();
+    assert_eq!(window.flush().unwrap(), Flushed::Kept);
 
     assert_eq!(window.look_now(), Looked::Same);
     assert!(!window.take_outside());
@@ -133,12 +133,12 @@ fn a_broken_file_takes_nothing_back() {
     let desk = Desk::new();
     let mut window = desk.window();
     install(&mut window, "figlet");
-    window.flush().unwrap();
+    assert_eq!(window.flush().unwrap(), Flushed::Kept);
 
     std::fs::write(&desk.path, "not json").unwrap();
     assert_eq!(window.look_now(), Looked::Same);
     install(&mut window, "cmatrix");
-    window.flush().unwrap();
+    assert_eq!(window.flush().unwrap(), Flushed::Kept);
 
     assert_eq!(in_file(&desk.path), ["cmatrix", "figlet"]);
 }

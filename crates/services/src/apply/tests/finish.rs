@@ -1,6 +1,6 @@
 use toolbox_plan::protocol::Mode;
 
-use super::{FakeLauncher, recording_script, root_plan, serve_all};
+use super::{FakeLauncher, PLAN, recording_script, root_plan, sent, serve_all};
 use crate::apply::{ApplyCommand, PlanId, Report};
 
 /// The command line's first Ctrl+C reaches the helper as its own answer,
@@ -16,13 +16,7 @@ async fn a_finish_during_a_run_reaches_the_helper() {
 
     serve_all(
         launcher,
-        vec![
-            ApplyCommand::Run {
-                id: PlanId::new(1),
-                plan: root_plan(),
-            },
-            ApplyCommand::Finish,
-        ],
+        vec![sent(PLAN, root_plan()), ApplyCommand::Finish],
     )
     .await;
 
@@ -44,14 +38,8 @@ async fn a_plan_sent_during_a_run_is_refused_under_its_own_id() {
     let reports = serve_all(
         launcher,
         vec![
-            ApplyCommand::Run {
-                id: PlanId::new(1),
-                plan: root_plan(),
-            },
-            ApplyCommand::Run {
-                id: PlanId::new(2),
-                plan: root_plan(),
-            },
+            sent(PlanId::new(1), root_plan()),
+            sent(PlanId::new(2), root_plan()),
             ApplyCommand::Finish,
         ],
     )
@@ -92,13 +80,7 @@ async fn a_finish_at_the_password_question_ends_the_question() {
 
     let reports = serve_all(
         launcher,
-        vec![
-            ApplyCommand::Run {
-                id: PlanId::new(1),
-                plan: root_plan(),
-            },
-            ApplyCommand::Finish,
-        ],
+        vec![sent(PLAN, root_plan()), ApplyCommand::Finish],
     )
     .await;
 

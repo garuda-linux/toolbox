@@ -68,6 +68,10 @@ impl Held {
         self.freed.try_recv().ok()
     }
 
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub(super) fn into_parts(self) -> (PathBuf, Handle, Wake) {
         (self.path, self.runtime, self.wake)
     }

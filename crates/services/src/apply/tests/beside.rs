@@ -10,8 +10,8 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{Answer, Event, Mode};
 use toolbox_plan::{HostName, PingCount, PingTimeout, Plan, PlannedAction, Step, UserAction};
 
-use super::{PLAN, events_script, root_plan, run, shell};
-use crate::apply::{ApplyCommand, Launcher, Report, spawn};
+use super::{PLAN, events_script, root_plan, run, sent, shell};
+use crate::apply::{Launcher, Report, spawn};
 use crate::run_lock::{mark, try_hold};
 use crate::waking::Wake;
 
@@ -76,10 +76,7 @@ async fn the_end_of_the_command_that_ran_is_told_once() {
         seen
     };
 
-    service.send(ApplyCommand::Run {
-        id: PLAN,
-        plan: root_plan(),
-    });
+    service.send(sent(PLAN, root_plan()));
     assert_eq!(reports(1).await, [Report::Busy { plan: PLAN }]);
 
     drop(command);

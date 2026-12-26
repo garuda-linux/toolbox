@@ -34,11 +34,7 @@ impl Queue {
                 }),
             Question::Edit(_) if console == Console::Applying => Err(Refusal::Busy),
             Question::Edit(text) => {
-                let domains = domains::all().map_err(|error| {
-                    tracing::error!("the change domains are broken: {error}");
-                    Refusal::Invalid
-                })?;
-
+                let domains = domains::all();
                 let edit = QueueEdit::parse(&text, &domains).map_err(|invalid| {
                     tracing::warn!("refused a queue edit from a command: {invalid}");
                     Refusal::Invalid

@@ -7,7 +7,7 @@
 
 mod problem;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -15,6 +15,7 @@ use std::sync::Arc;
 pub use problem::UploadProblem;
 use tokio::runtime::Handle;
 use toolbox_privatebin::{Paste, Transport, upload};
+use toolbox_state::diagnostics::Redacted;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShareNote {
@@ -117,7 +118,7 @@ impl Sharer {
     /// Uploads `text` on a blocking thread. Returns whether it started:
     /// not while an upload of this sharer runs.
     #[must_use = "a refused text is not uploaded"]
-    pub fn share(&self, text: String) -> bool {
+    pub fn share(&self, text: Arc<Redacted>) -> bool {
         if self.uploading.swap(true, Ordering::AcqRel) {
             return false;
         }
@@ -126,12 +127,12 @@ impl Sharer {
         let sink = Arc::clone(&self.sink);
         let uploading = Arc::clone(&self.uploading);
 
-        tracing::info!("uploading a text of {} bytes", text.len());
+        tracing::info!("uploading a text of {} bytes", text.text().len());
         self.sink.note(ShareNote::Started);
 
-        let work = self
-            .runtime
-            .spawn_blocking(move || upload(transport.as_ref(), &text).map_err(UploadProblem::from));
+        let work = self.runtime.spawn_blocking(move || {
+            upload(transport.as_ref(), text.text()).map_err(UploadProblem::from)
+        });
 
         // A panic on the blocking thread ends as a failed upload.
         self.runtime.spawn(async move {

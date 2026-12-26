@@ -9,6 +9,7 @@ use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::features::packages::queue::Refusal;
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, StepEnd};
+use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
     GroupName, HomeDirectory, HomeFolder, PackageName, ShellPath, Toggle, UnitName, UserName,
 };
@@ -21,6 +22,7 @@ use toolbox_state::probes::FailedProbes;
 use toolbox_text::OutsideText;
 
 use super::super::Queue;
+use super::super::tests::sendable;
 use super::{Dropped, home_stays};
 use crate::i18n::FALLBACK;
 use crate::i18n::changes::{sentence_in, why_in};
@@ -78,8 +80,8 @@ fn told_after_removal(ended: Option<StepEnd>) -> (Queue, Vec<Dropped>) {
         &Snapshot::default(),
     );
     let mut queue = Queue::in_memory(changes);
-    let plan = queue.plan().unwrap();
-    queue.sent(&plan);
+    let plan = sendable(&queue);
+    drop(queue.sent(&plan, Mode::Run));
     queue.plan_started();
 
     if let Some(end) = ended {
@@ -126,7 +128,7 @@ fn a_build_that_cannot_run_leaves_with_its_reason() {
         .into_iter()
         .filter_map(|dropped| match dropped {
             Dropped::Rejected(rejected) => Some((rejected.key, rejected.why)),
-            Dropped::Home(_) => None,
+            Dropped::Home(_) | Dropped::GarudaUpdate => None,
         })
         .collect();
 

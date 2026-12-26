@@ -2,7 +2,7 @@ use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_state::diagnostics::{Collector, Outcome, Selection};
+use toolbox_state::diagnostics::{Collector, Known, Outcome, Selection, redact};
 use toolbox_system::DiagnosticSource;
 
 use super::page::State;
@@ -108,19 +108,18 @@ fn the_dry_run_uploads_nowhere_and_still_gives_a_link() {
     let runtime = Runtime::new().unwrap();
     let mut diagnostics = diagnostics(&runtime);
 
-    diagnostics.upload();
+    diagnostics.upload(Arc::new(redact("", &Known::default())));
     assert_eq!(
         diagnostics.page().share,
         Upload::Idle,
-        "an empty report is no upload"
+        "an empty text is no upload"
     );
 
     diagnostics.collect(Selection::One(Collector::Dmesg));
-    settle(&mut diagnostics, |shown| {
-        shown.page().state == State::Report
-    });
+    settle(&mut diagnostics, |shown| shown.page().shareable.is_some());
 
-    diagnostics.upload();
+    let shareable = diagnostics.page().shareable.clone().unwrap();
+    diagnostics.upload(shareable);
     assert_eq!(diagnostics.page().share, Upload::Running);
     settle(&mut diagnostics, |shown| {
         shown.page().share.paste().is_some()
@@ -130,6 +129,7 @@ fn the_dry_run_uploads_nowhere_and_still_gives_a_link() {
     assert!(shared.is_some_and(|paste| {
         paste
             .link
+            .as_str()
             .starts_with("https://bin.garudalinux.org/?dryrun0000000000#")
     }));
 

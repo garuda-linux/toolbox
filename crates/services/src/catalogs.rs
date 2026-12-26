@@ -13,8 +13,9 @@ use toolbox_catalog::{
     SkelCatalog, ToggleCatalog, ToggleEntry,
 };
 use toolbox_core::features::discover::{Apps, icon_name};
+use toolbox_core::features::toggles::offered;
 pub use toolbox_exec::Build;
-use toolbox_plan::UserConfigEdit;
+use toolbox_state::parts::OfferedConfigs;
 
 /// The variable that names the catalog folder, for tests and odd installs.
 const DIR_VARIABLE: &str = "GARUDA_TOOLBOX_CATALOG_DIR";
@@ -120,11 +121,21 @@ impl Catalogs {
         }
     }
 
-    /// The config file edits the catalogs offer, for the snapshot to read.
-    pub fn config_edits(&self) -> Vec<UserConfigEdit> {
-        self.loaded()
-            .flat_map(|catalog| catalog.config_edits().cloned())
-            .collect()
+    /// The config file edits the catalogs offer. The snapshot reads their
+    /// files, and a restored change is held against them.
+    pub fn configs(&self) -> OfferedConfigs {
+        let configs = self
+            .loaded()
+            .flat_map(ToggleCatalog::config_edits)
+            .map(|(entry, edit)| offered(entry, edit));
+
+        OfferedConfigs {
+            configs: configs.collect(),
+            lacks_catalog: self
+                .toggles()
+                .iter()
+                .any(|toggles| toggles.catalog.is_err()),
+        }
     }
 
     /// Every name an icon theme may have a picture under for an entry of
@@ -141,9 +152,13 @@ impl Catalogs {
 
     /// The toggle catalogs that loaded, in the order of their pages.
     pub fn loaded(&self) -> impl Iterator<Item = &ToggleCatalog> {
-        [&self.components, &self.settings, &self.gaming, &self.setup]
+        self.toggles()
             .into_iter()
             .filter_map(|toggles| toggles.catalog.as_ref().ok())
+    }
+
+    const fn toggles(&self) -> [&Toggles; 4] {
+        [&self.components, &self.settings, &self.gaming, &self.setup]
     }
 
     /// The toggle catalogs that loaded and Discover's, whose entries say

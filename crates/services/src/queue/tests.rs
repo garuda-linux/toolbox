@@ -1,4 +1,5 @@
 mod build_order;
+mod cut_run;
 mod mid_run;
 mod revision;
 mod two_writers;
@@ -15,10 +16,14 @@ use std::time::Instant;
 use tempfile::TempDir;
 use toolbox_core::domains::{AurPackages, AurWish, DkmsBuilds, Packages};
 use toolbox_core::features::packages::aur::AurNames;
+use toolbox_core::features::services::Answer;
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, Domain as _, Queued, RestoreError, StepEnd};
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName, Toggle};
+use toolbox_plan::protocol::Mode;
+use toolbox_plan::{
+    DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName, Plan, Toggle,
+};
 use toolbox_state::Snapshot;
 use toolbox_state::kernels::LinuxPackages;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
@@ -26,6 +31,11 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use super::{NotKeptError, Queue, Restored, read};
 use crate::testing::{PATIENCE, until};
 use crate::waking::Wake;
+
+/// The plan of a queue that has nothing to ask.
+pub(super) fn sendable(queue: &Queue) -> Plan {
+    queue.plan().unwrap().agreed(Answer::Missing).unwrap()
+}
 
 fn package(name: &str) -> PackageName {
     name.parse().unwrap()
@@ -37,6 +47,14 @@ fn two_packages() -> ChangeSet {
     changes.want::<Packages>(package("firefox"), Toggle::On, &snapshot);
     changes.want::<Packages>(package("vlc"), Toggle::On, &snapshot);
     changes
+}
+
+fn build() -> DkmsBuild {
+    DkmsBuild {
+        module: DkmsModuleName::new("zfs").unwrap(),
+        version: DkmsVersion::new("2.3.1").unwrap(),
+        kernel: KernelRelease::new("6.14.0-arch1-1").unwrap(),
+    }
 }
 
 fn keys(queue: &Queue) -> Vec<String> {
@@ -203,14 +221,8 @@ fn checked(changes: ChangeSet) -> Queue {
 fn the_plan_holds_one_step_per_queued_package() {
     let queue = checked(two_packages());
 
-    assert_eq!(queue.plan().unwrap().steps().len(), 1);
-    assert_eq!(
-        Queue::in_memory(ChangeSet::default())
-            .plan()
-            .unwrap()
-            .steps(),
-        []
-    );
+    assert_eq!(sendable(&queue).steps().len(), 1);
+    assert!(sendable(&Queue::in_memory(ChangeSet::default())).is_empty());
 }
 
 /// Fails closed: a restored queue the guards have not checked is no plan.
@@ -229,16 +241,10 @@ fn a_restored_queue_is_no_plan_before_its_guards_ran() {
 #[test]
 fn one_offs_are_dropped_and_desired_state_stays() {
     let mut changes = two_packages();
-    let build = DkmsBuild {
-        module: DkmsModuleName::new("zfs").unwrap(),
-        version: DkmsVersion::new("2.3.1").unwrap(),
-        kernel: KernelRelease::new("6.14.0-arch1-1").unwrap(),
-    };
-
-    changes.want::<DkmsBuilds>(build, Queued, &Snapshot::default());
+    changes.want::<DkmsBuilds>(build(), Queued, &Snapshot::default());
     let mut queue = checked(changes);
 
-    queue.sent(&queue.plan().unwrap());
+    drop(queue.sent(&sendable(&queue), Mode::Run));
     queue.plan_started();
     queue.plan_finished(Some(&|_| StepEnd::Well));
 
@@ -250,13 +256,7 @@ fn one_offs_are_dropped_and_desired_state_stays() {
 #[test]
 fn the_end_of_another_plan_keeps_the_one_offs() {
     let mut changes = ChangeSet::default();
-    let build = DkmsBuild {
-        module: DkmsModuleName::new("zfs").unwrap(),
-        version: DkmsVersion::new("2.3.1").unwrap(),
-        kernel: KernelRelease::new("6.14.0-arch1-1").unwrap(),
-    };
-
-    changes.want::<DkmsBuilds>(build, Queued, &Snapshot::default());
+    changes.want::<DkmsBuilds>(build(), Queued, &Snapshot::default());
     let mut queue = Queue::in_memory(changes);
 
     queue.plan_started();
@@ -339,7 +339,7 @@ fn an_edit_from_a_command_joins_the_queue_and_the_next_snapshot_settles_it() {
     let edit = super::edit::QueueEdit::between(&two_packages(), &wanted);
     let start = queue.revision();
 
-    queue.take(&edit, &toolbox_core::domains::all().unwrap());
+    queue.take(&edit, &toolbox_core::domains::all());
     assert_eq!(keys(&queue), ["firefox", "gimp", "steam"]);
 
     queue.meet(&installed(&["steam"]));
@@ -365,7 +365,7 @@ fn a_queue_written_by_a_command_reads_back() {
 fn a_failed_install_leaves_the_queue_when_the_system_shows_the_package() {
     let mut queue = Queue::in_memory(two_packages());
 
-    queue.sent(&queue.plan().unwrap());
+    drop(queue.sent(&sendable(&queue), Mode::Run));
     queue.plan_started();
     queue.plan_finished(Some(&|_| StepEnd::Badly));
     queue.meet(&installed(&["firefox"]));
@@ -373,7 +373,7 @@ fn a_failed_install_leaves_the_queue_when_the_system_shows_the_package() {
     let failed: Vec<bool> = queue
         .views()
         .iter()
-        .map(|change| change.outcome.is_failed())
+        .map(|change| change.outcome.is_unfinished())
         .collect();
 
     assert_eq!(keys(&queue), ["vlc"]);
@@ -385,7 +385,7 @@ fn a_failed_install_leaves_the_queue_when_the_system_shows_the_package() {
 fn a_dry_run_marks_no_change() {
     let mut queue = Queue::in_memory(two_packages());
 
-    queue.sent(&queue.plan().unwrap());
+    drop(queue.sent(&sendable(&queue), Mode::DryRun));
     queue.plan_started();
     queue.plan_finished(None);
     queue.meet(&installed(&["firefox", "vlc"]));

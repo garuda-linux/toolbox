@@ -1,5 +1,6 @@
 //! What leaves the queue in a way its user would not see: the system met
-//! the change without all of it, or the change can no longer run.
+//! the change without all of it, or the change can no longer run, or only with
+//! another program.
 
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,9 @@ pub enum Dropped {
     Home(UserName),
     /// A page's rule refuses it by now.
     Rejected(Rejected),
+    /// garuda-update, the program of the queued update, is gone. The update
+    /// stays, for pacman.
+    GarudaUpdate,
 }
 
 /// The users of `queued` whose removal deletes the home folder and who are
@@ -31,11 +35,18 @@ pub fn gone_users(queued: &ChangeSet, system: &Snapshot) -> Vec<UserName> {
     };
 
     let views = queued.views();
+
+    // A cut removal may have left the folder, so it is looked for too.
+    let succeeded = |outcome: &Outcome| match outcome {
+        Outcome::Succeeded => true,
+        Outcome::Untried | Outcome::NotRun | Outcome::Started | Outcome::Failed { step: _ } => {
+            false
+        }
+    };
+
     let removed_here = |user: &UserName| {
         views.iter().any(|view| {
-            view.domain == RemovedUsers::ID
-                && view.outcome == Outcome::Succeeded
-                && view.key == user.as_str()
+            view.domain == RemovedUsers::ID && succeeded(&view.outcome) && view.key == user.as_str()
         })
     };
 

@@ -4,6 +4,7 @@ mod built;
 mod finish;
 mod gates;
 mod hold;
+mod marked;
 mod panic;
 mod secrets;
 mod session;
@@ -24,6 +25,7 @@ use toolbox_system::pkexec::Refusal;
 use super::{
     ApplyCommand, HelperFault, Launcher, Listed, PlanId, Problem, Report, Reporter, serve,
 };
+use crate::queue::Marked;
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -80,6 +82,14 @@ fn root_plan() -> Plan {
     Plan::root(RootAction::RefreshKeyring)
 }
 
+fn sent(id: PlanId, plan: Plan) -> ApplyCommand {
+    ApplyCommand::Run {
+        id,
+        plan,
+        marked: Marked::nothing(),
+    }
+}
+
 async fn serve_all(launcher: impl Launcher + 'static, commands: Vec<ApplyCommand>) -> Vec<Report> {
     let (sender, mut receiver) = unbounded_channel();
     let (reports, report_queue) = crate::waking::channel(crate::waking::Wake::none());
@@ -105,7 +115,7 @@ async fn run_after(
     plan: Plan,
     launcher: impl Launcher + 'static,
 ) -> Vec<Report> {
-    commands.push(ApplyCommand::Run { id: PLAN, plan });
+    commands.push(sent(PLAN, plan));
     serve_all(launcher, commands).await
 }
 

@@ -1,10 +1,11 @@
 use std::ffi::OsStr;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use toolbox_plan::ConfigFilePath;
 use toolbox_plan::protocol::{Mode, ReadKind};
 use toolbox_system::pkexec::Refusal;
-use toolbox_system::{HelperFetch as _, HelperReads as _};
+use toolbox_system::{AgentError, HelperFetch as _, HelperReads as _};
 
 use super::{HelperLauncher, Launcher as _, Raise};
 use crate::catalogs::Build;
@@ -16,7 +17,15 @@ fn launcher(helper: &str, raise: Raise) -> HelperLauncher {
         raise,
         language: FALLBACK,
         run_lock: None,
+        ask_in_terminal: None,
     }
+}
+
+fn through_pkexec() -> HelperLauncher {
+    launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
+    )
 }
 
 fn argv(launcher: &HelperLauncher) -> (String, Vec<String>) {
@@ -39,10 +48,7 @@ fn argv(launcher: &HelperLauncher) -> (String, Vec<String>) {
 
 #[test]
 fn a_real_run_goes_through_pkexec_with_the_helper_path_and_apply() {
-    let launcher = launcher(
-        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
-        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
-    );
+    let launcher = through_pkexec();
 
     let (program, arguments) = argv(&launcher);
 
@@ -84,10 +90,7 @@ fn the_environment_variable_picks_the_dry_run() {
 
 #[test]
 fn a_log_read_asks_pkexec_for_the_helper_and_its_logs_action() {
-    let pkexec = launcher(
-        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
-        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
-    );
+    let pkexec = through_pkexec();
 
     let command = pkexec.read_command(ReadKind::Journal);
     let arguments: Vec<&OsStr> = command.get_args().collect();
@@ -191,15 +194,12 @@ fn sudo_runs_the_same_helper_after_its_option_end() {
 fn a_dry_run_has_no_sudo_way() {
     let dry = launcher("/tmp/garuda-toolbox-helper", Raise::DryRun);
 
-    assert_eq!(dry.with_sudo(PathBuf::from("/usr/bin/sudo")), None);
+    assert!(dry.with_sudo(PathBuf::from("/usr/bin/sudo")).is_none());
 }
 
 #[test]
 fn every_pkexec_command_asks_for_untranslated_words() {
-    let launcher = launcher(
-        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
-        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
-    );
+    let launcher = through_pkexec();
 
     let path = ConfigFilePath::new("/etc/pacman.conf").unwrap();
     let apply = launcher.command();
@@ -218,10 +218,7 @@ fn every_pkexec_command_asks_for_untranslated_words() {
 
 #[test]
 fn pkexec_gets_no_shell_of_the_user() {
-    let launcher = launcher(
-        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
-        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
-    );
+    let launcher = through_pkexec();
 
     let command = launcher.command();
     let shell = command
@@ -237,6 +234,26 @@ fn through_sudo() -> HelperLauncher {
         "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
         Raise::Sudo(PathBuf::from("/usr/bin/sudo")),
     )
+}
+
+/// The failing agent shows whether it was asked for.
+#[test]
+fn the_text_agent_runs_for_pkexec_on_the_command_line_only() {
+    let asked = |launcher: &HelperLauncher| launcher.prepare().is_err();
+    let command_line = |raise: Raise| {
+        launcher("helper", raise).asking_in_terminal(|| Err(Arc::new(AgentError::Stopped)))
+    };
+
+    let pkexec = || Raise::Pkexec(PathBuf::from("/usr/bin/pkexec"));
+    let sudo = Raise::Sudo(PathBuf::from("/usr/bin/sudo"));
+
+    assert!(asked(&command_line(pkexec())));
+    assert!(!asked(&command_line(sudo)));
+    assert!(!asked(&command_line(Raise::DryRun)));
+
+    let window = launcher("helper", pkexec());
+    assert!(!asked(&window));
+    assert!(window.fallback().is_none());
 }
 
 /// pkexec's 126 and 127 mean nothing to sudo, whose refusals end with 1.

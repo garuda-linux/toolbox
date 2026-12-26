@@ -28,7 +28,7 @@ fn keys(changes: &ChangeSet) -> Vec<String> {
 }
 
 fn parse(text: &str) -> Result<QueueEdit, QueueEditError> {
-    QueueEdit::parse(text, &all().unwrap())
+    QueueEdit::parse(text, &all())
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn an_edit_carried_out_on_another_queue_keeps_its_own_changes() {
     let edit = QueueEdit::between(&queued(&["firefox", "vlc"]), &queued(&["firefox", "steam"]));
     let mut window = queued(&["vlc", "gimp"]);
 
-    let problems = edit.apply(&mut window, &all().unwrap(), &Snapshot::default());
+    let problems = edit.apply(&mut window, &all(), &Snapshot::default());
 
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(keys(&window), ["gimp", "steam"]);
@@ -68,7 +68,7 @@ fn an_added_wish_the_system_fulfils_is_not_queued() {
     snapshot.insert(InstalledPackages([package("firefox")].into()));
     let mut changes = ChangeSet::default();
 
-    edit.apply(&mut changes, &all().unwrap(), &snapshot);
+    edit.apply(&mut changes, &all(), &snapshot);
 
     assert!(changes.is_empty());
 }
@@ -166,7 +166,7 @@ fn a_built_aur_wish_in_an_edit_comes_back_waiting_and_plans_no_root_step() {
     let mut window = ChangeSet::default();
     let problems = parse(&text)
         .unwrap()
-        .apply(&mut window, &all().unwrap(), &Snapshot::default());
+        .apply(&mut window, &all(), &Snapshot::default());
 
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(

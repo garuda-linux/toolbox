@@ -12,7 +12,7 @@ fn a_read_in_mid_run_keeps_the_change_whose_next_step_fails() {
     let mut changes = ChangeSet::default();
     changes.want::<Locales>(locale.clone(), Toggle::On, &Snapshot::default());
     let mut queue = Queue::in_memory(changes);
-    let plan = queue.plan().unwrap();
+    let plan = sendable(&queue);
     let generate = plan
         .steps()
         .iter()
@@ -23,7 +23,7 @@ fn a_read_in_mid_run_keeps_the_change_whose_next_step_fails() {
     let mut enabled = Snapshot::default();
     enabled.insert(EnabledLocales(BTreeSet::from([locale])));
 
-    queue.sent(&plan);
+    drop(queue.sent(&plan, Mode::Run));
     queue.plan_started();
     queue.meet(&enabled);
     queue.plan_finished(Some(&|step| {
@@ -38,7 +38,7 @@ fn a_read_in_mid_run_keeps_the_change_whose_next_step_fails() {
     let failed: Vec<bool> = queue
         .views()
         .iter()
-        .map(|change| change.outcome.is_failed())
+        .map(|change| change.outcome.is_unfinished())
         .collect();
 
     assert_eq!(failed, [true]);

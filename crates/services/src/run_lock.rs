@@ -7,8 +7,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::fs::File;
-use std::io::{self, Write as _};
+use std::fs::{File, TryLockError};
+use std::io::{self, ErrorKind, Write as _};
 use std::path::Path;
 
 /// The lock at `path` once no other run has it, calling `waits` first
@@ -84,4 +84,26 @@ pub(crate) fn was_cut(path: &Path) -> io::Result<bool> {
 /// When the lock file cannot be opened or locked.
 pub fn try_hold(path: &Path) -> io::Result<Option<File>> {
     toolbox_fs::try_locked(path)
+}
+
+/// Whether a program holds the lock at `path` now. A lock that cannot be
+/// tried counts as free and gets a line in the log.
+pub fn is_held(path: &Path) -> bool {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return false,
+        Err(error) => {
+            tracing::warn!("cannot tell whether another program runs: {error}");
+            return false;
+        }
+    };
+
+    match file.try_lock_shared() {
+        Ok(()) => false,
+        Err(TryLockError::WouldBlock) => true,
+        Err(TryLockError::Error(error)) => {
+            tracing::warn!("cannot tell whether another program runs: {error}");
+            false
+        }
+    }
 }

@@ -35,6 +35,14 @@ impl Applying {
         }
     }
 
+    /// Whose changes the plan carries out, from its sending to its end.
+    pub const fn owners(&self) -> Option<&Owners> {
+        match self {
+            Self::None => None,
+            Self::Sent(_, owners) | Self::Running(_, owners) => Some(owners),
+        }
+    }
+
     /// The plan and its owners, when the plan that ended is the queue's.
     /// `None` for the end of another plan.
     pub fn finished(&mut self) -> Option<(Plan, Owners)> {

@@ -9,7 +9,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 
-use crate::queue::{Looked, Queue, lock, read, store};
+use crate::queue::{Flushed, Looked, Queue, lock, read, store};
 use crate::testing::until;
 use crate::waking::Wake;
 
@@ -88,4 +88,23 @@ fn a_broken_file_after_the_run_is_told_as_lost() {
 
     assert_eq!(problems.map(|problems| problems.len()), Some(1));
     assert!(queue.changes().is_empty());
+}
+
+/// The window told of its own changes that they join the file once the run
+/// ended, and a command that queued one was told so too.
+#[test]
+fn a_held_queue_joins_the_file_when_the_window_closes_first() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    store(&path, &installing(&["firefox"]).to_saved()).unwrap();
+    let runtime = Runtime::new().unwrap();
+    let _held = lock(&path).unwrap();
+    let mut queue = Queue::held(path.clone(), runtime.handle(), Wake::none());
+
+    queue.edit(&Snapshot::default(), |changes, snapshot| {
+        changes.want::<Packages>(package("vim"), Toggle::On, snapshot);
+    });
+
+    assert_eq!(queue.flush().unwrap(), Flushed::Kept);
+    assert_eq!(queued(&path), ["firefox", "vim"]);
 }

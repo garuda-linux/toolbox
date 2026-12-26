@@ -9,29 +9,31 @@ pub mod edit;
 mod file;
 mod held;
 mod outside;
+mod run;
 #[cfg(test)]
 mod tests;
 
 use std::path::PathBuf;
 
 use tokio::runtime::Handle;
+use tokio::sync::oneshot;
+use toolbox_core::features::maintenance::{fell_back_to_pacman, queued_upgrader};
+use toolbox_core::features::services::Unasked;
 use toolbox_core::features::{Guard, Refusal, Unchecked, may_plan};
-use toolbox_core::{
-    ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, StepEnd, domains,
-};
-use toolbox_plan::{Plan, PlannedAction, StepId};
+use toolbox_core::{ChangeSet, ChangeView, Domains, RestoreError, SavedChanges, domains};
 use toolbox_state::Snapshot;
 
 pub use self::answer::Console;
 use self::applying::Applying;
 pub use self::dropped::{Dropped, gone_users, home_stays};
 use self::edit::QueueEdit;
-use self::file::Writer;
 #[cfg(any(test, feature = "testing", feature = "selftest"))]
 pub use self::file::lock;
 pub use self::file::{Restored, applied_elsewhere, aside_path, keep_aside, lock_path, read, store};
+use self::file::{Writer, join};
 use self::held::Held;
 pub use self::outside::Looked;
+pub use self::run::Marked;
 use crate::waking::Wake;
 
 /// The queue file was not written. The queue stays in memory, so only a
@@ -41,6 +43,16 @@ use crate::waking::Wake;
 pub struct NotKeptError {
     pub path: PathBuf,
     pub error: std::io::Error,
+}
+
+/// Where the queue is once the window closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Flushed {
+    /// In the file, for the next start.
+    Kept,
+    /// Gone with the window, which has no state folder.
+    NoFile,
 }
 
 #[derive(Debug)]
@@ -56,6 +68,8 @@ pub struct Queue {
     /// comparing it.
     revision: u64,
     applying: Applying,
+    /// Goes once the file holds how the sent plan ended.
+    unsettled: Option<oneshot::Sender<()>>,
 }
 
 #[derive(Debug)]
@@ -64,7 +78,7 @@ enum Storage {
     Memory,
     File(Writer),
     /// The file `queue apply` in a terminal holds. The queue stays in
-    /// memory until the run ends.
+    /// memory until the run ends or the window closes.
     Held(Held),
 }
 
@@ -78,6 +92,7 @@ impl Queue {
             storage: Storage::Memory,
             revision: 0,
             applying: Applying::None,
+            unsettled: None,
         }
     }
 
@@ -104,10 +119,8 @@ impl Queue {
 
         Self {
             unchecked: unchecked(&changes),
-            changes,
             storage: Storage::File(writer),
-            revision: 0,
-            applying: Applying::None,
+            ..Self::in_memory(changes)
         }
     }
 
@@ -140,13 +153,8 @@ impl Queue {
         let own = self.changes.to_saved();
         let mut kept = Self::with_file(changes, path, &runtime, wake, Restored::of(&problems));
 
-        match domains::all() {
-            Ok(domains) => {
-                let lost = domains.restore(&mut kept.changes, &own, &Snapshot::default());
-                problems.extend(lost);
-            }
-            Err(error) => tracing::error!("the change domains are broken: {error}"),
-        }
+        let lost = domains::all().restore(&mut kept.changes, &own, &Snapshot::default());
+        problems.extend(lost);
 
         kept.unchecked = unchecked(&kept.changes);
         kept.revision = self.revision;
@@ -176,11 +184,17 @@ impl Queue {
     /// # Errors
     ///
     /// [`NotKeptError`] when the file cannot be written.
-    pub fn flush(&self) -> Result<(), NotKeptError> {
+    pub fn flush(&self) -> Result<Flushed, NotKeptError> {
         match &self.storage {
-            Storage::File(writer) => writer.flush(&self.changes),
-            Storage::Memory | Storage::Held(_) => Ok(()),
+            Storage::File(writer) => writer.flush(&self.kept())?,
+            // The run in the terminal reads the file again before it
+            // settles it, so it keeps what joins now.
+            Storage::Held(held) if !self.changes.is_empty() => join(held.path(), &self.changes)?,
+            Storage::Held(_) => {}
+            Storage::Memory => return Ok(Flushed::NoFile),
         }
+
+        Ok(Flushed::Kept)
     }
 
     /// Drops what `snapshot` shows the system already fulfils (an apply
@@ -202,7 +216,9 @@ impl Queue {
             Vec::new()
         };
 
+        let upgrader = queued_upgrader(&self.changes);
         let mut rejected = self.unchecked.recheck(&mut self.changes, snapshot);
+        let fell_back = fell_back_to_pacman(upgrader, &self.changes);
 
         // A read during the run may show an account half done, or a unit
         // that a package is about to bring.
@@ -218,6 +234,7 @@ impl Queue {
         gone.into_iter()
             .map(Dropped::Home)
             .chain(rejected.into_iter().map(Dropped::Rejected))
+            .chain(fell_back.then_some(Dropped::GarudaUpdate))
             .collect()
     }
 
@@ -277,62 +294,16 @@ impl Queue {
         self.unchecked.holding(&self.changes)
     }
 
-    /// The steps that carry out the queue, in the planner's order.
+    /// The steps that carry out the queue, in the planner's order. They come
+    /// with the question of what they would stop of the session.
     ///
     /// # Errors
     ///
     /// While a page's guard has not checked a restored change yet: the
     /// plan could run what that page refuses.
-    pub fn plan(&self) -> Result<Plan, Refusal> {
+    pub fn plan(&self) -> Result<Unasked, Refusal> {
         self.ready()?;
-        Ok(toolbox_core::plan(&self.changes))
-    }
-
-    /// Apply sent `plan`, made of this queue. A plan that is not this
-    /// queue's tells none of its changes how it went.
-    pub fn sent(&mut self, plan: &Plan) {
-        let (own, owners) = toolbox_core::planned(&self.changes);
-        let owners = if own == *plan {
-            owners
-        } else {
-            tracing::warn!("the sent plan is not the queue's, its end marks no change");
-            Owners::default()
-        };
-
-        self.applying = Applying::Sent(plan.clone(), owners);
-    }
-
-    pub fn plan_started(&mut self) {
-        self.applying = core::mem::take(&mut self.applying).started();
-    }
-
-    pub fn plan_refused(&mut self) {
-        self.applying = core::mem::take(&mut self.applying).refused();
-    }
-
-    /// After the queue's plan: each change learns from `end` (`None`
-    /// in a dry run) how its steps went. One-off changes (DKMS builds,
-    /// accounts, maintenance) whose steps ended well leave the queue.
-    /// The end of another plan changes nothing. Desired state stays until a
-    /// snapshot shows the system fulfils it and its plan finished.
-    pub fn plan_finished(&mut self, end: Option<&dyn Fn(StepId) -> StepEnd>) {
-        let Some((plan, owners)) = self.applying.finished() else {
-            return;
-        };
-
-        if let Some(end) = end {
-            let done: Vec<PlannedAction> = plan
-                .steps()
-                .iter()
-                .filter(|step| end(step.id) == StepEnd::Well)
-                .map(|step| step.action.clone())
-                .collect();
-
-            self.changes.finished(&owners, end);
-            self.changes.drop_done_one_offs(&done);
-        }
-
-        self.save();
+        Ok(Unasked::of(&self.changes))
     }
 
     pub const fn revision(&self) -> u64 {
@@ -342,7 +313,7 @@ impl Queue {
     fn save(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         if let Storage::File(writer) = &self.storage {
-            writer.send(self.changes.clone());
+            writer.send(self.kept());
         }
     }
 

@@ -16,7 +16,7 @@ use crossbeam_channel::Receiver;
 use toolbox_https::Clock;
 use toolbox_privatebin::{RequestError, Transport};
 use toolbox_pty::{Run, styled_lines};
-use toolbox_state::diagnostics::Selection;
+use toolbox_state::diagnostics::{Redacted, Selection};
 use toolbox_system::DiagnosticSource;
 
 use self::page::{Changed, Page, State};
@@ -109,19 +109,9 @@ impl Diagnostics {
         self.send(Request::Cancel);
     }
 
-    /// Uploads the redacted report the question showed, not before it is
-    /// ready, without a service or while an upload runs.
-    pub fn upload(&mut self) {
-        let Some(text) = self
-            .page
-            .shareable
-            .as_ref()
-            .map(|ready| ready.text().to_owned())
-        else {
-            return;
-        };
-
-        if self.link.is_none() || text.is_empty() || self.page.share.running() {
+    /// Uploads `text`, not without a service or while an upload runs.
+    pub fn upload(&mut self, text: Arc<Redacted>) {
+        if self.link.is_none() || text.text().is_empty() || self.page.share.running() {
             return;
         }
 

@@ -5,7 +5,9 @@ use std::time::Instant;
 
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use toolbox_plan::WebUrl;
 use toolbox_privatebin::{Paste, RequestError, Transport};
+use toolbox_state::diagnostics::{Known, Redacted, redact};
 
 use super::{ShareNote, ShareSink, Sharer, Upload, UploadProblem};
 
@@ -17,10 +19,11 @@ impl ShareSink for Channel {
     }
 }
 
+/// Holds every upload until `open` is set, like a slow server.
 #[derive(Default)]
-struct Gate {
-    open: AtomicBool,
-    posts: AtomicUsize,
+pub struct Gate {
+    pub open: AtomicBool,
+    pub posts: AtomicUsize,
 }
 
 impl Transport for Gate {
@@ -49,10 +52,14 @@ fn sharer(transport: Arc<dyn Transport>) -> (Sharer, UnboundedReceiver<ShareNote
     (sharer, heard)
 }
 
+fn text(plain: &str) -> Arc<Redacted> {
+    Arc::new(redact(plain, &Known::default()))
+}
+
 fn paste() -> Paste {
     Paste {
-        link: "https://bin.garudalinux.org/?a#key".to_owned(),
-        delete_link: "https://bin.garudalinux.org/?pasteid=a&deletetoken=b".to_owned(),
+        link: WebUrl::from_static("https://bin.garudalinux.org/?a#key"),
+        delete_link: WebUrl::from_static("https://bin.garudalinux.org/?pasteid=a&deletetoken=b"),
     }
 }
 
@@ -61,8 +68,8 @@ async fn a_share_starts_once_and_ends_with_a_link() {
     let gate = Arc::new(Gate::default());
     let (sharer, mut heard) = sharer(Arc::<Gate>::clone(&gate));
 
-    assert!(sharer.share("the output".to_owned()));
-    assert!(!sharer.share("again".to_owned()));
+    assert!(sharer.share(text("the output")));
+    assert!(!sharer.share(text("again")));
     assert_eq!(heard.recv().await, Some(ShareNote::Started));
 
     gate.open.store(true, Ordering::SeqCst);
@@ -74,10 +81,11 @@ async fn a_share_starts_once_and_ends_with_a_link() {
     assert!(
         paste
             .link
+            .as_str()
             .starts_with("https://bin.garudalinux.org/?abcdef0123456789#")
     );
     assert_eq!(gate.posts.load(Ordering::SeqCst), 1);
-    assert!(sharer.share("once more".to_owned()));
+    assert!(sharer.share(text("once more")));
 }
 
 #[test]
@@ -117,8 +125,10 @@ fn only_a_done_upload_has_links() {
 #[test]
 fn an_upload_never_prints_its_links() {
     let upload = Upload::Done(Paste {
-        link: "https://bin.example/?abc#secretkey".to_owned(),
-        delete_link: "https://bin.example/?pasteid=abc&deletetoken=secrettoken".to_owned(),
+        link: WebUrl::from_static("https://bin.example/?abc#secretkey"),
+        delete_link: WebUrl::from_static(
+            "https://bin.example/?pasteid=abc&deletetoken=secrettoken",
+        ),
     });
 
     let printed = format!("{upload:?}");

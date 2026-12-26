@@ -1,15 +1,17 @@
 //! How the root helper starts: through pkexec normally, or directly in
 //! dry-run mode for the self-test (validates and reports, runs nothing).
 
+mod program;
 #[cfg(test)]
 mod tests;
 
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use fluent_templates::LanguageIdentifier;
+pub use program::{helper_path, is_setuid_root, root_tool};
 use tokio::process::Command;
 use toolbox_exec::{Environment, EventSink, PtyRunner, apply};
 use toolbox_plan::protocol::{Answer, Mode, ReadKind};
@@ -20,9 +22,6 @@ use toolbox_system::{AgentError, HelperFetch, HelperReads};
 use super::{Inhibitor, built};
 use crate::catalogs::Build;
 
-/// The installed helper. Off `PATH`, and the polkit actions pin it.
-const INSTALLED_HELPER: &str = "/usr/lib/garuda-toolbox/garuda-toolbox-helper";
-const HELPER_NAME: &str = "garuda-toolbox-helper";
 pub const PKEXEC: &str = "/usr/bin/pkexec";
 pub const SUDO: &str = "/usr/bin/sudo";
 
@@ -112,7 +111,10 @@ pub trait Launcher: Send + Sync {
     fn remove_built(&self, _runs: &[BuildRun]) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Starts the text agent that asks for pkexec's password in the terminal.
+type AskInTerminal = fn() -> Result<(), Arc<AgentError>>;
+
+#[derive(Clone, Debug)]
 pub struct HelperLauncher {
     helper: PathBuf,
     raise: Raise,
@@ -120,6 +122,8 @@ pub struct HelperLauncher {
     /// shows while a plan runs.
     language: LanguageIdentifier,
     run_lock: Option<PathBuf>,
+    /// `None` in the window, where a desktop agent asks.
+    ask_in_terminal: Option<AskInTerminal>,
 }
 
 /// How the helper gets root, through the program each names.
@@ -166,6 +170,7 @@ impl HelperLauncher {
             raise,
             language,
             run_lock: None,
+            ask_in_terminal: None,
         }
     }
 
@@ -174,6 +179,16 @@ impl HelperLauncher {
     pub fn with_run_lock(self, path: Option<PathBuf>) -> Self {
         Self {
             run_lock: path,
+            ..self
+        }
+    }
+
+    /// For the command line: runs `ask` before each pkexec, and sudo is the
+    /// way to try once more when pkexec cannot ask at all.
+    #[must_use = "returns the launcher that asks in the terminal"]
+    pub fn asking_in_terminal(self, ask: AskInTerminal) -> Self {
+        Self {
+            ask_in_terminal: Some(ask),
             ..self
         }
     }
@@ -203,6 +218,7 @@ impl HelperLauncher {
                 raise: Raise::Sudo(sudo),
                 language: self.language.clone(),
                 run_lock: self.run_lock.clone(),
+                ask_in_terminal: None,
             }),
             Raise::DryRun => None,
         }
@@ -264,6 +280,20 @@ impl Launcher for HelperLauncher {
         }
     }
 
+    /// Only pkexec needs an agent: sudo asks in the terminal itself, and a
+    /// dry run asks nobody.
+    fn prepare(&self) -> Result<(), Arc<AgentError>> {
+        match (&self.raise, self.ask_in_terminal) {
+            (Raise::Pkexec(_), Some(ask)) => ask(),
+            (Raise::Pkexec(_), None) | (Raise::Sudo(_) | Raise::DryRun, _) => Ok(()),
+        }
+    }
+
+    fn fallback(&self) -> Option<Arc<dyn Launcher>> {
+        self.ask_in_terminal?;
+        Some(Arc::new(self.through_sudo()?))
+    }
+
     fn inhibitor(&self) -> Inhibitor {
         Inhibitor::Logind {
             language: self.language.clone(),
@@ -302,6 +332,8 @@ impl Launcher for HelperLauncher {
 /// The Diagnostics page's reads of logs the user may not read.
 impl HelperReads for HelperLauncher {
     fn read_command(&self, kind: ReadKind) -> std::process::Command {
+        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
+        self.prepare().ok();
         self.helper(&[kind.command(), kind.into_str()])
     }
 }
@@ -309,53 +341,9 @@ impl HelperReads for HelperLauncher {
 /// The Config Files page's reads of files the user may not read.
 impl HelperFetch for HelperLauncher {
     fn fetch_command(&self, path: &ConfigFilePath) -> std::process::Command {
+        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
+        self.prepare().ok();
         self.helper(&[FETCH, path.as_str()])
-    }
-}
-
-/// A root tool (`pkexec`, `sudo`) at its Arch place `fixed`.
-///
-/// A development build also looks on `PATH`, as NixOS keeps them in
-/// `/run/wrappers/bin`, but only takes a setuid root copy: a dev shell may
-/// put the Nix store's plain one first. A release never searches `PATH`
-/// for the program it hands root to.
-pub fn root_tool(
-    name: &str,
-    fixed: &str,
-    path: Option<&std::ffi::OsStr>,
-    build: Build,
-    setuid_root: impl Fn(&Path) -> bool,
-) -> PathBuf {
-    let on_path = path
-        .filter(|_| build == Build::Development)
-        .into_iter()
-        .flat_map(std::env::split_paths)
-        .map(|dir| dir.join(name))
-        .find(|candidate| setuid_root(candidate));
-
-    on_path.unwrap_or_else(|| PathBuf::from(fixed))
-}
-
-/// Only a root-owned setuid program can raise its child to root.
-pub fn is_setuid_root(path: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-
-    const SETUID: u32 = 0o4000;
-    std::fs::metadata(path)
-        .is_ok_and(|meta| meta.is_file() && meta.uid() == 0 && meta.mode() & SETUID != 0)
-}
-
-/// The installed helper, or in a debug build the one built beside the
-/// app (polkit then uses pkexec's generic action and asks every time).
-pub fn helper_path() -> PathBuf {
-    let beside_app = std::env::current_exe()
-        .ok()
-        .and_then(|app| app.parent().map(|dir| dir.join(HELPER_NAME)))
-        .filter(|helper| helper.is_file());
-
-    match beside_app {
-        Some(helper) if cfg!(debug_assertions) => helper,
-        Some(_) | None => PathBuf::from(INSTALLED_HELPER),
     }
 }
 

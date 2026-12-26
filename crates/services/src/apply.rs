@@ -11,6 +11,7 @@ mod gate;
 mod handle;
 mod inhibit;
 pub mod launcher;
+mod plan_id;
 mod root;
 mod session;
 #[cfg(test)]
@@ -34,7 +35,11 @@ pub use self::handle::ApplyHandle;
 use self::handle::Reporter;
 pub use self::inhibit::Inhibitor;
 pub use self::launcher::{HelperLauncher, Launcher};
+pub use self::plan_id::PlanId;
+use crate::queue::Marked;
 use crate::waking::{self, Wake};
+
+const PANICKED: &str = "the apply service panicked";
 
 #[derive(Debug)]
 pub enum ApplyCommand {
@@ -43,6 +48,7 @@ pub enum ApplyCommand {
     Run {
         id: PlanId,
         plan: Plan,
+        marked: Marked,
     },
     /// Bytes for the running program, as the terminal encodes keys.
     Input(Vec<u8>),
@@ -142,23 +148,6 @@ impl HelperFault {
     }
 }
 
-/// Names a sent plan. Its sender counts them, so two plans sent within
-/// one frame still tell their reports apart.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PlanId(u64);
-
-impl PlanId {
-    pub const fn new(number: u64) -> Self {
-        Self(number)
-    }
-
-    /// The id of the plan its sender sends after this one.
-    #[must_use = "returns the next id, this one stays as it was"]
-    pub const fn next(self) -> Self {
-        Self(self.0.wrapping_add(1))
-    }
-}
-
 struct Run<'a> {
     commands: &'a mut UnboundedReceiver<ApplyCommand>,
     reporter: &'a Reporter,
@@ -193,7 +182,11 @@ impl Run<'_> {
                 self.stop_asked = true;
                 Some(Answer::Finish)
             }
-            ApplyCommand::Run { id, plan: _ } => {
+            ApplyCommand::Run {
+                id,
+                plan: _,
+                marked: _,
+            } => {
                 self.reporter.report(Report::Busy { plan: id });
                 None
             }
@@ -229,7 +222,7 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
         if let Err(error) = serving.await
             && error.is_panic()
         {
-            reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
+            reporter.helper_failed(HelperFault::Lost(PANICKED.to_owned()));
             if reporter.end_running() {
                 reporter.report(Report::PlanFinished { succeeded: false });
             }
@@ -246,13 +239,18 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
 
 async fn fail_every_run(commands: &mut UnboundedReceiver<ApplyCommand>, reporter: &Reporter) {
     while let Some(command) = commands.recv().await {
-        if let ApplyCommand::Run { id, plan: _ } = command {
+        if let ApplyCommand::Run {
+            id,
+            plan: _,
+            marked: _,
+        } = command
+        {
             // The pages that wait for a plan learn its end only after its start.
             reporter.report(Report::PlanStarted {
                 plan: id,
                 steps: Vec::new(),
             });
-            reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
+            reporter.helper_failed(HelperFault::Lost(PANICKED.to_owned()));
             reporter.report(Report::PlanFinished { succeeded: false });
         }
     }
@@ -272,7 +270,11 @@ async fn serve(
 
     while let Some(command) = next(commands, &mut refused, &reporter).await {
         match command {
-            ApplyCommand::Run { id, plan } => {
+            ApplyCommand::Run {
+                id,
+                plan,
+                mut marked,
+            } => {
                 let alone = match alone(&plan, launcher.as_ref()).await {
                     Ok(alone) => alone,
                     Err(runs) => {
@@ -292,13 +294,17 @@ async fn serve(
                 // Only the number of steps: a plan may hold whole config
                 // files.
                 let span = tracing::info_span!("apply", steps = plan.steps().len());
-                let succeeded = run_plan(id, plan, &mut run, &launcher)
+                let succeeded = run_plan(id, plan, &mut marked, &mut run, &launcher)
                     .instrument(span)
                     .await;
 
                 // The window may end with this report.
-                alone.end().await;
+                let lock = alone.end().await;
                 reporter.report(Report::PlanFinished { succeeded });
+
+                // The next run reads what this one leaves in the queue.
+                marked.settled().await;
+                drop(lock);
             }
             ApplyCommand::Resize(new) => size = Some(new),
             ApplyCommand::Input(mut bytes) => bytes.zeroize(),
@@ -323,12 +329,20 @@ pub fn listed(plan: &Plan) -> Vec<Listed> {
         .collect()
 }
 
-async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn Launcher>) -> bool {
+async fn run_plan(
+    id: PlanId,
+    plan: Plan,
+    marked: &mut Marked,
+    run: &mut Run<'_>,
+    launcher: &Arc<dyn Launcher>,
+) -> bool {
     tracing::info!("the plan started");
     run.reporter.report(Report::PlanStarted {
         plan: id,
         steps: listed(&plan),
     });
+
+    marked.written().await;
 
     // Taken after the start, so a page that waits on the plan is told its
     // end even when the hold panics.

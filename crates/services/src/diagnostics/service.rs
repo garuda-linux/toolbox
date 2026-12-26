@@ -14,7 +14,7 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::{Sender, UnboundedReceiver, UnboundedSender, channel, unbounded_channel};
 use toolbox_plan::VariantArray as _;
 use toolbox_privatebin::Transport;
-use toolbox_pty::strip_ansi;
+use toolbox_pty::cut_ansi;
 use toolbox_state::diagnostics::{Collector, Outcome, Redacted, Selection, full_report, redact};
 use toolbox_system::DiagnosticSource;
 
@@ -25,7 +25,7 @@ pub enum Request {
     Collect(Selection),
     Cancel,
     /// The text the confirm dialog showed.
-    Upload(String),
+    Upload(Arc<Redacted>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub enum DiagnosticsNote {
     Stopped(Selection),
     /// The finished report as it may leave the machine. Comes right
     /// after its `Finished`.
-    Shareable(Redacted),
+    Shareable(Arc<Redacted>),
     Cancelled,
     Upload(ShareNote),
 }
@@ -69,7 +69,7 @@ enum Ended {
     Collected {
         outcome: Outcome,
         /// Only a report may leave the machine.
-        shareable: Option<Redacted>,
+        shareable: Option<Arc<Redacted>>,
     },
 }
 
@@ -145,7 +145,7 @@ impl Service {
             };
 
             let shareable = match &outcome {
-                Outcome::Report(text) => Some(redact(&strip_ansi(text), &source.known())),
+                Outcome::Report(text) => Some(Arc::new(redact(&cut_ansi(text), &source.known()))),
                 Outcome::Unavailable | Outcome::Refused(_) | Outcome::Failed(_) => None,
             };
 

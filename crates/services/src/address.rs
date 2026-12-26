@@ -8,6 +8,7 @@ use core::net::IpAddr;
 use core::time::Duration;
 
 use toolbox_https::{Https, RequestError, Rules};
+use toolbox_plan::protocol::RealRun;
 use toolbox_state::network::{ADDRESS_SERVICE, public_address};
 
 /// A lookup answers a few lines. Whoever clicked waits for it.
@@ -40,18 +41,12 @@ pub struct KdeGeoIp(Https);
 
 impl KdeGeoIp {
     #[must_use = "the lookup does nothing until asked"]
-    pub fn new() -> Self {
+    pub fn new(_real: RealRun) -> Self {
         Self(Https::new(&Rules {
             host: ADDRESS_HOST,
             timeout: ADDRESS_TIMEOUT,
             max_body_bytes: MAX_ADDRESS_BYTES,
         }))
-    }
-}
-
-impl Default for KdeGeoIp {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

@@ -1,16 +1,16 @@
+mod hidden;
 mod while_uploading;
 
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::sync::Arc;
-use std::time::Instant;
 
 use parking_lot::Mutex;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use toolbox_plan::VariantArray as _;
 use toolbox_privatebin::{RequestError, Transport};
-use toolbox_state::diagnostics::{Collector, Known, Outcome, Selection};
+use toolbox_state::diagnostics::{Collector, Known, Outcome, Selection, redact};
 use toolbox_system::DiagnosticSource;
 
 use super::{DiagnosticsHandle, DiagnosticsNote, DiagnosticsSink, Request, serve};
@@ -85,36 +85,9 @@ impl Transport for Server {
 
 struct Panics;
 
-/// Holds every upload until `open` is set, like a slow server.
-#[derive(Default)]
-struct Gate {
-    open: AtomicBool,
-    posts: AtomicUsize,
-}
-
 impl DiagnosticSource for Panics {
     fn collect(&self, _collector: Collector, _cancel: &Arc<AtomicBool>) -> Option<Outcome> {
         panic!("the collector panicked");
-    }
-}
-
-impl Transport for Gate {
-    fn post(&self, url: &str, body: &str) -> Result<String, RequestError> {
-        self.posts.fetch_add(1, Ordering::SeqCst);
-
-        let deadline = Instant::now() + Duration::from_secs(10);
-
-        while !self.open.load(Ordering::SeqCst) {
-            if Instant::now() >= deadline {
-                return Err(RequestError::NoAnswer(Arc::new(
-                    toolbox_https::ClientError::Io(std::io::Error::other("the gate never opened")),
-                )));
-            }
-
-            std::thread::sleep(Duration::from_millis(5));
-        }
-
-        DryRunTransport.post(url, body)
     }
 }
 
@@ -141,6 +114,10 @@ where
 
 fn one(collector: Collector) -> Request {
     Request::Collect(Selection::One(collector))
+}
+
+fn upload(plain: &str) -> Request {
+    Request::Upload(Arc::new(redact(plain, &Known::default())))
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -295,7 +272,7 @@ async fn an_upload_sends_the_text_encrypted_and_reports_the_link() {
 
     let (handle, mut heard) = start(Fake, Arc::<Server>::clone(&server));
 
-    handle.send(Request::Upload("the secret report".to_owned()));
+    handle.send(upload("the secret report"));
 
     assert_eq!(
         heard.recv().await,
@@ -309,10 +286,11 @@ async fn an_upload_sends_the_text_encrypted_and_reports_the_link() {
     assert!(
         paste
             .link
+            .as_str()
             .starts_with("https://bin.garudalinux.org/?abcdef0123456789#")
     );
     assert_eq!(
-        paste.delete_link,
+        paste.delete_link.as_str(),
         "https://bin.garudalinux.org/?pasteid=abcdef0123456789&deletetoken=aa11"
     );
 
@@ -320,40 +298,6 @@ async fn an_upload_sends_the_text_encrypted_and_reports_the_link() {
 
     assert_eq!(bodies.len(), 1);
     assert!(!bodies[0].contains("secret report"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_second_upload_while_one_runs_is_refused() {
-    let gate = Arc::new(Gate::default());
-    let (handle, mut heard) = start(Fake, Arc::<Gate>::clone(&gate));
-
-    handle.send(Request::Upload("first".to_owned()));
-    handle.send(Request::Upload("second".to_owned()));
-
-    assert_eq!(
-        heard.recv().await,
-        Some(DiagnosticsNote::Upload(ShareNote::Started))
-    );
-
-    gate.open.store(true, Ordering::SeqCst);
-
-    assert!(matches!(
-        heard.recv().await,
-        Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(_))))
-    ));
-    assert_eq!(gate.posts.load(Ordering::SeqCst), 1);
-
-    handle.send(Request::Upload("third".to_owned()));
-
-    assert_eq!(
-        heard.recv().await,
-        Some(DiagnosticsNote::Upload(ShareNote::Started))
-    );
-    assert!(matches!(
-        heard.recv().await,
-        Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(_))))
-    ));
-    assert_eq!(gate.posts.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -367,7 +311,7 @@ async fn a_failed_upload_reports_the_reason() {
 
     let (handle, mut heard) = start(Fake, server);
 
-    handle.send(Request::Upload("report".to_owned()));
+    handle.send(upload("report"));
     heard.recv().await;
 
     assert_eq!(

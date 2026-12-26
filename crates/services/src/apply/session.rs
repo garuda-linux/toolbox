@@ -2,20 +2,22 @@
 //! on stdout. The process is reaped in [`Session::close`].
 
 mod process;
+mod request;
 #[cfg(test)]
 mod tests;
 mod verdict;
 
-use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines};
+use tokio::io::{AsyncBufReadExt as _, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::process::{Child, ChildStdout};
 use tokio::task::JoinHandle;
-use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, Request, decode, encode};
+use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, Request, decode};
 use toolbox_plan::{RootAction, Step, StepId};
 use tracing::Span;
-use zeroize::Zeroize as _;
+use zeroize::Zeroizing;
 
 use self::process::{forward_stderr, spawn};
+use self::request::{Outgoing, lines_of, write};
 use self::verdict::{Complaints, finish};
 use super::handle::Reporter;
 use super::{ApplyCommand, HelperFault, Launcher, Report, Run};
@@ -26,14 +28,6 @@ enum Heard {
     Some,
     /// `Event::Done` came: the helper ended the plan itself.
     Done,
-}
-
-/// What the session read or did in one turn of its loop.
-enum Turn {
-    Event(Event),
-    Junk,
-    Answered,
-    Ended,
 }
 
 pub(super) struct Session {
@@ -54,7 +48,11 @@ pub(super) struct Session {
 impl Session {
     /// Starts the helper with `request` and sends its secrets. `None` when
     /// it did not start, after the report.
-    pub async fn start(request: &Request, run: &Run<'_>, launcher: &dyn Launcher) -> Option<Self> {
+    pub async fn start(
+        request: &Request,
+        run: &mut Run<'_>,
+        launcher: &dyn Launcher,
+    ) -> Option<Self> {
         // Checked before the helper starts: it would wait for a line that
         // never comes.
         if let Some(step) = missing_secret(request) {
@@ -62,7 +60,7 @@ impl Session {
             return None;
         }
 
-        let (mut child, mut stdin) = match spawn(launcher) {
+        let (mut child, stdin) = match spawn(launcher) {
             Ok(started) => started,
             Err(error) => {
                 run.reporter
@@ -78,13 +76,7 @@ impl Session {
 
         let words = forward_stderr(&mut child);
 
-        send(&mut stdin, request).await;
-        send_secrets(&mut stdin, request).await;
-        if let Some(size) = run.starting_size() {
-            send(&mut stdin, &size).await;
-        }
-
-        Some(Self {
+        let mut session = Self {
             child,
             stdin,
             lines: BufReader::new(stdout).lines(),
@@ -95,7 +87,42 @@ impl Session {
             span: None,
             ended: false,
             stopping: false,
-        })
+        };
+
+        session.send_request(request, run, launcher).await;
+        Some(session)
+    }
+
+    /// Sends `request` and heeds the commands that come meanwhile.
+    async fn send_request(
+        &mut self,
+        request: &Request,
+        run: &mut Run<'_>,
+        launcher: &dyn Launcher,
+    ) {
+        let Some(mut outgoing) = Outgoing::new(request) else {
+            return;
+        };
+
+        if let Some(size) = run.starting_size() {
+            outgoing.push(&lines_of(size));
+        }
+
+        loop {
+            tokio::select! {
+                // A stop that is there already goes with the request.
+                biased;
+                Some(command) = run.commands.recv() => {
+                    let answers = self.obey(command, run, launcher);
+                    outgoing.push(&answers);
+                }
+                goes_on = outgoing.write(&mut self.stdin) => {
+                    if !goes_on {
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /// Reads the events of a root segment until its last step finished.
@@ -112,8 +139,8 @@ impl Session {
                 return self.steps_ok && self.heard == Heard::Done;
             }
 
-            let turn = self.turn(run, launcher).await;
-            if let Turn::Event(Event::Finished { step, outcome: _ }) = turn
+            let event = self.turn(run, launcher).await;
+            if let Some(Event::Finished { step, outcome: _ }) = event
                 && step == last
             {
                 return self.steps_ok;
@@ -135,15 +162,15 @@ impl Session {
                 return false;
             }
 
-            let turn = self.turn(run, launcher).await;
-            if let Turn::Event(Event::Waiting { step }) = turn
+            let event = self.turn(run, launcher).await;
+            if let Some(Event::Waiting { step }) = event
                 && step == gate
             {
                 if self.stopping {
                     return false;
                 }
 
-                send(&mut self.stdin, &Answer::Proceed { step: gate }).await;
+                write(&mut self.stdin, &lines_of(Answer::Proceed { step: gate })).await;
                 return true;
             }
         }
@@ -161,7 +188,7 @@ impl Session {
         // A cancel or finish sent before ends the helper on its own.
         if early && !self.ended && !self.stopping {
             self.stopping = true;
-            send(&mut self.stdin, &Answer::Cancel).await;
+            write(&mut self.stdin, &lines_of(Answer::Cancel)).await;
         }
 
         while !self.ended {
@@ -188,55 +215,64 @@ impl Session {
         finish(&mut child, steps_ok, heard, complaints, run.reporter).await
     }
 
-    async fn turn(&mut self, run: &mut Run<'_>, launcher: &dyn Launcher) -> Turn {
+    /// Handles the helper's next line or the next command. `None` when that
+    /// was no event.
+    async fn turn(&mut self, run: &mut Run<'_>, launcher: &dyn Launcher) -> Option<Event> {
         tokio::select! {
             line = self.lines.next_line() => {
                 let Some(line) = readable(line) else {
                     self.ended = true;
-                    return Turn::Ended;
+                    return None;
                 };
 
                 self.heed(&line, run.reporter).await
             }
             Some(command) = run.commands.recv() => {
-                let asking = waits_for_dialog(self.heard, launcher);
-                if asking && matches!(command, ApplyCommand::Cancel) {
-                    run.reporter.report(Report::CancelWaits);
-                }
-
-                let dismiss = asking && matches!(command, ApplyCommand::Finish);
-
-                if matches!(command, ApplyCommand::Cancel | ApplyCommand::Finish) {
-                    self.stopping = true;
-                }
-
-                // In parts: the helper refuses an input above its limit.
-                for mut answer in run.answer_for(command).into_iter().flat_map(Answer::parts) {
-                    send(&mut self.stdin, &answer).await;
-
-                    if let Answer::Input { data } = &mut answer {
-                        data.zeroize();
-                    }
-                }
-
-                // pkexec runs as the user until the password is right. After
-                // that the helper finds the finish, so it starts no step.
-                if dismiss && let Err(error) = self.child.start_kill() {
-                    tracing::debug!("the password question stays: {error}");
-                }
-
-                Turn::Answered
+                let answers = self.obey(command, run, launcher);
+                write(&mut self.stdin, &answers).await;
+                None
             }
         }
     }
 
-    async fn heed(&mut self, line: &str, reporter: &Reporter) -> Turn {
+    /// What `command` means for this session, as the lines the helper gets.
+    fn obey(
+        &mut self,
+        command: ApplyCommand,
+        run: &mut Run<'_>,
+        launcher: &dyn Launcher,
+    ) -> Zeroizing<Vec<u8>> {
+        let asking = waits_for_dialog(self.heard, launcher);
+        let (cancels, finishes) = (
+            matches!(command, ApplyCommand::Cancel),
+            matches!(command, ApplyCommand::Finish),
+        );
+
+        self.stopping |= cancels || finishes;
+
+        if asking && cancels {
+            run.reporter.report(Report::CancelWaits);
+        }
+
+        // pkexec runs as the user until the password is right. After that the
+        // helper finds the finish, so it starts no step.
+        if asking
+            && finishes
+            && let Err(error) = self.child.start_kill()
+        {
+            tracing::debug!("the password question stays: {error}");
+        }
+
+        run.answer_for(command).map(lines_of).unwrap_or_default()
+    }
+
+    async fn heed(&mut self, line: &str, reporter: &Reporter) -> Option<Event> {
         let event = match decode::<Event>(line) {
             Ok(event) => event,
             Err(error) => {
                 tracing::warn!("unreadable line from the helper: {error}");
                 self.heard = self.heard.max(Heard::Some);
-                return Turn::Junk;
+                return None;
             }
         };
 
@@ -254,7 +290,7 @@ impl Session {
             self.heard = self.heard.max(Heard::Some);
         }
 
-        Turn::Event(event)
+        Some(event)
     }
 }
 
@@ -320,43 +356,4 @@ fn missing_secret(request: &Request) -> Option<StepId> {
         .iter()
         .find(|step| needed.contains(&step.id) && step.action.secret().is_none())
         .map(|step| step.id)
-}
-
-/// A failed write means the helper is gone. Its exit tells the rest.
-async fn send<T>(stdin: &mut UnixStream, message: &T)
-where
-    T: serde::Serialize + Sync,
-{
-    let Ok(mut line) = encode(message).inspect_err(|error| {
-        tracing::warn!("answer to the helper not sent: {error}");
-    }) else {
-        return;
-    };
-
-    write(stdin, line.as_bytes()).await;
-    line.zeroize();
-}
-
-async fn write(stdin: &mut UnixStream, bytes: &[u8]) {
-    if let Err(error) = stdin.write_all(bytes).await {
-        tracing::debug!("cannot write to the helper: {error}");
-    }
-}
-
-/// The secret of every step that needs one, each on its own line after
-/// the request and outside its JSON, so no encoder, decoder or log on
-/// either side handles it. A dry run sends none.
-async fn send_secrets(stdin: &mut UnixStream, request: &Request) {
-    let needed = request.secret_steps();
-    for step in &request.steps {
-        if !needed.contains(&step.id) {
-            continue;
-        }
-
-        let Some(secret) = step.action.secret() else {
-            continue;
-        };
-
-        write(stdin, secret.wire_line(step.id).expose()).await;
-    }
 }

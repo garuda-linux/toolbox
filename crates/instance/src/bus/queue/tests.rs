@@ -31,8 +31,9 @@ impl Desk for Clerk {
     fn ask(&self, ask: Ask) {
         match self.answer.clone() {
             Some(answer) => {
-                self.asked.lock().push(ask.question);
-                ask.answer.send(answer).ok();
+                let (question, reply) = ask.open().unwrap();
+                self.asked.lock().push(question);
+                reply.send(answer).ok();
             }
             None => self.pending.lock().push(ask),
         }
@@ -106,15 +107,6 @@ async fn a_queue_too_large_for_the_bus_is_refused() {
     let error = queue(&clerk).changes().await.unwrap_err();
 
     assert_eq!(code(error), "too-large");
-}
-
-#[tokio::test]
-async fn a_full_window_refuses_at_once_as_too_many() {
-    let clerk = Clerk::answering(Some(Err(Refusal::TooMany)));
-
-    let error = queue(&clerk).edit("{}".to_owned()).await.unwrap_err();
-
-    assert_eq!(code(error), "too-many");
 }
 
 #[tokio::test]

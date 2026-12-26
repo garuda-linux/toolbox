@@ -1,3 +1,4 @@
+use toolbox_plan::WebUrl;
 use toolbox_privatebin::Paste;
 use toolbox_state::diagnostics::{Collector, Failure, Outcome, Refusal, Selection};
 
@@ -175,8 +176,10 @@ fn an_upload_keeps_the_report_and_ends_with_a_link_or_a_reason() {
     assert_eq!(page.share, Upload::Running);
 
     let paste = Paste {
-        link: "https://bin.garudalinux.org/?abc#key".to_owned(),
-        delete_link: "https://bin.garudalinux.org/?pasteid=abc&deletetoken=token".to_owned(),
+        link: WebUrl::from_static("https://bin.garudalinux.org/?abc#key"),
+        delete_link: WebUrl::from_static(
+            "https://bin.garudalinux.org/?pasteid=abc&deletetoken=token",
+        ),
     };
 
     assert_eq!(
@@ -207,8 +210,8 @@ fn a_new_collection_takes_the_last_upload_away() {
     let mut page = with_report();
 
     let paste = Paste {
-        link: "https://bin.garudalinux.org/?abc#key".to_owned(),
-        delete_link: String::new(),
+        link: WebUrl::from_static("https://bin.garudalinux.org/?abc#key"),
+        delete_link: WebUrl::from_static("https://bin.example/?pasteid=a"),
     };
 
     page.apply(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(paste))));
@@ -224,7 +227,7 @@ fn a_new_collection_takes_the_last_upload_away() {
 #[test]
 fn a_coloured_report_keeps_its_colours_to_show_and_a_plain_form_for_copy_and_upload() {
     let mut page = Page::default();
-    let printed = "\u{1b}[31m<b>failed</b>\u{1b}[0m & done\n";
+    let printed = "\u{1b}[31m<b>fai\u{200b}led</b>\u{1b}[0m & \u{202e}done\n";
 
     page.apply(finished(Outcome::Report(printed.to_owned())));
 

@@ -54,7 +54,7 @@ impl Queue {
     /// Takes what other writers did to the file, as [`Queue::take`] does.
     /// Returns whether they changed anything.
     pub fn take_outside(&mut self) -> bool {
-        let found = match &self.storage {
+        let found = match &mut self.storage {
             Storage::File(writer) => writer.found(),
             Storage::Memory | Storage::Held(_) => return false,
         };
@@ -68,13 +68,10 @@ impl Queue {
             return;
         }
 
-        match domains::all() {
-            Ok(domains) => {
-                for edit in found {
-                    self.take(edit, &domains);
-                }
-            }
-            Err(error) => tracing::error!("the change domains are broken: {error}"),
+        let domains = domains::all();
+
+        for edit in found {
+            self.take(edit, &domains);
         }
     }
 }

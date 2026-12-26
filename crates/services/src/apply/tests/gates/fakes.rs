@@ -15,8 +15,8 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, encode};
 use toolbox_plan::{Plan, Step, UserAction};
 
-use super::super::shell;
-use crate::apply::{ApplyCommand, Launcher, PlanId, Report, Reporter, serve};
+use super::super::{PLAN, sent, shell};
+use crate::apply::{ApplyCommand, Launcher, Report, Reporter, serve};
 
 /// One step of a fake helper's script, run by `sh`.
 pub enum Act {
@@ -131,12 +131,7 @@ pub async fn serve_when(
     let (reports, report_queue) = crate::waking::channel(crate::waking::Wake::none());
     let reporter = Reporter::new(reports);
 
-    commands
-        .send(ApplyCommand::Run {
-            id: PlanId::new(1),
-            plan,
-        })
-        .unwrap();
+    commands.send(sent(PLAN, plan)).unwrap();
     let serving = tokio::spawn(async move {
         serve(&mut command_queue, Arc::new(launcher), reporter).await;
     });

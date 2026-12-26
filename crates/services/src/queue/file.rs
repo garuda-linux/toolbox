@@ -3,19 +3,21 @@
 //! before the first write replaces it.
 
 mod disk;
+mod lock;
+mod task;
 #[cfg(test)]
 mod tests;
 
 use core::time::Duration;
-use std::fs::TryLockError;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use crossbeam_channel::Receiver;
 use parking_lot::Mutex;
 use tokio::runtime::Handle;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
+use tokio::task::JoinHandle;
 use toolbox_config::write_private;
 use toolbox_core::{ChangeSet, RestoreError, SavedChanges, domains};
 use toolbox_fs::absent_as_none;
@@ -24,13 +26,23 @@ use toolbox_state::Snapshot;
 use self::disk::Disk;
 #[cfg(any(test, feature = "testing"))]
 pub use self::disk::Writing;
+#[cfg(any(test, feature = "testing", feature = "selftest"))]
+pub use self::lock::lock;
+pub use self::lock::{applied_elsewhere, lock_path};
+use self::task::{start, stopped};
 use super::edit::QueueEdit;
 use super::{Looked, NotKeptError};
-use crate::waking::{self, Wake};
+use crate::waking::Wake;
 
 /// How long the task waits before it tries a write again that a command
 /// held up.
 const TRY_EVERY: Duration = Duration::from_secs(1);
+
+/// How long a run waits for another writer of the file, short enough for a run
+/// nobody else ends. A `queue add` mostly holds it for less, but far longer
+/// while it downloads the AUR's index or asks for a password.
+const RUN_WAITS: Duration = Duration::from_secs(3);
+const RUN_TRIES_EVERY: Duration = Duration::from_millis(20);
 
 /// How the file came back at start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,8 +71,9 @@ type Numbered = (u64, ChangeSet);
 enum Locked {
     /// The task leaves the file alone and tries again later.
     Yield,
-    /// The window closes and cannot wait for a run of minutes. That run
-    /// reads the file again before it writes, so it finds the change.
+    /// For a write that cannot wait for a run of minutes. Every command
+    /// reads the file again right before it writes, so only a write in that
+    /// moment gets lost. A run's own write tries [`Self::Yield`] first.
     Pass,
 }
 
@@ -82,6 +95,8 @@ pub(super) struct Writer {
     /// What the task, the window and its close share.
     disk: Arc<Mutex<Disk>>,
     life: Life,
+    /// When a look last found that another program applies the queue.
+    applied_at: Option<Instant>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,6 +127,7 @@ impl Writer {
             failed,
             disk,
             life: Life::First,
+            applied_at: None,
         }
     }
 
@@ -156,6 +172,23 @@ impl Writer {
             .map(|_| ())
     }
 
+    /// [`Self::flush`] off the frame, after other writers of the file.
+    /// `unsettled` goes once the file holds `changes` or could not take them.
+    pub(super) fn flush_soon(
+        &self,
+        changes: ChangeSet,
+        unsettled: Option<oneshot::Sender<()>>,
+    ) -> JoinHandle<()> {
+        let number = self.send(changes.clone());
+        let disk = Arc::clone(&self.disk);
+        let path = self.path.clone();
+
+        self.runtime.spawn_blocking(move || {
+            keep_after_others(&disk, &path, (number, changes), RUN_WAITS);
+            drop(unsettled);
+        })
+    }
+
     /// Hands `changes` to the task under the next number, and returns it.
     pub(super) fn send(&self, changes: ChangeSet) -> u64 {
         let mut number = 0;
@@ -193,11 +226,30 @@ impl Writer {
         }
     }
 
-    /// What other writers did to the file since the last call.
-    pub(super) fn found(&self) -> Vec<QueueEdit> {
-        self.disk
-            .try_lock()
-            .map_or_else(Vec::new, |mut disk| disk.take_found())
+    /// What other writers did to the file since the last call. While one of
+    /// them applies the queue, its changes are neither done nor cut off, so
+    /// they wait for its end, looked for once in [`TRY_EVERY`].
+    pub(super) fn found(&mut self) -> Vec<QueueEdit> {
+        if self.applied_at.is_some_and(|at| at.elapsed() < TRY_EVERY) {
+            return Vec::new();
+        }
+
+        let Some(mut disk) = self.disk.try_lock().filter(|disk| disk.has_found()) else {
+            return Vec::new();
+        };
+
+        if !applied_elsewhere(&self.path) {
+            return disk.take_found();
+        }
+
+        self.applied_at = Some(Instant::now());
+        let wake = self.wake.clone();
+        drop(self.runtime.spawn(async move {
+            tokio::time::sleep(TRY_EVERY).await;
+            wake.wake();
+        }));
+
+        Vec::new()
     }
 
     #[cfg(any(test, feature = "testing"))]
@@ -206,74 +258,47 @@ impl Writer {
     }
 }
 
-fn start(
-    numbered: Numbered,
+/// Writes `changes` once no other writer holds the file, and after `waits`
+/// all the same. A failed write is only logged, as the task tries it once
+/// more and tells of it.
+fn keep_after_others(
+    disk: &Mutex<Disk>,
     path: &Path,
-    runtime: &Handle,
-    wake: Wake,
-    disk: &Arc<Mutex<Disk>>,
-) -> (watch::Sender<Numbered>, Receiver<NotKeptError>) {
-    let (newest, mut latest) = watch::channel(numbered);
-    latest.mark_unchanged();
-    let (failed, told) = waking::channel(wake.clone());
-    let path = path.to_path_buf();
-    let disk = Arc::clone(disk);
+    (number, changes): Numbered,
+    waits: Duration,
+) {
+    let started = Instant::now();
+    loop {
+        let locked = if started.elapsed() < waits {
+            Locked::Yield
+        } else {
+            Locked::Pass
+        };
 
-    drop(runtime.spawn(async move {
-        let mut waits = false;
-
-        loop {
-            let changed = latest.changed();
-            let open = if waits {
-                tokio::time::timeout(TRY_EVERY, changed)
-                    .await
-                    .map_or(true, |changed| changed.is_ok())
-            } else {
-                changed.await.is_ok()
-            };
-
-            if !open {
+        let kept = disk.lock().keep(path, number, &changes, locked);
+        match kept {
+            Ok(Kept::Waits) => std::thread::sleep(RUN_TRIES_EVERY),
+            Ok(Kept::Done) => return,
+            Err(failure) => {
+                tracing::warn!("{failure}");
                 return;
             }
-
-            let (number, queued) = latest.borrow_and_update().clone();
-            let target = path.clone();
-            let disk = Arc::clone(&disk);
-            let writing = move || {
-                let mut disk = disk.lock();
-                let kept = disk.keep(&target, number, &queued, Locked::Yield);
-                (kept, disk.has_found())
-            };
-
-            match tokio::task::spawn_blocking(writing).await {
-                Ok((kept, found)) => {
-                    waits = matches!(kept, Ok(Kept::Waits));
-                    if let Err(failure) = kept {
-                        tracing::warn!("{failure}");
-                        failed.send(failure);
-                    }
-
-                    if found {
-                        wake.wake();
-                    }
-                }
-                Err(_stopped) => {
-                    tracing::warn!("the queue writer stopped");
-                    failed.send(stopped(&path));
-                    return;
-                }
-            }
         }
-    }));
-
-    (newest, told)
+    }
 }
 
-fn stopped(path: &Path) -> NotKeptError {
-    NotKeptError {
-        path: path.to_path_buf(),
-        error: std::io::Error::other("the queue writer stopped"),
+/// [`Writer::flush`] for changes queued while a command holds the file at
+/// `path`. They join what is in it and win over its wish for the same thing.
+pub(super) fn join(path: &Path, own: &ChangeSet) -> Result<(), NotKeptError> {
+    let (mut changes, problems) = read(path, &Snapshot::default());
+    let mut disk = Disk::new(path, changes.clone(), Restored::of(&problems));
+
+    let edit = QueueEdit::between(&ChangeSet::default(), own);
+    for problem in edit.apply(&mut changes, &domains::all(), &Snapshot::default()) {
+        tracing::warn!("dropped a change queued beside a run: {problem}");
     }
+
+    disk.keep(path, 1, &changes, Locked::Pass).map(|_| ())
 }
 
 /// The queue saved at `path`, compared with `snapshot`, and what could not
@@ -300,13 +325,9 @@ fn restore(
     snapshot: &Snapshot,
 ) -> (ChangeSet, Vec<RestoreError>) {
     let mut changes = ChangeSet::default();
-    let problems = match (saved, domains::all()) {
-        (Ok(saved), Ok(domains)) => domains.restore(&mut changes, &saved, snapshot),
-        (Err(problem), _) => vec![problem],
-        (Ok(_), Err(error)) => {
-            tracing::error!("the change domains are broken: {error}");
-            Vec::new()
-        }
+    let problems = match saved {
+        Ok(saved) => domains::all().restore(&mut changes, &saved, snapshot),
+        Err(problem) => vec![problem],
     };
 
     for problem in &problems {
@@ -339,47 +360,6 @@ pub fn store(path: &Path, saved: &SavedChanges) -> std::io::Result<()> {
 /// When the file is there but cannot be moved.
 pub fn keep_aside(path: &Path) -> std::io::Result<()> {
     absent_as_none(std::fs::rename(path, aside_path(path))).map(drop)
-}
-
-/// The lock of the queue at `path`, held until the file is dropped. A
-/// command holds it from its read to its write, `queue apply` for the
-/// whole run. The lock file stays, as removing it would race.
-///
-/// # Errors
-///
-/// When the lock file cannot be opened or locked.
-#[cfg(any(test, feature = "testing", feature = "selftest"))]
-pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
-    toolbox_fs::locked(&lock_path(path))
-}
-
-/// Whether a command holds the lock of the queue at `path` now, as
-/// `queue apply` does while it runs. The window then neither restores the
-/// queue nor applies one, so no change runs twice.
-pub fn applied_elsewhere(path: &Path) -> bool {
-    let file = match std::fs::File::open(lock_path(path)) {
-        Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::NotFound => return false,
-        Err(error) => {
-            tracing::warn!("cannot tell whether a command holds the queue: {error}");
-            return false;
-        }
-    };
-
-    match file.try_lock_shared() {
-        Ok(()) => false,
-        Err(TryLockError::WouldBlock) => true,
-        Err(TryLockError::Error(error)) => {
-            tracing::warn!("cannot tell whether a command holds the queue: {error}");
-            false
-        }
-    }
-}
-
-pub fn lock_path(path: &Path) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(".lock");
-    name.into()
 }
 
 pub fn aside_path(path: &Path) -> PathBuf {

@@ -1,6 +1,9 @@
+use core::time::Duration;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
+use parking_lot::Mutex;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
@@ -9,8 +12,10 @@ use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 
 use super::disk::Disk;
-use super::{Locked, Restored, applied_elsewhere, keep_aside, lock, read, store};
-use crate::queue::{Looked, Queue};
+use super::{
+    Locked, Restored, applied_elsewhere, keep_after_others, keep_aside, lock, read, store,
+};
+use crate::queue::{Flushed, Looked, Queue};
 use crate::testing::until;
 use crate::waking::Wake;
 
@@ -53,6 +58,23 @@ fn a_file_kept_aside_replaces_the_older_backup() {
 
     assert!(!path.exists());
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "newer");
+}
+
+/// `queue apply` of another session holds the lock for minutes, and a run
+/// waits for the write that marks its changes.
+#[test]
+fn a_write_passes_a_lock_that_stays_held() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let _command = lock(&path).unwrap();
+    let disk = Mutex::new(Disk::new(&path, ChangeSet::default(), Restored::Whole));
+    let waits = Duration::from_millis(50);
+    let started = Instant::now();
+
+    keep_after_others(&disk, &path, (1, firefox()), waits);
+
+    assert!(started.elapsed() >= waits);
+    assert_eq!(read(&path, &Snapshot::default()).0.len(), 1);
 }
 
 #[test]
@@ -113,7 +135,7 @@ fn a_flush_writes_the_queue_at_once() {
         Restored::Whole,
     );
 
-    queue.flush().unwrap();
+    assert_eq!(queue.flush().unwrap(), Flushed::Kept);
 
     assert_eq!(read(&path, &Snapshot::default()).0.len(), 1);
 }

@@ -56,10 +56,26 @@ pub enum Answered {
     Edited,
 }
 
+/// A question whose caller may give up before it is answered.
 #[derive(Debug)]
 pub struct Ask {
-    pub question: Question,
-    pub answer: oneshot::Sender<Result<Answered, Refusal>>,
+    question: Question,
+    reply: Reply,
+}
+
+pub type Reply = oneshot::Sender<Result<Answered, Refusal>>;
+
+impl Ask {
+    pub fn new(question: Question) -> (Self, oneshot::Receiver<Result<Answered, Refusal>>) {
+        let (reply, answered) = oneshot::channel();
+        (Self { question, reply }, answered)
+    }
+
+    /// `None` once the caller gave up. It told its user that nothing
+    /// happened, so nothing may.
+    pub fn open(self) -> Option<(Question, Reply)> {
+        (!self.reply.is_closed()).then_some((self.question, self.reply))
+    }
 }
 
 /// The app's side: takes a question on the bus's threads and answers it
@@ -110,8 +126,8 @@ impl Queue {
 
 impl Queue {
     async fn pass(&self, question: Question) -> zbus::fdo::Result<Answered> {
-        let (answer, answered) = oneshot::channel();
-        self.desk.ask(Ask { question, answer });
+        let (ask, answered) = Ask::new(question);
+        self.desk.ask(ask);
 
         match tokio::time::timeout(self.limit, answered).await {
             Ok(Ok(reply)) => reply.map_err(failed),

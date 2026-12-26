@@ -4,12 +4,14 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use jiff::Timestamp;
 use toolbox_plan::VariantArray as _;
 use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{Collector, Failure, Outcome, Redacted, Refusal, Selection};
+use toolbox_text::OutsideText;
 
 use super::service::DiagnosticsNote;
 use crate::share::Upload;
@@ -47,7 +49,7 @@ pub struct Page {
     pub raw: String,
     /// The plain report as it may leave the machine: what the upload
     /// question shows and the upload sends. `None` until it is ready.
-    pub shareable: Option<Redacted>,
+    pub shareable: Option<Arc<Redacted>>,
     pub share: Upload,
     /// When the shown report came in. The owner of the clock stamps it, so
     /// a page stays plain state.
@@ -99,9 +101,7 @@ impl Page {
     fn show(&mut self, raw: String) {
         let started = Instant::now();
 
-        // Everything that leaves the page (the clipboard, the upload and
-        // its confirm dialog) gets plain text.
-        self.report = strip_ansi(&raw);
+        self.report = plain(&raw).into_string();
 
         tracing::debug!(
             "a report of {} bytes: plain text of {} bytes after {} µs",
@@ -141,6 +141,11 @@ impl Page {
         self.collected = None;
         self.part = None;
     }
+}
+
+/// What `printed` is in the clipboard and on the command line.
+fn plain(printed: &str) -> OutsideText {
+    OutsideText::of_output(&strip_ansi(printed))
 }
 
 /// Its place among the collectors of a full report, from 1.

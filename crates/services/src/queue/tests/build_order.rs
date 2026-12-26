@@ -49,5 +49,5 @@ fn a_queue_restored_with_a_waiting_build_is_held_until_the_build_is_taken_out() 
         AurPackages::ID,
         &AurPackages::key(&package("yay-bin")),
     );
-    queue.plan().unwrap();
+    sendable(&queue);
 }

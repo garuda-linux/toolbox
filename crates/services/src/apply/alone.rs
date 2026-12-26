@@ -22,14 +22,20 @@ pub(super) struct CommandRuns(PathBuf);
 pub(super) struct Alone(Option<File>);
 
 impl Alone {
-    pub(super) async fn end(self) {
-        let Some(held) = self.0 else {
-            return;
-        };
+    /// Takes the mark. The lock goes with the returned file.
+    #[must_use = "the lock is let go before the queue is settled"]
+    pub(super) async fn end(self) -> Option<File> {
+        let held = self.0?;
 
-        if let Err(error) = blocking(move || run_lock::clear(&held)).await {
-            tracing::warn!("the run's mark stays: {error}");
-        }
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = run_lock::clear(&held) {
+                tracing::warn!("the run's mark stays: {error}");
+            }
+
+            held
+        })
+        .await
+        .ok()
     }
 }
 

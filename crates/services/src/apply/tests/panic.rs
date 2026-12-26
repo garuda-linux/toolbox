@@ -4,10 +4,8 @@ use std::sync::Arc;
 use tokio::process::Command as Process;
 use toolbox_plan::protocol::Mode;
 
-use super::root_plan;
-use crate::apply::{
-    ApplyCommand, ApplyHandle, HelperFault, Launcher, PlanId, Problem, Report, spawn,
-};
+use super::{root_plan, sent};
+use crate::apply::{ApplyHandle, HelperFault, Launcher, PlanId, Problem, Report, spawn};
 use crate::waking::Wake;
 
 /// Stands for a bug in the service: it panics when the plan starts.
@@ -51,10 +49,7 @@ fn a_plan_whose_run_panics_fails() {
     let handle = spawn(runtime.handle(), Wake::none(), Arc::new(Broken));
     let plan = PlanId::new(1);
 
-    handle.send(ApplyCommand::Run {
-        id: plan,
-        plan: root_plan(),
-    });
+    handle.send(sent(plan, root_plan()));
     let reports = failed_plan(&handle);
 
     assert!(fails(&reports, plan), "{reports:?}");
@@ -65,17 +60,11 @@ fn a_plan_whose_run_panics_fails() {
 fn a_plan_sent_after_the_panic_fails_at_once() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let handle = spawn(runtime.handle(), Wake::none(), Arc::new(Broken));
-    handle.send(ApplyCommand::Run {
-        id: PlanId::new(1),
-        plan: root_plan(),
-    });
+    handle.send(sent(PlanId::new(1), root_plan()));
     failed_plan(&handle);
 
     let later = PlanId::new(2);
-    handle.send(ApplyCommand::Run {
-        id: later,
-        plan: root_plan(),
-    });
+    handle.send(sent(later, root_plan()));
     let reports = failed_plan(&handle);
 
     assert!(fails(&reports, later), "{reports:?}");
