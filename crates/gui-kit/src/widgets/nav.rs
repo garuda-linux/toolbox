@@ -2,7 +2,7 @@
 
 use egui::{Color32, Id, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
-use super::focus::{item_focus_line, selected_focus_line};
+use super::focus::{item_focus_line, selected_focus_ring};
 use super::press::{Pointer, item_fill, paint_item};
 use super::roving::{self, Axes, Roving, Setup};
 use super::text::cut;
@@ -222,7 +222,7 @@ fn row_in(
         item_focus_line(ui, &response, highlight, selected);
 
         let ink = if selected {
-            selected_focus_line(ui, &response, highlight, RADIUS, tokens.selection_text);
+            selected_focus_ring(ui, &response, highlight, RADIUS, tokens.selection_text);
             tokens.selection_text
         } else {
             tokens.sidebar_text

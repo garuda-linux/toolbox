@@ -1,14 +1,13 @@
-//! A selected item the keys focused shows a line in its text colour along
-//! its fill's bottom, as its fill hides the Highlight line of the others.
+//! A selected item the keys focused shows a ring in its text colour inside
+//! its fill, as its fill hides the Highlight line of the others.
 
 use egui::accesskit::Role;
-use egui::{Key, Theme};
+use egui::{Key, Rect, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::super::{ListItem, NavLook, NavWidth, RowHeights, RowList, nav_row};
-use crate::testing::{harness, lines_in, tab_into};
-use crate::theme::RADIUS;
+use crate::testing::{harness, rings_in, tab_into};
 use crate::{icons, theme, tokens};
 
 const LOOK: NavLook = NavLook {
@@ -48,55 +47,37 @@ fn shown(theme: Theme, glass: bool) -> Harness<'static> {
     harness
 }
 
-/// The lines in the selected text colour, as their y and x ends.
-fn marks(harness: &Harness<'_>) -> Vec<(f32, f32, f32)> {
-    lines_in(harness, tokens::current(&harness.ctx).selection_text)
-        .into_iter()
-        .map(|[start, end]| (start.y, start.x.min(end.x), start.x.max(end.x)))
-        .collect()
+fn rings(harness: &Harness<'_>) -> Vec<Rect> {
+    rings_in(harness, tokens::current(&harness.ctx).selection_text)
 }
 
 #[test]
-fn the_focused_open_page_shows_a_line_inside_its_highlight() {
+fn the_focused_open_page_shows_a_ring_inside_its_highlight() {
     for glass in [false, true] {
         let mut harness = shown(Theme::Dark, glass);
-        assert_eq!(marks(&harness), [], "no mark before a key");
+        assert_eq!(rings(&harness), [], "no mark before a key");
 
         harness.key_press(Key::Tab);
         harness.run();
         assert!(harness.get_by_label("Home").is_focused());
 
         let row = harness.get_by_label("Home").rect();
-        let highlight = super::super::nav::highlight_rect(row);
-        let [(y, left, right)] = marks(&harness)[..] else {
-            panic!("one mark, glass {glass}: {:?}", marks(&harness));
-        };
-
-        assert!((y - (highlight.bottom() - 0.5)).abs() < 0.01, "{y}");
-        assert!((left - (highlight.left() + f32::from(RADIUS))).abs() < 0.01);
-        assert!((right - (highlight.right() - f32::from(RADIUS))).abs() < 0.01);
+        assert_eq!(
+            rings(&harness),
+            [super::super::nav::highlight_rect(row).shrink(2.0)],
+            "glass {glass}"
+        );
     }
 }
 
 #[test]
-fn the_focused_selected_row_shows_a_line_along_its_bottom() {
+fn the_focused_selected_row_shows_a_ring_inside_its_fill() {
     let mut harness = shown(Theme::Dark, false);
 
     assert!(tab_into(&mut harness, Role::ListItem));
-    assert!(
-        harness
-            .get_by_role_and_label(Role::ListItem, "alpha")
-            .is_focused()
-    );
-
-    let row = harness
-        .get_by_role_and_label(Role::ListItem, "alpha")
-        .rect();
-
-    assert_eq!(
-        marks(&harness),
-        [(row.bottom() - 0.5, row.left(), row.right())]
-    );
+    let row = harness.get_by_role_and_label(Role::ListItem, "alpha");
+    assert!(row.is_focused());
+    assert_eq!(rings(&harness), [row.rect().shrink(2.0)]);
 }
 
 #[test]

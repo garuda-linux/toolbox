@@ -28,7 +28,7 @@ pub(super) use flat::paint_small_button;
 pub use flat::{ICON_PADDING, icon_button, icon_button_width, refresh_button_busy, sidebar_button};
 use look::{accent_fill, press_overlay, push_fill, push_shadow, push_width, tool_fill};
 
-use super::focus::{focus_from_keyboard, ring_inside};
+use super::focus::{focus_from_keyboard, ring_on_fill};
 use super::line;
 use super::press::{Pointer, describe_button, first_click, hover_amount};
 use super::top_light::paint_button_top_light;
@@ -212,7 +212,7 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
 
             paint_push_face(ui, face, fill, state);
             if kind == ButtonKind::Accent && focused {
-                ring_inside(ui, face, CONTROL_RADIUS, ink);
+                ring_on_fill(ui, face, CONTROL_RADIUS, ink);
             }
         } else {
             ui.painter()

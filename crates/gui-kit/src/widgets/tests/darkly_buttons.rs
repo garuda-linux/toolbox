@@ -14,7 +14,7 @@ use crate::desktop::kde::parse;
 use crate::icons;
 use crate::palette::Palette;
 use crate::testing::desktop::kde::{BREEZEDARK_COLORS, INSTALLED_KDEGLOBALS};
-use crate::testing::{fill_under, harness};
+use crate::testing::{fill_under, harness, rings_in};
 use crate::tokens::{Tokens, contrast, darkly};
 
 pub(super) fn tokens(theme: Theme) -> Tokens {
@@ -100,25 +100,13 @@ fn a_focused_accent_button_keeps_its_fill_and_shows_a_ring() {
     harness.run();
     let tokens = crate::tokens::current(&harness.ctx);
     assert_eq!(fill_at(&harness, "Apply"), Some(tokens.accent_tint));
-    assert_eq!(rings(&harness, tokens.on_accent), 0);
+    assert_eq!(rings_in(&harness, tokens.on_accent), []);
 
     harness.key_press(Key::Tab);
     harness.run();
     assert!(harness.get_by_label("Apply").is_focused());
     assert_eq!(fill_at(&harness, "Apply"), Some(tokens.accent_tint));
-    assert_eq!(rings(&harness, tokens.on_accent), 1);
-}
-
-/// How many outlines of `colour` the last frame painted.
-fn rings(harness: &egui_kittest::Harness<'_>, colour: egui::Color32) -> usize {
-    harness
-        .output()
-        .shapes
-        .iter()
-        .filter(|clipped| {
-            matches!(&clipped.shape, egui::Shape::Rect(rect) if rect.stroke.color == colour)
-        })
-        .count()
+    assert_eq!(rings_in(&harness, tokens.on_accent).len(), 1);
 }
 
 #[test]

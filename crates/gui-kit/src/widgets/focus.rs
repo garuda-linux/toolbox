@@ -77,6 +77,12 @@ pub fn edge_ring(ui: &Ui, response: &Response, rect: Rect, radius: u8) {
     }
 }
 
+/// A ring in the text colour `ink` of an accent `fill`, with the accent on
+/// both sides of it. At the edge it would run into a dark window.
+pub(super) fn ring_on_fill(ui: &Ui, fill: Rect, radius: u8, ink: Color32) {
+    ring_inside(ui, fill.shrink(2.0), radius.saturating_sub(2), ink);
+}
+
 pub(super) fn ring_inside(ui: &Ui, rect: Rect, radius: u8, ink: Color32) {
     ui.painter().rect_stroke(
         rect,
@@ -120,11 +126,23 @@ pub(super) fn item_focus_line(ui: &Ui, response: &Response, rect: Rect, selected
 }
 
 /// The focus mark of a selected item, whose fill hides the Highlight line:
-/// a 1 px line in its text colour `ink` along the bottom of its `fill`,
-/// inside its `radius` corners.
-pub fn selected_focus_line(ui: &Ui, response: &Response, fill: Rect, radius: u8, ink: Color32) {
+/// a ring in its text colour `ink` inside its `fill`.
+pub fn selected_focus_ring(ui: &Ui, response: &Response, fill: Rect, radius: u8, ink: Color32) {
     if focus_from_keyboard(ui, response) {
-        line_inside(ui, fill, radius, ink);
+        ring_on_fill(ui, fill, radius, ink);
+    }
+}
+
+/// The focus mark of the terminal while nothing runs, the line of a focused
+/// tile along the bottom of its `frame`.
+pub fn terminal_focus_line(ui: &Ui, response: &Response, frame: Rect) {
+    if focus_from_keyboard(ui, response) {
+        line_inside(
+            ui,
+            frame,
+            CARD_RADIUS,
+            tokens::current(ui.ctx()).accent_tint,
+        );
     }
 }
 

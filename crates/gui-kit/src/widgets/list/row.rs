@@ -6,7 +6,7 @@ use egui::style::ScrollAnimation;
 use egui::{Frame, Id, Margin, Rect, Response, Role, Shape, Ui, UiBuilder, WidgetInfo, vec2};
 
 use super::super::card::{self, divider, mark_raised, paint_hover, row_frame, shows_hover};
-use super::super::focus::{item_focus_line, selected_focus_line};
+use super::super::focus::{item_focus_line, selected_focus_ring};
 use super::super::layout::{SETTLED, moved, remeasured};
 use super::super::nav::mark_selected;
 use super::super::press::{Pointer, hover_amount};
@@ -195,7 +195,7 @@ fn focus(ui: &Ui, response: &Response, selected: bool) {
     item_focus_line(ui, response, response.rect, selected);
     if selected {
         let ink = tokens::current(ui.ctx()).selection_text;
-        selected_focus_line(ui, response, response.rect, 0, ink);
+        selected_focus_ring(ui, response, response.rect, 0, ink);
     }
 }
 

@@ -25,7 +25,7 @@ use toolbox_core::features::services::daemon_reload;
 use toolbox_gui_kit::fonts::SMALL;
 use toolbox_gui_kit::terminal_view::TerminalView;
 use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{Tone, banner, selected_focus_line};
+use toolbox_gui_kit::widgets::{Tone, banner, terminal_focus_line};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{Editor, StepId};
@@ -256,7 +256,7 @@ fn terminal(ui: &mut Ui, console: &mut Console, commands: &CommandSender) {
             // Without the cursor of a run nothing else shows a key's focus.
             if !running {
                 let (response, rect) = (&framed.inner.response, framed.response.rect);
-                selected_focus_line(ui, response, rect, CARD_RADIUS, tokens.accent_tint);
+                terminal_focus_line(ui, response, rect);
             }
 
             framed.inner

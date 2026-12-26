@@ -12,7 +12,7 @@ use egui::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::RADIUS;
-use toolbox_gui_kit::widgets::{focus_from_keyboard, rich, selected_focus_line};
+use toolbox_gui_kit::widgets::{focus_from_keyboard, rich, selected_focus_ring};
 use toolbox_guide::{Guide, Link};
 
 const ENTRY_HEIGHT: f32 = 30.0;
@@ -124,7 +124,7 @@ pub(super) fn entry(ui: &mut Ui, title: &str, selected: bool) -> Response {
         }
 
         if selected {
-            selected_focus_line(ui, &response, rect, RADIUS, colour);
+            selected_focus_ring(ui, &response, rect, RADIUS, colour);
         }
 
         let room = rect.shrink2(vec2(INSET, 0.0));

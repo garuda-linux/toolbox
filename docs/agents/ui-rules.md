@@ -185,12 +185,12 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`press::Pointer::of_keyboard`, `focus::focus_from_keyboard`). A focused
   push button, tool button, tab, chip or removable cross fills with
   `decoration_focus`. Apply keeps its accent fill and shows a 2 px ring in
-  its text colour (`on_accent`) inside its edge, as the focus colour is the
+  its text colour (`on_accent`), 2 px inside its edge, as the focus colour is the
   accent in most colour schemes. An unselected list row shows a 1 px `accent_tint`
   line along its bottom edge. A selected row, sidebar entry or guide
-  contents entry, whose fill hides that line, shows a 1 px line in its
-  text colour along its fill's bottom, inside its corners
-  (`focus::selected_focus_line`), with and without the glass. A box of
+  contents entry, whose fill hides that line, shows a 2 px ring in its
+  text colour, 2 px inside its fill's edge (`focus::selected_focus_ring`),
+  with and without the glass. At the edge the ring would run into the window. A box of
   a page's own content that takes a click is a `ClickSurface`: a stat
   tile, a guide search hit, a guide picture. It and a link tile keep
   their hover fill and add the `accent_tint` line along their bottom,

@@ -86,7 +86,7 @@ pub use filter_chips::{Filter, filter_chips};
 pub(crate) use focus::install as install_focus;
 pub use focus::{
     edge_ring, focus_as_keyboard, focus_from_keyboard, keyboard_focus, pass_focus,
-    selected_focus_line,
+    selected_focus_ring, terminal_focus_line,
 };
 pub use form::{field_note, form_note, form_row, under_form_control};
 use heading::mark_heading;

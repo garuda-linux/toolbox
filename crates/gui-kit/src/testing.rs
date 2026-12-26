@@ -9,6 +9,7 @@ mod handles;
 mod keys;
 mod pointer;
 mod repaints;
+mod rings;
 mod shimmer;
 
 pub use caps::{
@@ -20,6 +21,7 @@ pub use handles::{scroll_handles, sideways_handles};
 pub use keys::keys_in_one_frame;
 pub use pointer::{click_at, double_click_at, push_click, scroll, wheel_at};
 pub use repaints::{Cover, Repaints, cover, repaints_once_settled};
+pub use rings::rings_in;
 pub use shimmer::{freeze_shimmer, shimmer_frozen};
 
 use crate::fonts::{FontFile, UiFaces, Weight};
