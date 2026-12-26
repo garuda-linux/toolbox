@@ -24,6 +24,9 @@ const SCHEME_GAP: f32 = 30.0;
 const GREY_CHROMA: f32 = 0.03;
 /// The turns of the accent the fill-up picks from, evenly round the wheel.
 const TURNS: u16 = 24;
+/// Degrees of room that count as a tie between two turns, as rounding
+/// alone would else pick the tile's hue.
+const TIE: f32 = 0.01;
 /// The share of the gap between the scheme's mean lightness and the
 /// fallback's that the tiles follow. Status colours sit far lighter than
 /// any tile a white letter reads on, and a lighter dark card such as
@@ -173,7 +176,7 @@ fn farthest_turn(accent: f32, taken: &[f32]) -> f32 {
         .map(|turn| f32::from(turn).mul_add(step, accent).rem_euclid(360.0))
         .fold((accent, -1.0_f32), |(best, best_room), hue| {
             let here = room(hue);
-            if here > best_room {
+            if here > best_room + TIE {
                 (hue, here)
             } else {
                 (best, best_room)

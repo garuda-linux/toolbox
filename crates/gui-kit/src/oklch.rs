@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use color::{ColorSpace as _, LinearSrgb, Oklab};
 use egui::Color32;
 use egui::ecolor::{gamma_u8_from_linear_f32, linear_f32_from_gamma_u8};
 
@@ -55,59 +56,13 @@ pub(crate) fn from_oklch(lightness: f32, chroma: f32, hue: f32) -> Color32 {
 }
 
 fn to_oklab(colour: Color32) -> [f32; 3] {
-    let [red, green, blue] = [colour.r(), colour.g(), colour.b()].map(linear_f32_from_gamma_u8);
-    let long = 0.412_221_46_f32.mul_add(red, 0.536_332_54_f32.mul_add(green, 0.051_445_99 * blue));
-    let medium = 0.211_903_5_f32.mul_add(red, 0.680_699_5_f32.mul_add(green, 0.107_396_96 * blue));
-    let short = 0.088_302_46_f32.mul_add(red, 0.281_718_84_f32.mul_add(green, 0.629_978_7 * blue));
-    let [long_root, medium_root, short_root] = [long.cbrt(), medium.cbrt(), short.cbrt()];
-
-    [
-        0.210_454_26_f32.mul_add(
-            long_root,
-            0.793_617_8_f32.mul_add(medium_root, -0.004_072_047 * short_root),
-        ),
-        1.977_998_5_f32.mul_add(
-            long_root,
-            (-2.428_592_2_f32).mul_add(medium_root, 0.450_593_7 * short_root),
-        ),
-        0.025_904_037_f32.mul_add(
-            long_root,
-            0.782_771_76_f32.mul_add(medium_root, -0.808_675_77 * short_root),
-        ),
-    ]
+    let linear = [colour.r(), colour.g(), colour.b()].map(linear_f32_from_gamma_u8);
+    LinearSrgb::convert::<Oklab>(linear)
 }
 
 /// Linear `sRGB` of an `OKLab` colour, whether or not it fits `sRGB`.
-fn oklab_to_linear([lightness, green_red, blue_yellow]: [f32; 3]) -> [f32; 3] {
-    let long = 0.396_337_78_f32
-        .mul_add(green_red, 0.215_803_76_f32.mul_add(blue_yellow, lightness))
-        .powi(3);
-
-    let medium = (-0.105_561_346_f32)
-        .mul_add(
-            green_red,
-            (-0.063_854_17_f32).mul_add(blue_yellow, lightness),
-        )
-        .powi(3);
-
-    let short = (-0.089_484_18_f32)
-        .mul_add(
-            green_red,
-            (-1.291_485_5_f32).mul_add(blue_yellow, lightness),
-        )
-        .powi(3);
-
-    [
-        4.076_741_7_f32.mul_add(
-            long,
-            (-3.307_711_6_f32).mul_add(medium, 0.230_969_93 * short),
-        ),
-        (-1.268_438_f32).mul_add(long, 2.609_757_4_f32.mul_add(medium, -0.341_319_4 * short)),
-        (-0.004_196_086_3_f32).mul_add(
-            long,
-            (-0.703_418_6_f32).mul_add(medium, 1.707_614_7 * short),
-        ),
-    ]
+fn oklab_to_linear(lab: [f32; 3]) -> [f32; 3] {
+    Oklab::convert::<LinearSrgb>(lab)
 }
 
 /// The `OKLab` colour with the most chroma, at its lightness and hue, that

@@ -27,6 +27,7 @@ thiserror.workspace = true
 tracing.workspace = true
 unicode-width.workspace = true
 skrifa.workspace = true
+color.workspace = true
 image.workspace = true
 jxl-oxide.workspace = true
 egui_kittest = { workspace = true, optional = true }

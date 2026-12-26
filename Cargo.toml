@@ -63,6 +63,8 @@ egui = { version = "0.38", default-features = false }
 epaint-color-fonts = { package = "epaint", version = "0.38", default-features = false, features = ["color_fonts"] }
 # The skrifa epaint 0.38 links, so the window carries one copy.
 skrifa = { version = "0.49.0", default-features = false, features = ["std"] }
+# The one epaint's vello_cpu links, so the window carries one copy.
+color = { version = "0.3.3", default-features = false, features = ["std"] }
 # GNOME leaves the title bar to the app. eframe does not pass this feature through.
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
 egui-wgpu = { version = "0.38", default-features = false }

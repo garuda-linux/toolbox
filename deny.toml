@@ -60,6 +60,7 @@ allow-wildcard-paths = true
 multiple-versions = "warn"
 wildcards = "deny"
 deny = [
+    { crate = "color", deny-multiple-versions = true, reason = "one copy with epaint's" },
     { crate = "native-tls", reason = "every request goes through rustls in toolbox-https" },
     { crate = "openssl", reason = "every request goes through rustls in toolbox-https" },
     { crate = "parking_lot", deny-multiple-versions = true, reason = "one copy with eframe's" },

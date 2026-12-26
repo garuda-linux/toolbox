@@ -5734,6 +5734,7 @@ dependencies = [
 name = "toolbox-gui-kit"
 version = "7.0.0"
 dependencies = [
+ "color",
  "egui",
  "egui-wgpu",
  "egui_extras",

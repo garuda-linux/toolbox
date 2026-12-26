@@ -12,13 +12,5 @@ pub(super) fn backup_stamp(now: &ZonedDateTime) -> String {
         now.clone()
     };
 
-    format!(
-        "{:04}{:02}{:02}-{:02}{:02}{:02}",
-        local.year(),
-        local.month(),
-        local.day(),
-        local.hour(),
-        local.minute(),
-        local.second()
-    )
+    local.strftime("%Y%m%d-%H%M%S").to_string()
 }
