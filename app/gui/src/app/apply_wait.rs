@@ -67,7 +67,6 @@ impl ApplyWait {
         let Self::Question { revision, focus } = *self else {
             return None;
         };
-
         if revision != queue {
             *self = Self::None;
             return None;

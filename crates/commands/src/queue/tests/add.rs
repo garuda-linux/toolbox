@@ -181,6 +181,7 @@ fn a_switch_off_the_system_meets_names_the_links_left() {
 
     for (change, reads) in [("enable", &linked), ("disable", &FakeSystem::default())] {
         let kept = met(change, reads);
+
         assert!(matches!(kept, Failed::Met), "{change}: {kept:?}");
     }
 }

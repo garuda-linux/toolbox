@@ -39,6 +39,7 @@ fn shown(theme: Theme, shown: Vec<Block>) -> Harness<'static, bool> {
                     .show(ui, |ui| {
                         let mut reader = Reader::new(None);
                         blocks(ui, &shown, &mut reader);
+
                         *copied |= reader.copied;
                     });
             },
@@ -83,6 +84,7 @@ fn code_blocks_with_the_pointer_on_one() {
     for (theme, name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
         let mut harness = both(theme);
         hover_first(&mut harness);
+
         results.add(harness.try_snapshot(format!("guide/code_blocks_hovered_{name}")));
     }
 }

@@ -24,6 +24,7 @@ pub(super) fn set(
         Err(error @ SettingError::NoSchemes(_)) => return unavailable(&error.to_string(), out),
         Err(error) => {
             crate::say_error(out, &error.to_string());
+
             return Exit::Usage;
         }
     };
@@ -38,9 +39,9 @@ pub(super) fn set(
             "Nothing to do: {} is {kept} already.",
             args.key.into_str()
         );
+
         return Exit::Success;
     }
-
     if args.dry_run {
         return match problem {
             Some(problem) => not_saved(&problem, out),
@@ -58,6 +59,7 @@ pub(super) fn set(
         |error| {
             let text = format!("the autostart link was not changed: {error}");
             crate::say_error(out, &text);
+
             Exit::Failure
         },
         |()| Exit::Success,

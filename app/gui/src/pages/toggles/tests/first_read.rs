@@ -71,6 +71,7 @@ fn read_again_on_the_banner_reads_the_system() {
 #[test]
 fn a_good_read_takes_the_banner_away() {
     let mut harness = page(CatalogId::Gaming, SnapshotRead::FirstFailed);
+
     read_as(&mut harness, SnapshotRead::Idle);
 
     assert!(harness.query_by_label(FAILED).is_none());

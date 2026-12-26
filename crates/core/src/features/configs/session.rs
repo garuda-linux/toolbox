@@ -177,6 +177,7 @@ impl Session {
         };
 
         *run = Run::Running;
+
         cancelled.then_some(Work::Cancel)
     }
 
@@ -363,6 +364,7 @@ impl Session {
     fn step<R>(&mut self, next: impl FnOnce(Self) -> (Self, R)) -> R {
         let (session, result) = next(core::mem::take(self));
         *self = session;
+
         result
     }
 }

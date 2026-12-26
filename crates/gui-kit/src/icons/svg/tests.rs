@@ -42,6 +42,7 @@ fn an_image_in_a_data_url_is_left_out() {
     let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgo="/></svg>"#;
 
     let tree = Tree::from_str(svg, &options()).unwrap();
+
     assert_eq!(images(&tree), 0);
 }
 

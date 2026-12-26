@@ -60,7 +60,6 @@ fn context_menu(
     let Some(at) = ctx.data(|data| data.get_temp::<Pos2>(at_id)) else {
         return;
     };
-
     if !Popup::is_id_open(ctx, id) {
         return;
     }

@@ -174,7 +174,6 @@ pub(super) fn owned_and_closed(
     if stat.st_uid != uid.get() {
         return Err(RouteProblemError::Foreign(what.to_owned()));
     }
-
     if Mode::from_raw_mode(stat.st_mode).intersects(GROUP_OR_OTHERS_WRITE) {
         return Err(RouteProblemError::Shared(what.to_owned()));
     }

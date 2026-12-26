@@ -122,6 +122,7 @@ fn search_in(
     let (mut response, cleared) = field(ui, edit, parts);
     if cleared {
         text.clear();
+
         ui.memory_mut(|memory| memory.request_focus(id));
     }
 

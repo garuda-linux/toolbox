@@ -125,6 +125,7 @@ impl PageView for MaintenancePage {
             && merges::show(dialog, ui.ctx(), context)
         {
             self.merges = None;
+
             context.commands.send(HomeCommand::CloseMerges);
         }
     }

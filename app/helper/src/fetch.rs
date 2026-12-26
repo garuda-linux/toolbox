@@ -43,6 +43,7 @@ pub fn run(path: &str) -> ExitCode {
         Ok(false) => refuse("it does not hand out this file"),
         Err(error) => {
             note(&format!("cannot read pacman's database: {error}"));
+
             ExitCode::FAILURE
         }
     }

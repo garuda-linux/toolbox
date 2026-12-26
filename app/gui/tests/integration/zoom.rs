@@ -172,6 +172,7 @@ fn a_focused_terminal_keeps_the_zoom_keys() {
 
     for key in [Key::Plus, Key::Equals, Key::Minus, Key::Num0] {
         press(&mut harness, key);
+
         assert!(near(zoom(&harness), 1.1), "{key:?}");
     }
 }

@@ -178,6 +178,7 @@ fn the_refresh_button_sits_in_one_spot_with_or_without_tabs_and_long_purposes() 
 
     for (subtitle, tabs) in [(short, true), (long, false), (long, true)] {
         let (other_title, refresh) = refresh_of(subtitle, tabs);
+
         assert!((other_title.top() - title.top()).abs() < 0.5);
         assert!(
             (refresh.center().y - plain.center().y).abs() < 0.5

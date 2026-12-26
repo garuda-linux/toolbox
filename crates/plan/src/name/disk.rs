@@ -154,7 +154,6 @@ fn shape(name: &str) -> Option<Shape> {
     if let Some(rest) = name.strip_prefix("sd").or_else(|| name.strip_prefix("vd")) {
         return lettered(rest);
     }
-
     if let Some(rest) = name.strip_prefix("nvme") {
         let (_controller, rest) = number(rest)?;
         let (_namespace, rest) = number(rest.strip_prefix('n')?)?;

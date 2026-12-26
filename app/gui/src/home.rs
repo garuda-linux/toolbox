@@ -231,6 +231,7 @@ impl PageService for Home {
             }
             HomeCommand::DismissProblem => {
                 self.problem = None;
+
                 Handled::taken()
             }
             HomeCommand::ReadMerges => {

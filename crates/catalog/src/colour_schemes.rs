@@ -186,7 +186,6 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
     if entry_url(&entry.source).is_none() {
         return Err(RuleError::BadUrl(entry.source));
     }
-
     if source::is_blank(&entry.licence) {
         return Err(RuleError::EmptyLicence);
     }

@@ -100,6 +100,7 @@ fn a_control_in_a_row_is_as_tall_as_outside_one() {
     for (name, control) in controls {
         let inside = height(true, control);
         let outside = height(false, control);
+
         assert!(
             (inside - outside).abs() < 0.5,
             "{name}: {inside} tall in a row, {outside} outside"
@@ -118,6 +119,7 @@ fn a_pill_shaped_control_keeps_the_pill_height_everywhere() {
     for in_row in [false, true] {
         for (name, control, expected) in controls {
             let tall = height(in_row, control);
+
             assert!(
                 (tall - expected).abs() < 0.5,
                 "{name}, in a row {in_row}: {tall} tall"

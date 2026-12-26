@@ -2,6 +2,7 @@ use super::{Choice, Part, Plural, UntranslatableError, Value, messages};
 
 fn one(source: &str) -> Result<Value, UntranslatableError> {
     let mut found = messages(source).expect("the source parses");
+
     assert_eq!(found.len(), 1, "one message");
     found.remove(0).value
 }

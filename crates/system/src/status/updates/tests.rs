@@ -139,6 +139,7 @@ fn checkupdates_output_without_a_readable_line_fails() {
 #[test]
 fn checkupdates_exit_1_fails_with_its_complaint() {
     let (_folder, fake) = script("", 1);
+
     let result = Checkupdates::with_program(fake).pending();
 
     assert!(
@@ -186,6 +187,7 @@ fn paru_exit_0_lists_updates_without_ignored_ones() {
 #[test]
 fn paru_exit_1_with_an_error_fails() {
     let (_folder, fake) = fake_program("", "error: failed to connect to aur.archlinux.org\n", 1);
+
     let result = Paru::with_program(fake).pending_aur();
 
     assert!(

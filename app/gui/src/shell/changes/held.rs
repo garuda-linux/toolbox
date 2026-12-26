@@ -102,12 +102,10 @@ pub fn unread(ui: &mut Ui, hold: &Hold, commands: &CommandSender) {
 
         return;
     }
-
     let Some(part) = part else {
         forget(ui.ctx());
         return;
     };
-
     if ui.data(|data| data.get_temp::<ReadPart>(again_id())) != Some(part) {
         return;
     }

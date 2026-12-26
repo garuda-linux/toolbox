@@ -202,13 +202,13 @@ where
     {
         return Ok(AnswerLine::End);
     }
-
     if line.len() > Answer::MAX_LINE_BYTES {
         if !line.ends_with(b"\n") {
             drain_line(input);
         }
 
         line.zeroize();
+
         return Ok(AnswerLine::Rejected("line too long"));
     }
 
@@ -219,6 +219,7 @@ where
         }
         Err(error) => {
             error.into_bytes().zeroize();
+
             Ok(AnswerLine::Rejected("line is not UTF-8"))
         }
     }
@@ -239,7 +240,6 @@ where
     if read == 0 {
         return Ok(None);
     }
-
     if line.len() > MAX_LINE_BYTES {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "line too long"));
     }
@@ -270,6 +270,7 @@ where
     };
 
     note(&format!("{what}: {failure}"));
+
     ExitCode::FAILURE
 }
 
@@ -281,5 +282,6 @@ pub fn note(message: &str) {
 
 pub fn refuse(message: &str) -> ExitCode {
     note(message);
+
     ExitCode::from(USAGE_EXIT)
 }

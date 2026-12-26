@@ -60,7 +60,6 @@ pub fn default_queued(kernel: &PackageName, changes: &ChangeSet, snapshot: &Snap
     if on_grub {
         return true;
     }
-
     let Some(default) = loader_default(changes) else {
         return false;
     };

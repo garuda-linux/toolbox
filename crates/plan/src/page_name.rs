@@ -36,13 +36,11 @@ impl PageName {
         if value.is_empty() {
             return Err(InvalidPageNameError::Empty);
         }
-
         if value.len() > MAX_PAGE_NAME_BYTES {
             return Err(InvalidPageNameError::TooLong {
                 max: MAX_PAGE_NAME_BYTES,
             });
         }
-
         if let Some(character) = value
             .chars()
             .find(|character| !(character.is_ascii_lowercase() || *character == '-'))

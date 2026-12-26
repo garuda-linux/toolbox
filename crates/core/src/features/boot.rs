@@ -356,7 +356,6 @@ fn want_plymouth(wish: Toggle, changes: &mut ChangeSet, snapshot: &Snapshot) {
     let Some(installed) = snapshot.part::<InstalledPackages>() else {
         return;
     };
-
     if installed.0.contains(&*PLYMOUTH_PACKAGE) {
         return;
     }

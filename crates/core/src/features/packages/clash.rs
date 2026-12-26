@@ -99,7 +99,6 @@ impl<'a> Queued<'a> {
         if own.len() > 1 {
             return Err(Refusal::Twice.of(package));
         }
-
         let Some(&joining) = own.first() else {
             return Ok(());
         };
@@ -109,7 +108,6 @@ impl<'a> Queued<'a> {
         if let Some(rival) = self.installed_rival(joining, stays) {
             return Err(Refusal::Conflicts.of(rival));
         }
-
         if let Some((pulled, rival)) = self.pulled_rivals(package, stays) {
             let both = Subject::pair(pulled, rival);
             return Err(Refused::new(Refusal::NeedsConflicting, both));

@@ -32,7 +32,6 @@ impl Inhibitor {
         if mode == Mode::DryRun {
             return Hold { _lock: None };
         }
-
         let Self::Logind { language } = self else {
             return Hold { _lock: None };
         };

@@ -106,6 +106,7 @@ fn the_sidebar_takes_one_tab_stop_on_the_open_page() {
         (Key::Home, "Home"),
     ] {
         press(&mut harness, key);
+
         assert!(entry(&harness, reached).is_focused(), "after {key:?}");
     }
 

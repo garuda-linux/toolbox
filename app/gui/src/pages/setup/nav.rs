@@ -208,6 +208,7 @@ fn forward(
         // A second review after the apply keeps the first mark, or the
         // apply that already ran would never count.
         page.review_at.get_or_insert(context.plans.finished);
+
         context.commands.send(UiCommand::ReviewChanges);
     } else {
         // No apply ran, so an earlier one has nothing to say here.

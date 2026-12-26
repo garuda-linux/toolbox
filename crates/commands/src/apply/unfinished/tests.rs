@@ -32,6 +32,7 @@ fn ended(plan: &Plan, well: usize) -> Ended {
 #[test]
 fn a_generation_that_did_not_finish_is_named_with_its_command() {
     let plan = locale();
+
     let text = unfinished(&plan, &ended(&plan, 1)).unwrap();
 
     assert_eq!(

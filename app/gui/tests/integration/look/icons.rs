@@ -62,7 +62,6 @@ fn find_file(dir: &Path, file: &OsStr) -> Option<PathBuf> {
             folders.push(path);
             continue;
         }
-
         if path.file_name() == Some(file) {
             return Some(path);
         }

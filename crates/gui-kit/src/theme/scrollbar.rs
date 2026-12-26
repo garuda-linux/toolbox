@@ -70,6 +70,7 @@ pub fn show_scroll<R>(
 ) -> ScrollAreaOutput<R> {
     let shown = ui.scope(|ui| area.show(ui, |content| following(content, add_contents)));
     paint_bars(ui, &shown.inner, shown.response.rect);
+
     shown.inner
 }
 
@@ -101,6 +102,7 @@ pub fn show_scroll_rows<R>(
     });
 
     paint_bars(ui, &shown.inner, shown.response.rect);
+
     shown.inner
 }
 

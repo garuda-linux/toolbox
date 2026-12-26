@@ -89,7 +89,6 @@ const fn turns(event: &Event) -> bool {
     {
         return true;
     }
-
     let Event::Key {
         key,
         pressed: true,

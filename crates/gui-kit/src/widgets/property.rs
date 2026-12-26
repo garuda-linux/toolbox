@@ -242,6 +242,7 @@ fn show_row(
 
     if response.clicked() {
         ui.ctx().copy_text(text.to_owned());
+
         toasts::raise(ui.ctx(), toasts::Kind::Info, copied);
     }
 }

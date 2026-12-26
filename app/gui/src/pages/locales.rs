@@ -164,7 +164,6 @@ impl LocalesPage {
 
             return;
         }
-
         if !locales_known(context.snapshot) {
             // No locale.gen is how the system is made, not a failed read.
             empty_state(
@@ -221,7 +220,6 @@ impl LocalesPage {
 
             return;
         }
-
         if !packs_known(context.snapshot) {
             let detail = i18n::text(&ctx, "locales-packs-unavailable-detail");
             unread(ui, context, "locales-packs-unavailable", &detail);
@@ -265,7 +263,6 @@ impl LocalesPage {
             );
             return;
         }
-
         if listed.items.is_empty() {
             let texts = ("locales-packs-no-match", "locales-packs-no-match-detail");
             empty::nothing(ui, texts, &mut self.filter);

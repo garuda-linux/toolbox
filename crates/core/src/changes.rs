@@ -49,7 +49,6 @@ impl ChangeSet {
             tracing::warn!("ignored a wish of {} that names another target", D::ID);
             return;
         }
-
         if is_satisfied::<D>(&item, &wish, snapshot) {
             self.remove::<D>(&item);
             return;

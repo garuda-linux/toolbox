@@ -25,11 +25,9 @@ pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
         if !VARIANT.is_match(&text) || WHY_WORDS.is_match(&text) {
             continue;
         }
-
         if !Source::in_block(unit.first().node) {
             continue;
         }
-
         if !names_the_arm_below(source, &unit, &text) {
             continue;
         }

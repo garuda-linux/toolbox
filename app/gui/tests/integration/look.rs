@@ -41,7 +41,6 @@ pub fn look_for(runtime: &Runtime, theme: Theme) -> Option<watch::Receiver<Deskt
     if PICTURED.with(Cell::get) {
         return Some(send(runtime, pictured_look(theme)));
     }
-
     if theme == Theme::Dark {
         return None;
     }

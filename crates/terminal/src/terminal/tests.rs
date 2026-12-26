@@ -212,6 +212,7 @@ fn synchronized_updates_apply_at_once() {
 #[test]
 fn text_fed_as_str_matches_bytes() {
     let mut terminal = Terminal::new(size(10, 2));
+
     terminal.feed_str("\x1b[32mok\x1b[0m");
 
     assert_eq!(texts(&terminal).first().map(String::as_str), Some("ok"));

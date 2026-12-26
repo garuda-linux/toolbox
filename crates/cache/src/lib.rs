@@ -202,6 +202,7 @@ where
                 };
 
                 tracing::warn!("no newer copy is asked for, the attempt was not stored: {error}");
+
                 return Ok(Kept { copy, stale: true });
             }
         };

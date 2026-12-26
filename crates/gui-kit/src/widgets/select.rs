@@ -233,6 +233,7 @@ fn list(
     // A closed list need not measure its options for its width.
     if !ui.is_enabled() || !open {
         ui.data_mut(|data| data.remove::<bool>(scrolled_id));
+
         return None;
     }
 

@@ -80,6 +80,7 @@ fn a_banner_line_with_an_action_grows_to_the_button() {
         );
 
         harness.run();
+
         heights.push(*harness.state());
     }
 

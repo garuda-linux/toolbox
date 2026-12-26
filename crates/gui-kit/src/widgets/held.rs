@@ -25,6 +25,7 @@ pub fn wait_for_release(ctx: &Context) {
 
     let installed = ctx.data_mut(|data| {
         data.insert_temp(waiting_id(), down);
+
         core::mem::replace(data.get_temp_mut_or_default::<bool>(installed_id()), true)
     });
 
@@ -45,7 +46,6 @@ fn drop_repeats(ctx: &Context) {
             if let Event::Text(text) = event {
                 return text != " " || !waiting.contains(&Key::Space);
             }
-
             let Event::Key {
                 key,
                 pressed,

@@ -117,11 +117,9 @@ impl QueueEdit {
         if edit.version != QUEUE_EDIT_VERSION || edit.saved_version != SAVED_VERSION {
             return Err(QueueEditError::Version);
         }
-
         if edit.remove.len() + edit.add.len() > MAX_EDITS {
             return Err(QueueEditError::TooMany);
         }
-
         if !edit
             .remove
             .iter()
@@ -129,7 +127,6 @@ impl QueueEdit {
         {
             return Err(QueueEditError::Domain);
         }
-
         if !edit.remove.iter().all(|removal| plain_key(&removal.key)) {
             return Err(QueueEditError::Key);
         }

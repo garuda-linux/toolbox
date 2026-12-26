@@ -26,6 +26,7 @@ fn the_default_size_needs_no_clamping() {
 #[test]
 fn a_size_becomes_a_window_size_without_pixels() {
     let window = winsize(size(100, 25));
+
     assert_eq!(
         (
             window.ws_col,

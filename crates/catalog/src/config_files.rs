@@ -199,7 +199,6 @@ impl ConfigEntry {
         if source::is_blank(&raw.name) {
             return Err(RuleError::EmptyName);
         }
-
         if raw.description.as_deref().is_some_and(source::is_blank) {
             return Err(RuleError::EmptyDescription);
         }

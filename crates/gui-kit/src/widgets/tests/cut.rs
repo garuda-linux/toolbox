@@ -47,6 +47,7 @@ fn a_select_cuts_a_long_choice_with_an_ellipsis() {
     let harness = select();
 
     let shown = painted_text(&harness, LONG).expect("the choice is painted");
+
     assert!(shown.galley.elided);
 }
 

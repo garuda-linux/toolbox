@@ -104,7 +104,6 @@ impl PageView for BootRepairPage {
 
             return;
         };
-
         let Some(system) = page::system(facts, self.system.as_ref()) else {
             empty_state(ui, icon, &text("repair-none"), &text("repair-none-detail"));
             return;

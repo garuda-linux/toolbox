@@ -147,7 +147,6 @@ impl Comparison {
                 current: Some(current),
             });
         }
-
         if picked(Pick::Take) {
             return Ok(Resolution::TakeCopy {
                 current: Some(current),

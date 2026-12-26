@@ -181,10 +181,12 @@ fn the_start_line_names_where_the_filter_came_from() {
 fn the_vulkan_loader_only_logs_errors_until_everything_is_asked_for() {
     for level in [LevelFilter::INFO, LevelFilter::DEBUG] {
         let passed = passing(settings_filter(level));
+
         assert_eq!(levels(&passed, "wgpu_hal::vulkan::instance"), ["error"]);
     }
 
     let everything = passing(settings_filter(LevelFilter::TRACE));
+
     assert_eq!(
         levels(&everything, "wgpu_hal::vulkan::instance"),
         ["error", "warn", "info"]

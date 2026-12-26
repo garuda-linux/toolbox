@@ -184,7 +184,6 @@ pub fn set_groups(
     {
         return Err(Refusal::GroupLeaving);
     }
-
     if wanted
         .iter()
         .any(|group| !group_exists_after(group, accounts, changes))
@@ -306,7 +305,6 @@ pub fn group_refusal(
     if changes.wish::<RemovedGroups>(group).is_some() {
         return Ok(());
     }
-
     if accounts.group(group).is_some() || changes.wish::<NewGroups>(group).is_some() {
         return Err(Refusal::GroupExists);
     }

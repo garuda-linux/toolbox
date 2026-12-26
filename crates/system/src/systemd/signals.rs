@@ -49,6 +49,7 @@ impl UnitSignals for SystemUnitSignals {
         Box::pin(async move {
             let ended = follow(scope, on_signal).await;
             forget_shared(scope);
+
             ended
         })
     }

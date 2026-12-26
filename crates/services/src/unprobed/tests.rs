@@ -22,6 +22,7 @@ struct Known {
 impl Known {
     fn read<T>(&self, part: T) -> T {
         self.reads.set(self.reads.get() + 1);
+
         part
     }
 }

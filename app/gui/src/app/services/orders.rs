@@ -97,7 +97,6 @@ impl App {
         {
             return;
         }
-
         if needing_orders(self.queue.changes()).is_empty() {
             self.run_queue_plan(ctx, Focus::Taken, Answer::Missing);
             return;
@@ -134,6 +133,7 @@ impl App {
                     focus,
                     answer,
                 };
+
                 ctx.request_repaint();
                 return;
             }
@@ -142,7 +142,6 @@ impl App {
         let Ok(unasked) = self.queue.plan() else {
             return;
         };
-
         let Some(plan) = unasked.agreed(answer) else {
             self.apply_wait = ApplyWait::Question {
                 revision: self.queue.revision(),
@@ -150,7 +149,6 @@ impl App {
             };
             return;
         };
-
         if plan.is_empty() {
             return;
         }

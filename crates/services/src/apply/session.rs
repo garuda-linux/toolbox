@@ -188,6 +188,7 @@ impl Session {
         // A cancel or finish sent before ends the helper on its own.
         if early && !self.ended && !self.stopping {
             self.stopping = true;
+
             write(&mut self.stdin, &lines_of(Answer::Cancel)).await;
         }
 

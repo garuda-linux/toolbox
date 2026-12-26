@@ -32,6 +32,7 @@ fn each_part_of_a_step_has_its_own_line_under_the_first() {
 #[test]
 fn a_step_of_one_part_is_one_line() {
     let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
+
     let text = planned(Paint::new(Style::Plain), &plan);
 
     assert_eq!(text.lines().count(), 3, "{text}");

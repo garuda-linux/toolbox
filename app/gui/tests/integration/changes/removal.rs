@@ -70,6 +70,7 @@ fn remove_by_keyboard(harness: &mut Harness<'static, App>, remove: &str) {
 #[test]
 fn a_removal_by_keyboard_leaves_the_focus_on_the_next_rows_remove_button() {
     let (mut harness, removes) = noted_queue(&["de_DE.UTF-8 UTF-8", "fr_FR.UTF-8 UTF-8"]);
+
     remove_by_keyboard(&mut harness, &removes[1]);
 
     assert_eq!(focused_label(&harness).as_ref(), Some(&removes[2]));
@@ -192,6 +193,7 @@ fn shows_focus(harness: &Harness<'static, App>, label: &str) -> bool {
 #[test]
 fn a_removal_of_the_last_row_by_keyboard_leaves_the_focus_on_the_new_last_row() {
     let (mut harness, removes) = noted_queue(&["de_DE.UTF-8 UTF-8"]);
+
     remove_by_keyboard(&mut harness, &removes[1]);
 
     assert_eq!(focused_label(&harness).as_ref(), Some(&removes[0]));

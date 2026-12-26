@@ -203,7 +203,6 @@ impl Maintenance {
         let Some(jobs) = &self.jobs else {
             return;
         };
-
         if self.ranking.is_some() {
             return;
         }
@@ -297,7 +296,6 @@ impl PageService for Maintenance {
         if let Some(plan) = self.mirrorlist.due() {
             return answers([install(plan)]);
         }
-
         let Some(ranked) = jobs.ranked() else {
             return Vec::new();
         };
@@ -333,6 +331,7 @@ impl PageService for Maintenance {
 impl PlanOwner for Maintenance {
     fn plan_started(&mut self) -> Vec<AppCommand> {
         self.opening = self.opening.started();
+
         Vec::new()
     }
 

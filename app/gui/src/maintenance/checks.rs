@@ -39,7 +39,6 @@ impl Maintenance {
         let Some(found) = self.jobs.as_ref().and_then(Jobs::checked) else {
             return;
         };
-
         let Some(next) = self.checking.take() else {
             return;
         };

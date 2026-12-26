@@ -41,6 +41,7 @@ impl App {
             | MaintenanceCommand::Reset => {}
             MaintenanceCommand::Reveal(tab) => {
                 self.pages.show_maintenance_tab(tab);
+
                 self.navigate(ctx, PageId::Maintenance);
             }
             // The programs reader is Home's, which Maintenance's service cannot reach.

@@ -61,6 +61,7 @@ fn a_new_timeout_is_one_grub_write() {
 #[test]
 fn a_switch_takes_on_or_off_only() {
     let refused = set(&setting(BootKey::Quiet, "maybe"), &grub(), read()).unwrap_err();
+
     assert!(refused.message().contains("neither on nor off"));
 
     drop(set(&setting(BootKey::Quiet, "off"), &grub(), read()).unwrap());

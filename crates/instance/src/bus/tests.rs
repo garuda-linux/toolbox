@@ -47,6 +47,7 @@ impl Bus for Fake {
 
     async fn hand_over(&self, activation: &Activation) -> Result<(), Self::Error> {
         self.handed.lock().push(activation.clone());
+
         match self.hand_over.clone() {
             Some(answer) => answer,
             None => core::future::pending().await,

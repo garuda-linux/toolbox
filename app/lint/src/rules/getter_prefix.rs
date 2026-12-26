@@ -17,7 +17,6 @@ pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>
             let Some(name) = method.child_by_field_name("name") else {
                 continue;
             };
-
             let Some(bare) = source.node_text(name).strip_prefix("get_") else {
                 continue;
             };

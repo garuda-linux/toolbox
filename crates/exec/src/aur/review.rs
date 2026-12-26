@@ -121,17 +121,14 @@ pub fn run(
             "the review runs as the user, and this process has no home",
         );
     };
-
     if let Err(error) = route_user_id(rustix::process::geteuid().as_raw())
         .and_then(|uid| route_from_home(&home, uid))
     {
         return failure(step, sink, error);
     }
-
     if let Err(error) = make_clone(&home) {
         return failure(step, sink, format!("cannot make ~/{AUR_CLONE}: {error}"));
     }
-
     if let Err(outcome) = fetch(console, (paru, &home), bases, step, sink) {
         return outcome;
     }
@@ -306,7 +303,6 @@ fn base_folder(home: &Path, base: &PackageName) -> Result<PathBuf, ReviewError> 
     if !secure::is_regular(&folder, "PKGBUILD") {
         return Err(ReviewError::MissingPkgbuild { base: base.clone() });
     }
-
     if secure::open_dir(home, &relative.join(".git")).is_err() {
         return Err(ReviewError::MissingRepository { base: base.clone() });
     }

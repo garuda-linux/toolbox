@@ -33,6 +33,7 @@ impl Desk for Clerk {
             Some(answer) => {
                 let (question, reply) = ask.open().unwrap();
                 self.asked.lock().push(question);
+
                 reply.send(answer).ok();
             }
             None => self.pending.lock().push(ask),

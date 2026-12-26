@@ -172,7 +172,6 @@ impl App {
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
         };
-
         let Some(reading) = snapshot.changed() else {
             return;
         };
@@ -249,11 +248,9 @@ impl App {
                 Running::Test | Running::Log | Running::Editor => HoldReason::OtherRun,
             });
         }
-
         if let Some(first) = self.first_read_hold() {
             return Some(first);
         }
-
         if self.services.packages.reading_orders() {
             return Some(HoldReason::Reading);
         }

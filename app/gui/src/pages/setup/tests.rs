@@ -315,6 +315,7 @@ fn tab_takes_back_the_step_list_and_next_from_left_to_right() {
     for _ in 0_u8..2 {
         harness.key_press(Key::Tab);
         harness.run();
+
         order.extend(toolbox_gui_kit::testing::focused(&harness));
     }
 

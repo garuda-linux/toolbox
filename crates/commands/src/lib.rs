@@ -154,7 +154,6 @@ fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: Output
     if start::stdout_closed() {
         return written::ended_closed(settings);
     }
-
     if let Some(argv) = pager::wanted(&command, no_pager) {
         let mut paged = Paged::new(argv, runtime);
         let (exit, ended) = written_out(command, runtime, &mut paged, settings);

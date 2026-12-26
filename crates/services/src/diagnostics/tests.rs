@@ -44,6 +44,7 @@ fn diagnostics(runtime: &Runtime) -> Diagnostics {
 fn settle(diagnostics: &mut Diagnostics, done: impl Fn(&Diagnostics) -> bool) {
     until("the service never answered", || {
         diagnostics.take();
+
         done(diagnostics)
     });
 }

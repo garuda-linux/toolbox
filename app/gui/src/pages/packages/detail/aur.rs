@@ -40,7 +40,6 @@ pub fn body(
         loading(ui);
         return;
     };
-
     let Some(entry) = aur.entry(package) else {
         gone(ui, package);
         return;

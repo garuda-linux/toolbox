@@ -248,7 +248,6 @@ fn parse_update(line: &str) -> Option<PendingUpdate> {
         tracing::debug!("not an update: {line}");
         return None;
     }
-
     if words.any(|word| word == IGNORED) {
         return None;
     }

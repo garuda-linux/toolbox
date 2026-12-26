@@ -342,6 +342,7 @@ fn check_place(ui: &Ui, list: Id, (offsets, index): (&Offsets, usize), height: f
     let slot = offsets.top(index.saturating_add(1)) - offsets.top(index);
     if matches!(offsets, Offsets::Measured { bottoms: _ }) && (slot - height).abs() >= SETTLED {
         row::heights_changed(ui, list);
+
         ui.ctx().request_repaint();
     }
 }

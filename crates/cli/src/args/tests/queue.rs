@@ -15,7 +15,6 @@ fn queue_add_takes_a_change_typed_as_its_own_command() {
     let QueueCommand::Add(add) = queue(&["add", "toggle", "on", "pipewire-support"]) else {
         panic!("not queue add");
     };
-
     let Command::Toggle(ToggleCommand::On(entry)) = add.command().unwrap() else {
         panic!("not toggle on");
     };
@@ -29,7 +28,6 @@ fn queue_add_hands_the_change_s_own_flags_over() {
     else {
         panic!("not queue add");
     };
-
     let Command::Services(services) = add.command().unwrap() else {
         panic!("not services");
     };

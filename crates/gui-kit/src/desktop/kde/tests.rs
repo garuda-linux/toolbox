@@ -133,6 +133,7 @@ fn broken_values_are_skipped_not_guessed() {
 #[test]
 fn an_empty_file_overrides_nothing() {
     let theme = parse("");
+
     assert_eq!(theme.colors, crate::desktop::Colors::default());
     assert_eq!(theme.icon_theme, None);
 }

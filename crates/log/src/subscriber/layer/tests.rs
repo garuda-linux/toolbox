@@ -108,6 +108,7 @@ fn trace_spans_close_silently() {
 fn fields_recorded_later_join_the_span() {
     let lines = capture(|| {
         let span = tracing::info_span!("read", what = "units", rows = tracing::field::Empty);
+
         span.record("rows", 12_u32);
 
         span.in_scope(|| tracing::info!("listed"));

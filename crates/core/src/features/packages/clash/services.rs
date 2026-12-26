@@ -26,15 +26,12 @@ impl Queued<'_> {
             let Some(owner) = owners.owner(scope, unit) else {
                 continue;
             };
-
             if !self.going.contains(owner) {
                 continue;
             }
-
             if !before.starting.contains(&(scope, unit)) {
                 return Err(Refusal::OwnerLeaving.of(owner));
             }
-
             if !before.going.contains(owner) {
                 let unit = Subject::Unit(unit.clone());
                 return Err(Refused::new(Refusal::ServiceQueued, unit));

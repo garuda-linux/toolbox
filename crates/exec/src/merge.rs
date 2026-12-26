@@ -274,11 +274,9 @@ fn resolve_pair(
         secure::unlink(&dir, copy_name)?;
         return synced(&dir, Resolved::Removed);
     }
-
     if current.as_ref().map(ConfigText::fingerprint) != merge.choice().resolution.current() {
         return Err(WriteError::Changed.into());
     }
-
     let Some(wanted) = wanted else {
         secure::unlink(&dir, copy_name)?;
         return synced(&dir, Resolved::Removed);

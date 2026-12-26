@@ -275,6 +275,7 @@ fn a_refusal_says_what_helps_on_a_hint_line() {
 #[test]
 fn the_closing_time_counts_the_work_before_the_plan() {
     let mut show = plain_run().prepared(Duration::from_secs(120));
+
     let text = shown(
         &mut show,
         &[

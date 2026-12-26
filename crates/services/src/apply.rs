@@ -168,6 +168,7 @@ impl Run<'_> {
             ApplyCommand::Input(mut bytes) => {
                 let data = String::from_utf8_lossy(&bytes).into_owned();
                 bytes.zeroize();
+
                 Some(Answer::Input { data })
             }
             ApplyCommand::Resize(size) => {
@@ -223,6 +224,7 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
             && error.is_panic()
         {
             reporter.helper_failed(HelperFault::Lost(PANICKED.to_owned()));
+
             if reporter.end_running() {
                 reporter.report(Report::PlanFinished { succeeded: false });
             }
@@ -279,6 +281,7 @@ async fn serve(
                     Ok(alone) => alone,
                     Err(runs) => {
                         refused = Some(runs);
+
                         reporter.report(Report::Busy { plan: id });
                         continue;
                     }
@@ -385,6 +388,7 @@ async fn run_plan(
 
     if succeeded {
         built::remove(installed, launcher).await;
+
         tracing::info!("the plan finished");
     }
 

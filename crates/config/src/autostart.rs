@@ -54,6 +54,7 @@ impl Autostart {
     /// When an existing entry cannot be removed.
     pub fn disable(&self) -> io::Result<()> {
         self.remove_link()?;
+
         tracing::info!("autostart off");
         Ok(())
     }

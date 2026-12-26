@@ -38,6 +38,7 @@ pub(super) fn rows_of(
 ) -> Option<Arc<Vec<usize>>> {
     if page.filter == Filter::Aur && !page.aur_asked {
         page.aur_asked = true;
+
         context.commands.send(PackagesCommand::OpenAur);
     }
 

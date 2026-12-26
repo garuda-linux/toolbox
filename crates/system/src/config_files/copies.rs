@@ -129,7 +129,6 @@ impl EditFolder {
         let Some(dir) = self.path() else {
             return Ok(());
         };
-
         let Some(entries) = toolbox_fs::absent_as_none(fs::read_dir(dir)).map_err(unusable(dir))?
         else {
             return Ok(());

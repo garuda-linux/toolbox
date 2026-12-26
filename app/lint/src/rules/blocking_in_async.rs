@@ -98,7 +98,6 @@ pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>
         if !in_async(call) {
             continue;
         }
-
         let Some(blocking) = names.blocking(call) else {
             continue;
         };

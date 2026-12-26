@@ -31,11 +31,9 @@ const fn text_only(command: &Command) -> Option<(&'static str, bool)> {
             | NetworkCommand::PublicAddress(_) => None,
         };
     }
-
     if let Command::Configs(ConfigsCommand::Show(args)) = command {
         return Some(("configs show", args.json));
     }
-
     let Command::Merges(MergesCommand::Show(args)) = command else {
         return None;
     };

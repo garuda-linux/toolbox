@@ -45,6 +45,7 @@ fn a_refused_click_keeps_the_queue_and_names_why() {
         &ChangeSet::default(),
         |changes| {
             changes.want::<Packages>(firefox(), Toggle::On, &Snapshot::default());
+
             Err(kernels::Refusal::Running)
         },
     );

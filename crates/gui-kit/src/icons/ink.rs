@@ -109,7 +109,6 @@ fn set_text_rule(mut svg: String, hex: &str) -> String {
     let Some(rule) = svg.find(&format!(".{TEXT_CLASS} {{")) else {
         return svg;
     };
-
     let Some(value) = svg
         .get(rule..)
         .and_then(|rest| rest.find("color:"))
@@ -117,7 +116,6 @@ fn set_text_rule(mut svg: String, hex: &str) -> String {
     else {
         return svg;
     };
-
     let Some(end) = svg
         .get(value..)
         .and_then(|rest| rest.find(';'))

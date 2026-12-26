@@ -318,7 +318,6 @@ pub fn may_remove(
             Ok(())
         };
     };
-
     let Some(kernel) = kernels
         .iter()
         .find(|kernel| kernel.is_installed() && kernel.name == *package)
@@ -344,7 +343,6 @@ fn removable(
     if running.name == kernel.name {
         return Err(Refusal::Running);
     }
-
     if !listed
         .kernels
         .iter()
@@ -352,7 +350,6 @@ fn removable(
     {
         return Err(Refusal::LastKernel);
     }
-
     if boot::default_queued(&kernel.name, changes, snapshot) {
         return Err(Refusal::DefaultQueued);
     }

@@ -166,6 +166,7 @@ impl MergeDialog {
 
 pub fn open(dialog: &mut Option<MergeDialog>, context: &PageContext<'_>) {
     *dialog = Some(MergeDialog::default());
+
     context.commands.send(HomeCommand::ReadMerges);
 }
 

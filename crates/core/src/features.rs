@@ -128,6 +128,7 @@ impl Unchecked {
         for guard in self.waiting.clone() {
             if let Ok(rejected) = guard.recheck()(changes, snapshot) {
                 self.waiting.remove(&guard);
+
                 dropped.extend(rejected);
             }
         }

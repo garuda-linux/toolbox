@@ -48,6 +48,7 @@ impl App {
             paste.filter(|_| done && self.prefs.setup.settings.diagnostics.copy_to_clipboard)
         {
             ctx.copy_text(paste.link.to_string());
+
             self.toasts
                 .add(toasts::Kind::Info, i18n::text(ctx, "share-link-copied"));
         }

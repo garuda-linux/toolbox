@@ -60,6 +60,7 @@ fn a_service_that_did_not_start_leads_to_its_log() {
         };
 
         let console = ended(UnitOperation::Start, scope, failed());
+
         assert_eq!(asked(&console), Some(Command::from(logs)));
     }
 }

@@ -171,7 +171,6 @@ impl Session {
         if self.exit.is_some() {
             return Ok(self.exit);
         }
-
         if !has_ended(&self.child)? {
             return Ok(None);
         }

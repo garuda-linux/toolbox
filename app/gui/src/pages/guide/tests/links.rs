@@ -103,6 +103,7 @@ fn a_link_on_two_lines_is_one_named_tab_stop() {
         move |ui, jump: &mut Option<Link>| {
             let mut reader = Reader::new(None);
             markdown::blocks(ui, &blocks, &mut reader);
+
             if reader.jump.is_some() {
                 *jump = reader.jump;
             }
@@ -116,6 +117,7 @@ fn a_link_on_two_lines_is_one_named_tab_stop() {
     for _ in 0_u8..2 {
         harness.key_press(Key::Tab);
         harness.run();
+
         stops.push(focused(&harness));
     }
 

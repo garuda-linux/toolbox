@@ -134,15 +134,18 @@ impl App {
             match asking {
                 Question::Running => {
                     self.closing.after_run = true;
+
                     self.send_apply(ApplyCommand::Cancel);
                 }
                 Question::Editor => {
                     self.closing.after_run = true;
                     self.closing.edit_dropped = true;
+
                     self.send_apply(ApplyCommand::Cancel);
                 }
                 Question::Edit => {
                     self.closing.edit_dropped = true;
+
                     ctx.send_viewport_cmd(ViewportCommand::Close);
                 }
             }

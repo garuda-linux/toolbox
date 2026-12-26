@@ -114,6 +114,7 @@ pub(super) fn done(said: &str, left: usize, store: &dyn Store, out: &mut Out<'_>
     };
 
     writeln!(out, "{said}.\n{}", out.paint().hint(hint));
+
     Exit::Success
 }
 

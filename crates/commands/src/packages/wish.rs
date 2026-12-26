@@ -256,7 +256,6 @@ pub(super) fn package_refused(
     if refused.refusal == Refusal::Unread {
         return Refused::databases_unread();
     }
-
     if refused.refusal == Refusal::NotOffered {
         return not_offered(package, snapshot);
     }

@@ -187,6 +187,7 @@ fn every_missing_package_is_named_once_and_installed_by_one_step() {
 #[test]
 fn a_missing_garuda_health_alone_is_installed_too() {
     let rows = repairs(|path| path == Path::new(super::GARUDA_UPDATE_PROGRAM));
+
     let plan = rescue_install(&rows).expect("a missing garuda-health has a plan");
 
     assert_eq!(installed_by(&plan), ["garuda-health"]);

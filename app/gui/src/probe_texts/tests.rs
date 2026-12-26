@@ -144,6 +144,7 @@ fn every_probe_failure_has_its_text_in_each_language() {
 
         for error in samples().into_iter().chain(program_samples()) {
             let text = failure(&ctx, &error).expect("a failure has a text");
+
             assert!(
                 !text.contains("probe-cause-") && !text.contains("name-"),
                 "{language}: {text}"

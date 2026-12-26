@@ -59,6 +59,7 @@ fn a_removal_whose_user_is_gone_names_the_home_it_should_have_deleted() {
 fn a_user_the_queue_itself_removes_is_not_told() {
     for ended in [None, Some(StepEnd::Well)] {
         let (queue, told) = told_after_removal(ended);
+
         assert_eq!(told, [], "{ended:?}");
         assert_eq!(queue.changes().is_empty(), ended.is_some(), "{ended:?}");
     }
@@ -67,6 +68,7 @@ fn a_user_the_queue_itself_removes_is_not_told() {
 #[test]
 fn a_user_gone_after_a_removal_that_never_ran_is_told() {
     let (_, told) = told_after_removal(Some(StepEnd::NeverRan));
+
     assert_eq!(told, [Dropped::Home(user("gtu2"))]);
 }
 

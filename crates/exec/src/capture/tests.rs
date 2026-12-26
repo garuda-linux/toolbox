@@ -183,6 +183,7 @@ fn a_cancel_ends_the_wait_and_kills_the_programs_group() {
 #[test]
 fn a_flag_set_before_the_start_cancels_at_once() {
     let cancel = Arc::new(AtomicBool::new(true));
+
     let result = capture(
         &mut shell("sleep 30"),
         Environment::Inherited,

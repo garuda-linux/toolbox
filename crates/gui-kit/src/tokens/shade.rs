@@ -124,7 +124,6 @@ pub(super) fn shadow_shade(window: Color32, contrast: Option<i8>) -> Color32 {
     if luma < 0.006 {
         return shade(window, 0.03 + 0.60 * contrast);
     }
-
     if luma > 0.93 {
         return shade(window, -0.10 - 0.90 * contrast);
     }

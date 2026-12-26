@@ -23,6 +23,7 @@ fn snapshot() -> Snapshot {
 #[test]
 fn the_current_shell_drops_out() {
     let mut changes = ChangeSet::default();
+
     changes.want::<LoginShells>(user_name("ada"), shell("/usr/bin/fish"), &snapshot());
 
     assert!(changes.is_empty());
@@ -47,6 +48,7 @@ fn a_new_shell_runs_set_shell_for_its_user() {
 #[test]
 fn an_account_without_a_known_shell_keeps_the_wish() {
     let mut changes = ChangeSet::default();
+
     changes.want::<LoginShells>(user_name("other"), shell("/usr/bin/fish"), &snapshot());
 
     assert_eq!(changes.len(), 1);

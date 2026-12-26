@@ -217,7 +217,6 @@ fn refusal(error: &zbus::Error) -> Refusal {
         if let zbus::fdo::Error::Failed(code) = &**fdo {
             return code.parse().unwrap_or(Refusal::Invalid);
         }
-
         if matches!(
             &**fdo,
             zbus::fdo::Error::UnknownMethod(_)

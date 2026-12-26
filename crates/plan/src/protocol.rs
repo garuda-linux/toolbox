@@ -274,7 +274,6 @@ impl Answer {
         let Self::Input { mut data } = self else {
             return vec![self];
         };
-
         if data.len() <= MAX_INPUT_BYTES {
             return vec![Self::Input { data }];
         }

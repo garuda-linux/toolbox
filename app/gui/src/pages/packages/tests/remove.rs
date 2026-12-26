@@ -155,6 +155,7 @@ fn the_keyboard_scrolls_a_long_list_of_packages() {
 fn the_answers_of_a_long_question_stay_in_the_smallest_window() {
     for times in [1.0, 1.5, 2.0] {
         let mut harness = long_question();
+
         show_smallest_german(&mut harness, times);
         assert_answers_in_sight(&harness, &["packages-remove-confirm", "common-cancel"]);
     }
@@ -173,6 +174,7 @@ fn the_page_keys_scroll_a_long_list_of_packages() {
 #[test]
 fn page_down_stays_at_the_words_below_packages_out_of_sight() {
     let mut harness = long_question();
+
     show_smallest_german(&mut harness, 3.0);
 
     for (key, shown) in [

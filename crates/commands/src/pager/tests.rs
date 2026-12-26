@@ -141,6 +141,7 @@ fn the_text_of_a_failed_pager_is_handed_back() {
     let run = |pager: &str| {
         let mut paged = Paged::new(words(&[pager]), &runtime);
         paged.write_all(b"one line\n").ok();
+
         paged.unshown()
     };
 

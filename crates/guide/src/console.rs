@@ -70,7 +70,6 @@ fn word<'text>(piece: &'text str, program_seen: &mut bool, parts: &mut Vec<(Word
         parts.push((Word::Flag, piece));
         return;
     }
-
     if let Some(at) = piece.find('=').filter(|at| *at > 0) {
         let (key, value) = piece.split_at(at + 1);
         parts.push((Word::Key, key));

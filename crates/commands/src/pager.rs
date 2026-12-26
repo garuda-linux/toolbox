@@ -114,6 +114,7 @@ impl<'r> Paged<'r> {
         };
 
         drop(writer);
+
         (!pager.wait()).then_some(copy)
     }
 

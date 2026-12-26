@@ -80,7 +80,6 @@ pub(super) fn show(
     let (Ok(copied), Ok(current)) = (&pair.copied, &pair.current) else {
         return;
     };
-
     let Some(edit) = dialog.edits.get_mut(&pair.copy) else {
         return;
     };
@@ -106,6 +105,7 @@ pub(super) fn show(
     if (taken - edit.footer).abs() > 0.5 {
         edit.footer = taken;
         edit.resized = true;
+
         ui.ctx()
             .request_discard("the room below the merged text changed");
     }
@@ -213,6 +213,7 @@ fn merged_box(
         // Under the question that just closed no text can hold the focus.
         if ui.memory(|memory| memory.allows_interaction(ui.layer_id())) {
             edit.focused = false;
+
             pass_focus(ui.ctx(), text_id);
         } else {
             ui.ctx().request_repaint();

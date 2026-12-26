@@ -101,6 +101,7 @@ impl App {
             UiCommand::Help => {
                 let (file, anchor) = self.state.page.guide_topic();
                 self.pages.show_guide(file, anchor);
+
                 self.run_ui(ctx, UiCommand::Navigate(PageId::Guide));
             }
         }
@@ -119,6 +120,7 @@ impl App {
         let removes = self.queue.views().iter().any(ChangeView::removes);
         if removes && !crate::shell::changes_shown(ctx) {
             self.changes_ui.open = true;
+
             crate::shell::focus_changes_apply(ctx);
             return;
         }
@@ -190,6 +192,7 @@ impl App {
             }
             AppCommand::CancelPlan => {
                 self.console.ask_stop();
+
                 self.send_apply(ApplyCommand::Cancel);
             }
             AppCommand::ConsoleInput(bytes) => {
@@ -312,6 +315,7 @@ impl App {
         match command {
             DiscoverCommand::Reveal(title) => {
                 self.pages.reveal_app(&title);
+
                 self.navigate(ctx, PageId::Discover);
             }
             // `TogglePages` takes these, see `hand_to_services`.

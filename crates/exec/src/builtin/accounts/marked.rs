@@ -108,7 +108,6 @@ pub(super) fn find(root: &Path, user: &UserName, removal: &UserRemoval) -> io::R
             then: mark.uid,
         }));
     }
-
     if removal.home == HomeFolder::Keep {
         return Ok(Found::Removable);
     }
@@ -121,7 +120,6 @@ pub(super) fn find(root: &Path, user: &UserName, removal: &UserRemoval) -> io::R
             now,
         }));
     };
-
     if mark.is_some_and(|mark| mark.home.as_ref() != Some(&home)) {
         return Ok(Found::Kept(KeptAccountError::Home {
             user: user.clone(),

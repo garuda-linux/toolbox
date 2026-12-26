@@ -71,5 +71,6 @@ fn a_refusal_whose_reason_still_stands_stays_when_the_queue_empties() {
     let mut harness = after_remove("linux");
 
     remove_all(&mut harness);
+
     assert!(refused(&harness));
 }

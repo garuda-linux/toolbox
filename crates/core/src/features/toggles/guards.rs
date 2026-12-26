@@ -21,7 +21,6 @@ pub(super) fn removal_allowed(
     let Check::Package(name) = entry.check() else {
         return Ok(());
     };
-
     if wish.is_on() {
         return Ok(());
     }
@@ -65,7 +64,6 @@ pub(super) fn account_allowed(
     let Check::Group(group) = entry.check() else {
         return Ok(());
     };
-
     let Some(membership) = membership(group, snapshot) else {
         return Err(Refusal::Account(users::Refusal::Unavailable).of_entry(entry.id()));
     };

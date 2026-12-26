@@ -56,7 +56,6 @@ fn middles(harness: &Harness<'_, App>, page: PageId) -> Middles {
         let Shape::Text(text) = &clipped.shape else {
             return None;
         };
-
         if text.galley.text() != name || !row.contains(text.pos) {
             return None;
         }

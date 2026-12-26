@@ -86,7 +86,6 @@ impl Page {
         if let Some(kernel) = super::kernel(snapshot) {
             return Self::sdboot(kernel, changes);
         }
-
         let Some(queued) = shown(snapshot, changes) else {
             return Self::default();
         };

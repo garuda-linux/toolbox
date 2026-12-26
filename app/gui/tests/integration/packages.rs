@@ -130,6 +130,7 @@ pub fn open_package(harness: &mut Harness<'static, App>, package: &str, url: &st
     harness
         .get_by_role_and_label(Role::ListItem, package)
         .click();
+
     step_until(harness, "the details", |harness| {
         harness.query_by_label(url).is_some()
     });

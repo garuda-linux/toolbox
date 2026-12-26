@@ -340,6 +340,7 @@ fn read_behind_the_password_dialog() -> (Runtime, Arc<Machine>, tempfile::TempDi
 #[test]
 fn a_read_behind_the_password_dialog_ends_with_the_page() {
     let (_runtime, machine, _folder, configs) = read_behind_the_password_dialog();
+
     drop(configs);
 
     until("the read never ended", || {
@@ -350,6 +351,7 @@ fn a_read_behind_the_password_dialog_ends_with_the_page() {
 #[test]
 fn a_read_behind_the_password_dialog_ends_when_the_window_closes() {
     let (_runtime, machine, _folder, configs) = read_behind_the_password_dialog();
+
     configs.leave();
     until("the read never ended", || {
         machine.cancelled.load(Ordering::SeqCst)

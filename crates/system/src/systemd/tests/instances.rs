@@ -24,6 +24,7 @@ fn a_loaded_instance_no_link_names_does_not_start_at_boot() {
 #[test]
 fn a_linked_instance_starts_at_boot_loaded_or_not() {
     let linked = BTreeSet::from([unit("getty@tty1.service"), unit("getty@tty9.service")]);
+
     let infos = unit_infos(captured_units(), captured_files(), &linked, undescribed);
 
     for (name, active) in [

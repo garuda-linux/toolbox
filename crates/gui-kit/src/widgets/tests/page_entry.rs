@@ -67,6 +67,7 @@ fn first_frame_drop(harness: &mut Harness<'static, Shown>, page: bool) -> f32 {
 #[test]
 fn a_new_page_rises_into_place() {
     let mut harness = pages(false);
+
     let drop = first_frame_drop(&mut harness, true);
 
     assert!(

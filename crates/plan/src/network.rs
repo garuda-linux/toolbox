@@ -103,7 +103,6 @@ pub fn set_blacklisted(config: &str, module: &KernelModule, wish: Toggle) -> Str
     if on == listed {
         return config.to_owned();
     }
-
     if !on {
         let kept: String = config
             .split_inclusive('\n')

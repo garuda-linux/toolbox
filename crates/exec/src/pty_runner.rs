@@ -169,7 +169,6 @@ impl PtyRunner {
             tracing::info!("asked to stop now by a second signal");
             return Some(Answer::Cancel);
         }
-
         if self.ending == Ending::Running && self.stops.finishing() {
             tracing::info!("asked by a signal to stop after the running step");
             return Some(Answer::Finish);
@@ -272,6 +271,7 @@ impl Runner for PtyRunner {
 
     fn run_always(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         self.take_answers(None);
+
         Shielded::new(self).execute(step, command, sink)
     }
 
@@ -290,7 +290,6 @@ impl Runner for PtyRunner {
             let git = crate::located::program(Program::Git, Environment::Clean);
             return aur::review::run(self, (paru.as_path(), git.as_path()), step, bases, sink);
         }
-
         let Builtin::BuildAur { base, run } = builtin else {
             return builtin::execute(
                 Path::new(SYSTEM_ROOT),
@@ -353,6 +352,7 @@ impl Runner for PtyRunner {
     fn wait_to_proceed(&mut self, step: StepId, sink: &mut dyn EventSink) -> bool {
         // Answers that came before the gate are stale, so none is kept for it.
         self.take_answers(None);
+
         sink.send(Event::Waiting { step });
 
         loop {

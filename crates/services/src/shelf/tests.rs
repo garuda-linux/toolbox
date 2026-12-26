@@ -87,6 +87,7 @@ fn shelf() -> Shelf {
 #[test]
 fn only_entries_with_a_file_in_skel_are_offered() {
     let skel = skel_folder();
+
     let rows = offered(&catalog(), skel.path());
 
     assert_eq!(

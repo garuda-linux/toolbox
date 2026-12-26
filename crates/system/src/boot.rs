@@ -174,7 +174,6 @@ impl BootSource for SystemBoot {
         let Some(text) = files::read_optional(&path)? else {
             return Err(self.without_defaults(&path));
         };
-
         if is_no_grub_file(&text) {
             return Err(SourceError::Missing(MissingFactError::Entries { path }).into());
         }

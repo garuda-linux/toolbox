@@ -30,11 +30,9 @@ pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, RuleError>
     let Some(raw) = raw else {
         return Ok(Also::default());
     };
-
     let Check::Package(main) = check else {
         return Err(RuleError::AlsoWithoutPackage);
     };
-
     if raw.is_empty() {
         return Err(RuleError::EmptyAlso);
     }
@@ -83,7 +81,6 @@ pub(super) fn desktops(names: Option<Vec<String>>) -> Result<Vec<String>, RuleEr
     let Some(names) = names else {
         return Ok(Vec::new());
     };
-
     if names.is_empty() || names.iter().any(|name| source::is_blank(name)) {
         return Err(RuleError::EmptyDesktop);
     }

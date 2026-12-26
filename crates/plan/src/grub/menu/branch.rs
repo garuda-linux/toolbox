@@ -85,7 +85,6 @@ impl Branches {
         let [open, left, operator, right, ..] = words.as_slice() else {
             return None;
         };
-
         if open != "[" {
             return None;
         }

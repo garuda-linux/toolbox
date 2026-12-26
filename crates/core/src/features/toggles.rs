@@ -91,7 +91,6 @@ pub fn is_offered(entry: &ToggleEntry, snapshot: &Snapshot, changes: &ChangeSet)
     let Check::Package(name) = entry.check() else {
         return true;
     };
-
     let Some(sync) = snapshot.part::<SyncPackages>() else {
         return true;
     };

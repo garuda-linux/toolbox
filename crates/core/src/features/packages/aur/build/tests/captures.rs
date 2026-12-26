@@ -40,6 +40,7 @@ fn a_build_with_make_lines_installs_its_dependencies_and_reports_the_make_names(
 #[test]
 fn a_split_package_is_built_once_and_its_packages_are_installed() {
     let order = capture(NVIDIA_SPLIT_STDOUT);
+
     let planned = plan_of(
         &["nvidia-470xx-utils", "opencl-nvidia-470xx"],
         core::slice::from_ref(&order),

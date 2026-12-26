@@ -83,11 +83,9 @@ fn check_targets(entry: &ToggleEntry, graph: &Graph<'_>) -> Result<(), RuleError
         if !seen.insert(required) {
             return Err(RuleError::RequirementRepeats(required.to_string()));
         }
-
         if required == entry.id() {
             return Err(RuleError::RequiresItself);
         }
-
         if !graph.contains_key(required) {
             return Err(RuleError::UnknownRequirement(required.to_string()));
         }
@@ -108,7 +106,6 @@ fn find_cycle<'a>(
     if done.contains(id) {
         return None;
     }
-
     if let Some(start) = path.iter().position(|step| *step == id) {
         let cycle = path.iter().skip(start).map(ToString::to_string);
 

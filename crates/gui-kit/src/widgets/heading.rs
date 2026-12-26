@@ -53,6 +53,7 @@ impl<'a> SectionHeading<'a> {
             // `FormHeader` is DemiBold. Bold stands in, as SemiBold draws in the regular face.
             let title = ui.label(rich(ui, self.title, Weight::Bold, BODY, tokens.text));
             mark_heading(ui, &title, self.title, 2);
+
             if let Some(detail) = self.detail {
                 ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
             }
@@ -253,6 +254,7 @@ pub fn minor_heading(ui: &mut Ui, title: &str, detail: Option<&str>) {
         ui.horizontal(|ui| {
             let shown = ui.label(rich(ui, title, Weight::SemiBold, BODY, tokens.text));
             mark_heading(ui, &shown, title, 3);
+
             if let Some(detail) = detail {
                 ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
             }

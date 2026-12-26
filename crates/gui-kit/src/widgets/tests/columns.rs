@@ -43,6 +43,7 @@ fn two_minimum_columns_with_their_gaps_and_the_line_are_the_least_that_fits() {
 #[test]
 fn the_list_takes_the_minimum_below_nine_hundred() {
     let split = fits(720.0);
+
     assert_eq!(split.list, MIN_COLUMN);
     assert_eq!(split.details, 720.0 - MIN_COLUMN - BETWEEN);
 }
@@ -50,6 +51,7 @@ fn the_list_takes_the_minimum_below_nine_hundred() {
 #[test]
 fn the_list_takes_a_third_between_the_minimum_and_the_default() {
     let split = fits(1010.0);
+
     assert!((split.list - 1010.0 / 3.0).abs() < 1e-3);
     assert!((split.list + split.details + BETWEEN - 1010.0).abs() < 1e-3);
 }
@@ -58,6 +60,7 @@ fn the_list_takes_a_third_between_the_minimum_and_the_default() {
 fn the_list_stops_at_kirigami_default_column_width() {
     // Kirigami's default is 20 grid units, 360 points at 18.
     let split = fits(1600.0);
+
     assert_eq!(split.list, 360.0);
     assert_eq!(split.details, 1600.0 - 360.0 - BETWEEN);
 }
@@ -65,6 +68,7 @@ fn the_list_stops_at_kirigami_default_column_width() {
 #[test]
 fn the_default_column_grows_with_the_grid_unit() {
     let split = split(1600.0, 24.0).expect("fits");
+
     assert_eq!(split.list, 480.0);
 }
 
@@ -224,6 +228,7 @@ fn page_down_scrolls_the_column_with_the_focus() {
 
         for name in ["List", "Details"] {
             let top = harness.get_by_label(&format!("{name} 0")).rect().top();
+
             assert_eq!(top < 0.0, name == moves, "{name} with {focused:?} focused");
         }
 

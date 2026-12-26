@@ -210,7 +210,6 @@ pub(super) fn row_status(ctx: &Context, row: &EntryRow) -> Cow<'static, str> {
     if let Some(id) = id {
         return i18n::text(ctx, id);
     }
-
     if let Some(link) = link {
         return self::link(ctx, link);
     }

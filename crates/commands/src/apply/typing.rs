@@ -47,7 +47,6 @@ fn type_into(run: &Running) {
             std::thread::sleep(LOOK_AGAIN);
             continue;
         }
-
         if gate.secret() {
             match terminal::hidden_line(&|| gate.secret()) {
                 Some(Typed::Line(mut line)) => {

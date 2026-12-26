@@ -179,6 +179,7 @@ fn a_program_that_never_ends_is_killed_at_the_deadline() {
 #[test]
 fn a_program_whose_children_outlive_it_is_stopped_at_the_deadline() {
     let command = chpasswd().args(["-c", "echo started; (while :; do :; done) &"]);
+
     let result = run(
         SHELL,
         &command,

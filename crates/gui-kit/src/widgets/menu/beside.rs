@@ -63,6 +63,7 @@ impl Plugin for Beside {
 
             if !pressed {
                 self.picked = menu.filter(|_| inside).map(|_| here).or(self.picked);
+
                 return self.taken.take_if(|taken| *taken == button).is_none();
             }
 

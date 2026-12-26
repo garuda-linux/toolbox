@@ -251,7 +251,9 @@ fn a_long_text_leaves_its_scroll_bar_free_at_every_width() {
 fn the_answers_of_an_upload_stay_in_the_smallest_window() {
     for times in [1.0, 1.5, 2.0] {
         let mut harness = question(&"line\n".repeat(300));
+
         show_smallest_german(&mut harness, times);
+
         assert_answers_in_sight(&harness, &["share-upload-confirm", "common-cancel"]);
     }
 }

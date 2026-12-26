@@ -116,7 +116,6 @@ impl Section {
         if !self.title_lower.is_empty() && all(&self.title_lower) {
             return Some(Rank::Title);
         }
-
         if all(&self.heading_lower) {
             return Some(Rank::Heading);
         }

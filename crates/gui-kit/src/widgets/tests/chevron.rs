@@ -113,6 +113,7 @@ fn open_with(harness: &mut Harness<'_>, key: Key) {
 fn opened_with_space_or_enter_the_chevron_turns_at_once() {
     for key in [Key::Space, Key::Enter] {
         let mut harness = dropdown(false);
+
         open_with(&mut harness, key);
 
         assert!((turn(&harness) - PI).abs() < 0.01, "{key:?}");

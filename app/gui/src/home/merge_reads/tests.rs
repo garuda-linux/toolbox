@@ -39,6 +39,7 @@ impl ConfigFileSource for Prompting {
         until("the read was never cancelled", || {
             cancel.load(Ordering::SeqCst)
         });
+
         Err(ConfigReadError::Cancelled)
     }
 

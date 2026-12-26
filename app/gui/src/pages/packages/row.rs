@@ -236,6 +236,7 @@ where
         };
 
         text_and_picture(ui, context, row, word, beside);
+
         return state.toggle || state.keyed || enter;
     }
 

@@ -31,6 +31,7 @@ async fn a_chunk_above_the_limit_waits_for_an_empty_queue_only() {
 #[test]
 fn reading_frees_no_more_than_was_taken() {
     let gate = OutputGate::default();
+
     gate.leave(4096);
 
     assert_eq!(gate.0.available_permits(), MAX_UNREAD);

@@ -12,7 +12,6 @@ pub(super) fn offer(ui: &mut Ui, console: &Console, commands: &CommandSender) {
     if console.running() {
         return;
     }
-
     let Some((unit, scope)) = console.failed_unit() else {
         return;
     };

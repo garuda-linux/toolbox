@@ -84,7 +84,6 @@ impl Constraint {
         let Some((relation, wanted)) = &self.version else {
             return true;
         };
-
         let Some(version) = version else {
             return false;
         };

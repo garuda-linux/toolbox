@@ -196,6 +196,7 @@ fn an_invalid_mirrorlist_rejects_the_action() {
 #[test]
 fn remove_orphans_takes_its_targets_from_a_query() {
     let procedure = RootAction::RemoveOrphans.procedure();
+
     assert_eq!(procedure.len(), 1);
     assert_eq!(
         procedure[0].to_string(),

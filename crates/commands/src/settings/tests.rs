@@ -30,6 +30,7 @@ fn every_setting_reads_back_what_it_was_set_to() {
 
     for (key, wanted) in cases {
         let changed = applied(Settings::default(), key, wanted);
+
         assert_eq!(value(&changed, key, false), wanted, "{key:?}");
     }
 }

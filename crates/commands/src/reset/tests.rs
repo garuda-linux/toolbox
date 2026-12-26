@@ -147,6 +147,7 @@ fn settings_skel_lacks_or_no_entry_names_are_refused() {
 
     for id in ["bash", "fsh"] {
         let refused = chosen(&[EntryId::new(id).unwrap()], &catalog(), skel.path()).unwrap_err();
+
         assert!(matches!(refused, Refused::Unknown(_)), "{id}: {refused:?}");
     }
 

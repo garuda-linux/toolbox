@@ -26,6 +26,7 @@ impl Launcher for Counting {
 
     fn inhibitor(&self) -> Inhibitor {
         self.0.fetch_add(1, Ordering::Relaxed);
+
         Inhibitor::Off
     }
 
@@ -42,6 +43,7 @@ impl Launcher for Counting {
 async fn asks(plan: Plan) -> usize {
     let asked = Arc::new(AtomicUsize::new(0));
     run(plan, Counting(Arc::clone(&asked))).await;
+
     asked.load(Ordering::Relaxed)
 }
 

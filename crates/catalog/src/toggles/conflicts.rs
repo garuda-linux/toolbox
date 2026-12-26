@@ -14,7 +14,6 @@ pub fn list(raw: Option<Vec<String>>) -> Result<Vec<EntryId>, RuleError> {
     let Some(ids) = raw else {
         return Ok(Vec::new());
     };
-
     if ids.is_empty() {
         return Err(RuleError::EmptyConflicts);
     }

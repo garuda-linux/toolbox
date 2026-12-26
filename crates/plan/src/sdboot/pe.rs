@@ -31,11 +31,9 @@ pub fn sections(header: &[u8]) -> Vec<Section> {
     if header.get(..2) != Some(b"MZ") {
         return Vec::new();
     }
-
     let Some(pe) = u32_at(header, PE_OFFSET_AT).and_then(|at| usize::try_from(at).ok()) else {
         return Vec::new();
     };
-
     if header.get(pe..pe.saturating_add(PE_SIGNATURE.len())) != Some(PE_SIGNATURE) {
         return Vec::new();
     }

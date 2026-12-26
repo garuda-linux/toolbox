@@ -56,6 +56,7 @@ fn a_held_queue_comes_back_once_the_lock_is_free() {
     let mut problems = None;
     until("the queue never came back", || {
         problems = queue.freed();
+
         problems.is_some()
     });
 
@@ -83,6 +84,7 @@ fn a_broken_file_after_the_run_is_told_as_lost() {
     let mut problems = None;
     until("the queue never came back", || {
         problems = queue.freed();
+
         problems.is_some()
     });
 

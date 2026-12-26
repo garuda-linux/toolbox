@@ -95,6 +95,7 @@ fn diagnostics_page_with(
 
 pub fn collect(harness: &mut Harness<'static, App>) {
     harness.get_by_label("Collect System information").click();
+
     step_until(harness, "the report", shows("inxi says hello"));
     harness.run();
 }

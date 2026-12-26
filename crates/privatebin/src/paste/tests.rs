@@ -122,6 +122,7 @@ fn the_request_has_privatebins_shape_and_options() {
 #[test]
 fn a_long_text_is_compressed() {
     let text = "the same line again\n".repeat(10_000);
+
     let request = seal(&text, &fixed()).unwrap();
 
     assert!(request.ct.len() < text.len() / 50, "{}", request.ct.len());

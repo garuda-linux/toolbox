@@ -70,6 +70,7 @@ impl Prompt for Scripted {
             Reply::Closed => None,
             Reply::Terminated(presses) => {
                 presses.signal(Signal::Terminate);
+
                 Some("y\n".to_owned())
             }
             other @ (Reply::Secret(_) | Reply::Line(_) | Reply::Stopped(_)) => {

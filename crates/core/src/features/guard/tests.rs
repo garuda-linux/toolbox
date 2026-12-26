@@ -89,6 +89,7 @@ fn a_guard_without_a_read_of_its_own_waits_for_the_system() {
     for guard in others {
         for reads in [DUE, FAILED] {
             let hold = guard.hold(reads);
+
             assert_eq!(hold, GuardHold::System, "{guard:?}");
             assert_eq!(hold.text_id(), "changes-wait-read", "{guard:?}");
         }

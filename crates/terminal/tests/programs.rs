@@ -56,6 +56,7 @@ where
         match session.output().recv_timeout(left) {
             Ok(Chunk::Text(text)) => {
                 terminal.feed_str(&text);
+
                 let replies = terminal.take_replies();
                 if !replies.is_empty() {
                     session.input(replies)?;

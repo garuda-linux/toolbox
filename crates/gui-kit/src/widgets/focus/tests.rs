@@ -217,6 +217,7 @@ fn row() -> Harness<'static, Row> {
 fn tab_onto_first(harness: &mut Harness<'static, Row>) {
     harness.key_press(Key::Tab);
     harness.run();
+
     assert_eq!(focused(harness).as_deref(), Some("First"));
 }
 
@@ -244,6 +245,7 @@ fn a_key_elsewhere_does_not_light_a_focus_the_program_gave() {
 fn tab_onto_a_button_lights_it() {
     let mut harness = row();
     tab_onto_first(&mut harness);
+
     assert_eq!(harness.state().shown, [true, false]);
 }
 

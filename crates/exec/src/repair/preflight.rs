@@ -176,7 +176,6 @@ fn unused(
 
             return Err(PreflightError::Leftover { point: mount.point });
         }
-
         if !mount.source.starts_with("/dev/") {
             continue;
         }

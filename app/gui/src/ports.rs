@@ -378,7 +378,6 @@ pub fn kept_queue(
         tracing::error!("no folder for the queued changes: set HOME or XDG_STATE_HOME");
         return (Queue::in_memory(ChangeSet::default()), None);
     };
-
     if queue::applied_elsewhere(&file) {
         tracing::warn!("queue apply runs in a terminal, the queue comes back once it ends");
         let queue = Queue::held(file, handle, wake);

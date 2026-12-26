@@ -130,7 +130,6 @@ fn opening_on(window: &Window, live: impl FnOnce() -> bool) -> Result<Opening, O
             ))
         });
     };
-
     if page == PageId::BootRepair && !window.boot_repair && !live() {
         return Err(OpeningError::NoLiveSystem);
     }

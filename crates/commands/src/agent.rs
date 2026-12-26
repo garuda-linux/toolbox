@@ -126,6 +126,7 @@ impl Drop for StopAtEnd {
 pub fn ended_after<T>(runtime: &Handle, run: impl FnOnce() -> T) -> T {
     let _agent = StopAtEnd;
     AGENT.runtime.get_or_init(|| runtime.clone());
+
     run()
 }
 

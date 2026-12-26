@@ -57,7 +57,6 @@ pub(super) fn run(
     let Some(note) = first_run.pkexec_could_not_ask else {
         return first_run;
     };
-
     if let Some(error) = agentless {
         say_agentless(&error, first.json, out);
         return Ended {
@@ -65,7 +64,6 @@ pub(super) fn run(
             ..first_run
         };
     }
-
     let Some(sudo) = sudo else {
         return first_run;
     };

@@ -128,6 +128,7 @@ pub fn refresh_button_busy(ui: &mut Ui, name: &str, busy: Option<&str>) -> Choic
     let asked = button.clicked() || pressed;
     if asked {
         motion::read_asked(&ctx);
+
         ctx.request_repaint();
     }
 

@@ -210,16 +210,13 @@ fn same(source: &Path, target: &Path) -> bool {
     let (Ok(from), Ok(to)) = (fs::symlink_metadata(source), fs::symlink_metadata(target)) else {
         return false;
     };
-
     if from.is_symlink() && to.is_symlink() {
         return fs::read_link(source)
             .is_ok_and(|link| fs::read_link(target).is_ok_and(|other| other == link));
     }
-
     if from.permissions().mode() & 0o7777 != to.permissions().mode() & 0o7777 {
         return false;
     }
-
     if from.is_file() && to.is_file() {
         return fs::read(source)
             .is_ok_and(|bytes| fs::read(target).is_ok_and(|other| other == bytes));

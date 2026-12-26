@@ -195,27 +195,22 @@ fn edit(
     let Ok(key) = args.key.parse::<ConfigKey>() else {
         return unknown(&args.key, out);
     };
-
     if view_target(catalog, listing, &key).is_some() {
         crate::say_error(out, "this file is shown, never edited here");
         return Exit::PageRule;
     }
-
     let Some(found) = target(catalog, listing, &key) else {
         return unknown(&args.key, out);
     };
-
     if args.confirm.json {
         // The editor takes the terminal, which JSON Lines leave to nobody.
         crate::say_error(out, "the editor needs the terminal, leave out --json");
         return Exit::NeedsYes;
     }
-
     if !terminal.is_terminal() {
         crate::say_error(out, "the editor needs a terminal\nrun it in a terminal");
         return Exit::NeedsYes;
     }
-
     let Some(editor) = editor::editor(source, out.settings()) else {
         let text = "no editor found: set EDITOR to micro, nano, vim or another known one";
         crate::say_error(out, text);

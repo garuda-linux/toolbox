@@ -3,6 +3,7 @@ use crate::testing::{fed, texts};
 
 fn narrowed(bytes: &[u8]) -> Vec<String> {
     let mut terminal = fed(12, 5, bytes);
+
     terminal.resize(TerminalSize {
         columns: 6,
         rows: 5,

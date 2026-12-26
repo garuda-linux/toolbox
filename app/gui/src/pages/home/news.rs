@@ -34,7 +34,6 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let Some(news) = context.home.news.and_then(Loadable::get) else {
         return;
     };
-
     if news.posts.is_empty() {
         return;
     }

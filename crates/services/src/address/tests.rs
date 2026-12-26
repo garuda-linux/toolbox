@@ -22,6 +22,7 @@ impl FakeService {
 impl AddressSource for FakeService {
     fn answer(&self) -> Result<String, RequestError> {
         self.asked.fetch_add(1, Ordering::SeqCst);
+
         self.answer.map(str::to_owned).map_err(|reason| {
             RequestError::NoAnswer(std::sync::Arc::new(toolbox_https::ClientError::Io(
                 std::io::Error::other(reason),

@@ -83,7 +83,6 @@ pub fn write_real(
     if current.fingerprint() != original {
         return Err(WriteError::Changed);
     }
-
     if current == *content {
         return Ok(Replaced::Unchanged);
     }

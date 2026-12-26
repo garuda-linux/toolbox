@@ -117,6 +117,7 @@ pub fn maintenance_on(theme: Theme) -> Fixture {
 /// Kitty's file missing.
 pub fn ask_reset(harness: &mut Harness<'static, App>) {
     harness.get_by_label("Reset Selected…").click();
+
     step_until(
         harness,
         "the look at the home",

@@ -63,6 +63,7 @@ fn the_facets_take_the_hue_of_the_accent() {
 fn the_same_colours_come_from_the_cache() {
     let ctx = egui::Context::default();
     let first = bytes(&ctx, RED, false);
+
     assert!(Arc::ptr_eq(&first, &bytes(&ctx, RED, false)));
 }
 

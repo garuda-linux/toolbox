@@ -14,6 +14,7 @@ fn snapshot(on: bool) -> Snapshot {
 #[test]
 fn the_current_state_drops_out() {
     let mut changes = ChangeSet::default();
+
     changes.want::<Hblock>(Single, Toggle::On, &snapshot(true));
 
     assert!(changes.is_empty());

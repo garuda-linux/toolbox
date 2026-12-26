@@ -92,7 +92,6 @@ pub fn set_loader(
         if remembers(changes, snapshot) {
             return Err(Refusal::Remembers);
         }
-
         if loader_leaves(default, changes, snapshot) {
             return Err(Refusal::KernelLeaving);
         }

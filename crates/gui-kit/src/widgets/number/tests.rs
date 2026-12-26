@@ -70,6 +70,7 @@ fn the_digits_end_at_the_right_of_the_field() {
 #[test]
 fn enter_commits_the_number_held_to_its_range() {
     let mut harness = shown(5);
+
     type_and_press(&mut harness, "99", Key::Enter);
 
     assert_eq!(*harness.state(), 30);

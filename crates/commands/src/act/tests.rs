@@ -102,6 +102,7 @@ fn nothing_to_do_under_json_is_an_empty_plan_and_ends_with_0() {
 fn every_task_says_what_it_does_in_the_words_of_the_page() {
     for task in RunTask::all() {
         let text = about(task);
+
         assert!(
             !text.is_empty() && !text.contains(task.detail_id()),
             "{task:?}: {text}"

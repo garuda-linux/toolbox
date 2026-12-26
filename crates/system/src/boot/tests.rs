@@ -134,6 +134,7 @@ fn a_file_that_names_no_grub_variable_is_a_failure() {
         write(root.path(), "etc/default/grub", &junk);
 
         let error = boot.grub().unwrap_err();
+
         assert!(error.is_failure(), "{error}");
     }
 

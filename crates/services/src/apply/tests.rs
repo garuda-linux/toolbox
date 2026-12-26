@@ -116,6 +116,7 @@ async fn run_after(
     launcher: impl Launcher + 'static,
 ) -> Vec<Report> {
     commands.push(sent(PLAN, plan));
+
     serve_all(launcher, commands).await
 }
 

@@ -86,7 +86,6 @@ impl Menu {
             *summary = Summary::of(SummaryCode::GrubDefault, title);
             return;
         }
-
         let Some(id) = summary.values.first() else {
             return;
         };

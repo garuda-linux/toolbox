@@ -263,7 +263,6 @@ fn findings(view: &StatusView, paint: Paint) -> String {
     let Part::Ok { value: issues } = &view.health else {
         return String::new();
     };
-
     if issues.is_empty() {
         return String::new();
     }

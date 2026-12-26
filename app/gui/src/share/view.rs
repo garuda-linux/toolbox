@@ -256,6 +256,7 @@ pub fn ask(
 
 pub fn copy(ctx: &egui::Context, commands: &CommandSender, text: &str, id: &str) {
     ctx.copy_text(text.to_owned());
+
     commands.send(AppCommand::Toast {
         kind: toasts::Kind::Info,
         text: i18n::text(ctx, id).into_owned(),

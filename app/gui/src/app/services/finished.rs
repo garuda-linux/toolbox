@@ -26,7 +26,6 @@ impl App {
         let Some(action) = self.console.cut_off() else {
             return;
         };
-
         let (Some(packages), Some(command)) = (action.installs(), action.reinstall_command())
         else {
             return;
@@ -52,7 +51,6 @@ impl App {
         let Some(notifier) = &self.notifier else {
             return;
         };
-
         if ctx.input(looked_at) {
             return;
         }

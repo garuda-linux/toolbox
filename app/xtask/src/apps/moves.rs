@@ -41,7 +41,6 @@ pub fn moves(shipped: &Firsts, lists: &Lists) -> Vec<String> {
             let (Some(before), Some(after)) = (shipped.get(&key), app.packages.first()) else {
                 continue;
             };
-
             if before.contains(after) {
                 continue;
             }

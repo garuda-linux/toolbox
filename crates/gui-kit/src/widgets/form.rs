@@ -77,6 +77,7 @@ fn column(ui: &Ui, width: f32) -> f32 {
     let kept = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(0.0);
     if width > kept {
         ui.data_mut(|data| data.insert_temp(id, width));
+
         ui.ctx()
             .request_discard("a form label is wider than its column");
     }

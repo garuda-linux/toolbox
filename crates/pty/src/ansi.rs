@@ -81,7 +81,6 @@ fn skip_escape(chars: &mut Chars<'_>) {
                 if next == '\u{7}' && kind == ']' {
                     return;
                 }
-
                 if next == ESCAPE && chars.as_str().starts_with('\\') {
                     chars.next();
                     return;

@@ -37,6 +37,7 @@ fn an_interval_without_a_unit_or_under_a_second_is_refused() {
     for text in ["30", "500ms", "-5m", "soon"] {
         let given = format!("--interval={text}");
         let error = parse(&["status", "--watch", &given]).unwrap_err();
+
         assert_eq!(error.kind(), ErrorKind::ValueValidation, "{text}");
     }
 }
@@ -49,6 +50,7 @@ fn an_interval_over_a_day_is_refused() {
     for text in ["24h1s", "2d", "9999999999h"] {
         let given = format!("--interval={text}");
         let error = parse(&["status", "--watch", &given]).unwrap_err();
+
         assert_eq!(error.kind(), ErrorKind::ValueValidation, "{text}");
     }
 }

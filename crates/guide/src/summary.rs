@@ -79,7 +79,6 @@ fn step<'event>(event: &'event Event<'_>) -> Step<'event> {
     {
         return Step::Open(Reading::Heading(String::new()));
     }
-
     if let Event::Start(Tag::Link {
         dest_url,
         link_type: _,
@@ -93,11 +92,9 @@ fn step<'event>(event: &'event Event<'_>) -> Step<'event> {
             file: file.to_owned(),
         });
     }
-
     if let Event::Text(text) | Event::Code(text) = event {
         return Step::Text(text);
     }
-
     if matches!(
         event,
         Event::End(TagEnd::Heading(HeadingLevel::H1) | TagEnd::Link)

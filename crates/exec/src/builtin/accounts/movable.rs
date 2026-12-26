@@ -41,7 +41,6 @@ pub(super) fn check(root: &Path, new: &Path, old: Option<&str>) -> Result<(), Un
     if !parent.is_dir() {
         return Err(UnmovableError::MissingParent(shown()));
     }
-
     let Some(old) = old else {
         return Ok(());
     };
@@ -56,7 +55,6 @@ pub(super) fn check(root: &Path, new: &Path, old: Option<&str>) -> Result<(), Un
     let Ok(Some((needed, free))) = room(&folder, parent) else {
         return Ok(());
     };
-
     if needed <= free {
         return Ok(());
     }

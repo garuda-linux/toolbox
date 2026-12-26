@@ -31,7 +31,6 @@ fn is_modal<'t>(source: &Source<'t>, node: Node<'t>) -> bool {
     if let Some((_, receiver)) = source.method_call(node) {
         return is_modal(source, receiver);
     }
-
     if let Some(value) = source.bound_value(node) {
         return is_modal(source, value);
     }

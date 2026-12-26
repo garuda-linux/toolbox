@@ -139,7 +139,6 @@ fn listing(ui: &mut Ui, context: &PageContext<'_>, built: Option<&Built>) {
 
         return;
     };
-
     if built.rows.is_empty() {
         banner(ui, Tone::Neutral, &i18n::text(&ctx, "kernels-none"), &[]);
         return;

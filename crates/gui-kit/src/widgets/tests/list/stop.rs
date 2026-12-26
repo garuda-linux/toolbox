@@ -41,6 +41,7 @@ fn down_goes_on_from_the_focused_row_after_two_reorders_of_the_same_length() {
     for order in [["b", "a", "c", "d"], ["a", "c", "b", "d"]] {
         harness.state_mut().first = items(&order);
         harness.run();
+
         assert!(focused(&harness, "b"));
     }
 

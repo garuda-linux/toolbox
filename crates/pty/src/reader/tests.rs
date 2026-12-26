@@ -89,6 +89,7 @@ fn a_dropped_receiver_ends_the_pump() {
         .name("pump under test".to_owned())
         .spawn(move || {
             pump(file, &sender);
+
             done.send(()).ok();
         })
         .unwrap();

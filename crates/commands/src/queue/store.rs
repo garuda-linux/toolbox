@@ -263,6 +263,7 @@ pub fn open(
         Ok(None) => Ok(Box::new(File::new(path, runtime.clone(), settings))),
         Err(error) => {
             tracing::warn!("cannot tell whether the window runs: {error}");
+
             Err(StoreError::Window(Refusal::NoAnswer))
         }
     }

@@ -59,6 +59,7 @@ pub fn above_answers<B, R>(
     let now = gap + shown.response.rect.height();
     if moved(taken, now) {
         ui.data_mut(|data| data.insert_temp(id, now));
+
         remeasured(ui, kept.is_none(), "the answers changed their height");
     }
 

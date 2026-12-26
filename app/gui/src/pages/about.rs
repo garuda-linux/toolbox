@@ -168,6 +168,7 @@ impl PageView for AboutPage {
             // pass settles.
             if (drawn - tallest).abs() > f32::EPSILON {
                 ui.data_mut(|data| data.insert_temp(id, drawn));
+
                 ui.ctx().request_repaint();
             }
         } else {

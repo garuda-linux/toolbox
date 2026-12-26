@@ -275,7 +275,6 @@ pub(super) fn check_shape(
     let Some(first) = value.chars().next() else {
         return Err(Reason::Empty);
     };
-
     if value.chars().count() > max {
         return Err(Reason::TooLong { max });
     }

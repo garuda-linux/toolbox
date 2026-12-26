@@ -51,6 +51,7 @@ fn the_header_band_is_no_tab_stop_of_its_own() {
 
     for _ in 0_u8..4 {
         tab(&mut harness);
+
         stops.push(focused(&harness));
     }
 
@@ -99,6 +100,7 @@ fn a_rows_controls_end_at_its_right_edge() {
     let harness = row();
 
     let right = harness.get_by_label("Right").rect();
+
     assert!(right.max.x > 580.0, "ends at {}", right.max.x);
 }
 

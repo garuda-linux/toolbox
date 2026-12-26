@@ -50,6 +50,7 @@ fn main() -> ExitCode {
         Err(error) => {
             // A closed stderr leaves nowhere to report the error.
             writeln!(std::io::stderr(), "toolbox-lint: {error:#}").ok();
+
             ExitCode::from(2)
         }
     }
@@ -110,7 +111,6 @@ fn lint(path: &Path, repo: &Path, mode: Mode) -> anyhow::Result<Vec<Finding>> {
     let Some(fixed) = fixed else {
         return Ok(findings);
     };
-
     if let Some(reason) = fix::obstacle(path, &text)? {
         writeln!(
             std::io::stderr(),
@@ -118,6 +118,7 @@ fn lint(path: &Path, repo: &Path, mode: Mode) -> anyhow::Result<Vec<Finding>> {
             path.display()
         )
         .ok();
+
         return Ok(findings);
     }
 

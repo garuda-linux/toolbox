@@ -46,7 +46,6 @@ pub fn open_file(dir: Option<&Path>, program: &str) -> Result<Option<PathBuf>, C
     let Some(logger) = LOGGER.get() else {
         return Ok(None);
     };
-
     let Some(dir) = dir else {
         logger.stderr_only();
         return Ok(None);

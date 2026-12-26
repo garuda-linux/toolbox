@@ -187,6 +187,7 @@ fn no_mixture_of_values_and_dropped_characters_keeps_a_part_of_one() {
 
     for _ in 0_u16..3000 {
         let (text, around) = mixture(&mut dice);
+
         let redacted = redact(&text, &known("beef", "beef-pc7"));
 
         assert_eq!(

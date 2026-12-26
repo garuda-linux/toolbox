@@ -80,6 +80,7 @@ fn bars_reached_by_moving_up_or_down_get_the_gutter_again() {
 #[test]
 fn the_line_under_the_bars_is_empty_after_they_end() {
     let mut gutter = gutter();
+
     gutter.feed(PACMAN_SYNC);
 
     assert_eq!(gutter.close(), "");

@@ -64,7 +64,6 @@ fn program<'t>(source: &Source<'t>, argument: Node<'t>) -> Option<Node<'t>> {
     if LITERALS.contains(&argument.kind()) {
         return Some(argument);
     }
-
     if argument.kind() != "identifier" {
         return None;
     }

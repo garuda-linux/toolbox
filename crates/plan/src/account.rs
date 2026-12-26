@@ -60,18 +60,15 @@ impl FullName {
                 max: MAX_FULL_NAME_BYTES,
             });
         }
-
         if let Some(character) = value
             .chars()
             .find(|character| toolbox_text::is_hidden(*character) || ":,=\"".contains(*character))
         {
             return Err(InvalidFullNameError::InvalidCharacter(character));
         }
-
         if value.starts_with('-') {
             return Err(InvalidFullNameError::LeadingDash);
         }
-
         if value.trim() != value {
             return Err(InvalidFullNameError::OuterBlank);
         }

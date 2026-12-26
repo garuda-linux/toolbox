@@ -111,6 +111,7 @@ impl PageService for TogglePages {
 
     fn recheck(&mut self, changes: &ChangeSet, snapshot: &Snapshot) {
         self.recheck_rows(changes, snapshot);
+
         if let Some(click) = self.apps.click() {
             self.handle(&click, changes, snapshot);
         }
@@ -125,11 +126,9 @@ impl PageService for TogglePages {
         if let AppCommand::Discover(command) = command {
             return self.discover(command, changes, snapshot);
         }
-
         if let AppCommand::Tweak(command) = command {
             return tweak(&self.ctx, command, changes, snapshot);
         }
-
         let AppCommand::ToggleEntry {
             catalog,
             entry,
@@ -138,7 +137,6 @@ impl PageService for TogglePages {
         else {
             return Handled::Passed;
         };
-
         let Ok(toggle_catalog) = &self.catalogs.get(*catalog).catalog else {
             return Handled::taken();
         };

@@ -228,6 +228,7 @@ fn tab_scrolls_the_control_it_reaches_into_view() {
     for _ in 0_u8..60 {
         harness.key_press(Key::Tab);
         harness.run();
+
         assert_focus_in_sight(&harness);
     }
 
@@ -235,6 +236,7 @@ fn tab_scrolls_the_control_it_reaches_into_view() {
     for _ in 0_u8..59 {
         harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
         harness.run();
+
         assert_focus_in_sight(&harness);
     }
 
@@ -364,6 +366,7 @@ fn the_page_keys_leave_the_page_behind_a_dialog() {
 
         for key in [Key::PageDown, Key::End] {
             let moved = top - press(&mut harness, key);
+
             assert!(
                 moved.abs() < 0.5,
                 "{key:?} moved the page by {moved}, with a focus: {focus}"

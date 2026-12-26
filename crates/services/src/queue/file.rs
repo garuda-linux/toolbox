@@ -139,7 +139,6 @@ impl Writer {
         if self.life == Life::Gone || !self.newest.is_closed() {
             return failed;
         }
-
         if self.life == Life::Restarted {
             self.life = Life::Gone;
             return Some(failed.unwrap_or_else(|| stopped(&self.path)));
@@ -212,7 +211,6 @@ impl Writer {
         let Some(mut disk) = self.disk.try_lock() else {
             return (Looked::Busy, Vec::new());
         };
-
         if applied_elsewhere(&self.path) {
             return (Looked::Applied, Vec::new());
         }
@@ -233,11 +231,9 @@ impl Writer {
         if self.applied_at.is_some_and(|at| at.elapsed() < TRY_EVERY) {
             return Vec::new();
         }
-
         let Some(mut disk) = self.disk.try_lock().filter(|disk| disk.has_found()) else {
             return Vec::new();
         };
-
         if !applied_elsewhere(&self.path) {
             return disk.take_found();
         }

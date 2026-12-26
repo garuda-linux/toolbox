@@ -137,7 +137,6 @@ pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -
     if BootLoader::is_sdboot(&snapshot) {
         return sdboot::kernel_default(args, &snapshot, runtime, out);
     }
-
     let Some(menu) = read_menu(out.settings()) else {
         return unavailable(MENU_UNREAD, out);
     };

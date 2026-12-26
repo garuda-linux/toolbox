@@ -137,16 +137,13 @@ fn files(folder: &Path, suffix: &str) -> io::Result<Listing> {
             listing.skipped += 1;
             continue;
         };
-
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
-
         let Ok(name) = entry.file_name().into_string() else {
             listing.skipped += 1;
             continue;
         };
-
         if !name.to_ascii_lowercase().ends_with(suffix) {
             continue;
         }

@@ -122,6 +122,7 @@ fn a_page_change_a_page_asks_for_closes_a_finished_console() {
 
     for change in changes {
         let mut harness = after_a_run();
+
         send(&mut harness, change.clone());
 
         assert!(!harness.state().state.console_open, "{change:?}");
@@ -131,6 +132,7 @@ fn a_page_change_a_page_asks_for_closes_a_finished_console() {
 #[test]
 fn a_page_change_a_page_asks_for_skips_a_page_this_system_hides() {
     let mut harness = after_a_run();
+
     send(
         &mut harness,
         AppCommand::Answer(Answer::ShowPage(PageId::BootRepair)),

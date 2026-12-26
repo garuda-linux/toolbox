@@ -68,7 +68,6 @@ const fn is_package_name(value: &str) -> bool {
     let [first, ..] = bytes else {
         return false;
     };
-
     if bytes.len() > MAX_PACKAGE_CHARS
         || !(first.is_ascii_alphanumeric() || matches!(*first, b'@' | b'_' | b'+'))
     {
@@ -94,7 +93,6 @@ const fn is_bootloader_id(value: &str) -> bool {
     let [first, ..] = bytes else {
         return false;
     };
-
     if bytes.len() > MAX_BOOTLOADER_ID_CHARS || !first.is_ascii_alphanumeric() {
         return false;
     }

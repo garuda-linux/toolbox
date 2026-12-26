@@ -97,7 +97,6 @@ pub(super) fn planned_out(
         writeln!(out, "\n{}", paint.hint(DRY_RUN_HINT));
         return Some(Exit::Success);
     }
-
     if typing && !terminal {
         crate::out::say_error(
             out,

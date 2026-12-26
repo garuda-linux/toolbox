@@ -33,6 +33,7 @@ fn alpm_target() -> AurOrder {
 #[test]
 fn two_queued_packages_sharing_a_dependency_build_and_install_it_once() {
     let orders = [octopi(), alpm_target()];
+
     let planned = plan_of(&["octopi-git", "alpm_octopi_utils-git"], &orders);
 
     assert_eq!(
@@ -86,6 +87,7 @@ fn every_name_an_action_holds_was_named_by_an_order() {
 
     for (wished, orders) in cases {
         let named = named_by(&orders);
+
         let planned = plan_of(&wished, &orders);
 
         for action in &planned {

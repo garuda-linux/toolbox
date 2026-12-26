@@ -137,6 +137,7 @@ async fn follow(
 
             if let Ok(found) = found {
                 kept.apps = Some(Arc::new(found));
+
                 sender.send_modify(|newest| newest.app_icons.clone_from(&kept.apps));
                 ctx.request_repaint();
             }

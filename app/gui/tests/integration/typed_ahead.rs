@@ -105,6 +105,7 @@ fn a_page_its_search_and_the_text_in_one_go_search_on_the_page() {
 
 fn place_of_the_search() -> Pos2 {
     let (mut harness, _runtime) = unread();
+
     at_once(&mut harness, key(Key::Num6, Modifiers::COMMAND));
 
     harness

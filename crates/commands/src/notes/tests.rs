@@ -61,6 +61,7 @@ fn every_removal_of_the_kernel_grub_default_names_says_so() {
 
     for words in ["kernels remove linux-lts", "packages remove linux-lts"] {
         let notes = notes_of(words, &ChangeSet::default(), &snapshot);
+
         assert_eq!(notes, [GRUB_NOTE], "{words}");
     }
 
@@ -120,6 +121,7 @@ fn only_a_kernel_that_leaves_reads_the_boot_menu() {
     ] {
         let system = lima();
         notes_on(words, &none, &snapshot, &system);
+
         assert_eq!(system.grub_reads.get(), reads, "{words}");
     }
 }

@@ -217,6 +217,7 @@ fn the_database_is_locked_while_its_lock_file_is_there() {
 #[test]
 fn the_disk_of_a_real_folder_has_room() {
     let root = tempfile::tempdir().unwrap();
+
     let space = SystemMachine::below(root.path().to_owned()).disk().unwrap();
 
     assert!(space.total > 0);

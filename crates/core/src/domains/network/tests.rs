@@ -45,6 +45,7 @@ fn a_dns_provider_is_one_root_action() {
 #[test]
 fn switching_to_iwd_installs_it_first() {
     let mut changes = ChangeSet::default();
+
     changes.want::<WifiBackends>(Single, WifiBackend::Iwd, &snapshot());
 
     assert_eq!(

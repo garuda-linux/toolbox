@@ -23,6 +23,7 @@ fn row(harness: &Harness<'static, App>, name: &str) -> bool {
 
 fn found(harness: &mut Harness<'static, App>, text: &str, name: &str) {
     palette(harness, text);
+
     step_until(harness, "the package in the palette", |harness| {
         row(harness, name)
     });
@@ -106,6 +107,7 @@ fn a_word_leads_to_the_action_about_it() {
     let (mut harness, _runtime) = launch(Theme::Dark, None, false, Arc::new(SampleAur));
 
     palette(&mut harness, "sound");
+
     assert!(row(&harness, "Reset audio"));
 }
 

@@ -17,6 +17,7 @@ fn replies_accumulate_until_taken() {
 #[test]
 fn a_pixel_size_query_is_answered_with_unknown() {
     let outbox = Outbox::default();
+
     outbox.send_event(Event::TextAreaSizeRequest(Arc::new(|size| {
         format!("{}x{}", size.num_cols, size.cell_width)
     })));

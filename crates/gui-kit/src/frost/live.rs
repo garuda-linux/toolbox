@@ -235,7 +235,6 @@ pub fn install(ctx: &Context, state: RenderState) {
         );
         return;
     }
-
     if let Some(installed) = shared(ctx) {
         installed.lock().restart(state);
         return;

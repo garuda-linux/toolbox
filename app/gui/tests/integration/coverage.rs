@@ -96,6 +96,7 @@ fn every_page_with_the_focus_on_its_first_control() {
     for id in pages() {
         let mut harness = page(id, Theme::Dark, WIDE, Setup::default());
         focus_page(&mut harness);
+
         results.add(harness.try_snapshot(format!("coverage/{}_focus", id.slug())));
     }
 }

@@ -244,7 +244,6 @@ impl GrubSettings {
         if let Some(twice) = settings.iter().find(|setting| !seen.insert(setting.key())) {
             return Err(InvalidGrubSettingsError::Repeated(twice.key().variable()));
         }
-
         if settings.is_empty() {
             return Err(InvalidGrubSettingsError::Empty);
         }

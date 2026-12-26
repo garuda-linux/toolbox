@@ -40,6 +40,7 @@ fn launched(queue: Queue) -> (Harness<'static, App>, Recorded) {
         queue,
         menu_bar: Some(StartMenuBar::new(move |_, commands| {
             *clicks.lock() = Some(commands);
+
             let bar: Box<dyn MenuBar> = Box::new(Bar(shown));
             Some(bar)
         })),

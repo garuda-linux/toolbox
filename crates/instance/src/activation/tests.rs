@@ -112,6 +112,7 @@ fn the_call_names_the_page_only_when_there_is_one() {
     assert_eq!(Activation::default().call(), Call::Activate);
 
     let action = Activation::from_action("open-page", &["diagnostics", "inxi"]).unwrap();
+
     assert_eq!(
         action.call(),
         Call::ActivateAction {

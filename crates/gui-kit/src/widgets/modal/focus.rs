@@ -233,6 +233,7 @@ fn hand_back(ctx: &Context) {
         ctx.data_mut(|data| {
             data.get_temp_mut_or_default::<Open>(open_id()).returning = Some(again);
         });
+
         ctx.request_repaint();
     }
 }

@@ -131,15 +131,12 @@ fn sorted(error: &zbus::Error) -> Option<CallError> {
     if let zbus::Error::MethodError(name, description, _) = error {
         return Some(from_name(name.as_str(), description.as_deref()));
     }
-
     if let zbus::Error::FDO(fdo) = error {
         return Some(from_name(fdo.name().as_str(), fdo.description()));
     }
-
     if let zbus::Error::Address(_) = error {
         return Some(CallError::Unavailable);
     }
-
     if let zbus::Error::InputOutput(io_error) | zbus::Error::Connection(io_error, _) = error
         && matches!(
             io_error.kind(),

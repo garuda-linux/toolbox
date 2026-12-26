@@ -77,6 +77,7 @@ fn the_keys_reach_both_ends_of_the_words_and_the_diff() {
         ] {
             harness.key_press(key);
             harness.run();
+
             assert!(
                 in_sight(&harness, shown),
                 "font times {times}: {key:?} does not show {shown}"

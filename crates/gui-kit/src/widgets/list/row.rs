@@ -137,6 +137,7 @@ fn centred_frame(ui: &mut Ui, height: f32, place: Place, body: impl FnOnce(&mut 
                 memory::update(ui, (place.list, place.id), |row| {
                     row.content = Some(content);
                 });
+
                 remeasured(ui, known.is_none(), "fixed row content");
             }
         });

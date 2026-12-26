@@ -79,6 +79,7 @@ pub fn open(harness: &mut Harness<'static, App>) {
     harness
         .get_by_role_and_label(Role::Tab, "Boot Repair")
         .click();
+
     step_until(harness, "the disks", |harness| {
         harness.query_all_by_label("UEFI").next().is_some()
     });

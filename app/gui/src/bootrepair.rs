@@ -169,11 +169,9 @@ impl BootRepair {
         if self.offer == Offer::Hidden {
             return;
         }
-
         let Some(reads) = &mut self.reads else {
             return;
         };
-
         if !reads.read() {
             return;
         }
@@ -278,11 +276,13 @@ impl PageService for BootRepair {
 impl PlanOwner for BootRepair {
     fn plan_started(&mut self) -> Vec<AppCommand> {
         self.progress = self.progress.started();
+
         Vec::new()
     }
 
     fn plan_refused(&mut self) -> Vec<AppCommand> {
         self.progress = self.progress.refused();
+
         Vec::new()
     }
 }

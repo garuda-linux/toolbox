@@ -31,7 +31,6 @@ pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
             if is_ignorable(prev.kind()) || is_ignorable(next.kind()) {
                 continue;
             }
-
             if !needs_space(source, *prev) || (is_guard(source, *prev) && is_guard(source, *next)) {
                 continue;
             }
@@ -62,7 +61,6 @@ fn needs_space(source: &Source<'_>, prev: Node<'_>) -> bool {
     if prev.start_position().row == prev.end_position().row {
         return false;
     }
-
     if prev.kind() == "let_declaration" {
         return true;
     }

@@ -103,7 +103,6 @@ impl Queue {
         let Some((plan, owners)) = self.applying.finished() else {
             return;
         };
-
         let Some(end) = end else {
             return;
         };

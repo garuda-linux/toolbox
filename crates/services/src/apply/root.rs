@@ -49,7 +49,6 @@ pub async fn run(
     let Some(open) = session.as_mut() else {
         return false;
     };
-
     if gated && !open.proceed(first.id, run, launcher).await {
         return false;
     }

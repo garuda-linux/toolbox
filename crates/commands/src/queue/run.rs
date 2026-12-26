@@ -194,6 +194,7 @@ fn carry_out(
 fn mark(store: &dyn Store, owners: &Owners, settings: OutputSettings) -> ChangeSet {
     let Ok(saved) = store.saved() else {
         warn(settings, UNMARKED);
+
         return ChangeSet::default();
     };
 
@@ -327,6 +328,7 @@ fn settled(run: Exit, settling: Result<(), Failed>, out: &mut Out<'_>) -> Exit {
         Err(failed) if run == Exit::Success => failed.say(out),
         Err(failed) => {
             failed.say(out);
+
             run
         }
     }

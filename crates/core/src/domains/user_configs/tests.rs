@@ -114,6 +114,7 @@ fn edits_run_first_then_one_restart_of_every_unit() {
 #[test]
 fn without_units_there_is_no_restart() {
     let mut changes = ChangeSet::default();
+
     want(&mut changes, &discord(), Toggle::Off, &snapshot());
 
     assert_eq!(plan(&changes).steps().len(), 1);

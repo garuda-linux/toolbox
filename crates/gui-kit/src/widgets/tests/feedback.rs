@@ -280,6 +280,7 @@ fn a_read_nobody_asked_for_turns_the_refresh_button_only_once_it_lasts() {
         harness.state_mut().0 = true;
         for _ in 0_u8..4 {
             harness.step();
+
             assert!(!turns(&harness));
         }
 

@@ -81,6 +81,7 @@ async fn output_taken_with_the_last_report_counts_as_read() {
             .expect("the gate waits for output the window has read");
 
         let (_, more) = handle.reports_within(128 * KIB);
+
         assert!(!more);
     }
 }

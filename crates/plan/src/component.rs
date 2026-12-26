@@ -48,7 +48,6 @@ impl PathShape {
         if value.is_empty() {
             return Err(InvalidPathShapeError::Empty);
         }
-
         if value.len() > self.max {
             return Err(InvalidPathShapeError::TooLong { max: self.max });
         }

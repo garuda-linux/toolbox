@@ -186,11 +186,9 @@ fn resolve(address: &str) -> Option<Link> {
     if let Some(anchor) = address.strip_prefix('#') {
         return Some(Link::Anchor(anchor.to_owned()));
     }
-
     if let Ok(address) = WebUrl::new(address) {
         return Some(Link::Web(address));
     }
-
     if address.contains(':') {
         return None;
     }

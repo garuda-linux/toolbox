@@ -107,7 +107,6 @@ where
         if kinds.libraries.is_empty() {
             return;
         }
-
         if !unfolded.libraries {
             libraries(ui, kinds.libraries.len(), &mut unfolded.libraries);
             return;
@@ -136,7 +135,6 @@ where
     if !headed(ui, id, values.len()) {
         return None;
     }
-
     if *all && values.len() > NAMES_SHOWN {
         return name_rows(ui, (id, package), values, lookup);
     }

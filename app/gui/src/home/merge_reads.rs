@@ -92,6 +92,7 @@ impl Merges {
             |result| {
                 result.map_err(|error| {
                     tracing::warn!("the files to merge were not read: {error}");
+
                     ReadError::Stopped
                 })
             },

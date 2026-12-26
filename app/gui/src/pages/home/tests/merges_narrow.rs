@@ -111,6 +111,7 @@ fn the_keys_reach_the_picker_and_both_ends_of_the_files() {
             let reached = (0..2_u8).any(|_| {
                 harness.key_press(key);
                 harness.run();
+
                 in_files(&harness, line)
             });
 
@@ -126,6 +127,7 @@ fn the_wheel_reaches_the_picker_and_both_ends_of_the_files() {
         for (turn, line) in [(-900.0, LAST), (900.0, FIRST), (900.0, PICKER)] {
             let reached = (0..30_u8).any(|_| {
                 wheel_at(&mut harness, pos2(300.0, 300.0), turn);
+
                 in_sight(&harness, line) && (line == PICKER || in_files(&harness, line))
             });
 

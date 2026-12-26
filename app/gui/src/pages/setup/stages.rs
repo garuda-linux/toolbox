@@ -148,7 +148,6 @@ pub fn summary(ui: &mut Ui, picks: Option<&Picks>) {
     let Some(picks) = picks else {
         return;
     };
-
     if picks.is_empty() {
         paragraph(ui, &i18n::text(&ctx, "setup-nothing"));
         return;
@@ -170,6 +169,7 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
 
     if !page.told_home {
         page.told_home = true;
+
         context.commands.send(HomeCommand::SetupFinished);
     }
 
@@ -220,6 +220,7 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
 
         if pill_button(ui, &text("setup-finish-setup"), finish).clicked() {
             page.stage = Stage::Welcome;
+
             context.commands.send(UiCommand::Navigate(PageId::Home));
         }
     });

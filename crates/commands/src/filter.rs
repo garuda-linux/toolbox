@@ -100,7 +100,6 @@ where
     let Some(part) = kept(rows, list.search.as_ref(), filter) else {
         return out::print(list.read(), &all, out, |all| show(all));
     };
-
     if list.json {
         write!(out, "{}", json(&part));
         return Exit::Success;

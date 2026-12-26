@@ -223,7 +223,6 @@ pub fn set_blacklisted(
     if !is_listed(module, facts) {
         return Err(Refusal::NotListed);
     }
-
     if only_another_file(module, facts) {
         return Err(Refusal::OtherFile);
     }
@@ -351,7 +350,6 @@ pub fn plan_switch(
     if !switches_drivers(snapshot) {
         return Err(SwitchRefusal::NoNetworkManager);
     }
-
     if !is_listed(module, facts) {
         return Err(SwitchRefusal::NotListed);
     }

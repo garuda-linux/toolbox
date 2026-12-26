@@ -73,7 +73,6 @@ pub(super) fn restart_units(
     if names.is_empty() {
         return Ok(Vec::new());
     }
-
     if !edits_config {
         return Err(RuleError::RestartWithoutUserConfig);
     }
@@ -92,7 +91,6 @@ pub fn reload(name: Option<&str>, edits_config: bool) -> Result<Option<ConfigRel
     let Some(name) = name else {
         return Ok(None);
     };
-
     if !edits_config {
         return Err(RuleError::ReloadWithoutUserConfig);
     }

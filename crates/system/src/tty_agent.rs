@@ -179,6 +179,7 @@ impl Pkttyagent {
 
         if let Err(error) = registered(&mut child, self.wait, stopped) {
             end(&mut child);
+
             told.send(Err(error)).ok();
             return;
         }
@@ -229,6 +230,7 @@ struct Keeper {
 impl Drop for Keeper {
     fn drop(&mut self) {
         drop(self.stop.take());
+
         if let Some(thread) = self.thread.take() {
             join(thread);
         }
@@ -261,7 +263,6 @@ fn registered(child: &mut Child, wait: Duration, stopped: fn() -> bool) -> Resul
         if stopped() {
             return Err(AgentError::Stopped);
         }
-
         if started.elapsed() >= wait {
             return Err(AgentError::TimedOut(wait));
         }

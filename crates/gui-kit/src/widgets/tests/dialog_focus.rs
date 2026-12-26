@@ -53,6 +53,7 @@ fn focused_any(harness: &Harness<'static, bool>) -> bool {
 fn tab(harness: &mut Harness<'static, bool>) -> Option<String> {
     harness.key_press(egui::Key::Tab);
     harness.run();
+
     focused(harness)
 }
 

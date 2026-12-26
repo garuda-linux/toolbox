@@ -133,6 +133,7 @@ fn an_app_reached_with_up_stands_below_the_stuck_heading() {
     for _ in 1..INTERNET.len() {
         harness.key_press(Key::ArrowUp);
         harness.run();
+
         assert!(!focus_covered(&harness));
     }
 }
@@ -145,6 +146,7 @@ fn a_button_reached_with_shift_tab_stands_below_the_stuck_heading() {
     for _ in 0..2 * INTERNET.len() {
         harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
         harness.run();
+
         assert!(!focus_covered(&harness));
     }
 }

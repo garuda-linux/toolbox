@@ -34,6 +34,7 @@ impl App {
             Answer::Copy { text, toast } => {
                 if self.prefs.setup.settings.diagnostics.copy_to_clipboard {
                     ctx.copy_text(text.0);
+
                     self.toasts.add(toasts::Kind::Info, i18n::text(ctx, toast));
                 }
             }

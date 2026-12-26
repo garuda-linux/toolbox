@@ -212,12 +212,14 @@ fn names_serialize_as_plain_strings() {
 #[test]
 fn deserializing_an_invalid_name_fails() {
     let error = serde_json::from_str::<PackageName>("\"-Syu\"").unwrap_err();
+
     assert!(error.to_string().contains("package name"), "{error}");
 }
 
 #[test]
 fn error_message_names_the_kind_value_and_reason() {
     let error = UnitName::new("docker").unwrap_err();
+
     assert_eq!(
         error.to_string(),
         "invalid unit name `docker`: it needs a unit type suffix such as `.service`"

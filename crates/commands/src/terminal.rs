@@ -70,7 +70,6 @@ impl Prompt for Terminal {
         let Some(mut tty) = tty() else {
             return Ok(None);
         };
-
         let Some(quiet) = Quiet::on(&tty) else {
             return Ok(None);
         };
@@ -213,7 +212,6 @@ fn answered(input: BorrowedFd<'_>, heard: &dyn Fn() -> Option<Signal>) -> bool {
         if heard().is_some() {
             return false;
         }
-
         if typed_ahead(input, interrupt::LOOK_AGAIN) != Ahead::Nothing {
             return true;
         }

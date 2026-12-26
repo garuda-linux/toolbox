@@ -154,7 +154,6 @@ impl LoaderChange {
         if let Some(twice) = settings.iter().find(|setting| !seen.insert(setting.key())) {
             return Err(InvalidLoaderChangeError::Repeated(twice.key()));
         }
-
         if settings.is_empty() {
             return Err(InvalidLoaderChangeError::Empty);
         }

@@ -139,7 +139,6 @@ impl ConfigText {
                 max: MAX_CONFIG_BYTES,
             });
         }
-
         if value.contains('\0') {
             return Err(InvalidConfigTextError::NotText);
         }

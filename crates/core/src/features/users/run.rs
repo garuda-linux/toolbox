@@ -173,11 +173,9 @@ impl<F> Retry<F> {
                 ..self
             });
         }
-
         let PageRun::Run { kind, user, phase } = run else {
             return RetryStep::Reopen(self.form);
         };
-
         if !self.is(*kind, user) {
             return RetryStep::Wait(self);
         }

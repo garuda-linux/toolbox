@@ -25,6 +25,7 @@ fn search(harness: &mut Shown, text: &str) {
 #[test]
 fn the_packs_search_finds_a_pack_by_its_program() {
     let mut harness = packs_tab();
+
     search(&mut harness, "firefox");
 
     assert!(

@@ -79,6 +79,7 @@ pub fn open_boot(harness: &mut Harness<'static, App>) {
     harness
         .get_by_role_and_label(Role::Tab, "Boot Options")
         .click();
+
     step_until(harness, "the systemd-boot menu", |harness| {
         harness
             .query_by_role_and_label(Role::ComboBox, "Default entry")

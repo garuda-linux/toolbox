@@ -85,6 +85,7 @@ pub fn files(
 
             if clicked {
                 ctx.copy_text(file_list(&installed.files));
+
                 context.commands.send(AppCommand::Toast {
                     kind: toasts::Kind::Info,
                     text: i18n::text(&ctx, "packages-files-copied").into_owned(),

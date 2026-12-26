@@ -31,6 +31,7 @@ fn a_sidebar_entry_is_item_high_and_its_icon_is_22_points() {
 
     let mut harness = harness(300.0, 200.0).build_ui(move |ui| {
         let entry = nav_row(ui, icons::GO_HOME, "Home", true, look);
+
         assert!((entry.rect.height() - 36.0).abs() < 0.5, "{entry:?}");
     });
 

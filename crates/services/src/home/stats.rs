@@ -123,7 +123,6 @@ fn health(overview: Option<&Overview<'_>>) -> (Figure, Standing) {
     if overview.is_some_and(|overview| overview.health_missing) {
         return (Figure::NotInstalled, Standing::Unknown);
     }
-
     let Some(overview) = overview.filter(|overview| overview.ran.contains(&Check::Health)) else {
         return UNKNOWN;
     };

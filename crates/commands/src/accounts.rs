@@ -302,7 +302,6 @@ fn wanted_groups(
     if add.is_empty() && remove.is_empty() {
         return Ok(None);
     }
-
     if let Some(group) = missing_group(add.iter().chain(remove), changes, snapshot) {
         let refusal = if changes.wish::<RemovedGroups>(group).is_some() {
             Refusal::GroupLeaving

@@ -188,6 +188,7 @@ impl BootPage {
         if let Some(added) = kernel::show(ui, context, page, typed) {
             self.tried = Some(added.clone());
             self.unanswered = true;
+
             send(
                 context,
                 Edit::AddParameter {
@@ -345,6 +346,7 @@ pub(super) fn note(
     match banner(ui, Tone::Accent, &text, actions).value {
         Some(0) if offer => {
             queue();
+
             context.commands.send(BootCommand::DropProposal);
         }
         Some(_) => context.commands.send(BootCommand::DropProposal),

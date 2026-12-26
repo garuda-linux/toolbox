@@ -36,7 +36,6 @@ impl PtyRunner {
         if self.cancelled_before() {
             return Outcome::Cancelled;
         }
-
         let Some(home) = self.home.as_deref() else {
             return failure(
                 step,

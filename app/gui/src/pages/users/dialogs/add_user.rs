@@ -121,6 +121,7 @@ impl AddUser {
 
         if confirmed && let Ok(user) = account {
             self.sent = Some(user.parts().name.clone());
+
             context.commands.send(UsersCommand::AddUser {
                 user: Box::new(user),
                 password: self.password.password().filter(|_| person),

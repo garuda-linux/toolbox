@@ -282,6 +282,7 @@ fn a_larger_desktop_font_makes_taller_rows_that_cut_no_text() {
     };
 
     let (usual, large) = (height(false), height(true));
+
     assert!(
         large > usual,
         "{large} tall in a larger font, {usual} usually"

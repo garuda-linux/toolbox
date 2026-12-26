@@ -292,7 +292,6 @@ fn step_of(event: &Event, axes: Axes) -> Option<Step> {
     else {
         return None;
     };
-
     if !modifiers.matches_logically(Modifiers::NONE) {
         return None;
     }

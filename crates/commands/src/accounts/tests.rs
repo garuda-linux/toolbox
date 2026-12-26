@@ -98,6 +98,7 @@ fn two_different_passwords_create_nothing() {
     let mut prompt = Scripted::new([Reply::Secret("one\n"), Reply::Secret("two\n")]);
 
     let refused = add(&add_args("grace"), &snapshot(), &mut prompt).unwrap_err();
+
     assert!(refused.message().contains("do not match"));
 }
 
@@ -107,6 +108,7 @@ fn a_closed_second_password_question_says_it_was_not_repeated() {
     let mut prompt = Scripted::new([Reply::Secret("one\n"), Reply::Closed]);
 
     let refused = add(&add_args("grace"), &snapshot(), &mut prompt).unwrap_err();
+
     assert!(
         refused.message().contains("was not repeated"),
         "{}",
@@ -197,6 +199,7 @@ fn a_refused_home_folder_takes_the_new_full_name_along() {
     };
 
     let refused = edit(&args, &snapshot()).unwrap_err();
+
     assert_eq!(refused.exit(), Exit::PageRule);
 }
 

@@ -79,6 +79,7 @@ struct Server {
 impl Transport for Server {
     fn post(&self, _url: &str, body: &str) -> Result<String, RequestError> {
         self.bodies.lock().push(body.to_owned());
+
         self.answer.clone()
     }
 }

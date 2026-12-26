@@ -168,6 +168,7 @@ fn a_signal_during_the_install_of_the_tool_starts_no_ranking() {
         |plan, _out| {
             plans.push(plan);
             presses.press();
+
             Exit::Success
         },
     );

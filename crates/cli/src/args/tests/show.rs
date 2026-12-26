@@ -23,7 +23,6 @@ fn services_show_takes_a_unit_as_systemctl_does() {
     else {
         panic!("not services");
     };
-
     let ServicesAction::Read(ServicesRead::Show(show)) = services.action() else {
         panic!("not services show");
     };
@@ -40,6 +39,7 @@ fn a_show_changes_nothing() {
         &["services", "show", "sshd.service"],
     ] {
         let command = parse(words).unwrap().command.unwrap();
+
         assert!(command.confirm().is_none(), "{words:?}");
     }
 }

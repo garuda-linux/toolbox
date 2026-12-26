@@ -274,7 +274,6 @@ impl DiscoverPage {
 
             return;
         }
-
         if search.is_empty() {
             let title = i18n::text(&ctx, "discover-none");
             let detail = i18n::text(&ctx, "discover-none-detail");

@@ -132,7 +132,6 @@ impl Boot {
         let Some(jobs) = &mut self.jobs else {
             return;
         };
-
         if !jobs.read_menu() {
             return;
         }

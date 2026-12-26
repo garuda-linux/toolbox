@@ -280,6 +280,7 @@ fn run(
                 }
 
                 sink.note(DiagnosticsNote::Collecting(collector));
+
                 parts.push((collector, source.collect(collector, cancel)?));
             }
 

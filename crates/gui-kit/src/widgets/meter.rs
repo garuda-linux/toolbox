@@ -15,7 +15,6 @@ pub fn meter(ui: &mut Ui, share: Option<f32>, tone: Tone) -> Rect {
     let Some(share) = share else {
         return rect;
     };
-
     if !ui.is_rect_visible(rect) {
         return rect;
     }

@@ -196,7 +196,6 @@ fn nobody(ui: &mut Ui, shown: &mut Shown, hidden: usize) {
 
         return;
     }
-
     if hidden > 0 {
         let chip = text("users-regular-only");
         let echo = echoed(shown.user_search.trim());

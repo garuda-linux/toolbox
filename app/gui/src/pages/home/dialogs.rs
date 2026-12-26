@@ -32,6 +32,7 @@ pub fn show(
         && crate::pages::merges::show(dialog, ctx, context)
     {
         page.merges = None;
+
         context.commands.send(HomeCommand::CloseMerges);
     }
 }

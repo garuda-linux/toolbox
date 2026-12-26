@@ -131,6 +131,7 @@ fn focus_grip(harness: &mut Harness<'static, App>) {
 fn press(harness: &mut Harness<'static, App>, key: Key) -> egui::Rect {
     harness.key_press(key);
     harness.run();
+
     pane(harness, "Console").expect("open")
 }
 

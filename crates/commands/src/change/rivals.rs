@@ -22,7 +22,6 @@ pub fn staying(
         let Some(catalog) = catalogs.iter().find(|catalog| catalog.entry(id).is_some()) else {
             continue;
         };
-
         let Ok(rivals) = toggles::toggle(catalog, id, want, snapshot, &mut changes) else {
             continue;
         };

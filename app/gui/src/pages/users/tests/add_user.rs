@@ -223,6 +223,7 @@ fn a_box_that_hides_fields_keeps_the_focus() {
         for press in 0_u8..2 {
             harness.key_press(Key::Space);
             harness.run();
+
             assert!(focused(&harness, label), "{label} after press {press}");
         }
 

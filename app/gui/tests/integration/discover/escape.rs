@@ -20,6 +20,7 @@ fn open_details(harness: &mut Harness<'static, App>, title: &str) {
         .unwrap()
         .click();
     harness.run();
+
     assert!(
         harness.query_by_label("Website").is_some(),
         "the details open"

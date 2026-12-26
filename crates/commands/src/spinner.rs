@@ -66,6 +66,7 @@ impl Spinner {
 impl Drop for Spinner {
     fn drop(&mut self) {
         self.stop.take();
+
         if let Some(drawing) = self.drawing.take()
             && drawing.join().is_err()
         {

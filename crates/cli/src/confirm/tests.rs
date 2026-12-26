@@ -26,6 +26,7 @@ impl Prompt for Scripted {
 
     fn ask(&mut self, question: &str) -> Option<String> {
         self.asked.push(question.to_owned());
+
         self.answers.pop_front().map(str::to_owned)
     }
 }

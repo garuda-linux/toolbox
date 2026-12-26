@@ -49,6 +49,7 @@ fn an_action_needs_its_page() {
     parse(&["--action", "inxi"]).unwrap_err();
 
     let cli = parse(&["--page", "diagnostics", "--action", "inxi"]).unwrap();
+
     assert_eq!(cli.window.action, Some(PageName::new("inxi").unwrap()));
 }
 
@@ -201,7 +202,6 @@ fn every_service_change_names_its_unit() {
         let Some(Command::Services(services)) = cli.command else {
             panic!("{word} is no services command");
         };
-
         let ServicesAction::Change(found, unit) = services.action() else {
             panic!("{word} changes nothing");
         };
@@ -304,6 +304,7 @@ fn read_verbs_are_list_and_show_with_the_old_names_as_aliases() {
 
     for verb in ["list", "status"] {
         let cli = parse(&["dkms", verb, "--json"]).unwrap();
+
         assert!(matches!(cli.command, Some(Command::Dkms(DkmsCommand::List(read))) if read.json));
     }
 
@@ -378,6 +379,7 @@ fn a_dry_run_shows_the_plan_and_never_goes_with_yes() {
 #[test]
 fn status_takes_brief() {
     let brief = parse(&["status", "--brief"]).unwrap();
+
     assert!(
         matches!(brief.command, Some(Command::Status(status)) if status.brief && !status.read.json)
     );

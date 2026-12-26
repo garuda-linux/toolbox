@@ -156,7 +156,6 @@ pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out
         let queued = super::set(args, snapshot, || None);
         return run_change(&change, queued, (snapshot, args.confirm), runtime, out);
     }
-
     let Some(menu) = read_menu(out.settings()) else {
         return unavailable(MENU_UNREAD, out);
     };

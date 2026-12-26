@@ -73,6 +73,7 @@ where
         // missing would read as finished.
         let outcome = if runs {
             sink.send(Event::Started { step: step.id });
+
             match mode {
                 Mode::DryRun => Outcome::Skipped,
                 Mode::Run if part == Part::Outside => {
@@ -362,7 +363,6 @@ fn builtin_step(
             |command, text, sink| runner.check(step, command, text, sink),
         );
     }
-
     let Builtin::InstallBuilt {
         run,
         packages,

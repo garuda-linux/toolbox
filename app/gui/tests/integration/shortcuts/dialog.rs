@@ -107,6 +107,7 @@ fn the_palettes_shortcut_closes_it() {
 
     for open in [true, false, true] {
         press(&mut harness, Key::K);
+
         assert_eq!(palette_open(&harness), open);
     }
 }

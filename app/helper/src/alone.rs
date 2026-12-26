@@ -41,6 +41,7 @@ pub fn hold(path: &Path, runner: &mut PtyRunner, sink: &mut dyn EventSink) -> Op
         }
         Err(TryLockError::Error(error)) => {
             log::warn!("cannot tell whether another helper runs: {error}");
+
             Some(false)
         }
     });

@@ -211,6 +211,7 @@ fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Opti
     let person = row.user.is_regular();
     if person && !removing && text_item(ui, &text("users-password"), !context.busy) {
         *dialog = Some(Dialog::Password(PasswordForm::new(name.clone())));
+
         ui.close();
     }
 
@@ -234,12 +235,14 @@ fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Opti
                 user: name.clone(),
                 lock: action.locked(),
             });
+
             ui.close();
         }
     }
 
     if menu_item(ui, &text("users-groups")).clicked() {
         *dialog = Some(Dialog::Groups(Membership::new(name.clone())));
+
         ui.close();
     }
 
@@ -250,6 +253,7 @@ fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Opti
             groups: row.groups.iter().cloned().collect(),
             delete_home: false,
         }));
+
         ui.close();
     }
 }

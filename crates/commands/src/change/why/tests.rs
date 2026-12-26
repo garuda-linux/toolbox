@@ -106,6 +106,7 @@ fn a_bad_boot_value_names_the_value() {
 #[test]
 fn a_membership_names_the_account_it_keeps() {
     let line = membership(AccountRefusal::SystemGroup, "docker");
+
     one_line(&line);
     assert_eq!(
         line,

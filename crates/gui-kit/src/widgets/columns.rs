@@ -162,6 +162,7 @@ fn column(ui: &mut Ui, scroll: Scroll, rect: Rect, body: impl FnOnce(&mut Ui)) {
 
     show_scroll(&mut child, area, |content| {
         body(content);
+
         if scroll.keyed {
             scroll_by_page_keys(content, rect);
         }

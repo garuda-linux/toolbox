@@ -65,6 +65,7 @@ fn a_file_of_the_user_is_never_read_only() {
 #[test]
 fn the_shipped_catalog_keeps_root_and_the_accounts_read_only() {
     let catalog = shipped();
+
     let read_only: Vec<&str> = catalog
         .entries()
         .filter(|entry| entry.is_read_only())

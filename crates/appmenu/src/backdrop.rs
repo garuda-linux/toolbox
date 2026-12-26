@@ -85,6 +85,7 @@ pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Blur {
     let (Ok(window_handle), Ok(display_handle)) = (window.window_handle(), window.display_handle())
     else {
         tracing::warn!("desktop blur: the window has no handles, the window stays opaque");
+
         return Blur::Opaque;
     };
 
@@ -108,6 +109,7 @@ pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Blur {
             tracing::warn!(
                 "desktop blur: cannot ask the compositor, the window stays opaque: {error}"
             );
+
             Blur::Opaque
         }
     }

@@ -35,7 +35,6 @@ impl SchemeId {
         if value.is_empty() {
             return Err(InvalidSchemeIdError::Empty);
         }
-
         if value.len() > MAX_SCHEME_ID_BYTES {
             return Err(InvalidSchemeIdError::TooLong {
                 max: MAX_SCHEME_ID_BYTES,

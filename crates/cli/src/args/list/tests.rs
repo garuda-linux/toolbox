@@ -71,6 +71,7 @@ fn a_service_is_running_or_failed_not_both() {
 #[test]
 fn a_switch_is_on_or_off_not_both() {
     let cli = parse(&["toggle", "list", "--on"]).unwrap();
+
     assert!(matches!(
         cli.command,
         Some(Command::Toggle(ToggleCommand::List(list))) if list.on && !list.off

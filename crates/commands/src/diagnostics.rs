@@ -93,6 +93,7 @@ pub fn collect(
         };
 
         page.apply(note);
+
         if finished {
             break;
         }
@@ -196,6 +197,7 @@ fn uploaded(page: &mut Page, notes: &Receiver<DiagnosticsNote>, out: &mut Out<'_
             Ok(note) => {
                 let done = matches!(note, DiagnosticsNote::Upload(ShareNote::Uploaded(_)));
                 page.apply(note);
+
                 if done {
                     break;
                 }

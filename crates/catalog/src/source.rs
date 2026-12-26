@@ -99,7 +99,6 @@ pub fn claim_section(
     if is_blank(icon) {
         return Err(RuleError::EmptyIcon);
     }
-
     if entries == 0 {
         return Err(RuleError::NoEntries);
     }

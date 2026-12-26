@@ -28,7 +28,6 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         empty_state(ui, icons::HELP_ABOUT, &title, &cause);
         return;
     }
-
     if shelf.rows().is_empty() {
         empty_state(
             ui,

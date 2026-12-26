@@ -222,7 +222,6 @@ pub fn view_target(
     if !catalog.entry(&key.entry)?.is_read_only() {
         return None;
     }
-
     if let Some(Found::File { link: Some(link) }) = listing.get(&key.entry)
         && link.refusal.is_some()
     {
@@ -298,7 +297,6 @@ fn entry_rows(
             if shown.is_empty() {
                 return Vec::new();
             }
-
             if !open {
                 return vec![row];
             }

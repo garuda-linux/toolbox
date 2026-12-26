@@ -89,15 +89,12 @@ impl HomeDirectory {
         if value.trim() != value {
             return Err(InvalidHomeDirectoryError::OuterBlank);
         }
-
         let Some(rest) = value.strip_prefix('/') else {
             return Err(InvalidHomeDirectoryError::NotAbsolute);
         };
-
         if !has_plain_components(rest) {
             return Err(InvalidHomeDirectoryError::InvalidComponent);
         }
-
         if !HOME_ROOTS.iter().any(|root| value.starts_with(root)) {
             return Err(InvalidHomeDirectoryError::OutsideRoots);
         }

@@ -20,7 +20,6 @@ pub(super) fn check(pacman: &Pacman) -> Check {
                 .to_owned(),
         );
     }
-
     if !pacman.local {
         return problem(
             PACMAN,
@@ -28,7 +27,6 @@ pub(super) fn check(pacman: &Pacman) -> Check {
             "the toolbox needs pacman and /var/lib/pacman/local readable".to_owned(),
         );
     }
-
     if pacman.synced > 0 && !pacman.unread.is_empty() {
         return problem(
             PACMAN,

@@ -26,11 +26,9 @@ pub fn check_uid(
     let Some(uid) = uid else {
         return Ok(());
     };
-
     if uid.is_system() != (kind == AccountKind::Service) {
         return Err(Refusal::UidOutOfRange);
     }
-
     if accounts.users.iter().any(|user| user.uid == uid.get()) {
         return Err(Refusal::UidInUse);
     }

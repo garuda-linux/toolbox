@@ -81,6 +81,7 @@ fn the_text_on_a_focus_fill_reads_at_4_5_at_rest_and_under_the_pointer() {
         for pointer in [Pointer::Rest, Pointer::Hovered] {
             let fill = push_fill(&tokens, tokens.field, pointer, true);
             let ratio = contrast(tokens.on_focus, fill);
+
             assert!(
                 ratio >= 4.5,
                 "{theme:?}: text {:?} on {fill:?} under {pointer:?} is {ratio:.2}:1, shadow {:?}, window {:?}",

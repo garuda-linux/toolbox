@@ -316,6 +316,7 @@ fn a_caller_that_stops_reading_throttles_the_program() {
 #[test]
 fn a_missing_program_names_the_failing_stage() {
     let error = Session::spawn(&PtyCommand::new("/nonexistent/program")).unwrap_err();
+
     assert!(
         error
             .to_string()

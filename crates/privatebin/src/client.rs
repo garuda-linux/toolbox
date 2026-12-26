@@ -125,7 +125,6 @@ fn upload_with(
             MAX_MESSAGE_CHARS,
         )));
     }
-
     if !is_token(&answer.id, MAX_ID_CHARS) || !is_token(&answer.deletetoken, MAX_TOKEN_CHARS) {
         return Err(UploadError::BadAnswer);
     }

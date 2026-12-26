@@ -20,6 +20,7 @@ fn code(text: &str) -> u8 {
 #[test]
 fn the_adapter_reads_the_order_paru_prints() {
     let (_folder, fake) = fake_program(OCTOPI_GIT_STDOUT, "", code(OCTOPI_GIT_CODE));
+
     let order = Paru::with_program(fake).order(&octopi()).unwrap();
 
     assert_eq!(

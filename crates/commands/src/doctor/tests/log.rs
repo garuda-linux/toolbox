@@ -46,6 +46,7 @@ fn the_commands_for_the_log_are_quoted_for_a_shell() {
     ] {
         facts.log.state = state;
         let found = checks(&facts);
+
         assert_eq!(find(&found, "log folder").hint.as_deref(), Some(command));
     }
 }

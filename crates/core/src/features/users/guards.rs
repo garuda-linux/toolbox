@@ -136,7 +136,6 @@ pub(super) fn removable(
     if !account.is_regular() {
         return Err(Refusal::SystemAccount);
     }
-
     if takes_last_admin(user, None, changes, snapshot) {
         return Err(Refusal::LastAdmin);
     }
@@ -145,7 +144,6 @@ pub(super) fn removable(
         let Ok(folder) = &account.home else {
             return Err(Refusal::HomeNotDeletable);
         };
-
         if holds_another(folder, user, accounts, changes) {
             return Err(Refusal::HomeHoldsAnother);
         }
@@ -210,7 +208,6 @@ pub(super) fn lockable(
     if admin && snapshot.part::<AccountLockFlags>().is_none() {
         return Err(Refusal::LockStateUnknown);
     }
-
     if takes_last_admin(user, None, changes, snapshot) {
         return Err(Refusal::LastAdminLock);
     }
@@ -260,7 +257,6 @@ pub(super) fn takes_last_admin(
     let Some(accounts) = snapshot.part::<Accounts>() else {
         return true;
     };
-
     if !in_admin_group(user, leaving, accounts, changes) {
         return false;
     }
@@ -363,7 +359,6 @@ pub(super) fn removable_group(group: &GroupName, accounts: &Accounts) -> Result<
     if entry.is_system() {
         return Err(Refusal::SystemGroup);
     }
-
     if accounts.is_primary_of_someone(group) {
         return Err(Refusal::PrimaryGroup);
     }

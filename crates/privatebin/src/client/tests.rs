@@ -35,6 +35,7 @@ impl Fake {
 impl Transport for Fake {
     fn post(&self, url: &str, body: &str) -> Result<String, RequestError> {
         self.requests.lock().push((url.to_owned(), body.to_owned()));
+
         self.answer.clone()
     }
 }
@@ -54,6 +55,7 @@ fn created() -> String {
 #[test]
 fn a_created_paste_gives_the_link_with_the_key_and_the_delete_link() {
     let fake = Fake::answering(&created());
+
     let paste = upload_with(&fake, "report", &secrets()).unwrap();
 
     assert_eq!(

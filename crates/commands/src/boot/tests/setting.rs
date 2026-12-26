@@ -32,6 +32,7 @@ fn a_default_entry_the_menu_lacks_is_refused_as_unknown() {
 
     for unlisted in ["nosuch-entry", "saved", "0"] {
         let unknown = set(&setting(BootKey::Default, unlisted), &grub(), read()).unwrap_err();
+
         assert_eq!(unknown.exit(), Exit::Unavailable, "{unlisted}");
     }
 }
@@ -174,6 +175,7 @@ fn a_value_that_cannot_be_parsed_is_a_usage_error() {
 
     for (key, value) in cases {
         let refused = set(&setting(key, value), &grub(), read()).unwrap_err();
+
         assert_eq!(refused.exit(), Exit::Usage, "{key:?} {value}");
     }
 }

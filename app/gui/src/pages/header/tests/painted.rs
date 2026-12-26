@@ -126,7 +126,6 @@ fn misses(page: &str, width: f32, mut groups: Vec<Group>) -> Vec<String> {
             let [(left_name, left), (right_name, right)] = pair else {
                 return None;
             };
-
             if !same_row(*left, *right) {
                 return Some(format!(
                     "{page} at {width}: {left_name} and {right_name} are not on one row"

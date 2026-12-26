@@ -167,6 +167,7 @@ fn an_arrow_on_the_only_chip_leaves_the_focus_on_it() {
     for key in [Key::ArrowRight, Key::ArrowDown, Key::ArrowLeft] {
         harness.key_press(key);
         harness.run();
+
         assert_eq!(
             focused(&harness).as_deref(),
             Some("Regular Users Only"),

@@ -24,15 +24,12 @@ pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>
         let Some(function) = call.child_by_field_name("function") else {
             continue;
         };
-
         if function.kind() != "field_expression" {
             continue;
         }
-
         let Some(field) = function.child_by_field_name("field") else {
             continue;
         };
-
         let Some(receiver) = function.child_by_field_name("value") else {
             continue;
         };
@@ -63,7 +60,6 @@ fn bound_to_scroll_area(source: &Source<'_>, bindings: &[Node<'_>], receiver: No
     if receiver.kind() != "identifier" {
         return false;
     }
-
     let Some(function) = ancestors(receiver).find(|node| node.kind() == "function_item") else {
         return false;
     };

@@ -21,6 +21,7 @@ static SIGNALS: Mutex<()> = Mutex::new(());
 #[test]
 fn a_proceed_line_reaches_the_runner() {
     let line = b"{\"type\":\"proceed\",\"step\":2}\n".to_vec();
+
     let answers = spawn_answer_reader(std::io::Cursor::new(line), |_| {});
 
     assert_eq!(

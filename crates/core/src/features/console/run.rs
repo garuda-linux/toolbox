@@ -33,7 +33,6 @@ impl RunName {
         if !plan.is_empty() && plan.steps().iter().all(|step| is_test(&step.action)) {
             return Self::Test;
         }
-
         let [step] = plan.steps() else {
             return Self::Changes;
         };

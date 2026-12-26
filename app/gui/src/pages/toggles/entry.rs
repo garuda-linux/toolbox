@@ -197,12 +197,10 @@ pub fn note(
         let text = i18n::text(ctx, protection_text_id(why));
         return Some((text, Tone::Neutral));
     }
-
     if let Some(wish) = entry.state.queued {
         let text = control::queued_text(wish, kind);
         return Some((i18n::text(ctx, text), Tone::Accent));
     }
-
     if entry.changeable() {
         return None;
     }

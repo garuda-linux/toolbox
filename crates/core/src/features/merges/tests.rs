@@ -60,6 +60,7 @@ fn each_changed_stretch_is_one_change_between_shared_lines() {
 #[test]
 fn the_picks_choose_each_change_on_its_own() {
     let comparison = compare(CURRENT, COPY);
+
     let merged = comparison.merged(&[Pick::Take, Pick::Keep]);
 
     assert_eq!(merged, CURRENT.replace("#Color", "Color"));

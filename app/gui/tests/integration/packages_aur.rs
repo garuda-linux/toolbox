@@ -31,6 +31,7 @@ impl AurSource for Stale {
 
 fn aur_list(harness: &mut Harness<'static, App>) {
     harness.get_by_role_and_label(Role::Button, "AUR").click();
+
     step_until(harness, "the AUR list", |harness| {
         listed(harness, "paru-bin")
     });

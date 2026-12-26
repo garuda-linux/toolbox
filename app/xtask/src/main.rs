@@ -160,6 +160,7 @@ fn main() -> ExitCode {
     match Task::parse().run() {
         Ok(message) => {
             writeln!(io::stdout(), "{message}").ok();
+
             ExitCode::SUCCESS
         }
         Err(Failure::Problems(lines)) => {
@@ -173,6 +174,7 @@ fn main() -> ExitCode {
         }
         Err(Failure::Error(error)) => {
             writeln!(io::stderr(), "{error:#}").ok();
+
             ExitCode::FAILURE
         }
     }

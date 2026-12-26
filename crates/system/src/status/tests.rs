@@ -56,6 +56,7 @@ impl UpdateLogSource for FakeLog {
 impl HealthSource for FakeHealth {
     fn issues(&self) -> Result<Vec<HealthIssue>, ProbeError> {
         self.asked.store(true, Ordering::SeqCst);
+
         self.issues.clone()
     }
 }

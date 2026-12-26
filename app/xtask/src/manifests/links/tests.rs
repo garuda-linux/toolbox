@@ -70,6 +70,7 @@ fn egui_reaches_no_crate_but_the_window_and_its_kit() {
         "toolbox-gui-kit",
     ] {
         let found = problems(&[("toolbox-commands", &links(&[link]))]);
+
         assert_eq!(found.len(), 1, "{found:?}");
     }
 }

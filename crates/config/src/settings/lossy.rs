@@ -19,7 +19,6 @@ pub(super) fn lossy(text: &str) -> Option<Settings> {
         let toml::Value::Table(fields) = section else {
             continue;
         };
-
         let Some(known) = merged.get_mut(&name).and_then(toml::Value::as_table_mut) else {
             continue;
         };

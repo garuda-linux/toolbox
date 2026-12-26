@@ -38,6 +38,7 @@ fn the_tile_hue_follows_the_package_an_entry_checks_else_its_id() {
     .expect("a valid catalog");
 
     let packages: Vec<&str> = catalog.entries().map(tile_package).collect();
+
     assert_eq!(packages, ["strawberry", "bluetooth"]);
 }
 

@@ -119,6 +119,7 @@ pub fn keep(
             let listed = include_aur || first.is_some() || (offered.is_none() && !aur_only);
             if !listed {
                 not_offered += 1;
+
                 return None;
             }
 

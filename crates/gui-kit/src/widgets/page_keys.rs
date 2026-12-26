@@ -67,6 +67,7 @@ fn paged<R>(ui: &mut Ui, show: impl FnOnce(&mut Ui) -> ScrollAreaOutput<R>) -> S
 
         // What stands below the area can have pushed it out of sight.
         ui.scroll_to_rect(view, None);
+
         ui.ctx().request_repaint();
     }
 

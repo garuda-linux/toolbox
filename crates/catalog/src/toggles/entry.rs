@@ -170,7 +170,6 @@ fn texts(title: &str, description: &str) -> Result<(), RuleError> {
     if source::is_blank(title) {
         return Err(RuleError::EmptyTitle);
     }
-
     if source::is_blank(description) {
         return Err(RuleError::EmptyDescription);
     }

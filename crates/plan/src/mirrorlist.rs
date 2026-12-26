@@ -80,15 +80,12 @@ impl Mirrorlist {
             if line.trim().is_empty() {
                 continue;
             }
-
             if line.chars().any(char::is_control) {
                 return Err(InvalidMirrorlistError::InvalidLine { line: number });
             }
-
             if line.starts_with('#') {
                 continue;
             }
-
             if !is_server(line) {
                 return Err(InvalidMirrorlistError::InvalidLine { line: number });
             }

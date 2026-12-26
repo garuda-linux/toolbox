@@ -137,7 +137,6 @@ impl Jobs {
         let ConfigEntryLocation::Home(path) = target else {
             return false;
         };
-
         let Some(file) = self.tools.source.home_file(path) else {
             return false;
         };

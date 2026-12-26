@@ -107,11 +107,9 @@ fn collect(folder: &Path, depth: usize, seen: &mut HashSet<PathBuf>, names: &mut
     let Ok(real) = fs::canonicalize(folder) else {
         return;
     };
-
     if depth > MAX_DEPTH || !seen.insert(real) {
         return;
     }
-
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };

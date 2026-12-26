@@ -115,6 +115,7 @@ pub fn page_layout_shaped<P, H, B, F>(
     let hidden = match shape {
         BodyShape::Panes { width: _ } => {
             body::panes(ui, room, |inner| body(page, inner));
+
             0.0
         }
         BodyShape::Column | BodyShape::Filled => {
@@ -186,6 +187,7 @@ fn blurred_header(
                 // takes the glass layer, and without the glass it is solid.
                 let cover = if frost::live(area.ctx()) {
                     frost::backdrop_within(area.painter(), band, egui::CornerRadius::ZERO);
+
                     tokens.header_scrim
                 } else if theme::translucent(area.ctx()) {
                     tokens.window_glass

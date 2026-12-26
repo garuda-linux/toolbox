@@ -235,7 +235,6 @@ fn detail(ctx: &egui::Context, group: &GroupRow) -> Cow<'static, str> {
     let Some(gid) = group.gid else {
         return i18n::text(ctx, "groups-detail-new");
     };
-
     if group.members.is_empty() {
         return i18n::text_with(ctx, "groups-detail-empty", &[("gid", Arg::from(gid))]);
     }

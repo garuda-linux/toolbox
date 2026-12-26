@@ -125,6 +125,7 @@ pub fn open_boot(harness: &mut Harness<'static, App>) {
     harness
         .get_by_role_and_label(Role::Tab, "Boot Options")
         .click();
+
     step_until(harness, "the menu", |harness| {
         harness
             .query_by_label_contains("The menu entry that is booted")

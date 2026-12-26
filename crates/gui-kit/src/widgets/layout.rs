@@ -69,6 +69,7 @@ pub(super) fn remember_width(
 ) {
     if kept.is_none_or(|was| moved(was, now)) {
         memory::write(ui.ctx(), row, |kept_row| *field(kept_row) = Some(now));
+
         remeasured(ui, kept.is_none(), reason);
     }
 }
@@ -82,6 +83,7 @@ where
 {
     if kept.is_none_or(|was| was.moved(now)) {
         ui.data_mut(|data| data.insert_temp(id, now));
+
         ui.ctx().request_discard(reason);
     }
 }

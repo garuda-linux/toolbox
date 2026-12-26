@@ -99,7 +99,6 @@ impl Runner {
             self.shoot_failure(ctx, &verdict);
             return;
         }
-
         let Some(step) = self.steps.front().cloned() else {
             self.finish(ctx, "PASS");
             return;
@@ -267,7 +266,6 @@ impl Runner {
             ctx.request_repaint();
             return Outcome::Waiting;
         }
-
         let Some(shot) = &self.shot else {
             let (sender, receiver) = crossbeam_channel::bounded(1);
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(ScreenshotCallback::new(
@@ -276,7 +274,6 @@ impl Runner {
             self.shot = Some(receiver);
             return Outcome::Waiting;
         };
-
         let Ok(image) = shot.try_recv() else {
             return Outcome::Waiting;
         };
@@ -299,7 +296,6 @@ impl Runner {
 
             return Outcome::Waiting;
         };
-
         let Ok(clicked) = answer.try_recv() else {
             return Outcome::Waiting;
         };

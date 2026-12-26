@@ -43,6 +43,7 @@ impl<'edit> Removed<'edit> {
             Ok(()) => "until you log out",
             Err(error) => {
                 tracing::warn!("the kept copy goes with the next edit: {error}");
+
                 "until the next edit or start of the window removes it"
             }
         }

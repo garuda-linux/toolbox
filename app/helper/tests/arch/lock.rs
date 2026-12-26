@@ -64,6 +64,7 @@ fn processes_that_end_do_not_keep_the_lock() -> TestResult {
     let mut runs = Vec::new();
     for _ in 0..50_u8 {
         fs::write(LOCK, "")?;
+
         runs.push(apply(vec![RootAction::RemoveDatabaseLock]));
     }
 

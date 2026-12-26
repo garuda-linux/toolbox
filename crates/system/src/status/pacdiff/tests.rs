@@ -100,6 +100,7 @@ fn the_snapshot_holds_each_copy_the_toolbox_may_open() {
 #[test]
 fn a_copy_of_a_withheld_file_stays_out_of_the_snapshot() {
     let output = format!("{PACDIFF}/etc/shadow.pacnew\n");
+
     let copies = merge_copies(&Listed(parse_files(&output))).unwrap();
 
     assert_eq!(copies.0.len(), 2);

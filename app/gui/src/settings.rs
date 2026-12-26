@@ -157,6 +157,7 @@ impl FileStore {
 
                     if let Some(error) = failed {
                         tracing::warn!("a setting was not saved: {error}");
+
                         if tell {
                             let error = error.to_string();
                             let cause = [("cause", i18n::Arg::from(&error))];
@@ -187,6 +188,7 @@ impl FileStore {
 
         if !sent {
             tracing::warn!("a setting was not saved: the settings thread is gone");
+
             if !self.loss_told.swap(true, Ordering::Relaxed) {
                 tell_window(&self.ctx, i18n::text(&self.ctx, "settings-thread-gone"));
             }

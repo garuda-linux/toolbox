@@ -116,6 +116,7 @@ impl Diagnostics {
         }
 
         self.page.share.start();
+
         self.send(Request::Upload(text));
     }
 

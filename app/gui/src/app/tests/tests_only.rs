@@ -58,7 +58,9 @@ fn a_running_test_is_named_in_the_console_and_on_the_page() {
 #[test]
 fn a_stopped_test_says_so() {
     let (mut harness, reports) = pinging();
+
     cancel(&mut harness, &reports);
+
     assert!(harness.query_by_label("Test stopped").is_some());
 }
 

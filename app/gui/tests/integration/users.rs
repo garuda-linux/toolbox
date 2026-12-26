@@ -48,6 +48,7 @@ impl Fixture {
 impl LockSource for Helper {
     fn locks(&self, _cancel: &Arc<AtomicBool>) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         self.0.fetch_add(1, Ordering::SeqCst);
+
         Ok(BTreeMap::from([
             (name("ada"), Toggle::On),
             (name("grace"), Toggle::Off),

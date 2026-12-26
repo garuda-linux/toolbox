@@ -100,6 +100,7 @@ fn text_typed_before_the_question_does_not_answer_it() {
 #[ignore = "run by text_typed_before_the_question_does_not_answer_it"]
 fn a_change_with_a_slow_agent() {
     let agent = Arc::new(SlowAgent(helper(Outcome::Succeeded)));
+
     let (exit, out) = run_with(agent, plan(), true, &mut terminal(&[]));
 
     assert_eq!(exit, Exit::Success, "{out}");

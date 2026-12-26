@@ -87,6 +87,7 @@ pub(super) fn follow(
             && let Some(note) = could_not_ask(problem)
         {
             ended.pkexec_could_not_ask = Some(note);
+
             if quiet {
                 continue;
             }

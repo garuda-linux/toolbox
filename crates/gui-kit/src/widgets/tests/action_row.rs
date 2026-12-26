@@ -229,6 +229,7 @@ fn row_height(queued: &'static str) -> f32 {
     );
 
     harness.run();
+
     harness.state().height()
 }
 

@@ -14,11 +14,13 @@ const IN_THE_PAGE: Pos2 = Pos2::new(560.0, 360.0);
 
 fn glass_on(setup: Setup, ctx: &Context) -> Setup {
     toolbox_gui_kit::theme::set_translucent(ctx, true);
+
     setup
 }
 
 fn glass_off(setup: Setup, ctx: &Context) -> Setup {
     toolbox_gui_kit::theme::set_translucent(ctx, false);
+
     setup
 }
 

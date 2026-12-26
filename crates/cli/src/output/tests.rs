@@ -201,6 +201,7 @@ fn a_row_wider_than_the_terminal_cuts_its_widest_later_column() {
 #[test]
 fn without_a_width_nothing_is_cut() {
     let cells = ["sshd", "the OpenSSH server daemon"];
+
     let text = PLAIN
         .width(None)
         .list("Services", None, &[], &[plain(&cells)]);
@@ -241,6 +242,7 @@ fn the_widest_later_column_is_cut_and_the_rest_stay_lined_up() {
 #[test]
 fn the_name_is_never_cut() {
     let name = "a-very-long-service-name-that-fills-the-line";
+
     let text = PLAIN
         .width(Some(20))
         .list("S", None, &[], &[plain(&[name, "the description"])]);
@@ -263,6 +265,7 @@ fn a_narrow_width_cuts_a_column_down_to_its_floor() {
 #[test]
 fn a_narrow_width_cuts_the_next_column_once_the_widest_is_at_its_floor() {
     let description = "Fast, Private & Safe Web Browser with a long description";
+
     let text = PLAIN.width(Some(30)).list(
         "Packages",
         None,

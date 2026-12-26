@@ -129,6 +129,7 @@ pub fn pane(harness: &Harness<'static, App>, name: &str) -> Option<Rect> {
 
 pub fn open_console(harness: &mut Harness<'static, App>) -> Rect {
     press_ctrl(harness, Key::J);
+
     pane(harness, "Console").expect("open")
 }
 

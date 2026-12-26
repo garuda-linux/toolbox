@@ -105,6 +105,7 @@ impl App {
     pub(super) fn edited_outside(&mut self, ctx: &egui::Context, note: &str) {
         self.overtaken = self.reading.is_loading();
         self.read_system();
+
         self.toasts.add(toasts::Kind::Info, i18n::text(ctx, note));
     }
 

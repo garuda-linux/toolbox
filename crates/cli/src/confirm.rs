@@ -136,7 +136,6 @@ pub fn consent(
     if asking == Asking::Given {
         return Consent::Given;
     }
-
     if !prompt.is_terminal() {
         return Consent::NeedsYes;
     }

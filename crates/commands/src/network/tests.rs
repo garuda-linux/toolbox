@@ -105,6 +105,7 @@ fn a_ping_takes_the_page_s_bounds() {
 #[test]
 fn a_trace_is_one_step() {
     let plan = traceroute(host(), 30).unwrap();
+
     assert_eq!(plan.steps().len(), 1);
 }
 

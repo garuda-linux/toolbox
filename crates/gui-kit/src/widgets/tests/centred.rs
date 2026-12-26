@@ -120,6 +120,7 @@ fn the_text_of_every_control_is_centred_in_and_outside_a_row() {
         for (control, text, role, label) in controls {
             let harness = drawn(font, in_row, control);
             let rect = node_rect(&harness, role, label);
+
             assert_centred(&harness, &format!("{label}, {what}"), text, rect);
         }
     });
@@ -150,6 +151,7 @@ fn a_chip_label_is_centred() {
         });
 
         let chip = node_rect(&harness, Role::Button, "System");
+
         assert_centred(&harness, "chip", "System", chip);
     }
 }
@@ -224,6 +226,7 @@ fn menu_entries_and_their_icons_are_centred() {
         let harness = opened(font.as_ref(), false, menu, (Role::Button, "More"));
         for text in ["Copy name", "Start"] {
             let entry = node_rect(&harness, Role::MenuItem, text);
+
             assert_centred(&harness, "menu entry", text, entry);
         }
 
@@ -272,6 +275,7 @@ fn a_caption_beside_a_switch_at_a_line_end_is_centred_on_it() {
         });
 
         let switch = node_rect(&harness, Role::CheckBox, "Start at boot");
+
         assert_centred(&harness, "caption", "At boot", switch);
     }
 }
@@ -373,6 +377,7 @@ fn a_searched_title_is_centred_on_its_switch() {
     everywhere(|font, in_row, what| {
         let harness = drawn(font, in_row, highlighted_title);
         let switch = node_rect(&harness, Role::CheckBox, "Ad blocking");
+
         assert_centred(&harness, &format!("title, {what}"), "Ad blocking", switch);
     });
 }

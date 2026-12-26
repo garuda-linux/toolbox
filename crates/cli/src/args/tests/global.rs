@@ -36,6 +36,7 @@ fn a_window_flag_never_goes_with_a_command() {
         &["--boot-repair", "pages"],
     ] {
         let error = parse(words).unwrap_err();
+
         assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{words:?}");
     }
 }

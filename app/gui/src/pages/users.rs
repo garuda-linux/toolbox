@@ -222,7 +222,6 @@ pub fn accounts_ready(
 
         return false;
     }
-
     if !view::accounts_known(context.snapshot) {
         let detail = text("users-unavailable-detail");
         if read_again_state(ui, icons::HELP_ABOUT, &text(unavailable_id), &detail) {

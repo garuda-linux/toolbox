@@ -144,6 +144,7 @@ fn the_chips_take_one_tab_stop_and_home_and_end_reach_their_ends() {
     for _ in 0_u8..12 {
         harness.key_press(Key::Tab);
         harness.run();
+
         stops.extend(focused(&harness));
     }
 

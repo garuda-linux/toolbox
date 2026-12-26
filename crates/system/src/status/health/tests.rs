@@ -178,6 +178,7 @@ fn a_report_counts_whatever_the_exit_code() {
 #[test]
 fn a_failure_without_report_fails() {
     let (_folder, fake) = script("", 1);
+
     let result = GarudaHealth::with_program(fake).issues();
 
     assert!(

@@ -46,6 +46,7 @@ impl Tracker {
             (State::Str, _) if self.bytes >= MAX_OSC_BYTES => (State::Ground, Step::Overlong),
             (State::Str, _) => {
                 self.bytes += 1;
+
                 (State::Str, Step::Kept)
             }
             (_, ESC) => (State::Escape, Step::Kept),

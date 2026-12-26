@@ -73,6 +73,7 @@ pub(super) async fn next(
         // A lock that cannot be tried refuses no plan either.
         if !matches!(tried(path.clone()).await, Ok(None)) {
             *refused = None;
+
             reporter.report(Report::OthersEnded);
         }
     }

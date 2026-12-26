@@ -211,13 +211,11 @@ fn check(text: &str) -> Result<(), InvalidPasswordError> {
     if text.is_empty() {
         return Err(InvalidPasswordError::Empty);
     }
-
     if text.len() > MAX_PASSWORD_BYTES {
         return Err(InvalidPasswordError::TooLong {
             max: MAX_PASSWORD_BYTES,
         });
     }
-
     if text.chars().any(char::is_control) {
         return Err(InvalidPasswordError::ControlCharacter);
     }

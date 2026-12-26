@@ -102,7 +102,6 @@ impl ConfigWord {
         if value.is_empty() {
             return Err(InvalidConfigWordError::Empty);
         }
-
         if value.len() > MAX_WORD_BYTES {
             return Err(InvalidConfigWordError::TooLong {
                 max: MAX_WORD_BYTES,
@@ -117,7 +116,6 @@ impl ConfigWord {
         {
             return Err(InvalidConfigWordError::InvalidCharacter(character));
         }
-
         if value.trim() != value {
             return Err(InvalidConfigWordError::Padded(value));
         }

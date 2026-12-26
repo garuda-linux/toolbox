@@ -70,6 +70,7 @@ impl TextBuffer for SecretText {
     /// Hands out nothing: a copy would be a plain `String` no one clears.
     fn take(&mut self) -> String {
         self.clear();
+
         String::new()
     }
 

@@ -135,7 +135,6 @@ fn installed_system(root: &Path, need: RepairNeed) -> io::Result<Option<Lacking>
     {
         return Ok(Some(Lacking::InSubvolume(program)));
     }
-
     if lacking.is_some() {
         return Ok(lacking);
     }
@@ -172,7 +171,6 @@ fn grub_lacks(root: &Path, need: RepairNeed) -> io::Result<Option<Lacking>> {
     if !kernels.iter().any(|name| name.starts_with(KERNEL_PREFIX)) {
         return Ok(Some(Lacking::Kernel));
     }
-
     if need == RepairNeed::InstallerWithEsp
         && absent_as_none(secure::open_dir(root, &system.join(ESP_FOLDER)))?.is_none()
     {
@@ -192,19 +190,15 @@ fn sdboot_lacks(
     if matches!(need, RepairNeed::Menu | RepairNeed::Installer) {
         return Ok(Some(Lacking::Uefi));
     }
-
     if need == RepairNeed::InstallerWithEsp && !loader::has(root, Program::Bootctl)? {
         return Ok(Some(Lacking::Program(Program::Bootctl)));
     }
-
     if !loader::has_uki_builder(root)? {
         return Ok(Some(Lacking::Program(Program::KernelInstall)));
     }
-
     let Some(place) = esp else {
         return Ok(Some(Lacking::EspInFstab));
     };
-
     if !is_folder(root, &Path::new(REPAIR_ROOT).join(place.inside()))? {
         return Ok(Some(Lacking::EspFolder));
     }

@@ -94,6 +94,7 @@ fn a_focused_fold_and_text_button_read_at_4_5_on_their_fill() {
 
         for (ink, fill) in fold.into_iter().chain(link) {
             let ratio = contrast(ink, fill);
+
             assert!(
                 ratio >= RATIO,
                 "{theme:?}: {ink:?} {ratio:.2}:1 on {fill:?}"

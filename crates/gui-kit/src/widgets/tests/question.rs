@@ -95,6 +95,7 @@ fn escape_ends_the_question_without_confirming() {
 #[test]
 fn an_unanswered_question_stays() {
     let mut harness = asking();
+
     harness.run();
 
     assert!(harness.state().open);

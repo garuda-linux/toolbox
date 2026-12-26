@@ -54,6 +54,7 @@ fn segments_keep_the_step_ids() {
 #[test]
 fn an_empty_plan_has_no_segments() {
     let plan = Plan::new([]);
+
     assert!(plan.is_empty());
     assert_eq!(plan.into_segments(), Vec::<Segment>::new());
 }

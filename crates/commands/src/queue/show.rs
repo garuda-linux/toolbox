@@ -299,6 +299,7 @@ pub(super) fn print(
                 builds_without_steps: builds,
             })
         );
+
         return Exit::Success;
     }
 

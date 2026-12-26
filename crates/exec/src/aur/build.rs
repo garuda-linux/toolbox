@@ -144,7 +144,6 @@ fn remove_old_runs(built: &OwnedFd, now: SystemTime) -> io::Result<()> {
             tracing::warn!("{name:?} in the build folder is no folder, so it stays");
             continue;
         }
-
         if !is_older_than(stat.st_mtime, now) {
             continue;
         }

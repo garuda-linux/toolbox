@@ -148,6 +148,7 @@ fn a_line_without_the_prompt_is_output() {
 #[test]
 fn a_root_prompt_or_a_dollar_without_its_space_is_output() {
     let text = "# cp a b\n$HOME\n";
+
     let lines: Vec<_> = console_lines(text).collect();
 
     assert_eq!(
@@ -191,6 +192,7 @@ fn a_dollar_inside_a_command_stays_in_the_command() {
 #[test]
 fn the_parts_add_up_to_the_text() {
     let text = "$ EDITOR=nano garuda-toolbox configs edit pacman-config\nsaved\n\n# done";
+
     let joined: String = console_lines(text)
         .flat_map(|line| match line {
             ConsoleLine::Command { prompt, command } => [prompt, command],

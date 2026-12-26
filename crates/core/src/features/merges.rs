@@ -90,7 +90,6 @@ pub fn edited(
             current: Some(seen),
         });
     }
-
     if text == copied {
         return Ok(Resolution::TakeCopy {
             current: Some(seen),

@@ -161,7 +161,6 @@ fn remove_database_lock(proc_root: &Path, lock: &Path) -> io::Result<LockRemoval
     let Some(held) = absent_as_none(std::fs::canonicalize(lock))? else {
         return Ok(LockRemoval::NoLock);
     };
-
     if let Some(pid) = lock_holder(proc_root, &held)? {
         return Ok(LockRemoval::Held { pid });
     }

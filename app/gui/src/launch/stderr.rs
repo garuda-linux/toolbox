@@ -77,6 +77,7 @@ impl StderrFile {
         });
 
         self.remove();
+
         lines
     }
 

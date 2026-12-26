@@ -344,6 +344,7 @@ fn start(harness: &mut egui_kittest::Harness<'_, crate::console::Console>) {
 #[test]
 fn a_running_plan_shows_the_terminal_cursor() {
     let mut harness = terminal_box(false);
+
     start(&mut harness);
 
     assert!(has_block_cursor(&harness));

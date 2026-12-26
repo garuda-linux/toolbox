@@ -42,6 +42,7 @@ fn split(width: f32) -> Placed {
     );
 
     harness.run();
+
     *harness.state()
 }
 
@@ -216,6 +217,7 @@ fn a_block_of_text_does_not_take_the_controls_height() {
         );
 
         harness.run();
+
         heights.push(*harness.state());
     }
 
@@ -246,6 +248,7 @@ fn levelled(title: fn(&mut egui::Ui) -> Rect) -> (Rect, Rect) {
     );
 
     harness.run();
+
     *harness.state()
 }
 

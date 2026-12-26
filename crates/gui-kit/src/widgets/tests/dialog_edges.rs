@@ -71,6 +71,7 @@ fn titled(title: &'static str, width: f32) -> [Rect; 3] {
     });
 
     harness.run();
+
     [
         harness.get_by_role_and_label(Role::Heading, title).rect(),
         harness.get_by_role_and_label(Role::Button, "Close").rect(),

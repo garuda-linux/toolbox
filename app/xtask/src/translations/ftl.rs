@@ -333,7 +333,6 @@ pub fn apply(file: &str, edits: &[Edit]) -> String {
         let Some(line) = lines.get(at) else {
             break;
         };
-
         if let Some((_, end, new)) = replaced.iter().find(|(start, _, _)| *start == at) {
             out.push_str(new);
             out.push('\n');

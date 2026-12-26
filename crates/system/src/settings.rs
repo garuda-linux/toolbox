@@ -147,7 +147,6 @@ fn parse_dns(config: &str) -> CurrentDns {
     if let Some(provider) = server.and_then(DnsProvider::from_server) {
         return CurrentDns::Provider(provider);
     }
-
     if let Some(address) = server.and_then(|server| server.parse().ok()) {
         return CurrentDns::Custom(address);
     }

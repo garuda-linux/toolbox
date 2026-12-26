@@ -72,7 +72,6 @@ impl Plugin for Covered {
             input.events.insert(0, Event::PointerMoved(pos));
             return;
         }
-
         let Some(pos) = ctx.input(|before| before.pointer.hover_pos()) else {
             return;
         };

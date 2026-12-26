@@ -74,6 +74,7 @@ fn no_updates() -> BTreeSet<PackageName> {
 #[test]
 fn installed_lists_every_installed_package_foreign_ones_too() {
     let catalog = catalog();
+
     let view = catalog.view(Filter::Installed, "", &no_updates());
 
     assert_eq!(
@@ -85,6 +86,7 @@ fn installed_lists_every_installed_package_foreign_ones_too() {
 #[test]
 fn all_lists_every_offered_and_every_installed_package() {
     let catalog = catalog();
+
     let view = catalog.view(Filter::All, "", &no_updates());
 
     assert_eq!(view.rows.len(), 6);
@@ -93,6 +95,7 @@ fn all_lists_every_offered_and_every_installed_package() {
 #[test]
 fn orphans_are_the_dependencies_nothing_needs() {
     let catalog = catalog();
+
     let view = catalog.view(Filter::Orphans, "", &no_updates());
 
     assert_eq!(names_of(&catalog, &view.rows), ["leftover"]);

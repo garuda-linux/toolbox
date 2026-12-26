@@ -169,6 +169,7 @@ fn queue_adds_within_a_day_download_at_most_once() {
     for _ in 0..3_u8 {
         let mut changes = ChangeSet::default();
         let refused = add(&["yay-bin"], &cache, &mut changes).unwrap_err();
+
         assert!(matches!(refused, Refused::Unavailable(_)), "{refused:?}");
     }
 

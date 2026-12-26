@@ -45,6 +45,7 @@ fn a_shift_turns_the_hue_and_keeps_the_chroma_about_right() {
 fn a_grey_stays_grey() {
     let grey = Color32::from_rgb(0x80, 0x80, 0x80);
     let shifted = shift_hue(grey, 120.0);
+
     assert!(shifted.r().abs_diff(shifted.g()) <= 1 && shifted.g().abs_diff(shifted.b()) <= 1);
 }
 

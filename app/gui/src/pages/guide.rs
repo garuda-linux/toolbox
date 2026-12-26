@@ -135,6 +135,7 @@ impl GuidePage {
     fn fold(&mut self, ui: &Ui, narrow: bool) {
         if self.narrow != narrow {
             self.narrow = narrow;
+
             ui.ctx()
                 .request_discard("the guide's list folded or unfolded");
         }
@@ -159,6 +160,7 @@ impl GuidePage {
 
         if shown.enlarged.is_some() {
             self.lightbox = shown.enlarged;
+
             ui.ctx().request_repaint();
         }
 

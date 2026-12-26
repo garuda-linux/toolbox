@@ -84,7 +84,6 @@ impl TerminalView<'_> {
 
                 continue;
             }
-
             if let Event::Paste(text) = event
                 && asked.take().is_some()
             {

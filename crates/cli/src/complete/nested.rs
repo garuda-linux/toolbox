@@ -20,7 +20,6 @@ pub(super) fn help_commands(words: &[String]) -> Vec<String> {
     let Some((current, before)) = words.split_last() else {
         return Vec::new();
     };
-
     let Some(at) = before.iter().position(|word| word == "help") else {
         return Vec::new();
     };

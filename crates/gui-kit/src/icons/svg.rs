@@ -81,7 +81,6 @@ impl ImageLoader for SvgLoader {
         if !egui::load::has_extension(uri, "svg") {
             return Err(LoadError::NotSupported);
         }
-
         if let Some(cached) = self.cached(uri, size_hint) {
             return cached;
         }

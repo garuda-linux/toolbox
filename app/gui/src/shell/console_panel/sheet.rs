@@ -249,11 +249,9 @@ fn keyed(ui: &Ui, response: &Response, span: Span) -> Option<f32> {
     if home {
         return Some(span.most);
     }
-
     if end {
         return Some(span.least);
     }
-
     if up == down {
         return None;
     }

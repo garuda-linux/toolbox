@@ -312,6 +312,7 @@ fn a_larger_body_font_makes_taller_rows() {
         );
 
         harness.run();
+
         heights.push(*harness.state());
     }
 

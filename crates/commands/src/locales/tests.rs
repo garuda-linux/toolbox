@@ -45,6 +45,7 @@ fn installed() -> Snapshot {
 #[test]
 fn a_locale_this_system_does_not_offer_is_not_available() {
     let refused = switch(&locale("xx_XX.UTF-8"), Toggle::On, &Snapshot::default()).unwrap_err();
+
     assert_eq!(refused.exit(), Exit::Unavailable);
 }
 

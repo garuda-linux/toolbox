@@ -42,6 +42,7 @@ struct BrokenLauncher;
 impl Power for RefusingPower {
     fn restart(&self, refused: Waking<CallError>) {
         self.asked.fetch_add(1, Ordering::SeqCst);
+
         refused.send(CallError::Denied);
     }
 }

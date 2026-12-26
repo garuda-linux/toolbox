@@ -118,6 +118,7 @@ fn the_group_fields_come_in_file_order() {
 #[test]
 fn members_are_trimmed_and_empty_names_dropped() {
     let edited = GROUP.replace("audio:x:995:guest", "audio:x:995: guest,, ada ");
+
     let audio = group_entries(&edited).find(|entry| entry.name == "audio");
 
     assert_eq!(

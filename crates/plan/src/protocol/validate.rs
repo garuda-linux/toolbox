@@ -37,11 +37,9 @@ impl Request {
                 got: self.version,
             });
         }
-
         if self.steps.is_empty() {
             return Err(RequestError::NoSteps);
         }
-
         if self.steps.len() > MAX_STEPS {
             return Err(RequestError::TooManySteps { max: MAX_STEPS });
         }
@@ -64,11 +62,9 @@ impl Request {
             if !self.steps.iter().any(|step| step.id == *gate) {
                 return Err(RequestError::UnknownGate(*gate));
             }
-
             if Some(*gate) == first {
                 return Err(RequestError::GateOnFirstStep(*gate));
             }
-
             if !gated.insert(*gate) {
                 return Err(RequestError::DuplicateGate(*gate));
             }

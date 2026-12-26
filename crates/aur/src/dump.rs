@@ -92,11 +92,9 @@ impl<'de> Visitor<'de> for PackagesVisitor<'_> {
             let Some(package) = cleaned(raw) else {
                 continue;
             };
-
             if packages.contains_key(&package.name) {
                 continue;
             }
-
             if packages.len() == self.max_entries {
                 self.too_many.set(true);
                 return Err(A::Error::custom("the package list holds too many packages"));

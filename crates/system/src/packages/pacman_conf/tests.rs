@@ -217,6 +217,7 @@ fn db_path_and_root_dir_come_from_options_only() {
     ]));
 
     assert_eq!(conf.root, PathBuf::from("/mnt"));
+
     assert_eq!(conf.db_path, PathBuf::from("/mnt/db/"));
 }
 

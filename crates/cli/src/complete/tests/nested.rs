@@ -52,6 +52,7 @@ fn a_page_named_like_a_command_leaves_the_action_to_its_completer() {
 #[test]
 fn the_word_at_the_cursor_is_kept() {
     let mut line = ["garuda-toolbox", "--page", "serv"].map(OsString::from);
+
     blank_window_values(&mut line, 2);
 
     assert_eq!(line[2], "serv");

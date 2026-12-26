@@ -50,7 +50,6 @@ impl Parser {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-
             if let Some(section) = line
                 .strip_prefix('[')
                 .and_then(|rest| rest.strip_suffix(']'))

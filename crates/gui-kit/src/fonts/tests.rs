@@ -193,6 +193,7 @@ fn a_fallback_goes_last_in_every_family() {
 #[test]
 fn a_fallback_named_like_a_font_in_use_is_left_out() {
     let mut fonts = definitions(&UiFaces::default(), None);
+
     add_fallback(&mut fonts, &desktop_font(INTER, 400));
 
     assert_eq!(fonts.families[&FontFamily::Proportional], ["Inter 400"]);

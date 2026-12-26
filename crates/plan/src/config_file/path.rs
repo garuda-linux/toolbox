@@ -107,7 +107,6 @@ impl ConfigFilePath {
         if !CONFIG_ROOTS.iter().any(|root| value.starts_with(root)) {
             return Err(InvalidConfigFilePathError::OutsideRoots(value));
         }
-
         if WITHHELD_CONFIG_FILES
             .iter()
             .any(|prefix| value.starts_with(prefix))

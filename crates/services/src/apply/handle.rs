@@ -140,12 +140,14 @@ impl Reporter {
     /// A step's event, which waits while too much output is unread.
     pub(super) async fn step(&self, event: Event) {
         self.gate.enter(output_len(&event)).await;
+
         self.report(Report::Step(event));
     }
 
     /// [`Self::step`] for the blocking thread of the user steps.
     pub(super) fn step_blocking(&self, event: Event, runtime: &Handle) {
         self.gate.enter_blocking(output_len(&event), runtime);
+
         self.report(Report::Step(event));
     }
 

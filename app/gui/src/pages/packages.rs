@@ -174,6 +174,7 @@ impl PackagesPage {
         }
 
         self.trail.clear();
+
         self.show(package, side, context);
     }
 
@@ -217,6 +218,7 @@ impl PackagesPage {
     fn show(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {
         self.opens(package, side);
         self.focus_back = self.narrow;
+
         context
             .commands
             .send(PackagesCommand::Show(package.clone()));

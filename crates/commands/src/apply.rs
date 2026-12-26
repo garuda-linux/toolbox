@@ -156,7 +156,6 @@ pub fn carry_out_steps(
     if let Some(signal) = stopper.signalled() {
         return Ended::early(signal.exit());
     }
-
     if let Some(exit) = consent.exit() {
         if exit == Exit::NeedsYes {
             super::out::say_error(out, interrupt::NO_TERMINAL);

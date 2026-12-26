@@ -37,6 +37,7 @@ fn odd_scheme_ids_are_refused() {
 #[test]
 fn a_scheme_id_reads_and_writes_as_its_text() {
     let id: SchemeId = serde_json::from_str("\"nord\"").unwrap();
+
     assert_eq!(serde_json::to_string(&id).unwrap(), "\"nord\"");
     serde_json::from_str::<SchemeId>("\"Nord\"").unwrap_err();
 }

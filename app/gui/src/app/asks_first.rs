@@ -20,7 +20,6 @@ impl App {
         let Some(focus) = self.apply_wait.question(self.queue.revision()) else {
             return;
         };
-
         let Ok(unasked) = self.queue.plan() else {
             self.apply_wait = ApplyWait::None;
             return;

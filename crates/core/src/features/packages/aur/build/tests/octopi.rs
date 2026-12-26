@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn the_octopi_git_plan_installs_dependencies_then_builds_in_paru_order() {
     let order = octopi();
+
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
@@ -22,6 +23,7 @@ fn the_octopi_git_plan_installs_dependencies_then_builds_in_paru_order() {
 #[test]
 fn the_review_is_the_first_action_with_every_base_in_build_order() {
     let order = octopi();
+
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(

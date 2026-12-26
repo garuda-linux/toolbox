@@ -54,6 +54,7 @@ fn args(system: &str) -> RepairArgs {
 #[test]
 fn an_unknown_system_is_not_available() {
     let refused = repair(&facts(), &args("/dev/nope"), None, &mut without_terminal()).unwrap_err();
+
     assert_eq!(refused.exit(), Exit::Unavailable);
     assert!(
         refused.message().contains("bootrepair show"),
@@ -97,12 +98,14 @@ fn an_open_system_gets_a_regenerate_plan() {
         &mut without_terminal(),
     )
     .unwrap();
+
     assert_ne!(plan.steps().len(), 0);
 }
 
 #[test]
 fn a_target_that_is_not_listed_is_refused() {
     let refused = pick_target(&facts(), "/dev/nvme1n1p2", Some("/dev/nope")).unwrap_err();
+
     assert_eq!(refused.exit(), Exit::Unavailable);
 }
 
@@ -171,6 +174,7 @@ fn a_system_the_running_system_uses_says_why_in_english() {
         &mut without_terminal(),
     )
     .unwrap_err();
+
     assert_eq!(refused.exit(), Exit::PageRule);
     assert_eq!(
         refused.message(),

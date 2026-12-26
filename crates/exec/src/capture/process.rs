@@ -143,7 +143,6 @@ where
             if cancel.load(Ordering::Relaxed) {
                 return None;
             }
-
             if let Some(flag) = overflow.as_ref().filter(|_| tail.truncated) {
                 flag.store(true, Ordering::Relaxed);
                 break;

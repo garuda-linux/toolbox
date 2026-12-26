@@ -114,6 +114,7 @@ fn files_of_an_unknown_folder_are_no_finished_move() {
 
     for from in [None, Some(NEW)] {
         let (outcome, text) = again(there.path(), from);
+
         assert_failed(outcome);
         assert!(text.contains("not known where the files were"), "{text}");
     }

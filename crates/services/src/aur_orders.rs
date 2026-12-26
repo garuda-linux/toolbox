@@ -192,7 +192,6 @@ fn order_of(
     if !order.missing.is_empty() {
         return Err(NoOrder::Missing(order.missing));
     }
-
     if !order.builds.iter().any(|build| build.name == *package) {
         return Err(NoOrder::NotNamed);
     }

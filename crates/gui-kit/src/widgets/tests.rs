@@ -226,6 +226,7 @@ fn buttons_and_chips_are_named_buttons_and_nav_rows_tabs() {
         (Role::Tab, "Gaming"),
     ] {
         let found = harness.query_by_role_and_label(role, label);
+
         assert!(found.is_some(), "{label}");
     }
 

@@ -66,11 +66,9 @@ fn private_folder(dir: &Path) -> Result<(), NotPrivateError> {
     if !meta.file_type().is_dir() {
         return Err(NotPrivateError::NoFolder);
     }
-
     if meta.uid() != rustix::process::getuid().as_raw() {
         return Err(NotPrivateError::Owner(meta.uid()));
     }
-
     if meta.mode() & 0o022 != 0 {
         return Err(NotPrivateError::Writable(meta.mode() & 0o7777));
     }

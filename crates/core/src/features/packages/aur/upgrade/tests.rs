@@ -237,6 +237,7 @@ fn an_unread_route_or_installed_list_or_outdated_list_takes_paru() {
 #[test]
 fn an_order_that_is_not_read_takes_paru() {
     let upgrade = plan_upgrade(UpgradePath::Split(vec![package("cbonsai")]), None);
+
     assert_eq!(upgrade.actions, [user(UserAction::UpgradeAur)]);
 }
 

@@ -37,6 +37,7 @@ pub(super) fn radio(
                 out,
                 "this session may not switch radios\nlog in at the computer itself, or ask an administrator",
             );
+
             return Exit::PageRule;
         }
         RadioAccess::Missing => {

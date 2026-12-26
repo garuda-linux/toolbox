@@ -354,6 +354,7 @@ fn every_reason_and_route_text_is_in_both_languages() {
     for language in [FALLBACK, german] {
         for id in &ids {
             let text = text_with_in(&language, id, &[("name", "yay-bin".into())]);
+
             assert_ne!(text, *id, "{id} has no text in {language}");
         }
 

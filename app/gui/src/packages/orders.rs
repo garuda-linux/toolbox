@@ -32,7 +32,6 @@ impl Packages {
         let Some(jobs) = &self.jobs else {
             return false;
         };
-
         let Some(packages) = self.orders.ask(changes, ask) else {
             return false;
         };

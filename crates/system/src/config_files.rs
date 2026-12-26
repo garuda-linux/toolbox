@@ -196,7 +196,6 @@ fn home_entry(path: &Path, relative: &HomePath, directory: bool) -> Option<Found
     if metadata.is_file() {
         return Some(Found::File { link: None });
     }
-
     if !metadata.is_dir() || !directory {
         return None;
     }

@@ -24,6 +24,7 @@ struct Fake {
 impl Opener for Fake {
     fn open(&self, _url: &str) -> bool {
         self.opened.fetch_add(1, Ordering::SeqCst);
+
         self.works
     }
 }
@@ -73,6 +74,7 @@ fn a_link_that_does_not_open_raises_a_note() {
     let (mut harness, opened) = window(false);
 
     wait_for_note(&mut harness);
+
     assert_eq!(opened.load(Ordering::SeqCst), 1);
 }
 

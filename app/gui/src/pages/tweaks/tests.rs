@@ -295,6 +295,7 @@ fn before_the_first_probe_no_picker_is_called_unavailable() {
     .harness(TweaksPage::default());
 
     harness.run();
+
     assert_ne!(dns_value(&harness), "Not available on this system");
 }
 
