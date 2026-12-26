@@ -1,17 +1,11 @@
-use clap::Parser as _;
-use toolbox_cli::args::{Cli, Command};
 use toolbox_cli::confirm::Typed;
 use toolbox_cli::queued;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::EnabledUnits;
 
 use super::{NotQueued, queueable};
-use crate::parity::{AT_ONCE, COMMANDS};
-
-fn command(words: &[&str]) -> Command {
-    let argv = core::iter::once("garuda-toolbox").chain(words.iter().copied());
-    Cli::try_parse_from(argv).unwrap().command.unwrap()
-}
+use crate::parity::{COMMANDS, every_at_once};
+use crate::testing::command;
 
 #[test]
 fn every_kind_of_change_the_window_queues_can_be_queued_here() {
@@ -68,12 +62,12 @@ fn the_completion_offers_what_can_be_queued() {
 
 #[test]
 fn what_the_window_runs_at_once_never_waits_in_the_queue() {
-    for (what, words) in AT_ONCE {
+    for words in every_at_once() {
         let typed = command(words);
 
         assert!(
             queueable(&typed).is_err(),
-            "`{what}`: `queue add {}` is taken",
+            "`queue add {}` is taken",
             words.join(" ")
         );
     }

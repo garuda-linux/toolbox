@@ -33,7 +33,7 @@ pub fn rank(confirm: Confirm, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         confirm,
         ports::mirrors(ports::mode_of(confirm)).as_ref(),
         out,
-        |plan, out| run(Ok(plan), confirm, None, runtime, out),
+        |plan, out| run(Ok(plan), confirm, runtime, out),
     )
 }
 

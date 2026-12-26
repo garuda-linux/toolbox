@@ -83,7 +83,7 @@ fn a_switch_off_of_a_deleted_unit_names_the_link_it_left() {
     assert_eq!(
         refused(UnitChange::Disable).message(),
         format!(
-            "gone.service has no unit file any more, but the link that started it at boot is still there\nremove it with: sudo rm '{link}'"
+            "gone.service has no unit file any more, but the link that started it at boot is still there\nremove it with: sudo rm {link}"
         )
     );
     assert!(matches!(refused(UnitChange::Enable), Refused::Unknown(_)));

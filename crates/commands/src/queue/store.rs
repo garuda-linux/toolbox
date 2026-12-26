@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
-use toolbox_core::{ChangeSet, RegistryError, RestoreError, SAVED_VERSION, SavedChanges, domains};
+use toolbox_core::{ChangeSet, RestoreError, SAVED_VERSION, SavedChanges, domains};
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
 use toolbox_services::queue::{Restored, aside_path, keep_aside, lock_path, read, store};
@@ -47,9 +47,6 @@ pub enum StoreError {
         path: PathBuf,
         error: Arc<io::Error>,
     },
-    /// The build's own domains do not fit together, so no queue reads.
-    #[error("{0}")]
-    Domains(RegistryError),
     /// A signal ended the wait for the queue, with this exit.
     #[error("stopped while the queue was taken")]
     Stopped(Exit),
@@ -119,7 +116,7 @@ impl Store for File {
     }
 
     fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
-        let domains = domains::all().map_err(StoreError::Domains)?;
+        let domains = domains::all();
 
         // A second lock beside the held one would wait for itself.
         let _locked = match self.held.get() {

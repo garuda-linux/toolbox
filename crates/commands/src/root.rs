@@ -4,21 +4,14 @@
 //! was refused, so nobody is asked twice. Before pkexec the command line
 //! starts its own text agent ([`crate::agent`]).
 
-#[cfg(test)]
-mod tests;
-
 use std::sync::Arc;
 
-use tokio::process::Command;
 use toolbox_cli::confirm::Prompt as _;
-use toolbox_plan::protocol::{Mode, ReadKind};
-use toolbox_plan::{BuildRun, ConfigFilePath};
-use toolbox_services::apply::{HelperLauncher, Inhibitor, Launcher};
+use toolbox_services::apply::{HelperLauncher, Launcher};
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::aur::{AurRoute, RouteKind};
-use toolbox_system::pkexec::Refusal;
-use toolbox_system::{AgentError, HelperFetch, HelperLocks, HelperReads, LockSource as _};
+use toolbox_system::{HelperLocks, LockSource as _};
 
 use super::out::{OutputSettings, warn};
 use super::terminal::Terminal;
@@ -28,90 +21,17 @@ pub const SUDO_NOTE: &str = "pkexec is not available, asking through sudo";
 /// A command in the background starts no text agent of its own.
 pub const NO_AGENT_NOTE: &str = "no polkit agent can ask for the password, asking through sudo";
 
-pub struct Root {
-    helper: HelperLauncher,
-    /// Through pkexec for real: sudo asks in the terminal itself, and a dry
-    /// run asks nobody.
-    pkexec: bool,
-}
-
-impl Root {
-    fn agent(&self) -> Result<(), Arc<AgentError>> {
-        if self.pkexec {
-            crate::agent::ensure()
-        } else {
-            Ok(())
-        }
-    }
-}
-
-impl Launcher for Root {
-    fn command(&self) -> Command {
-        self.helper.command()
-    }
-
-    fn mode(&self) -> Mode {
-        self.helper.mode()
-    }
-
-    fn prepare(&self) -> Result<(), Arc<AgentError>> {
-        self.agent()
-    }
-
-    fn inhibitor(&self) -> Inhibitor {
-        self.helper.inhibitor()
-    }
-
-    fn may_refuse(&self, code: Option<i32>) -> bool {
-        self.helper.may_refuse(code)
-    }
-
-    fn refusal(&self, code: Option<i32>, stderr: &str) -> Option<Refusal> {
-        self.helper.refusal(code, stderr)
-    }
-
-    fn fallback(&self) -> Option<Arc<dyn Launcher>> {
-        let sudo = self.helper.through_sudo()?;
-        Some(Arc::new(sudo))
-    }
-
-    fn remove_built(&self, runs: &[BuildRun]) {
-        self.helper.remove_built(runs);
-    }
-}
-
-impl HelperReads for Root {
-    fn read_command(&self, kind: ReadKind) -> std::process::Command {
-        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
-        self.agent().ok();
-        self.helper.read_command(kind)
-    }
-}
-
-impl HelperFetch for Root {
-    fn fetch_command(&self, path: &ConfigFilePath) -> std::process::Command {
-        // toolbox-lint: allow(discarded-result) Logged there, and a desktop agent may still ask.
-        self.agent().ok();
-        self.helper.fetch_command(path)
-    }
-}
-
 /// How a read reaches the root helper: sudo at once on a terminal when pkexec
 /// cannot raise at all, else pkexec.
-pub fn helper(settings: OutputSettings) -> Root {
+pub fn helper(settings: OutputSettings) -> HelperLauncher {
     let pkexec = HelperLauncher::from_process(toolbox_services::i18n::FALLBACK);
-    if let Some(sudo) = sudo_instead(&pkexec, settings) {
+    let sudo = sudo_instead(&pkexec, settings);
+    if sudo.is_some() {
         warn(settings, SUDO_NOTE);
-        return Root {
-            helper: sudo,
-            pkexec: false,
-        };
     }
 
-    Root {
-        pkexec: pkexec.mode() == Mode::Run,
-        helper: pkexec,
-    }
+    sudo.unwrap_or(pkexec)
+        .asking_in_terminal(crate::agent::ensure)
 }
 
 /// The helper through sudo when pkexec cannot raise and there is a terminal

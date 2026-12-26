@@ -2,6 +2,7 @@
 //! and its DKMS builds. Every boot change goes through the page's own
 //! [`edit`], so a bad value names the rule the page names.
 
+mod default_kernel;
 mod listing;
 mod modules;
 pub mod sdboot;
@@ -26,8 +27,8 @@ use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
-    DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout, MenuEntry,
-    PackageName, Plan, Toggle,
+    DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout,
+    PackageName, Toggle,
 };
 use toolbox_services::boot_menu::kept::Keeping;
 use toolbox_services::dkms::{DkmsError, dkms_answer};
@@ -37,14 +38,17 @@ use toolbox_state::kernels::DkmsEntry;
 use toolbox_system::{BootMenuSource as _, Dkms, MenuRead, SystemBootMenu};
 use toolbox_text::OutsideText;
 
+pub use self::default_kernel::{default_kernel, default_kernel_onto};
 pub use self::listing::entry_listing;
 pub use self::modules::{ModuleRow, module_listing, modules};
 pub use self::setting::setting;
-use super::act::run;
-use super::change::{Refused, fresh, not_installed, why};
+use super::act::run_change;
+use super::change::{Refused, not_installed, why};
 use super::filter::print_all;
 use super::names::kernel_names;
+use super::notes::{Queued, fresh};
 use super::out::failure;
+use super::queue::Queueable;
 use super::{system, unavailable};
 use crate::out::{Out, OutputSettings};
 use crate::spinner::Spin;
@@ -105,16 +109,25 @@ pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Ex
         BootCommand::Entries(read) => show::entries(read, out),
         BootCommand::Set(args) if sdboot => sdboot::set(&args, &snapshot, runtime, out),
         BootCommand::Set(args) => {
-            let planned = set(&args, &snapshot, || read_menu(out.settings()));
-            run(planned, args.confirm, None, runtime, out)
+            let queued = set(&args, &snapshot, || read_menu(out.settings()));
+            let change = Queueable::BootSet(&args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
         BootCommand::Param(ParamCommand::Add(args)) => {
-            let planned = boot_edit(added(&args), &snapshot);
-            run(planned, args.param.confirm, None, runtime, out)
+            let queued = boot_edit(added(&args), &snapshot);
+            let change = Queueable::AddParameter(&args);
+            run_change(
+                &change,
+                queued,
+                (&snapshot, args.param.confirm),
+                runtime,
+                out,
+            )
         }
         BootCommand::Param(ParamCommand::Remove(args)) => {
-            let planned = boot_edit(removed(&args), &snapshot);
-            run(planned, args.confirm, None, runtime, out)
+            let queued = boot_edit(removed(&args), &snapshot);
+            let change = Queueable::RemoveParameter(&args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
     }
 }
@@ -129,8 +142,9 @@ pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -
         return unavailable(MENU_UNREAD, out);
     };
 
-    let planned = default_kernel(&args.kernel, &menu, &snapshot);
-    run(planned, args.confirm, None, runtime, out)
+    let queued = default_kernel(&args.kernel, &menu, &snapshot);
+    let change = Queueable::DefaultKernel(args);
+    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
 }
 
 pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -160,8 +174,9 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
         }
         DkmsCommand::Build(args) => {
             let snapshot = system();
-            let planned = build(&args, &entries, &snapshot);
-            run(planned, args.confirm, None, runtime, out)
+            let queued = build(&args, &entries, &snapshot);
+            let change = Queueable::Dkms(&args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
     }
 }
@@ -176,7 +191,7 @@ pub fn set(
     args: &BootSet,
     snapshot: &Snapshot,
     menu: impl FnOnce() -> Option<GrubMenu>,
-) -> Result<Plan, Refused> {
+) -> Result<Queued, Refused> {
     boot_edit(setting(args, menu)?, snapshot)
 }
 
@@ -192,63 +207,6 @@ pub fn set_onto(
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
     edit_onto(setting(args, menu)?, snapshot, changes)
-}
-
-/// The default entry set to `kernel`'s entry in `menu`.
-///
-/// # Errors
-///
-/// [`Refused`] for a kernel the menu has no entry of.
-pub fn default_kernel(
-    kernel: &PackageName,
-    menu: &GrubMenu,
-    snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    let entry = kernel_entry(kernel, menu, snapshot)?;
-
-    // The id holds the disk's UUID. The menu shows the entry's title.
-    fresh(
-        || format!("`{}` is the default entry already", entry.title.as_str()),
-        |changes| default_onto(entry, snapshot, changes),
-    )
-}
-
-/// [`default_kernel`] onto `changes`.
-///
-/// # Errors
-///
-/// As [`default_kernel`], or [`Refused::Unavailable`] without a `menu`.
-pub fn default_kernel_onto(
-    kernel: &PackageName,
-    menu: Option<GrubMenu>,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    let menu = menu.ok_or_else(|| Refused::unread(MENU_UNREAD))?;
-    default_onto(kernel_entry(kernel, &menu, snapshot)?, snapshot, changes)
-}
-
-fn kernel_entry<'a>(
-    kernel: &PackageName,
-    menu: &'a GrubMenu,
-    snapshot: &Snapshot,
-) -> Result<&'a MenuEntry, Refused> {
-    menu.kernel_entry(kernel).ok_or_else(|| {
-        let text = format!("the boot menu has no entry of `{kernel}`, see `boot entries`");
-        unknown_kernel(text, kernel, snapshot)
-    })
-}
-
-fn default_onto(
-    entry: &MenuEntry,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    edit_onto(
-        Edit::Default(entry.id.as_str().to_owned()),
-        snapshot,
-        changes,
-    )
 }
 
 pub fn unknown_kernel(text: String, kernel: &PackageName, snapshot: &Snapshot) -> Refused {
@@ -267,7 +225,7 @@ pub fn build(
     args: &DkmsBuild,
     entries: &[DkmsEntry],
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
+) -> Result<Queued, Refused> {
     fresh(
         || BUILT.to_owned(),
         |changes| build_onto(args, entries, snapshot, changes),
@@ -333,7 +291,7 @@ pub fn removed(args: &ParamArgs) -> Edit {
     Edit::RemoveParameter(args.parameter.to_string())
 }
 
-fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Plan, Refused> {
+fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Queued, Refused> {
     let unchanged = setting::unchanged(&change);
     fresh(
         move || unchanged,

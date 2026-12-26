@@ -1,6 +1,9 @@
 //! Both runners take their notes from [`Notes::of`]: the direct command
 //! with an empty queue before the change, `queue add` with the window's.
 
+mod typed;
+
+use toolbox_cli::Exit;
 use toolbox_core::ChangeSet;
 use toolbox_plan::testing::grub::LIMA_GRUB_CFG;
 use toolbox_plan::{GrubMenu, GrubPlatform, Toggle};
@@ -11,6 +14,7 @@ use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::Notes;
+use crate::change::Refused;
 use crate::packages::change_onto;
 use crate::queue::{Sources, build, queueable};
 use crate::testing::{FakeSystem, NoAur, command, kernel_system};
@@ -117,5 +121,65 @@ fn only_a_kernel_that_leaves_reads_the_boot_menu() {
         let system = lima();
         notes_on(words, &none, &snapshot, &system);
         assert_eq!(system.grub_reads.get(), reads, "{words}");
+    }
+}
+
+/// The command is there to be pasted into a shell.
+#[test]
+fn the_command_that_removes_a_link_is_quoted_for_a_shell() {
+    let linked = FakeSystem {
+        links: vec![
+            "/home/o'brien/.config/systemd/user/default.target.wants/my app.service".into(),
+        ],
+        ..FakeSystem::default()
+    };
+
+    let command = command(&["services", "disable", "sshd.service", "--user"]);
+    let refused = Notes::new(&Snapshot::default(), &linked).refused(
+        &queueable(&command).unwrap(),
+        Refused::nothing("sshd.service does not start at login"),
+    );
+
+    assert!(
+        refused.message().ends_with(
+            r"remove it with: rm '/home/o'\''brien/.config/systemd/user/default.target.wants/my app.service'"
+        ),
+        "{}",
+        refused.message()
+    );
+}
+
+/// systemd lists no unit whose file is gone, so it reads as switched off.
+#[test]
+fn a_link_left_by_a_deleted_unit_file_is_named_in_place_of_nothing_to_do() {
+    let link = "/home/ada/.config/systemd/user/default.target.wants/sshd.service";
+    let linked = FakeSystem {
+        links: vec![link.into()],
+        ..FakeSystem::default()
+    };
+
+    let said = |change: &str, refused: &Refused, system: &FakeSystem| {
+        let command = command(&["services", change, "sshd.service", "--user"]);
+        Notes::new(&Snapshot::default(), system)
+            .refused(&queueable(&command).unwrap(), refused.clone())
+    };
+
+    let nothing = Refused::nothing("sshd.service does not start at login");
+    let named = said("disable", &nothing, &linked);
+    assert_eq!(named.exit(), Exit::PageRule);
+    assert_eq!(
+        named.message(),
+        format!(
+            "sshd.service has no unit file any more, but the link that started it at login is still there\nremove it with: rm {link}"
+        )
+    );
+
+    let masked = Refused::Rule("sshd.service is masked".to_owned());
+    for (change, refused, system) in [
+        ("disable", &nothing, &FakeSystem::default()),
+        ("enable", &nothing, &linked),
+        ("disable", &masked, &linked),
+    ] {
+        assert_eq!(said(change, refused, system), *refused, "{change}");
     }
 }

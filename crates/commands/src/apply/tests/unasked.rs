@@ -95,11 +95,11 @@ fn stopped(at: At, script: &'static str, json: bool) -> (Exit, String, String) {
             dry_run: false,
             json,
         },
-        None,
         runtime.handle(),
         Arc::new(launcher),
         &mut terminal(&[]),
         &mut Out::new(&mut out, OutputSettings::default()).with_errors(&mut errors),
+        || {},
     );
 
     let text = |bytes| String::from_utf8(bytes).unwrap();

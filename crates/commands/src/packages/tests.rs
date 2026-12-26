@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, PackageArgs, PackageShow, PackagesOnly, PackagesSearch, Read};
-use toolbox_core::plan;
 use toolbox_plan::{PackageName, Plan, PlannedAction, RootAction, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::packages::{
@@ -72,7 +71,7 @@ impl PackageIndexSource for Index {
 
 /// [`super::change`] as the plan that runs.
 fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    super::change(args, want, snapshot).map(|queued| plan(&queued))
+    super::change(args, want, snapshot).map(|queued| queued.plan())
 }
 
 fn name(text: &str) -> PackageName {

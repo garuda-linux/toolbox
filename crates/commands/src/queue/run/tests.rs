@@ -1,7 +1,10 @@
+mod asks_first;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::set_loader;
+use toolbox_core::{ChangeSet, Outcome, StepEnd, planned};
+use toolbox_instance::bus::queue::Refusal;
 use toolbox_plan::sdboot::LoaderSetting;
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 use toolbox_services::catalogs::Catalogs;
@@ -9,14 +12,15 @@ use toolbox_state::Snapshot;
 use toolbox_state::boot::BootLoader;
 use toolbox_state::probes::FailedProbes;
 
-use super::{done_actions, empty, held_alone, runnable, settled, settles};
+use super::{done_actions, empty, held_alone, mark, runnable, settled};
 use crate::apply::Ended;
 use crate::interrupt;
 use crate::out::{Out, OutputSettings};
-use crate::queue::store::StoreError;
+use crate::queue::store::{Store as _, StoreError};
 use crate::queue::tests::Kept;
-use crate::queue::{Context, Failed, ready};
-use crate::testing::{JSON_YES, NoAur, under_json};
+use crate::queue::tests::updater::{only_pacman, saved_update};
+use crate::queue::{Context, Failed, ready, restore, settle};
+use crate::testing::{JSON_DRY, JSON_YES, NoAur, under_json};
 
 fn ended(exit: Exit, succeeded: &[u32]) -> Ended {
     Ended {
@@ -34,33 +38,6 @@ fn full() -> Failed {
         path: "/state/changes.json".into(),
         error: std::sync::Arc::new(std::io::Error::other("no space left")),
     })
-}
-
-/// A no at the question before the plan ran nothing, so the queue stays as
-/// it is.
-#[test]
-fn a_declined_plan_that_ran_nothing_settles_nothing() {
-    assert!(!settles(false, &ended(Exit::Declined, &[])));
-    assert!(!settles(false, &ended(Exit::NeedsYes, &[])));
-}
-
-/// A no at the review of an AUR build also ends as declined, after the
-/// steps before it ran. Those are settled, or a one-off task would run
-/// again with the next apply.
-#[test]
-fn a_declined_review_settles_the_steps_that_ran_before_it() {
-    assert!(settles(false, &ended(Exit::Declined, &[1])));
-}
-
-#[test]
-fn a_dry_run_settles_nothing() {
-    assert!(!settles(true, &ended(Exit::Success, &[1])));
-}
-
-#[test]
-fn a_run_that_failed_or_was_interrupted_is_settled() {
-    assert!(settles(false, &ended(Exit::Failure, &[])));
-    assert!(settles(false, &ended(Exit::Interrupted, &[1])));
 }
 
 #[test]
@@ -172,4 +149,128 @@ fn an_apply_of_the_windows_queue_ends_before_it_holds_the_run() {
         serde_json::to_string(&kept).unwrap(),
         r#"[{"message":"the window holds the queue, so only the window applies it","hint":"apply it in the window, or close the window"}]"#
     );
+}
+
+fn outcomes(store: &Kept) -> Vec<Outcome> {
+    let saved = store.saved().unwrap();
+    let outcomes = saved.changes.iter().map(|change| change.outcome);
+    outcomes.collect()
+}
+
+/// The command is killed between two steps, so only this write tells.
+#[test]
+fn the_file_says_started_before_the_run() {
+    let kept = Kept::new(&["firefox"]);
+    let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
+
+    let earlier = mark(&kept, &owners, OutputSettings::default());
+
+    assert_eq!(outcomes(&kept), [Outcome::Started]);
+    assert!(!earlier.views()[0].outcome.is_started());
+}
+
+/// A declined password, after a run of before that was cut off or not.
+#[test]
+fn a_run_whose_steps_never_ran_leaves_the_queue_as_it_was() {
+    let kept = Kept::new(&["firefox"]);
+    let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
+    let after = Snapshot::default();
+    let never = |_| StepEnd::NeverRan;
+
+    let earlier = mark(&kept, &owners, OutputSettings::default());
+    settle(&kept, &after, (&owners, &earlier), never, &[]).unwrap();
+    assert!(outcomes(&kept)[0].is_unsaved());
+
+    mark(&kept, &owners, OutputSettings::default());
+    let cut = mark(&kept, &owners, OutputSettings::default());
+    settle(&kept, &after, (&owners, &cut), never, &[]).unwrap();
+    assert_eq!(outcomes(&kept), [Outcome::Started]);
+}
+
+/// The run goes on with a warning, so a broken state folder keeps no system
+/// from its repair.
+#[test]
+fn a_queue_that_takes_no_mark_is_told_as_it_was() {
+    let mut kept = Kept::new(&["firefox"]);
+    kept.refusal = Some(Refusal::Busy);
+    let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
+
+    let earlier = mark(&kept, &owners, OutputSettings::default());
+
+    assert_eq!(earlier.len(), 1);
+    assert!(outcomes(&kept)[0].is_unsaved());
+}
+
+/// What [`runnable`] gives for the update of [`saved_update`] once only
+/// pacman is left.
+fn update_with_pacman(store: &Kept, confirm: Confirm) -> Result<ChangeSet, Exit> {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let system = only_pacman();
+    let context = Context {
+        store,
+        catalogs: &Catalogs::default(),
+        system: &system,
+        runtime: &runtime,
+        aur: &NoAur,
+    };
+
+    let restored = restore(&store.saved().unwrap(), &system);
+    let (ran, _, _) = under_json(|out| {
+        let reads = ready::HelperReads {
+            settings: out.settings(),
+            aur: &NoAur,
+        };
+
+        runnable(restored, &context, &reads, confirm, out)
+    });
+
+    ran
+}
+
+#[test]
+fn a_dry_run_leaves_the_program_of_the_update_in_the_file() {
+    let store = saved_update();
+    let before = store.saved().unwrap();
+
+    let ran = update_with_pacman(&store, JSON_DRY).unwrap();
+
+    assert_ne!(ran.to_saved().changes, before.changes);
+    assert_eq!(store.saved().unwrap(), before);
+}
+
+/// As with the marks, a broken state folder keeps no system from its update.
+#[test]
+fn an_update_runs_though_the_file_cannot_take_its_program() {
+    let mut store = saved_update();
+    store.refusal = Some(Refusal::Busy);
+
+    let ran = update_with_pacman(&store, JSON_YES);
+
+    assert_eq!(ran.map(|changes| changes.len()), Ok(1));
+}
+
+/// The file named garuda-update, the run was pacman's.
+#[test]
+fn an_update_that_ran_with_another_program_leaves_the_file() {
+    let store = saved_update();
+    let system = only_pacman();
+    let ran = update_with_pacman(&store, JSON_YES).unwrap();
+    let (plan, owners) = planned(&ran);
+    let earlier = mark(&store, &owners, OutputSettings::default());
+    let done: Vec<PlannedAction> = plan
+        .steps()
+        .iter()
+        .map(|step| step.action.clone())
+        .collect();
+
+    settle(
+        &store,
+        &system,
+        (&owners, &earlier),
+        |_| StepEnd::Well,
+        &done,
+    )
+    .unwrap();
+
+    assert_eq!(store.saved().unwrap().changes, []);
 }

@@ -2,7 +2,7 @@ mod swap;
 mod unread_accounts;
 
 use core::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use toolbox_cli::Exit;
@@ -24,8 +24,9 @@ use toolbox_state::probes::FailedProbes;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::{after, checked, filled, refused, rejected_words, say_left_out, sudo_waits};
+use super::{after, checked, refused, rejected_words, say_left_out, sudo_waits};
 use crate::out::kept_errors;
+use crate::packages::aur::filled;
 use crate::queue::restore;
 use crate::testing::under_json;
 
@@ -57,6 +58,23 @@ impl UnprobedReads for Reads {
     }
 }
 
+/// The AUR lists `names`.
+fn knowing(names: &[&str]) -> Reads {
+    Reads {
+        names: Some(Arc::new(AurNames {
+            names: names.iter().copied().map(package).collect(),
+            ..AurNames::default()
+        })),
+        ..Reads::default()
+    }
+}
+
+fn wishing(name: &str, wish: AurWish) -> ChangeSet {
+    let mut changes = ChangeSet::default();
+    changes.want::<AurPackages>(package(name), wish, &Snapshot::default());
+    changes
+}
+
 fn loader_change() -> ChangeSet {
     let mut changes = ChangeSet::default();
     set_loader(
@@ -86,7 +104,7 @@ fn system() -> Snapshot {
 
 /// `saved` as `queue apply` restores it against [`system`], then checked.
 fn checked_saved(saved: &SavedChanges, reads: &Reads) -> Result<ChangeSet, Refusal> {
-    checked(restore(saved, &system()).unwrap(), &system(), reads).map(|checked| checked.changes)
+    checked(restore(saved, &system()), &system(), reads).map(|checked| checked.changes)
 }
 
 /// A lock of an account the system does not have, so a guard that runs
@@ -98,10 +116,7 @@ fn lock() -> SavedChanges {
 }
 
 fn build() -> SavedChanges {
-    let mut changes = ChangeSet::default();
-    let package = PackageName::new("yay-bin").unwrap();
-    changes.want::<AurPackages>(package, AurWish::Paru, &Snapshot::default());
-    changes.to_saved()
+    wishing("yay-bin", AurWish::Paru).to_saved()
 }
 
 #[test]
@@ -133,13 +148,7 @@ fn a_restored_lock_without_the_flags_is_refused() {
 
 #[test]
 fn a_restored_build_reads_the_names_of_the_aur() {
-    let reads = Reads {
-        names: Some(Arc::new(AurNames {
-            names: BTreeSet::new(),
-            ..AurNames::default()
-        })),
-        ..Reads::default()
-    };
+    let reads = knowing(&[]);
 
     let changes = checked_saved(&build(), &reads).unwrap();
 
@@ -158,7 +167,7 @@ fn a_restored_loader_change_runs_on_systemd_boot_alone_and_reads_nothing() {
         system.insert(FailedProbes::default());
         system.insert(loader);
 
-        let restored = restore(&loader_change().to_saved(), &system).unwrap();
+        let restored = restore(&loader_change().to_saved(), &system);
         let checked = checked(restored, &system, &reads).unwrap();
 
         assert_eq!(checked.changes.len(), stays, "{loader:?}");
@@ -210,22 +219,9 @@ fn a_refusal_names_what_is_missing_and_exits_unavailable() {
     assert!(said.contains("queue remove"), "{said}");
 }
 
-fn waiting_build(names: &[&str]) -> SavedChanges {
-    let mut changes = ChangeSet::default();
-    for name in names {
-        let package = PackageName::new(*name).unwrap();
-        changes.want::<AurPackages>(package, AurWish::Waiting, &Snapshot::default());
-    }
-
-    changes.to_saved()
-}
-
 #[test]
 fn a_refusal_names_the_waiting_packages_and_exits_unavailable() {
-    let names = vec![
-        PackageName::new("yay-bin").unwrap(),
-        PackageName::new("octopi-git").unwrap(),
-    ];
+    let names = vec![package("yay-bin"), package("octopi-git")];
 
     let (exit, said) = refused_json(Refusal::OrderWaits { names });
 
@@ -242,77 +238,59 @@ fn a_refusal_names_the_waiting_packages_and_exits_unavailable() {
 
 #[test]
 fn a_build_waiting_for_its_order_is_read_before_the_plan_and_refused_without_one() {
-    let reads = Reads {
-        names: Some(Arc::new(AurNames {
-            names: BTreeSet::from([PackageName::new("yay-bin").unwrap()]),
-            ..AurNames::default()
-        })),
-        ..Reads::default()
-    };
-
-    let mut changes = checked_saved(&waiting_build(&["yay-bin"]), &reads).unwrap();
+    let reads = knowing(&["yay-bin"]);
+    let saved = wishing("yay-bin", AurWish::Waiting).to_saved();
+    let mut changes = checked_saved(&saved, &reads).unwrap();
     let source = FakeAurOrders::new(vec![("yay-bin", Err("paru is not installed"))]);
 
-    let refused = filled(&mut changes, &system(), Ok(()), &source).unwrap_err();
+    let refused = filled(&mut changes, &system(), &source, Ok(())).unwrap_err();
 
     assert_eq!(
         refused.message(),
         "`yay-bin` has no build order: paru could not be asked\ncheck that paru runs, then try again"
     );
-    assert_eq!(
-        needing_orders(&changes),
-        [PackageName::new("yay-bin").unwrap()]
-    );
+    assert_eq!(needing_orders(&changes), [package("yay-bin")]);
 }
 
 #[test]
 fn a_build_with_its_order_is_built_before_the_plan() {
-    let reads = Reads {
-        names: Some(Arc::new(AurNames {
-            names: BTreeSet::from([PackageName::new("octopi-git").unwrap()]),
-            ..AurNames::default()
-        })),
-        ..Reads::default()
-    };
+    let reads = knowing(&["octopi-git"]);
 
-    let saved = waiting_build(&["octopi-git"]);
+    let saved = wishing("octopi-git", AurWish::Waiting).to_saved();
     let mut changes = checked_saved(&saved, &reads).unwrap();
 
     let source = FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]);
 
-    filled(&mut changes, &system(), Ok(()), &source).unwrap();
+    filled(&mut changes, &system(), &source, Ok(())).unwrap();
 
     assert!(matches!(
-        changes.wish::<AurPackages>(&PackageName::new("octopi-git").unwrap()),
+        changes.wish::<AurPackages>(&package("octopi-git")),
         Some(AurWish::Built(_))
     ));
 }
 
 #[test]
 fn under_sudo_a_waiting_build_is_refused_and_a_paru_build_is_not() {
-    let mut changes = ChangeSet::default();
-    changes.want::<AurPackages>(
-        PackageName::new("yay-bin").unwrap(),
-        AurWish::Waiting,
-        &Snapshot::default(),
-    );
-    let refused = sudo_waits(&changes, true).unwrap_err();
+    let mut changes = wishing("yay-bin", AurWish::Waiting);
+    let refused = |queue: &ChangeSet| sudo_waits(queue, true).unwrap_err().message().to_owned();
+    let hint = "apply the queue in the window, or run this where pkexec can ask";
 
-    assert!(
-        refused
-            .message()
-            .starts_with("yay-bin need the window or a polkit agent"),
-        "{}",
-        refused.message()
+    assert_eq!(
+        refused(&changes),
+        format!("yay-bin needs the window or a polkit agent, sudo cannot start its build\n{hint}")
     );
+
+    changes.want::<AurPackages>(package("octopi-git"), AurWish::Waiting, &system());
+    assert_eq!(
+        refused(&changes),
+        format!(
+            "octopi-git, yay-bin need the window or a polkit agent, sudo cannot start their builds\n{hint}"
+        )
+    );
+
     assert_eq!(sudo_waits(&changes, false), Ok(()));
 
-    let mut paru = ChangeSet::default();
-    paru.want::<AurPackages>(
-        PackageName::new("yay-bin").unwrap(),
-        AurWish::Paru,
-        &Snapshot::default(),
-    );
+    let paru = wishing("yay-bin", AurWish::Paru);
     assert_eq!(sudo_waits(&paru, true), Ok(()));
 }
 
@@ -362,7 +340,7 @@ fn a_build_that_cannot_run_is_named_with_its_reason() {
 #[test]
 fn a_change_a_guard_refuses_is_named_with_its_reason() {
     let checked = checked(
-        restore(&lock(), &system()).unwrap(),
+        restore(&lock(), &system()),
         &system(),
         &Reads {
             locks: Some(AccountLockFlags(BTreeMap::new())),

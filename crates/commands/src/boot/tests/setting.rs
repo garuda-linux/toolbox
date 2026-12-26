@@ -8,7 +8,10 @@ use super::{grub, read, setting};
 
 #[test]
 fn a_default_entry_the_menu_lists_is_planned() {
-    let plan = set(&setting(BootKey::Default, "uefi-firmware"), &grub(), read()).unwrap();
+    let plan = set(&setting(BootKey::Default, "uefi-firmware"), &grub(), read())
+        .unwrap()
+        .plan();
+
     let text = format!("{:?}", plan.steps());
 
     assert!(text.contains("Entry(\"uefi-firmware\")"), "{text}");
@@ -67,12 +70,14 @@ fn a_background_that_does_not_exist_is_refused_as_unknown() {
 
     let present = folder.path().join("garuda.png");
     std::fs::write(&present, b"").unwrap();
-    set(
-        &setting(BootKey::Background, present.to_str().unwrap()),
-        &grub(),
-        read(),
-    )
-    .unwrap();
+    drop(
+        set(
+            &setting(BootKey::Background, present.to_str().unwrap()),
+            &grub(),
+            read(),
+        )
+        .unwrap(),
+    );
 }
 
 #[test]
@@ -94,13 +99,15 @@ fn a_theme_that_does_not_exist_is_refused_as_unknown() {
     );
 
     std::fs::write(&theme, b"").unwrap();
-    set(
-        &setting(BootKey::Theme, theme.to_str().unwrap()),
-        &grub(),
-        read(),
-    )
-    .unwrap();
-    set(&setting(BootKey::Theme, "none"), &grub(), read()).unwrap();
+    drop(
+        set(
+            &setting(BootKey::Theme, theme.to_str().unwrap()),
+            &grub(),
+            read(),
+        )
+        .unwrap(),
+    );
+    drop(set(&setting(BootKey::Theme, "none"), &grub(), read()).unwrap());
 }
 
 /// boot-options.md: with remember on, **Default entry** cannot be changed.
@@ -142,7 +149,8 @@ fn a_command_line_with_a_variable_is_refused_before_the_run() {
 
     assert_eq!(refused.exit(), Exit::PageRule);
     assert!(
-        refused.message().contains("edit /etc/default/grub instead"),
+        refused.message().contains("a second line with +=")
+            && refused.message().contains("edit /etc/default/grub instead"),
         "{refused:?}"
     );
 }

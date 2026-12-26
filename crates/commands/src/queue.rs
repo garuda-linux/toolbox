@@ -6,6 +6,7 @@
 mod add;
 mod added;
 mod build;
+mod held;
 mod homes;
 mod ready;
 mod run;
@@ -23,12 +24,12 @@ use toolbox_cli::args::{QueueAdd, QueueCommand};
 use toolbox_cli::confirm::{Asking, Typed};
 use toolbox_config::Paths;
 use toolbox_core::domains::Packages;
-use toolbox_core::features::Unchecked;
 use toolbox_core::features::together::take_back;
 use toolbox_core::{ChangeSet, ChangeView, Domain as _, Owners, SavedChanges, StepEnd, domains};
 use toolbox_plan::{PlannedAction, StepId};
 use toolbox_services::catalogs::Catalogs;
-use toolbox_services::queue::edit::QueueEdit;
+use toolbox_services::queue::applied_elsewhere;
+use toolbox_services::queue::edit::{QueueEdit, Removal};
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::Snapshot;
 
@@ -37,6 +38,7 @@ use self::added::{Added, queue_change};
 pub use self::build::{LiveReads, SystemReads};
 #[cfg(test)]
 pub use self::build::{Sources, build};
+use self::held::{Held, held};
 use self::said::{changes, done, say, waiting, words};
 use self::show::Unpicked;
 use self::store::{Store, StoreError};
@@ -95,6 +97,8 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
 
     root::sudo_route(out.settings(), &mut system);
 
+    // Looked at before the queue is read, which a run that ends settles.
+    let applied = applied_elsewhere(&path);
     let store = match store::open(runtime.handle(), path, out.settings()) {
         Ok(store) => store,
         Err(problem) => return Failed::Store(problem).say(out),
@@ -110,7 +114,7 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
     };
 
     match command {
-        QueueCommand::Show(read) => show::print(&*store, &system, read, out),
+        QueueCommand::Show(read) => show::print(&*store, &system, applied, read, out),
         QueueCommand::Add(args) => add(&args, &context, out),
         QueueCommand::Remove(args) => remove(args.change.as_str(), &context, out),
         QueueCommand::Clear(args) => clear(
@@ -140,13 +144,17 @@ fn remove(selector: &str, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         aur: context.aur,
     };
 
-    let removed = remove_change(
-        context.store,
-        context.system,
-        &context.catalogs.switches(),
-        &reads,
-        selector,
-    );
+    let settings = out.settings();
+    let queue = held(context.store, context.system, |note| warn(settings, note));
+    let removed = queue.and_then(|queue| {
+        remove_change(
+            context.store,
+            (&queue, context.system),
+            &context.catalogs.switches(),
+            &reads,
+            selector,
+        )
+    });
 
     match removed {
         Ok((taken, left)) => done(&took_back(&taken, left), left, context.store, out),
@@ -167,7 +175,7 @@ fn clear(
     out: &mut Out<'_>,
 ) -> Exit {
     let saved = store.saved().map_err(Failed::Store);
-    match saved.and_then(|saved| restored(&saved, &Snapshot::default())) {
+    match saved.map(|saved| restore(&saved, &Snapshot::default())) {
         Ok(changes) if changes.is_empty() => {
             writeln!(out, "Nothing to do: the queue is empty.");
             return Exit::Success;
@@ -186,35 +194,19 @@ fn clear(
     }
 }
 
-/// The queue as the window would show it against `snapshot`, after every
-/// page's guard.
-///
-/// # Errors
-///
-/// As [`restore`].
-fn restored(saved: &SavedChanges, snapshot: &Snapshot) -> Result<ChangeSet, Failed> {
-    let mut changes = restore(saved, snapshot)?;
-    Unchecked::all().recheck(&mut changes, snapshot);
-    Ok(changes)
-}
-
-/// The queue `saved` against `snapshot`, before any page's guard.
-///
-/// # Errors
-///
-/// [`StoreError::Domains`] when the build's domains do not fit together.
-fn restore(saved: &SavedChanges, snapshot: &Snapshot) -> Result<ChangeSet, Failed> {
-    let domains = domains::all().map_err(|error| Failed::Store(StoreError::Domains(error)))?;
+/// The queue `saved` against `snapshot`, before any page's guard. Every guard
+/// waits on an empty snapshot, so none could drop a change there.
+fn restore(saved: &SavedChanges, snapshot: &Snapshot) -> ChangeSet {
     let mut changes = ChangeSet::default();
-    for problem in domains.restore(&mut changes, saved, snapshot) {
+    for problem in domains::all().restore(&mut changes, saved, snapshot) {
         tracing::warn!("dropped a queued change: {problem}");
     }
 
-    Ok(changes)
+    changes
 }
 
-/// The change taken back and what came along with it, and how many
-/// are left.
+/// The change of `before` taken back and what came along with it, and how
+/// many are left.
 ///
 /// # Errors
 ///
@@ -222,18 +214,25 @@ fn restore(saved: &SavedChanges, snapshot: &Snapshot) -> Result<ChangeSet, Faile
 /// not take it back.
 fn remove_change(
     store: &dyn Store,
-    snapshot: &Snapshot,
+    (queue, snapshot): (&Held, &Snapshot),
     catalogs: &[&ToggleCatalog],
     reads: &dyn UnprobedReads,
     selector: &str,
 ) -> Result<(Vec<ChangeView>, usize), Failed> {
-    store.hold().map_err(Failed::Store)?;
-    let before = restored(&store.saved().map_err(Failed::Store)?, snapshot)?;
+    let before = &queue.changes;
     let rows = show::rows(&before.views(), words());
-    let picked = show::pick(&rows, selector).map_err(Failed::Unpicked)?;
+    let mut dropped = queue.left_out();
+    let picked =
+        show::pick(&rows, &show::rows(&dropped, words()), selector).map_err(Failed::Unpicked)?;
+
+    dropped.retain(|view| picked == Removal::from(view.clone()));
+    if !dropped.is_empty() {
+        edit(store, &QueueEdit::removing(vec![picked]))?;
+        return Ok((dropped, before.len()));
+    }
 
     let named = (picked.domain == Packages::ID)
-        .then(|| ready::beside_builds(&before, snapshot, reads))
+        .then(|| ready::beside_builds(before, snapshot, reads))
         .flatten();
 
     let system = named.as_ref().unwrap_or(snapshot);
@@ -245,7 +244,7 @@ fn remove_change(
         },
     )?;
 
-    edit(store, &QueueEdit::between(&before, &after))?;
+    edit(store, &QueueEdit::between(before, &after))?;
     Ok((taken, after.len()))
 }
 
@@ -257,21 +256,18 @@ fn remove_change(
 /// it back.
 fn clear_all(store: &dyn Store) -> Result<usize, Failed> {
     store.hold().map_err(Failed::Store)?;
-    let changes = restored(&store.saved().map_err(Failed::Store)?, &Snapshot::default())?;
-    let removals = changes
-        .views()
-        .into_iter()
-        .map(toolbox_services::queue::edit::Removal::from)
-        .collect();
+    let changes = restore(&store.saved().map_err(Failed::Store)?, &Snapshot::default());
+    let removals = changes.views().into_iter().map(Removal::from).collect();
 
     edit(store, &QueueEdit::removing(removals))?;
     Ok(changes.len())
 }
 
 /// After a run, as the window does: each change the plan of `owners`
-/// carried out learns how it went from `end`. What `after` shows
-/// done and its plan finished leaves the queue, and the one-off work
-/// whose actions are in `done`, the steps that ended well.
+/// carried out learns how it went from `end`, in place of the mark it got
+/// after `earlier`. What `after` shows done and its plan finished leaves the
+/// queue, and the one-off work whose actions are in `done`, the steps that
+/// ended well.
 ///
 /// # Errors
 ///
@@ -279,12 +275,13 @@ fn clear_all(store: &dyn Store) -> Result<usize, Failed> {
 fn settle(
     store: &dyn Store,
     after: &Snapshot,
-    owners: &Owners,
+    (owners, earlier): (&Owners, &ChangeSet),
     end: impl Fn(StepId) -> StepEnd,
     done: &[PlannedAction],
 ) -> Result<(), Failed> {
-    let before = restored(&store.saved().map_err(Failed::Store)?, &Snapshot::default())?;
+    let before = restore(&store.saved().map_err(Failed::Store)?, &Snapshot::default());
     let mut left = before.clone();
+    left.unmark_started(earlier);
     left.finished(owners, end);
     left.reconcile(after);
     left.drop_done_one_offs(done);
@@ -333,9 +330,13 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         return exit;
     }
 
-    if change.names_packages() {
-        packages::warn_unread_of(out.settings(), system);
-    }
+    let notes = Notes {
+        pages: &toggle_pages(catalogs),
+        snapshot: system,
+        system: &LiveReads::of(runtime, out),
+    };
+
+    notes.warn_unread(&change, out.settings());
 
     let Added {
         taken_back,
@@ -344,12 +345,6 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
     } = match queue_change(&change, context, out.settings()) {
         Ok(added) => added,
         Err(failed) => return failed.say(out),
-    };
-
-    let notes = Notes {
-        pages: &toggle_pages(catalogs),
-        snapshot: system,
-        system: &LiveReads::of(runtime, out),
     };
 
     for note in notes.of(&change, &before, &after) {

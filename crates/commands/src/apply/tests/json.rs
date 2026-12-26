@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use toolbox_cli::Exit;
@@ -7,7 +6,7 @@ use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{Plan, UserAction};
 use toolbox_services::apply::Launcher;
 
-use super::{Answers, NO_AGENT, Refusing, helper, plan};
+use super::{NO_AGENT, helper, plan, refusing, terminal};
 use crate::apply::carry_out;
 use crate::out::kept_errors;
 use crate::testing::{JSON, JSON_DRY, JSON_YES, under_json};
@@ -24,19 +23,13 @@ fn carried_kept(
     launcher: Arc<dyn Launcher>,
 ) -> (Exit, Vec<String>, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let mut terminal = Answers {
-        terminal: true,
-        answers: VecDeque::new(),
-    };
-
     let (exit, text, kept) = under_json(|out| {
         carry_out(
             plan,
             confirm,
-            None,
             runtime.handle(),
             launcher,
-            &mut terminal,
+            &mut terminal(&[]),
             out,
         )
     });
@@ -144,12 +137,7 @@ fn a_step_that_asks_while_it_runs_is_refused() {
 
 #[test]
 fn the_sudo_note_is_a_warning_line_of_the_stream() {
-    let launcher = Arc::new(Refusing {
-        words: NO_AGENT,
-        then: helper(Outcome::Succeeded),
-    });
-
-    let (exit, lines) = carried(plan(), JSON_YES, launcher);
+    let (exit, lines) = carried(plan(), JSON_YES, refusing(NO_AGENT));
 
     assert_eq!(exit, Exit::Success, "{lines:?}");
     assert_eq!(

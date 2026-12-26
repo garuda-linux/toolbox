@@ -93,7 +93,7 @@ fn both() -> ChangeSet {
         add_on(&live, &words, &lts_runs(), &mut changes).unwrap();
     }
 
-    restore(&changes.to_saved(), &lts_runs()).unwrap()
+    restore(&changes.to_saved(), &lts_runs())
 }
 
 #[test]

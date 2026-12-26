@@ -34,11 +34,10 @@ pub use wish::{
     install_onto, left_out, no_group_removed, not_offered,
 };
 
-use super::act::run;
+use super::act::run_change;
 use super::change::{DATABASES_UNREAD, Refused};
-use super::notes::Notes;
 use super::out::{failure, print, print_one, warn};
-use super::queue::{LiveReads, Queueable};
+use super::queue::Queueable;
 use super::{root, spinner, system, unavailable};
 use crate::out::{Out, OutputSettings};
 
@@ -51,19 +50,13 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
         PackagesCommand::Install(args) => install_command(&args, runtime, out),
         PackagesCommand::Remove(args) => {
             let system = system();
-            warn_unread_of(out.settings(), &system);
             let packages = &args.packages;
             let queued = no_group_removed(packages, &group_packages, &system)
                 .and_then(|()| change(&args, Toggle::Off, &system))
                 .and_then(|queued| none_needed(packages, &system).map(|()| queued));
 
-            let planned = Notes::new(&system, &LiveReads::of(runtime, out)).planned(
-                &Queueable::Package(&args, Toggle::Off),
-                queued,
-                out.settings(),
-            );
-
-            run(planned, args.confirm, None, runtime, out)
+            let change = Queueable::Package(&args, Toggle::Off);
+            run_change(&change, queued, (&system, args.confirm), runtime, out)
         }
     }
 }
@@ -72,7 +65,6 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
     let aur = aur_copy();
     let mut system = system();
     root::sudo_route(out.settings(), &mut system);
-    warn_unread_of(out.settings(), &system);
 
     let queued = if args.aur {
         aur::queue_install(
@@ -91,13 +83,8 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
         install(args, reads, &system)
     };
 
-    let planned = Notes::new(&system, &LiveReads::of(runtime, out)).planned(
-        &Queueable::Install(args),
-        queued,
-        out.settings(),
-    );
-
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::Install(args);
+    run_change(&change, queued, (&system, args.confirm), runtime, out)
 }
 
 /// The rows of the picked chip whose name or description holds the text,

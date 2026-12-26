@@ -9,12 +9,20 @@ mod rivals;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
-use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UnitOperation, UnitScope};
+use toolbox_plan::{Plan, PlannedAction, RootAction, Toggle, UnitName, UnitOperation, UnitScope};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, InstalledPackages};
 use toolbox_state::services::{ActiveState, Reload, UnitMask};
 
-use super::{FoundUnit, Refused, Switches, UnitLookup, service, task, toggle, typed_task};
+use super::{FoundUnit, Refused, Switches, UnitLookup, at_once, control, task, toggle, typed_task};
+
+const STOPPED: FoundUnit = FoundUnit {
+    active: ActiveState::Inactive,
+    mask: UnitMask::Off,
+    own_file: false,
+    reload: Reload::Unknown,
+    no_boot_switch: None,
+};
 
 pub(super) const SWITCHES: &str = r#"
 [[section]]
@@ -48,6 +56,21 @@ description = "One of both."
 check = { package = "either" }
 requires = { any = ["ananicy-cpp", "irqbalance"] }
 "#;
+
+/// The plan of `services`, of a change that runs at once and of one that a
+/// queue holds.
+fn service(
+    change: UnitChange,
+    scope: UnitScope,
+    unit: &UnitName,
+    lookup: UnitLookup,
+    snapshot: &Snapshot,
+) -> Result<Plan, Refused> {
+    at_once(change).map_or_else(
+        || super::service(change, scope, unit, lookup, snapshot).map(|queued| queued.plan()),
+        |operation| control(operation, scope, unit, lookup),
+    )
+}
 
 pub(super) const fn shown<'a>(catalogs: &'a [&'a ToggleCatalog]) -> Switches<'a> {
     Switches {
@@ -92,24 +115,15 @@ pub(super) fn unit() -> UnitName {
 }
 
 pub(super) const fn found(active: ActiveState) -> UnitLookup {
-    UnitLookup::Found(FoundUnit {
-        active,
-        mask: UnitMask::Off,
-        own_file: false,
-        reload: Reload::Unknown,
-        no_boot_switch: None,
-    })
+    UnitLookup::Found(FoundUnit { active, ..STOPPED })
 }
 
 /// The page greys both out, so neither plans a step that fails.
 #[test]
 fn a_masked_unit_does_not_start_and_a_stopped_one_does_not_reload() {
     let masked = UnitLookup::Found(FoundUnit {
-        active: ActiveState::Inactive,
         mask: UnitMask::Lasting,
-        own_file: false,
-        reload: Reload::Unknown,
-        no_boot_switch: None,
+        ..STOPPED
     });
 
     let start = service(
@@ -145,10 +159,8 @@ fn a_unit_without_reload_support_does_not_reload() {
         &unit(),
         UnitLookup::Found(FoundUnit {
             active: ActiveState::Active,
-            mask: UnitMask::Off,
-            own_file: false,
             reload: Reload::Unsupported,
-            no_boot_switch: None,
+            ..STOPPED
         }),
         &Snapshot::default(),
     )

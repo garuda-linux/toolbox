@@ -21,7 +21,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AddUser, EditUser, GroupArgs, GroupsCommand, PasswordArgs, RemoveUser, UsersCommand,
 };
-use toolbox_cli::confirm::{Prompt, Typed};
+use toolbox_cli::confirm::Prompt;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::RemovedGroups;
 use toolbox_core::features::users::account::{AccountEdit, set_account};
@@ -38,10 +38,10 @@ use toolbox_plan::{
 };
 use toolbox_state::Snapshot;
 
-use super::act::run;
-use super::change::{Refused, fresh, fresh_queue, why};
-use super::notes::Notes;
-use super::queue::{LiveReads, Queueable};
+use super::act::{run, run_change};
+use super::change::{Refused, why};
+use super::notes::{Queued, fresh};
+use super::queue::Queueable;
 use super::terminal::Terminal;
 use super::{groups, system, users};
 use crate::out::Out;
@@ -57,17 +57,12 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
                 &mut Terminal::listening(out.settings().color, runtime.handle()),
             );
 
-            run(planned, args.confirm, None, runtime, out)
+            run(planned, args.confirm, runtime, out)
         }
         UsersCommand::Edit(args) => {
             let queued = edit(&args, &snapshot);
-            let planned = Notes::new(&snapshot, &LiveReads::of(runtime, out)).planned(
-                &Queueable::EditUser(&args),
-                queued,
-                out.settings(),
-            );
-
-            run(planned, args.confirm, None, runtime, out)
+            let change = Queueable::EditUser(&args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
         UsersCommand::Password(args) => {
             let planned = password(
@@ -76,17 +71,14 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
                 &mut Terminal::listening(out.settings().color, runtime.handle()),
             );
 
-            run(planned, args.confirm, None, runtime, out)
+            run(planned, args.confirm, runtime, out)
         }
         UsersCommand::Lock(args) => lock_now(&args, Toggle::On, &snapshot, runtime, out),
         UsersCommand::Unlock(args) => lock_now(&args, Toggle::Off, &snapshot, runtime, out),
         UsersCommand::Remove(args) => {
-            let typed = args
-                .delete_home
-                .then(|| Typed::removal(args.user.to_string()));
-
-            let planned = remove(&args, &snapshot);
-            run(planned, args.confirm, typed.as_ref(), runtime, out)
+            let queued = remove(&args, &snapshot);
+            let change = Queueable::RemoveUser(&args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
     }
 }
@@ -95,20 +87,16 @@ pub fn groups_command(command: GroupsCommand, runtime: &Runtime, out: &mut Out<'
     let snapshot = system();
     match command {
         GroupsCommand::List(list) => groups(&list, &snapshot, out),
-        GroupsCommand::Add(args) => run(
-            group(&args, Toggle::On, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
-        GroupsCommand::Remove(args) => run(
-            group(&args, Toggle::Off, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        GroupsCommand::Add(args) => {
+            let change = Queueable::Group(&args, Toggle::On);
+            let queued = group(&args, Toggle::On, &snapshot);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+        }
+        GroupsCommand::Remove(args) => {
+            let change = Queueable::Group(&args, Toggle::Off);
+            let queued = group(&args, Toggle::Off, &snapshot);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+        }
     }
 }
 
@@ -162,8 +150,8 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
 /// # Errors
 ///
 /// [`Refused`] for an unknown user, a bad value or what the page refuses.
-pub fn edit(args: &EditUser, snapshot: &Snapshot) -> Result<ChangeSet, Refused> {
-    fresh_queue(
+pub fn edit(args: &EditUser, snapshot: &Snapshot) -> Result<Queued, Refused> {
+    fresh(
         || format!("{} has these settings already", args.user),
         |changes| edit_onto(args, snapshot, changes),
     )
@@ -204,6 +192,7 @@ pub fn edit_onto(
         shell: args.shell.clone(),
         home: args.home.clone().map(|home| HomeChange {
             home,
+            from: None,
             files: if args.move_files {
                 HomeFiles::Move
             } else {
@@ -242,7 +231,7 @@ pub fn password(
 /// # Errors
 ///
 /// [`Refused`] for an unknown user, root or the user running this.
-pub fn remove(args: &RemoveUser, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn remove(args: &RemoveUser, snapshot: &Snapshot) -> Result<Queued, Refused> {
     fresh(
         || format!("{} is gone already", args.user),
         |changes| remove_onto(args, snapshot, changes),
@@ -270,7 +259,7 @@ pub fn remove_onto(
 /// # Errors
 ///
 /// [`Refused`] for a bad name or what the page refuses.
-pub fn group(args: &GroupArgs, wanted: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn group(args: &GroupArgs, wanted: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
     let state = if wanted.is_on() {
         "exists already"
     } else {

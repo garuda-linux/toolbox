@@ -13,7 +13,7 @@ use std::time::Instant;
 use serde::Serialize;
 use toolbox_cli::output::json_line;
 use toolbox_plan::protocol::{Event, Outcome};
-use toolbox_plan::{Plan, PlannedAction, RemoteAction, RootAction, StepId, UserAction};
+use toolbox_plan::{Asks, Plan, StepId};
 use toolbox_pty::Screen;
 use toolbox_services::apply::{Listed, Problem, Report};
 
@@ -297,29 +297,6 @@ pub fn nothing() -> String {
     format!("{}{}", planned(&Plan::new([])), done(true))
 }
 
-/// A step that wants answers typed while it runs: paru's questions, the AUR
-/// review, an editor, or a repair script of garuda-update, which asks "Are
-/// you sure?" itself. Only the keyring one runs without a question. JSON
-/// Lines leave nobody to type them.
-pub(super) const fn needs_typing(action: &PlannedAction) -> bool {
-    matches!(
-        action,
-        PlannedAction::User(
-            UserAction::UpgradeAur
-                | UserAction::InstallAur { packages: _ }
-                | UserAction::ReviewAur { bases: _ }
-                | UserAction::EditFile { editor: _, copy: _ }
-        ) | PlannedAction::Root(RootAction::GarudaUpdateRemote {
-            action: RemoteAction::Fix
-                | RemoteAction::FullFix
-                | RemoteAction::ResetAudio
-                | RemoteAction::ResetSnapper
-                | RemoteAction::Reinstall,
-            questions: _,
-        })
-    )
-}
-
 /// Whether `report` ends the plan.
 pub(super) const fn finishes(report: &Report) -> bool {
     matches!(report, Report::PlanFinished { succeeded: _ })
@@ -330,12 +307,7 @@ pub(super) const fn finishes(report: &Report) -> bool {
 pub(super) fn at_once(plan: &Plan) -> Vec<StepId> {
     plan.steps()
         .iter()
-        .filter(|step| {
-            matches!(
-                step.action,
-                PlannedAction::User(UserAction::ReviewAur { bases: _ })
-            )
-        })
+        .filter(|step| step.action.asks() == Asks::Review)
         .map(|step| step.id)
         .collect()
 }

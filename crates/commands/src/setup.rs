@@ -8,15 +8,17 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{SetupCommand, ToggleList, TogglePage};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::toggles;
-use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{EntryId, Plan, Toggle};
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_state::Snapshot;
 
 use super::act::run;
-use super::change::{Refused, offered, staying, toggle_refused};
+use super::change::{Refused, offered, toggle_refused};
+use super::notes::{Notes, Queued, fresh};
+use super::queue::LiveReads;
 use super::{catalogs, snapshot, switches};
-use crate::out::{Out, warn};
+use crate::out::Out;
 
 pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     match command {
@@ -34,15 +36,14 @@ pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
             let planned = match catalogs.setup.catalog.as_ref() {
                 Ok(catalog) => {
                     let snapshot = snapshot(&catalogs);
-                    let planned = apply(catalog, &args.ids, &snapshot);
-                    if planned.is_ok() {
-                        let empty = ChangeSet::default();
-                        for note in staying(&[catalog], &args.ids, Toggle::On, &snapshot, &empty) {
-                            warn(out.settings(), &note);
-                        }
-                    }
+                    let notes = Notes {
+                        pages: &[catalog],
+                        snapshot: &snapshot,
+                        system: &LiveReads::of(runtime, out),
+                    };
 
-                    planned
+                    let queued = apply(catalog, &args.ids, &snapshot);
+                    notes.planned_choices(&args.ids, queued, out.settings())
                 }
                 Err(error) => Err(Refused::Rule(format!(
                     "the Setup Assistant's catalog is unusable: {}",
@@ -50,7 +51,7 @@ pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
                 ))),
             };
 
-            run(planned, args.confirm, None, runtime, out)
+            run(planned, args.confirm, runtime, out)
         }
     }
 }
@@ -63,8 +64,19 @@ pub fn apply(
     catalog: &ToggleCatalog,
     ids: &[EntryId],
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    let mut changes = ChangeSet::default();
+) -> Result<Queued, Refused> {
+    fresh(
+        || "every choice is on already".to_owned(),
+        |changes| apply_onto(catalog, ids, snapshot, changes),
+    )
+}
+
+fn apply_onto(
+    catalog: &ToggleCatalog,
+    ids: &[EntryId],
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
     for id in ids {
         let Some(entry) = catalog.entry(id) else {
             return Err(Refused::Unknown(format!(
@@ -76,20 +88,15 @@ pub fn apply(
             ));
         };
 
-        offered(entry, snapshot, &changes)?;
-        toggles::toggle(catalog, id, Toggle::On, snapshot, &mut changes).map_err(|refusal| {
+        offered(entry, snapshot, changes)?;
+        toggles::toggle(catalog, id, Toggle::On, snapshot, changes).map_err(|refusal| {
             let refused = toggle_refused(&refusal, || {
-                toggles::unmet(catalog, entry, snapshot, &changes)
+                toggles::unmet(catalog, entry, snapshot, changes)
             });
 
             Refused::Rule(format!("`{id}`: {}", refused.message()))
         })?;
     }
 
-    let plan = plan(&changes);
-    if plan.is_empty() {
-        return Err(Refused::nothing("every choice is on already"));
-    }
-
-    Ok(plan)
+    Ok(())
 }

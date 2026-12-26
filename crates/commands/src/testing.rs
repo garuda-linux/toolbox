@@ -1,5 +1,7 @@
 //! What the tests of several commands share.
 
+mod ends;
+mod prompt;
 mod system;
 
 use core::cell::Cell;
@@ -14,6 +16,8 @@ use toolbox_plan::{GroupName, HomeDirectory, Plan, UserName};
 use toolbox_state::accounts::{Group, User};
 use toolbox_state::aur::{AurIndex, AurPackage};
 
+pub use self::ends::Ends;
+pub use self::prompt::{Reply, Scripted, terminal, without_terminal};
 pub use self::system::{FakeSystem, kernel_system};
 use crate::change::Refused;
 use crate::out::{Json, Out, OutputSettings, Said, kept_errors};
@@ -84,8 +88,7 @@ pub fn under_json<T>(say: impl FnOnce(&mut Out<'_>) -> T) -> (T, String, Vec<Sai
 /// output and the error objects for standard error.
 pub fn run_json(planned: Result<Plan, Refused>) -> (Exit, String, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let (exit, stdout, kept) =
-        under_json(|out| crate::act::run(planned, JSON_YES, None, &runtime, out));
+    let (exit, stdout, kept) = under_json(|out| crate::act::run(planned, JSON_YES, &runtime, out));
 
     (exit, stdout, kept_errors(&kept, exit))
 }

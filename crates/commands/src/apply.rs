@@ -50,6 +50,23 @@ use super::interrupt::{self, Stopper};
 use crate::out::Out;
 use crate::terminal::{AsBefore, foreground_tty};
 
+/// A plan, and what its question wants typed in place of `y`. A change that
+/// went over a queue gets it from [`Notes`](crate::notes::Notes), so no
+/// command forgets the question.
+#[derive(Debug)]
+#[must_use = "a plan does nothing until it is run"]
+pub struct ToRun {
+    pub plan: Plan,
+    pub typed: Option<Typed>,
+}
+
+impl From<Plan> for ToRun {
+    /// A plan that no queue made, whose question a `y` answers.
+    fn from(plan: Plan) -> Self {
+        Self { plan, typed: None }
+    }
+}
+
 struct Running {
     service: ApplyHandle,
     gate: Gate,
@@ -67,26 +84,22 @@ struct Running {
     reason = "the ports and the terminal, each a seam the tests use"
 )]
 pub fn carry_out(
-    plan: Plan,
+    to_run: impl Into<ToRun>,
     confirm: Confirm,
-    typed: Option<&Typed>,
     runtime: &Handle,
     launcher: Arc<dyn Launcher>,
     prompt: &mut dyn Prompt,
     out: &mut Out<'_>,
 ) -> Exit {
-    let alone = !confirm.dry_run && plan.changes_system();
+    let to_run: ToRun = to_run.into();
+    let alone = !confirm.dry_run && to_run.plan.changes_system();
     let _lock = match alone.then(|| hold_run(runtime, out.settings())).transpose() {
         Ok(lock) => lock,
         Err(exit) => return exit,
     };
 
-    if let Some(risk) = unasked_risk(confirm, typed, plan.steps().len()) {
-        super::out::warn(out.settings(), risk);
-    }
-
-    let planned = plan.clone();
-    let ended = carry_out_steps(plan, confirm, typed, runtime, launcher, prompt, out);
+    let planned = to_run.plan.clone();
+    let ended = carry_out_steps(to_run, confirm, runtime, launcher, prompt, out, || {});
 
     // Under `--json` the events name each step that did not end well.
     if !confirm.json
@@ -99,20 +112,28 @@ pub fn carry_out(
 }
 
 /// [`carry_out`], also naming the steps that succeeded, so the queue
-/// settles what ran.
+/// settles what ran. `agreed` is called once nothing but the run is left to
+/// do, never for a dry run asked for or a no.
 #[expect(
     clippy::too_many_arguments,
     reason = "the ports and the terminal, each a seam the tests use"
 )]
 pub fn carry_out_steps(
-    plan: Plan,
+    to_run: impl Into<ToRun>,
     confirm: Confirm,
-    typed: Option<&Typed>,
     runtime: &Handle,
     launcher: Arc<dyn Launcher>,
     prompt: &mut dyn Prompt,
     out: &mut Out<'_>,
+    agreed: impl FnOnce(),
 ) -> Ended {
+    let ToRun { plan, typed } = to_run.into();
+    let typed = typed.as_ref();
+
+    if let Some(risk) = unasked_risk(confirm, typed, plan.steps().len()) {
+        super::out::warn(out.settings(), risk);
+    }
+
     if confirm.cannot_ask() {
         return Ended::early(cannot_ask());
     }
@@ -165,6 +186,7 @@ pub fn carry_out_steps(
         paint,
     };
 
+    agreed();
     let ended = attempt::run(&plan, &first, (fallback, agentless), stopper, out);
 
     if let Some(left) = cut_off(&plan, &ended) {

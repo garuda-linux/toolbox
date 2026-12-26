@@ -11,7 +11,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Glyph, GlyphEnv, Glyphs, INDENT, Paint, Row};
-use toolbox_plan::{Area, Plan};
+use toolbox_plan::{Area, Asks, Plan};
 
 use super::show::GUTTER_WIDTH;
 use super::{events, headline, steps};
@@ -77,7 +77,7 @@ pub(super) fn planned_out(
     let typing = plan
         .steps()
         .iter()
-        .any(|step| events::needs_typing(&step.action));
+        .any(|step| step.action.asks() != Asks::Nothing);
 
     if confirm.json {
         if typing && !confirm.dry_run {

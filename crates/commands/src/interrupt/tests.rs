@@ -5,8 +5,7 @@ use toolbox_cli::confirm::Asking;
 use toolbox_services::apply::ApplyCommand;
 
 use super::{Ask, Ending, Presses, Signal, Stopper, asked, command, note};
-use crate::terminal::NoTerminal;
-use crate::testing::under_json;
+use crate::testing::{under_json, without_terminal};
 
 #[test]
 fn the_first_press_finishes_and_the_second_cancels() {
@@ -106,7 +105,7 @@ fn a_question_without_a_terminal_says_why_it_ends_with_4() {
 
     let (exit, stdout, kept) = under_json(|out| {
         asked(
-            &mut NoTerminal,
+            &mut without_terminal(),
             Asking::Ask,
             Ask::CONTINUE,
             runtime.handle(),

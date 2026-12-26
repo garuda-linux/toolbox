@@ -27,6 +27,29 @@ fn a_pipe_or_a_link_in_place_of_the_log_is_named() {
     assert_eq!(log_state(&file), LogState::NoRegularFile);
 }
 
+/// The commands are there to be pasted into a shell, which has to expand
+/// `$USER` alone.
+#[test]
+fn the_commands_for_the_log_are_quoted_for_a_shell() {
+    let mut facts = healthy();
+    facts.log.file = Some("/home/o'brien/my state/app.log".into());
+
+    for (state, command) in [
+        (
+            LogState::NoRegularFile,
+            r"move it away: mv '/home/o'\''brien/my state/app.log' '/home/o'\''brien/my state/app.log.old'",
+        ),
+        (
+            LogState::Unwritable,
+            r"make the folder yours: sudo chown -R $USER '/home/o'\''brien/my state'",
+        ),
+    ] {
+        facts.log.state = state;
+        let found = checks(&facts);
+        assert_eq!(find(&found, "log folder").hint.as_deref(), Some(command));
+    }
+}
+
 #[test]
 fn a_log_that_is_no_regular_file_is_moved_away() {
     let mut facts = healthy();

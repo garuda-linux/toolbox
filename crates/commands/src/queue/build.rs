@@ -21,6 +21,7 @@ pub use self::reads::{LiveReads, SystemReads};
 use super::add::Queueable;
 use crate::act::{toggle_pages, unit_lookup};
 use crate::change::{self, KernelChange, Refused, Switches};
+use crate::notes::Notes;
 use crate::packages::InstallReads;
 use crate::{accounts, boot, locales, network, packages};
 
@@ -114,10 +115,9 @@ fn unit(
     let (unit, lookup, known) = unit_lookup(args, &listed)?;
 
     change::service_onto(change, scope, unit, lookup, snapshot, changes).map_err(|refused| {
-        change::left_links(refused, change, (scope, unit), || {
-            system.links_left(scope, unit)
-        })
-        .hinted(unit.as_str(), known.iter().map(String::as_str))
+        Notes::new(snapshot, system)
+            .refused(&Queueable::Unit(change, args), refused)
+            .hinted(unit.as_str(), known.iter().map(String::as_str))
     })
 }
 

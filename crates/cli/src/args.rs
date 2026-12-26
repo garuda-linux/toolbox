@@ -10,6 +10,7 @@ mod tests;
 mod accounts;
 mod change;
 mod confirm_of;
+mod flags;
 mod group;
 mod guide;
 mod list;
@@ -36,6 +37,7 @@ pub use change::{
 };
 use clap::{Args, Parser, Subcommand};
 pub use confirm_of::{Confirm, Read};
+pub use flags::Flags;
 pub use group::Group;
 pub use guide::{GuideCommand, GuideShow};
 pub use list::{KernelsList, LocalesList, ReadList, Search};

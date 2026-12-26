@@ -8,7 +8,7 @@ use toolbox_plan::protocol::{Mode, Outcome};
 use toolbox_services::apply::Launcher;
 use toolbox_system::AgentError;
 
-use super::{NO_AGENT, Refusing, helper, plan, terminal};
+use super::{NO_AGENT, helper, plan, refusing, terminal};
 use crate::apply::carry_out;
 use crate::out::{Out, OutputSettings};
 
@@ -44,7 +44,6 @@ fn run_unregistered(launcher: Arc<dyn Launcher>, json: bool) -> (Exit, String, S
             dry_run: false,
             json,
         },
-        None,
         runtime.handle(),
         Arc::new(Unregistered(launcher)),
         &mut terminal(&[]),
@@ -55,16 +54,9 @@ fn run_unregistered(launcher: Arc<dyn Launcher>, json: bool) -> (Exit, String, S
     (exit, text(out), text(errors))
 }
 
-fn no_agent() -> Arc<Refusing> {
-    Arc::new(Refusing {
-        words: NO_AGENT,
-        then: helper(Outcome::Succeeded),
-    })
-}
-
 #[test]
 fn an_agent_that_did_not_register_ends_the_change_with_its_reason() {
-    let (exit, out, errors) = run_unregistered(no_agent(), false);
+    let (exit, out, errors) = run_unregistered(refusing(NO_AGENT), false);
 
     assert_eq!(exit, Exit::Refused, "{out}");
     assert!(!out.contains("keyring refreshed"), "{out}");
@@ -79,7 +71,7 @@ fn an_agent_that_did_not_register_ends_the_change_with_its_reason() {
 
 #[test]
 fn json_lines_name_an_agent_that_did_not_register_and_end() {
-    let (exit, out, _) = run_unregistered(no_agent(), true);
+    let (exit, out, _) = run_unregistered(refusing(NO_AGENT), true);
 
     assert_eq!(exit, Exit::Refused, "{out}");
     let lines: Vec<&str> = out.lines().skip(1).collect();

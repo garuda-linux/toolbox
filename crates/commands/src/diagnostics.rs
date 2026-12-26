@@ -139,7 +139,7 @@ pub fn collect(
         return refused;
     }
 
-    handle.send(Request::Upload(shareable.into_text()));
+    handle.send(Request::Upload(shareable));
     uploaded(&mut page, &notes, out)
 }
 

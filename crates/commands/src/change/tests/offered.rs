@@ -53,8 +53,8 @@ fn a_switch_no_repository_offers_is_refused_as_packages_install_refuses_it() {
 
     assert_eq!(refused, unoffered());
     assert_eq!(refused.exit(), Exit::Unavailable);
-    offered.unwrap();
-    unread.unwrap();
+    drop(offered.unwrap());
+    drop(unread.unwrap());
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn an_app_no_repository_offers_is_refused_as_packages_install_refuses_it() {
         app(&apps, "ananicy-cpp", Toggle::On, &system()).unwrap_err(),
         unoffered()
     );
-    app(&apps, "irqbalance", Toggle::On, &system()).unwrap();
+    drop(app(&apps, "irqbalance", Toggle::On, &system()).unwrap());
 }
 
 #[test]
@@ -84,5 +84,5 @@ fn a_switch_of_another_desktop_is_unknown_as_to_toggle_show() {
         refused,
         Refused::Unknown("no switch is called `borderless`, see `toggle list`".to_owned())
     );
-    toggle(on_kde, "borderless", Toggle::On, &system()).unwrap();
+    drop(toggle(on_kde, "borderless", Toggle::On, &system()).unwrap());
 }

@@ -5,13 +5,27 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, UnitArgs};
 use toolbox_cli::output::Mark;
 use toolbox_core::features::maintenance::{Operation, RunTask};
-use toolbox_plan::UnitName;
+use toolbox_plan::{Plan, UnitName};
 use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo, UnitMask};
 
 use super::{TaskRow, about, links_below, task_listing, unit_lookup};
 use crate::change::{FoundUnit, Refused, UnitLookup};
 use crate::out::{Out, OutputSettings};
-use crate::testing::run_json;
+use crate::testing::{JSON_DRY, JSON_YES, run_json};
+
+/// The exit and standard output of a command that was `refused`.
+fn refused_run(refused: Refused, confirm: Confirm) -> (Exit, String) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut out = Vec::new();
+    let exit = super::run::<Plan>(
+        Err(refused),
+        confirm,
+        &runtime,
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    (exit, String::from_utf8(out).unwrap())
+}
 
 #[test]
 fn tasks_are_marked_by_whether_they_can_run_here() {
@@ -68,26 +82,13 @@ fn a_refusal_under_json_is_one_error_object_on_standard_error() {
 /// switch already as asked is, never an error.
 #[test]
 fn nothing_to_do_under_json_is_an_empty_plan_and_ends_with_0() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    let nothing = Refused::NothingToDo("Nothing to do: sshd.service runs already.".to_owned());
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
+    let nothing = Refused::nothing("sshd.service runs already");
 
-    let mut out = Vec::new();
-    let exit = super::run(
-        Err(nothing),
-        confirm,
-        None,
-        &runtime,
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
+    let (exit, out) = refused_run(nothing, JSON_YES);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
-        String::from_utf8(out).unwrap(),
+        out,
         concat!(
             r#"{"schema":1,"event":"plan","steps":[]}"#,
             "\n",
@@ -117,48 +118,24 @@ fn every_task_says_what_it_does_in_the_words_of_the_page() {
 /// standard error as a read's does.
 #[test]
 fn a_refusal_in_text_leaves_standard_output_empty() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
     let refused = Refused::Unknown("no app is called `nosuch`".to_owned());
 
-    let mut out = Vec::new();
-    let exit = super::run(
-        Err(refused),
-        Confirm::default(),
-        None,
-        &runtime,
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
+    let (exit, out) = refused_run(refused, Confirm::default());
 
     assert_eq!(exit, Exit::Unavailable);
-    assert_eq!(String::from_utf8(out).unwrap(), "");
+    assert_eq!(out, "");
 }
 
 /// A dry run stops after the plan, so a change that would do nothing shows
 /// only its empty plan, as a dry run that would do something does.
 #[test]
 fn nothing_to_do_in_a_dry_run_under_json_is_the_empty_plan_alone() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
     let nothing = Refused::nothing("sshd.service runs already");
-    let confirm = Confirm {
-        dry_run: true,
-        json: true,
-        ..Confirm::default()
-    };
 
-    let mut out = Vec::new();
-    let exit = super::run(
-        Err(nothing),
-        confirm,
-        None,
-        &runtime,
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
+    let (exit, out) = refused_run(nothing, JSON_DRY);
 
     assert_eq!(exit, Exit::Success);
-    assert_eq!(
-        String::from_utf8(out).unwrap(),
-        "{\"schema\":1,\"event\":\"plan\",\"steps\":[]}\n"
-    );
+    assert_eq!(out, "{\"schema\":1,\"event\":\"plan\",\"steps\":[]}\n");
 }
 
 #[test]
@@ -174,19 +151,23 @@ fn a_task_in_json_carries_the_description_the_text_shows() {
     assert_ne!(said["description"], "");
 }
 
+fn stopped(name: &str, file_state: FileState) -> UnitInfo {
+    UnitInfo {
+        name: UnitName::new(name).unwrap(),
+        description: toolbox_text::plain("Test"),
+        active: ActiveState::Inactive,
+        sub_state: "dead".to_owned(),
+        file_state,
+        reload: Reload::Unknown,
+        file: None,
+    }
+}
+
 /// A typo is hinted at with the name as people read it, which bash takes
 /// without quotes.
 #[test]
 fn a_unit_typo_is_hinted_at_with_the_readable_name() {
-    let unit = UnitInfo {
-        name: UnitName::new(r"app-garuda\x2dupdate@autostart.service").unwrap(),
-        description: toolbox_text::plain("Update"),
-        active: ActiveState::Inactive,
-        sub_state: "dead".to_owned(),
-        file_state: FileState::Static,
-        reload: Reload::Unknown,
-        file: None,
-    };
+    let unit = stopped(r"app-garuda\x2dupdate@autostart.service", FileState::Static);
 
     let args = UnitArgs {
         unit: UnitName::new("app-garuda-updat@autostart.service").unwrap(),
@@ -214,15 +195,7 @@ fn an_aur_upgrade_without_updates_says_why_there_is_nothing_to_do() {
 /// The unit and its state for `gtbt@one.service`, with `template` alone
 /// installed.
 fn instance_beside(template: &str) -> (UnitName, UnitLookup) {
-    let unit = UnitInfo {
-        name: UnitName::new(template).unwrap(),
-        description: toolbox_text::plain("Test"),
-        active: ActiveState::Inactive,
-        sub_state: "dead".to_owned(),
-        file_state: FileState::Disabled,
-        reload: Reload::Unknown,
-        file: None,
-    };
+    let unit = stopped(template, FileState::Disabled);
 
     let args = UnitArgs {
         unit: UnitName::new("gtbt@one.service").unwrap(),

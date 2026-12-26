@@ -13,7 +13,8 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_system::PacmanGroups;
 
 use super::{aur, kept_package};
-use crate::change::{Refused, fresh_queue};
+use crate::change::Refused;
+use crate::notes::{Queued, fresh};
 use crate::out::quoted;
 
 /// What an install asks besides the snapshot.
@@ -45,8 +46,8 @@ pub fn install(
     args: &PackageInstall,
     reads: InstallReads<'_>,
     snapshot: &Snapshot,
-) -> Result<ChangeSet, Refused> {
-    fresh_queue(
+) -> Result<Queued, Refused> {
+    fresh(
         || "every package is installed already".to_owned(),
         |changes| install_onto(args, reads, snapshot, changes),
     )
@@ -143,8 +144,8 @@ pub fn no_group_removed(
 ///
 /// [`Refused`] for a package no repository offers, one installed or
 /// missing already, or a system whose packages could not be read.
-pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<ChangeSet, Refused> {
-    fresh_queue(
+pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
+    fresh(
         || format!("every package is {}", state(want)),
         |changes| change_onto(&args.packages, want, snapshot, changes),
     )

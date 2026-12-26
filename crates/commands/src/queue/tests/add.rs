@@ -11,12 +11,13 @@ use toolbox_state::accounts::Accounts;
 use toolbox_state::boot::{BootLoader, CurrentGrub, CurrentLoader};
 use toolbox_state::parts::InstalledPackages;
 
-use super::super::added::{add_change, links_left};
+use super::super::added::or_dead_link;
 use super::super::{Context, Failed, add, queueable};
-use super::Kept;
+use super::{Kept, add_change};
 use crate::accounts::group_onto;
 use crate::boot::edit_onto;
 use crate::change::Refused;
+use crate::notes::Notes;
 use crate::out::{Out, OutputSettings};
 use crate::testing::{FakeSystem, NoAur, command, under_json};
 
@@ -165,9 +166,11 @@ fn a_switch_off_the_system_meets_names_the_links_left() {
         ..FakeSystem::default()
     };
 
+    let none = Snapshot::default();
     let met = |change: &str, system: &FakeSystem| {
         let command = command(&["services", change, "gone.service"]);
-        links_left(Failed::Met, &queueable(&command).unwrap(), system)
+        let notes = Notes::new(&none, system);
+        or_dead_link(Failed::Met, &queueable(&command).unwrap(), notes)
     };
 
     let refused = met("disable", &linked);

@@ -13,6 +13,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::output::{Paint, Style};
 use toolbox_plan::Plan;
 use toolbox_services::apply::{self, ApplyCommand, Launcher, PlanId, Report};
+use toolbox_services::queue::Marked;
 use toolbox_services::waking::Wake;
 use toolbox_system::AgentError;
 
@@ -155,7 +156,12 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: &mut Stopper, out: &mut O
             .send(ApplyCommand::Resize(program_size(columns, rows)));
     }
 
-    run.service.send(ApplyCommand::Run { id: PLAN, plan });
+    // `queue apply` marked its changes before it came here.
+    run.service.send(ApplyCommand::Run {
+        id: PLAN,
+        plan,
+        marked: Marked::nothing(),
+    });
 
     let ended = follow(&run, stopper, look, quiet, out);
 

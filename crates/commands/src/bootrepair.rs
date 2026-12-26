@@ -71,7 +71,7 @@ pub fn command(command: BootRepairCommand, runtime: &Runtime, out: &mut Out<'_>)
                 )
             });
 
-            run(planned, args.confirm, None, runtime, out)
+            run(planned, args.confirm, runtime, out)
         }
         BootRepairCommand::Reinstall(args) => {
             let planned = offered(live, &args.repair).and_then(|()| {
@@ -84,7 +84,7 @@ pub fn command(command: BootRepairCommand, runtime: &Runtime, out: &mut Out<'_>)
                 )
             });
 
-            run(planned, args.repair.confirm, None, runtime, out)
+            run(planned, args.repair.confirm, runtime, out)
         }
     }
 }

@@ -31,9 +31,13 @@ fn grub() -> Snapshot {
     snapshot
 }
 
+fn menu() -> GrubMenu {
+    GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi)
+}
+
 /// The menu as the helper reads it.
 fn read() -> impl FnOnce() -> Option<GrubMenu> {
-    || Some(GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi))
+    || Some(menu())
 }
 
 fn setting(key: BootKey, value: &str) -> BootSet {
@@ -46,7 +50,10 @@ fn setting(key: BootKey, value: &str) -> BootSet {
 
 #[test]
 fn a_new_timeout_is_one_grub_write() {
-    let plan = set(&setting(BootKey::Timeout, "3"), &grub(), read()).unwrap();
+    let plan = set(&setting(BootKey::Timeout, "3"), &grub(), read())
+        .unwrap()
+        .plan();
+
     let text = format!("{:?}", plan.steps());
     assert!(text.contains("Timeout"), "{text}");
 }
@@ -56,7 +63,7 @@ fn a_switch_takes_on_or_off_only() {
     let refused = set(&setting(BootKey::Quiet, "maybe"), &grub(), read()).unwrap_err();
     assert!(refused.message().contains("neither on nor off"));
 
-    set(&setting(BootKey::Quiet, "off"), &grub(), read()).unwrap();
+    drop(set(&setting(BootKey::Quiet, "off"), &grub(), read()).unwrap());
 }
 
 #[test]
@@ -77,7 +84,10 @@ fn remember_off_after_saved_boots_the_first_entry() {
     let saved = DEFAULTS.replace("GRUB_DEFAULT=0", "GRUB_DEFAULT=saved");
     system.insert(CurrentGrub(GrubState::read(&saved)));
 
-    let plan = set(&setting(BootKey::Remember, "off"), &system, read()).unwrap();
+    let plan = set(&setting(BootKey::Remember, "off"), &system, read())
+        .unwrap()
+        .plan();
+
     let text = format!("{:?}", plan.steps());
 
     assert!(!text.contains("\"saved\""), "{text}");
@@ -86,8 +96,11 @@ fn remember_off_after_saved_boots_the_first_entry() {
 
 #[test]
 fn a_kernel_s_entry_becomes_the_default() {
-    let menu = GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi);
-    let plan = default_kernel(&"linux-garuda".parse().unwrap(), &menu, &grub()).unwrap();
+    let menu = menu();
+    let plan = default_kernel(&"linux-garuda".parse().unwrap(), &menu, &grub())
+        .unwrap()
+        .plan();
+
     let text = format!("{:?}", plan.steps());
     assert!(text.contains("gnulinux-linux-garuda-advanced-"), "{text}");
 
@@ -97,7 +110,7 @@ fn a_kernel_s_entry_becomes_the_default() {
 
 #[test]
 fn a_kernel_that_is_the_default_already_is_named_by_its_entry() {
-    let menu = GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi);
+    let menu = menu();
     let kernel = "linux-garuda".parse().unwrap();
     let entry = menu.kernel_entry(&kernel).unwrap();
     let mut system = grub();
@@ -208,7 +221,7 @@ fn boot_entries_name_the_command_that_takes_them() {
 
     use super::entry_listing;
 
-    let rows = entries(Some(&GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi)));
+    let rows = entries(Some(&menu()));
     let listing = entry_listing(&rows);
 
     assert_eq!(listing.summary.as_deref(), Some(&*rows.len().to_string()));
@@ -277,7 +290,10 @@ fn none_clears_the_picture_and_an_empty_path_is_refused() {
     let mut snapshot = grub();
     snapshot.insert(CurrentGrub(GrubState::read(&picture)));
 
-    let plan = set(&setting(BootKey::Background, "none"), &snapshot, read()).unwrap();
+    let plan = set(&setting(BootKey::Background, "none"), &snapshot, read())
+        .unwrap()
+        .plan();
+
     let text = format!("{:?}", plan.steps());
     assert!(text.contains("Background"), "{text}");
 

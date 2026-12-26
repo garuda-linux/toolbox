@@ -8,7 +8,7 @@ use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, parse_lsblk};
 
 use super::{pick_target, repair};
 use crate::change::Refused;
-use crate::terminal::NoTerminal;
+use crate::testing::without_terminal;
 
 /// A bare-metal laptop: the running system on `nvme0n1` in LUKS, a free second
 /// Garuda on `nvme1n1p2`.
@@ -53,8 +53,13 @@ fn args(system: &str) -> RepairArgs {
 
 #[test]
 fn an_unknown_system_is_not_available() {
-    let refused = repair(&facts(), &args("/dev/nope"), None, &mut NoTerminal).unwrap_err();
+    let refused = repair(&facts(), &args("/dev/nope"), None, &mut without_terminal()).unwrap_err();
     assert_eq!(refused.exit(), Exit::Unavailable);
+    assert!(
+        refused.message().contains("bootrepair show"),
+        "{}",
+        refused.message()
+    );
 }
 
 #[test]
@@ -68,7 +73,14 @@ fn a_locked_system_without_its_passphrase_is_refused() {
 
     assert_eq!(locked.encryption, Encryption::Locked);
 
-    let refused = repair(&facts, &args(locked.device()), None, &mut NoTerminal).unwrap_err();
+    let refused = repair(
+        &facts,
+        &args(locked.device()),
+        None,
+        &mut without_terminal(),
+    )
+    .unwrap_err();
+
     assert!(
         refused.message().contains("no passphrase"),
         "{}",
@@ -78,7 +90,13 @@ fn a_locked_system_without_its_passphrase_is_refused() {
 
 #[test]
 fn an_open_system_gets_a_regenerate_plan() {
-    let plan = repair(&facts(), &args("/dev/nvme1n1p2"), None, &mut NoTerminal).unwrap();
+    let plan = repair(
+        &facts(),
+        &args("/dev/nvme1n1p2"),
+        None,
+        &mut without_terminal(),
+    )
+    .unwrap();
     assert_ne!(plan.steps().len(), 0);
 }
 
@@ -145,18 +163,14 @@ fn the_systems_list_counts_the_ones_in_use() {
 }
 
 #[test]
-fn a_refusal_names_the_show_command() {
-    let refused = repair(&facts(), &args("/dev/nope"), None, &mut NoTerminal).unwrap_err();
-    assert!(
-        refused.message().contains("bootrepair show"),
-        "{}",
-        refused.message()
-    );
-}
-
-#[test]
 fn a_system_the_running_system_uses_says_why_in_english() {
-    let refused = repair(&facts(), &args("/dev/mapper/garuda"), None, &mut NoTerminal).unwrap_err();
+    let refused = repair(
+        &facts(),
+        &args("/dev/mapper/garuda"),
+        None,
+        &mut without_terminal(),
+    )
+    .unwrap_err();
     assert_eq!(refused.exit(), Exit::PageRule);
     assert_eq!(
         refused.message(),
@@ -204,8 +218,15 @@ fn the_layout_given_reaches_the_repair() {
         ..args("/dev/nvme1n1p2")
     };
 
-    let usual = repair(&facts(), &args("/dev/nvme1n1p2"), None, &mut NoTerminal).unwrap();
-    let chosen = repair(&facts(), &plain, None, &mut NoTerminal).unwrap();
+    let usual = repair(
+        &facts(),
+        &args("/dev/nvme1n1p2"),
+        None,
+        &mut without_terminal(),
+    )
+    .unwrap();
+
+    let chosen = repair(&facts(), &plain, None, &mut without_terminal()).unwrap();
 
     assert_eq!(layout_of(&usual), RootLayout::Subvolume);
     assert_eq!(layout_of(&chosen), RootLayout::Plain);

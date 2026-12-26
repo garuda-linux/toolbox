@@ -8,7 +8,8 @@ use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::kernels::RunningKernel;
 
-use super::{KernelChange, Refused, fresh_queue};
+use super::{KernelChange, Refused};
+use crate::notes::{Queued, fresh};
 
 /// A kernel installed or removed, or its headers installed, on an empty
 /// queue. The kernel that runs and the last one stay.
@@ -22,13 +23,13 @@ pub fn kernel(
     name: &PackageName,
     change: KernelChange,
     snapshot: &Snapshot,
-) -> Result<ChangeSet, Refused> {
+) -> Result<Queued, Refused> {
     let state = match change {
         KernelChange::Remove => "not installed",
         KernelChange::Install | KernelChange::Headers => "installed already",
     };
 
-    fresh_queue(
+    fresh(
         || format!("{name} is {state}"),
         |changes| kernel_onto(kernels, name, change, snapshot, changes),
     )

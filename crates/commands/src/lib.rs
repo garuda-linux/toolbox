@@ -362,19 +362,7 @@ fn update(args: &Update, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         system
     };
 
-    let plan = Plan::new(actions);
-
-    apply::carry_out(
-        plan,
-        args.confirm,
-        None,
-        runtime.handle(),
-        root::launcher(out.settings()),
-        &mut Terminal {
-            color: out.settings().color,
-        },
-        out,
-    )
+    act::run(Ok(Plan::new(actions)), args.confirm, runtime, out)
 }
 
 fn catalogs() -> Catalogs {

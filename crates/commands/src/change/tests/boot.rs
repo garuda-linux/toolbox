@@ -6,18 +6,16 @@ use toolbox_core::ChangeSet;
 use toolbox_core::features::services::view::NoBootSwitch;
 use toolbox_plan::UnitScope;
 use toolbox_state::Snapshot;
-use toolbox_state::services::{ActiveState, Reload, UnitMask};
+use toolbox_state::services::ActiveState;
 
-use super::super::{FoundUnit, UnitLookup, service, service_onto};
-use super::unit;
+use super::super::{FoundUnit, UnitLookup, service_onto};
+use super::{STOPPED, service, unit};
 
 fn without_switch(why: NoBootSwitch) -> UnitLookup {
     UnitLookup::Found(FoundUnit {
         active: ActiveState::Active,
-        mask: UnitMask::Off,
-        own_file: false,
-        reload: Reload::Unknown,
         no_boot_switch: Some(why),
+        ..STOPPED
     })
 }
 

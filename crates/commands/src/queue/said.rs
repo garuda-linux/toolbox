@@ -31,13 +31,6 @@ impl Failed {
             Self::Store(problem @ StoreError::File { path: _, error: _ }) => {
                 say_error(out, &format!("the queue could not be saved: {problem}"));
             }
-            Self::Store(problem @ StoreError::Domains(_)) => {
-                failure(
-                    out,
-                    "the queue could not be saved",
-                    Some(&problem.to_string()),
-                );
-            }
             Self::Store(problem @ StoreError::Read { path: _, error: _ }) => {
                 say_error(out, &problem.to_string());
             }

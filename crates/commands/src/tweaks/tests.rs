@@ -174,7 +174,7 @@ fn a_tweak_set_already_says_why_there_is_nothing_to_do() {
     let command = tweak(&["hblock", "off"]);
     let snapshot = system();
 
-    let refused = crate::change::fresh(
+    let refused = crate::notes::fresh(
         || unchanged(&command, &snapshot),
         |changes| onto(&command, &snapshot, changes),
     )

@@ -5,6 +5,7 @@ mod pacman;
 
 use std::path::Path;
 
+use toolbox_plan::procedure::Quoted;
 use toolbox_system::CallError;
 
 use super::facts::{Facts, LogState, Tool};
@@ -345,7 +346,11 @@ fn log(facts: &Facts) -> Check {
                 "{} is no regular file: the log goes to stderr alone",
                 shown(file)
             ),
-            format!("move it away: mv {0} {0}.old", shown(file)),
+            format!(
+                "move it away: mv {} {}",
+                Quoted(&shown(file)),
+                Quoted(&format!("{}.old", shown(file)))
+            ),
         ),
         (Some(file), LogState::Unwritable) => {
             let folder = file.parent().map_or_else(String::new, shown);
@@ -355,7 +360,10 @@ fn log(facts: &Facts) -> Check {
                     "{} cannot be written: the log goes to stderr alone",
                     shown(file)
                 ),
-                format!("make the folder yours: sudo chown -R $USER {folder}"),
+                format!(
+                    "make the folder yours: sudo chown -R $USER {}",
+                    Quoted(&folder)
+                ),
             )
         }
         (None, _) => problem(

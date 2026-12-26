@@ -3,20 +3,17 @@ use toolbox_cli::args::UnitChange;
 use toolbox_core::ChangeSet;
 use toolbox_plan::UnitScope;
 use toolbox_state::Snapshot;
-use toolbox_state::services::{ActiveState, Reload, UnitMask};
+use toolbox_state::services::UnitMask;
 
-use super::super::{FoundUnit, Refused, UnitLookup, service, service_onto};
-use super::unit;
+use super::super::{FoundUnit, Refused, UnitLookup, service_onto};
+use super::{STOPPED, service, unit};
 
 /// systemd answers `File … already exists` once the step runs.
 #[test]
 fn a_unit_with_its_own_file_where_the_mask_goes_is_not_masked() {
     let own = UnitLookup::Found(FoundUnit {
-        active: ActiveState::Inactive,
-        mask: UnitMask::Off,
         own_file: true,
-        reload: Reload::Unknown,
-        no_boot_switch: None,
+        ..STOPPED
     });
 
     let snapshot = Snapshot::default();
@@ -42,13 +39,7 @@ fn a_unit_with_its_own_file_where_the_mask_goes_is_not_masked() {
 }
 
 fn lookup(mask: UnitMask) -> UnitLookup {
-    UnitLookup::Found(FoundUnit {
-        active: ActiveState::Inactive,
-        mask,
-        own_file: false,
-        reload: Reload::Unknown,
-        no_boot_switch: None,
-    })
+    UnitLookup::Found(FoundUnit { mask, ..STOPPED })
 }
 
 fn onto(change: UnitChange, mask: UnitMask, changes: &mut ChangeSet) -> Result<(), Refused> {

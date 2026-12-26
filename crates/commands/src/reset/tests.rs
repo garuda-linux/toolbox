@@ -5,28 +5,19 @@ use tempfile::TempDir;
 use toolbox_catalog::SkelCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::Prompt;
 use toolbox_plan::EntryId;
 
 use super::{Folders, carry_out, chosen, ids};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
-use crate::testing::{JSON_DRY, JSON_YES};
+use crate::testing::{JSON_DRY, JSON_YES, terminal};
 
 const FISH: &str = ".config/fish/config.fish";
 
-/// Answers every question with `answer`.
-struct Answer(&'static str);
-
-impl Prompt for Answer {
-    fn is_terminal(&self) -> bool {
-        true
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        Some(self.0.to_owned())
-    }
-}
+const DRY: Confirm = Confirm {
+    json: false,
+    ..JSON_DRY
+};
 
 fn catalog() -> SkelCatalog {
     SkelCatalog::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog")).unwrap()
@@ -46,13 +37,13 @@ fn folders() -> (TempDir, TempDir) {
     (skel, home)
 }
 
-fn reset_with(confirm: Confirm, answer: &'static str, skel: &TempDir, home: &TempDir) -> Exit {
-    reset_out(confirm, answer, skel, home).0
+fn reset_with(confirm: Confirm, answers: &[&'static str], skel: &TempDir, home: &TempDir) -> Exit {
+    reset_out(confirm, answers, skel, home).0
 }
 
 fn reset_out(
     confirm: Confirm,
-    answer: &'static str,
+    answers: &[&'static str],
     skel: &TempDir,
     home: &TempDir,
 ) -> (Exit, String) {
@@ -69,7 +60,7 @@ fn reset_out(
         &entries,
         confirm,
         &folders,
-        &mut Answer(answer),
+        &mut terminal(answers),
         runtime.handle(),
         &mut Out::new(&mut sink, OutputSettings::default()),
     );
@@ -81,7 +72,7 @@ fn reset_out(
 fn a_blank_line_sets_the_question_apart_from_the_files() {
     let (skel, home) = folders();
 
-    let (_, out) = reset_out(Confirm::default(), "n", &skel, &home);
+    let (_, out) = reset_out(Confirm::default(), &["n"], &skel, &home);
 
     assert!(out.ends_with("kept as a backup beside it\n\n"), "{out:?}");
 }
@@ -93,7 +84,7 @@ fn a_file_the_home_lacks_is_marked_new_and_counted_so() {
     let (skel, home) = folders();
     fs::remove_file(home.path().join(FISH)).unwrap();
 
-    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
+    let (exit, out) = reset_out(Confirm::default(), &["y"], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -127,7 +118,7 @@ fn files_beside(home: &TempDir) -> usize {
 fn a_reset_copies_garudas_settings_and_keeps_the_old_file() {
     let (skel, home) = folders();
 
-    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
+    let (exit, out) = reset_out(Confirm::default(), &["y"], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert!(
@@ -141,16 +132,11 @@ fn a_reset_copies_garudas_settings_and_keeps_the_old_file() {
 #[test]
 fn a_declined_or_dry_reset_changes_nothing() {
     let (skel, home) = folders();
-    let dry = Confirm {
-        dry_run: true,
-        ..Confirm::default()
-    };
-
     assert_eq!(
-        reset_with(Confirm::default(), "n", &skel, &home),
+        reset_with(Confirm::default(), &["n"], &skel, &home),
         Exit::Declined
     );
-    assert_eq!(reset_with(dry, "y", &skel, &home), Exit::Success);
+    assert_eq!(reset_with(DRY, &[], &skel, &home), Exit::Success);
     assert_eq!(home_fish(&home), "mine\n");
 }
 
@@ -179,7 +165,7 @@ fn plan_line(skel: &TempDir) -> String {
 fn a_reset_under_json_prints_its_plan_and_done() {
     let (skel, home) = folders();
 
-    let (exit, out) = reset_out(JSON_YES, "y", &skel, &home);
+    let (exit, out) = reset_out(JSON_YES, &[], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -195,7 +181,7 @@ fn a_reset_under_json_prints_its_plan_and_done() {
 fn a_dry_reset_under_json_prints_its_plan_alone() {
     let (skel, home) = folders();
 
-    let (exit, out) = reset_out(JSON_DRY, "y", &skel, &home);
+    let (exit, out) = reset_out(JSON_DRY, &[], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(out, plan_line(&skel));
@@ -209,8 +195,8 @@ fn a_file_equal_to_the_default_is_nothing_to_do() {
     let (skel, home) = folders();
     fs::write(home.path().join(FISH), "garuda\n").unwrap();
 
-    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
-    let (json_exit, json_out) = reset_out(JSON_YES, "y", &skel, &home);
+    let (exit, out) = reset_out(Confirm::default(), &[], &skel, &home);
+    let (json_exit, json_out) = reset_out(JSON_YES, &[], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -233,12 +219,7 @@ fn a_file_equal_to_the_default_is_nothing_to_do() {
 #[test]
 fn a_dry_reset_shows_its_plan_and_how_to_carry_it_out() {
     let (skel, home) = folders();
-    let dry = Confirm {
-        dry_run: true,
-        ..Confirm::default()
-    };
-
-    let (exit, out) = reset_out(dry, "y", &skel, &home);
+    let (exit, out) = reset_out(DRY, &[], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -255,7 +236,7 @@ fn a_dry_reset_with_nothing_to_do_under_json_prints_an_empty_plan_alone() {
     let (skel, home) = folders();
     fs::write(home.path().join(FISH), "garuda\n").unwrap();
 
-    let (exit, out) = reset_out(JSON_DRY, "y", &skel, &home);
+    let (exit, out) = reset_out(JSON_DRY, &[], &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(out, "{\"schema\":1,\"event\":\"plan\",\"steps\":[]}\n");

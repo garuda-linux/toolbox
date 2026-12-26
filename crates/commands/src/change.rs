@@ -11,19 +11,21 @@ pub mod why;
 use toolbox_catalog::{Check, Requires, ToggleCatalog, ToggleEntry};
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::{Interrupted, Signal, Typed};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::discover::Apps;
 use toolbox_core::features::maintenance::{Leftovers, Operation, RunTask};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
-use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{EntryId, Plan, Toggle};
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_services::i18n::{FALLBACK, text_in};
 use toolbox_state::Snapshot;
 
 pub use self::kernel::{kernel, kernel_onto, not_installed};
 pub use self::rivals::staying;
 pub use self::service::{
-    FoundUnit, UnitLookup, dead_link, left_links, service, service_onto, session_unit, started,
+    FoundUnit, UnitLookup, at_once, control, service, service_onto, session_unit, session_units,
+    started,
 };
+use crate::notes::{Queued, fresh};
 
 /// What a read of pacman's databases that failed is called on the command
 /// line, with `not available:` in front as [`crate::out::unavailable`] adds it.
@@ -154,9 +156,9 @@ pub fn toggle(
     id: &str,
     want: Toggle,
     snapshot: &Snapshot,
-) -> Result<ChangeSet, Refused> {
+) -> Result<Queued, Refused> {
     let state: &str = want.into();
-    fresh_queue(
+    fresh(
         || format!("`{id}` is {state} already"),
         |changes| toggle_onto(switches, id, want, snapshot, changes),
     )
@@ -243,7 +245,7 @@ pub fn toggle_refused(
 /// # Errors
 ///
 /// As [`app_onto`].
-pub fn app(apps: &Apps, id: &str, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn app(apps: &Apps, id: &str, want: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
     fresh(
         || match want {
             Toggle::On => format!("`{id}` is installed already"),
@@ -337,37 +339,4 @@ where
     W: Into<String>,
 {
     edit(changes, snapshot).map_err(|refusal| Refused::page_rule(why(refusal)))
-}
-
-/// The plan of a change built onto an empty queue, for a command that
-/// carries it out now.
-///
-/// # Errors
-///
-/// What `build` refused, or [`Refused::NothingToDo`] with the reason
-/// `nothing` gives when the system is as asked already.
-pub fn fresh(
-    nothing: impl FnOnce() -> String,
-    build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
-) -> Result<Plan, Refused> {
-    fresh_queue(nothing, build).map(|queued| plan(&queued))
-}
-
-/// [`fresh`] as the queue its plan comes from, for a change with notes.
-///
-/// # Errors
-///
-/// As [`fresh`].
-pub fn fresh_queue(
-    nothing: impl FnOnce() -> String,
-    build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
-) -> Result<ChangeSet, Refused> {
-    let mut changes = ChangeSet::default();
-    build(&mut changes)?;
-
-    if plan(&changes).is_empty() {
-        return Err(Refused::nothing(nothing()));
-    }
-
-    Ok(changes)
 }

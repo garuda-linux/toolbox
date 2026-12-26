@@ -4,27 +4,14 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 
 use toolbox_cli::Exit;
-use toolbox_cli::args::{Confirm, EditUser};
-use toolbox_core::{ChangeSet, plan};
+use toolbox_cli::args::EditUser;
+use toolbox_core::ChangeSet;
 use toolbox_plan::{PlannedAction, RootAction};
 use toolbox_state::parts::CurrentShells;
 
 use super::super::home::is_missing;
 use super::super::{add, edit, edit_onto, home_note};
-use super::{Answers, add_args, snapshot};
-
-fn edit_args(user: &str) -> EditUser {
-    EditUser {
-        user: user.parse().unwrap(),
-        full_name: None,
-        shell: None,
-        add_groups: Vec::new(),
-        remove_groups: Vec::new(),
-        home: None,
-        move_files: false,
-        confirm: Confirm::default(),
-    }
-}
+use super::{add_args, edit_args, snapshot, terminal};
 
 #[test]
 fn an_unknown_group_is_named_with_the_list_that_has_them() {
@@ -40,11 +27,7 @@ fn an_unknown_group_is_named_with_the_list_that_has_them() {
 
     let mut new = add_args("grace");
     new.groups = vec!["nosuchgrp".parse().unwrap()];
-    let mut prompt = Answers {
-        terminal: true,
-        secrets: vec!["s3cret!", "s3cret!"],
-        stdin: None,
-    };
+    let mut prompt = terminal(&[]);
 
     let refusals = [
         edit(&joins, &snapshot()).unwrap_err(),
@@ -186,7 +169,7 @@ fn a_mixed_edit_plans_only_what_changes() {
         ..edit_args("hopper")
     };
 
-    let plan = plan(&edit(&mixed, &system).unwrap());
+    let plan = edit(&mixed, &system).unwrap().plan();
 
     assert!(matches!(
         plan.steps()

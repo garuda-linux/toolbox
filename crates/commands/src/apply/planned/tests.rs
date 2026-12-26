@@ -1,8 +1,10 @@
+use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Glyphs, Paint, Style};
 use toolbox_plan::{
-    PackageName, Plan, PlannedAction, RootAction, ShellPath, TargetList, UserAction, UserName,
+    EditCopy, Editor, PackageName, Plan, PlannedAction, RootAction, ShellPath, TargetList,
+    UserAction, UserName,
 };
 
 use super::{planned, planned_out, question, tree, unasked_risk};
@@ -57,6 +59,42 @@ fn a_review_stays_in_the_printed_plan_under_yes() {
 
     assert_eq!(exit, None);
     assert!(String::from_utf8(out).unwrap().contains("octopi-git"));
+}
+
+#[test]
+fn a_step_that_wants_typing_is_refused_with_nobody_to_type() {
+    let plans = [
+        Plan::root(RootAction::ChrootInstallation),
+        Plan::user(UserAction::InstallAur {
+            packages: TargetList::one(PackageName::new("yay-bin").unwrap()),
+        }),
+        Plan::user(UserAction::EditFile {
+            editor: Editor::Micro,
+            copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/kdeglobals").unwrap(),
+        }),
+    ];
+
+    let yes = Confirm {
+        json: false,
+        ..JSON_YES
+    };
+
+    for plan in &plans {
+        for (confirm, terminal, exit) in [
+            (JSON_YES, true, Some(Exit::NeedsYes)),
+            (yes, false, Some(Exit::NeedsYes)),
+            (yes, true, None),
+        ] {
+            let mut out = Vec::new();
+            let mut out = Out::new(&mut out, OutputSettings::default());
+
+            assert_eq!(
+                planned_out(Paint::new(Style::Plain), plan, confirm, terminal, &mut out),
+                exit,
+                "{plan:?} {confirm:?}"
+            );
+        }
+    }
 }
 
 fn three_steps() -> Plan {

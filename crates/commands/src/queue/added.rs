@@ -1,23 +1,22 @@
 //! A change built onto the queue, as `queue add` puts it there.
 
-use toolbox_cli::args::UnitChange;
 use toolbox_core::domains::Packages;
 use toolbox_core::features::boot::leaving_beside_default;
 use toolbox_core::features::packages::aur::needing_orders;
 use toolbox_core::features::together::settle;
 use toolbox_core::{ChangeSet, ChangeView};
-use toolbox_plan::UnitScope;
 use toolbox_services::queue::edit::QueueEdit;
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
 use toolbox_state::Snapshot;
 
 use super::add::Queueable;
-use super::build::{LiveReads, Sources, SystemReads, build};
+use super::build::{LiveReads, Sources, build};
 use super::ready::HelperReads;
 use super::store::Store;
-use super::{Context, Failed, edit, restored};
-use crate::change::{Refused, dead_link};
-use crate::out::OutputSettings;
+use super::{Context, Failed, edit, held};
+use crate::change::Refused;
+use crate::notes::Notes;
+use crate::out::{OutputSettings, warn};
 
 #[derive(Debug)]
 pub(super) struct Added {
@@ -54,7 +53,9 @@ pub(super) fn queue_change(
         aur,
     };
 
-    add_change(store, system, |changes| {
+    let queue = held(store, system, |note| warn(settings, note))?;
+
+    add_change(store, queue.changes, |changes| {
         beside_queue(system, &reads, changes, |system, changes| {
             let before = changes.clone();
             build(change, &sources, system, changes)?;
@@ -62,39 +63,33 @@ pub(super) fn queue_change(
             Ok(())
         })
     })
-    .map_err(|failed| links_left(failed, change, &live))
+    .map_err(|failed| or_dead_link(failed, change, Notes::new(system, &live)))
 }
 
 /// `failed`, or the links a deleted unit file left behind when `change`
 /// switches a unit off that is off already.
-pub(super) fn links_left(
-    failed: Failed,
-    change: &Queueable<'_>,
-    system: &dyn SystemReads,
-) -> Failed {
-    match (failed, change) {
-        (Failed::Met, Queueable::Unit(UnitChange::Disable, args)) => {
-            let scope = UnitScope::from_user(args.user);
-            let links = system.links_left(scope, &args.unit);
-            dead_link(scope, &args.unit, &links).map_or(Failed::Met, Failed::Refused)
-        }
-        (failed, _) => failed,
+pub(super) fn or_dead_link(failed: Failed, change: &Queueable<'_>, notes: Notes<'_>) -> Failed {
+    if matches!(failed, Failed::Met)
+        && let Some(refused) = notes.dead_link(change)
+    {
+        return Failed::Refused(refused);
     }
+
+    failed
 }
 
+/// `build` onto `before`, the held queue of `store`.
+///
 /// # Errors
 ///
 /// [`Failed`] for a refused change, one the queue has already, or a queue
 /// that did not take it.
 pub(super) fn add_change(
     store: &dyn Store,
-    snapshot: &Snapshot,
+    before: ChangeSet,
     build: impl Fn(&mut ChangeSet) -> Result<(), Refused>,
 ) -> Result<Added, Failed> {
-    store.hold().map_err(Failed::Store)?;
-    let saved = store.saved().map_err(Failed::Store)?;
-    let before = restored(&saved, snapshot)?;
-    let mut after = restored(&saved, snapshot)?;
+    let mut after = before.clone();
 
     if let Err(refused) = build(&mut after) {
         return Err(if queued_already(&before, &build) {

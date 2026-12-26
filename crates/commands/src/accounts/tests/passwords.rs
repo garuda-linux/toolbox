@@ -6,7 +6,8 @@ use toolbox_cli::confirm::{NoLine, Prompt};
 use toolbox_state::accounts::Accounts;
 
 use super::super::{add, password};
-use super::{Answers, add_args, snapshot, user};
+use super::{Scripted, add_args, snapshot, terminal, user};
+use crate::testing::without_terminal;
 
 /// Standard input whose first line outgrew the reader's room.
 struct Overlong;
@@ -25,14 +26,6 @@ impl Prompt for Overlong {
     }
 }
 
-fn no_terminal() -> Answers {
-    Answers {
-        terminal: false,
-        secrets: Vec::new(),
-        stdin: None,
-    }
-}
-
 fn password_args(user: &str) -> PasswordArgs {
     PasswordArgs {
         user: user.parse().unwrap(),
@@ -43,8 +36,13 @@ fn password_args(user: &str) -> PasswordArgs {
 
 #[test]
 fn without_a_terminal_the_question_needs_one_as_a_change_does() {
-    let added = add(&add_args("grace"), &snapshot(), &mut no_terminal()).unwrap_err();
-    let set = password(&password_args("hopper"), &snapshot(), &mut no_terminal()).unwrap_err();
+    let added = add(&add_args("grace"), &snapshot(), &mut without_terminal()).unwrap_err();
+    let set = password(
+        &password_args("hopper"),
+        &snapshot(),
+        &mut without_terminal(),
+    )
+    .unwrap_err();
 
     for refused in [added, set] {
         assert_eq!(refused.exit(), Exit::NeedsYes);
@@ -57,7 +55,12 @@ fn without_a_terminal_the_question_needs_one_as_a_change_does() {
 
 #[test]
 fn an_unknown_account_is_named_before_the_password_is_asked() {
-    let refused = password(&password_args("zznope"), &snapshot(), &mut no_terminal()).unwrap_err();
+    let refused = password(
+        &password_args("zznope"),
+        &snapshot(),
+        &mut without_terminal(),
+    )
+    .unwrap_err();
 
     assert_eq!(refused.exit(), Exit::Unavailable);
     assert!(
@@ -83,11 +86,7 @@ fn a_too_long_stdin_line_names_the_limit() {
 fn a_password_of_only_blanks_is_refused() {
     let mut args = password_args("hopper");
     args.password.password_stdin = true;
-    let mut prompt = Answers {
-        terminal: false,
-        secrets: Vec::new(),
-        stdin: Some("   \n"),
-    };
+    let mut prompt = Scripted::piped("   \n");
 
     let refused = password(&args, &snapshot(), &mut prompt).unwrap_err();
 
@@ -103,14 +102,9 @@ fn a_system_account_is_refused_before_the_password_is_asked() {
     let mut accounts = system.part::<Accounts>().unwrap().clone();
     accounts.users.push(user("http", 33));
     system.insert(accounts);
-    let mut prompt = Answers {
-        terminal: true,
-        secrets: vec!["s3cret!\n", "s3cret!\n"],
-        stdin: None,
-    };
+    let mut prompt = terminal(&[]);
 
     let refused = password(&password_args("http"), &system, &mut prompt).unwrap_err();
 
     assert_eq!(refused.exit(), Exit::PageRule);
-    assert_eq!(prompt.secrets.len(), 2, "no password was asked");
 }

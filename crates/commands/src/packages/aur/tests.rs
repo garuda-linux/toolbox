@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_cli::Exit;
-use toolbox_core::{ChangeSet, plan};
+use toolbox_core::ChangeSet;
 use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::{PackageName, Plan, PlannedAction, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
@@ -19,7 +19,8 @@ use toolbox_system::testing::aur_orders::FakeAurOrders;
 use super::{
     aur_info, aur_info_text, aur_listing, found, install_onto, queue_install, waiting_text,
 };
-use crate::change::{Refused, fresh};
+use crate::change::Refused;
+use crate::notes::fresh;
 
 /// paru-bin, paru and yay-bin, paru the least popular.
 struct Aur(Option<AurError>);
@@ -96,6 +97,7 @@ fn install(packages: &[PackageName], aur: &Aur, snapshot: &Snapshot) -> Result<P
         || "every package is installed already".to_owned(),
         |changes| install_onto(packages, aur, snapshot, changes),
     )
+    .map(|queued| queued.plan())
 }
 
 fn installed() -> BTreeMap<PackageName, Installed> {
@@ -235,7 +237,7 @@ fn split_plan(route: AurRoute, copy: &Copy, orders: &FakeAurOrders) -> Result<Pl
         orders,
         Ok(()),
     )
-    .map(|queued| plan(&queued))
+    .map(|queued| queued.plan())
 }
 
 #[test]
@@ -336,7 +338,7 @@ fn under_sudo_an_aur_install_takes_the_old_path_even_on_an_accepted_route() {
     .unwrap();
 
     assert!(matches!(
-        &plan(&queued).steps()[0].action,
+        &queued.plan().steps()[0].action,
         PlannedAction::User(UserAction::InstallAur { packages: _ })
     ));
 }

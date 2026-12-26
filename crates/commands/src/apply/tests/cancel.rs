@@ -5,7 +5,6 @@ use std::thread;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::Prompt;
 use toolbox_plan::protocol::{Event, Outcome, encode};
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 
@@ -13,20 +12,7 @@ use super::{Script, helper, plan, run, terminal};
 use crate::apply::{carry_out, carry_out_steps};
 use crate::interrupt;
 use crate::out::{Out, OutputSettings};
-
-/// Answers yes, but a SIGTERM came while the question waited.
-struct TerminatedAtTheQuestion(Arc<interrupt::Presses>);
-
-impl Prompt for TerminatedAtTheQuestion {
-    fn is_terminal(&self) -> bool {
-        true
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        self.0.signal(interrupt::Signal::Terminate);
-        Some("y\n".to_owned())
-    }
-}
+use crate::testing::{Reply, Scripted};
 
 /// Nobody here stopped it: the helper was stopped from elsewhere.
 #[test]
@@ -73,16 +59,18 @@ fn finishing_helper() -> Arc<Script> {
     )))
 }
 
+fn two_steps() -> Plan {
+    Plan::new([
+        PlannedAction::Root(RootAction::RefreshKeyring),
+        PlannedAction::Root(RootAction::CleanPackageCache),
+    ])
+}
+
 /// Ctrl+C until the command ends: the first press is the one that counts,
 /// and a press before the run started would be missed.
 #[test]
 fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
-    let plan = Plan::new([
-        PlannedAction::Root(RootAction::RefreshKeyring),
-        PlannedAction::Root(RootAction::CleanPackageCache),
-    ]);
-
-    let (exit, out, errors) = pressed_until_done(plan, finishing_helper());
+    let (exit, out, errors) = pressed_until_done(two_steps(), finishing_helper());
 
     assert_eq!(exit, Exit::Interrupted, "{out}");
     assert!(!out.contains("stopping after this step"), "{out}");
@@ -94,13 +82,8 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
 /// SIGTERM and Ctrl+c give.
 #[test]
 fn a_hangup_says_what_happens_next_as_ctrl_c_does() {
-    let plan = Plan::new([
-        PlannedAction::Root(RootAction::RefreshKeyring),
-        PlannedAction::Root(RootAction::CleanPackageCache),
-    ]);
-
     let (exit, out, errors) =
-        signalled_until_done(interrupt::Signal::HangUp, plan, finishing_helper());
+        signalled_until_done(interrupt::Signal::HangUp, two_steps(), finishing_helper());
 
     assert_eq!(exit, Exit::HungUp, "{out}");
     assert!(
@@ -126,8 +109,7 @@ fn ctrl_c_in_a_last_step_that_ends_well_changes_nothing() {
         "read request; printf '%s' '{start}'; read answer; printf '%s' '{finished}'"
     )));
 
-    let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
-    let (exit, out, _) = pressed_until_done(plan, helper);
+    let (exit, out, _) = pressed_until_done(plan(), helper);
 
     assert_eq!(exit, Exit::Success, "{out}");
     let last = out.lines().last().unwrap_or_default();
@@ -177,11 +159,11 @@ fn signalled_until_done(
             dry_run: false,
             json: false,
         },
-        None,
         runtime.handle(),
         helper,
         &mut terminal(&[]),
         &mut Out::new(&mut out, OutputSettings::default()).with_errors(&mut errors),
+        || {},
     );
 
     ended.store(true, Ordering::Relaxed);
@@ -193,7 +175,7 @@ fn signalled_until_done(
 #[test]
 fn a_signal_at_the_question_stops_the_change_before_it_runs() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let mut prompt = TerminatedAtTheQuestion(interrupt::listen(runtime.handle()));
+    let mut prompt = Scripted::new([Reply::Terminated(interrupt::listen(runtime.handle()))]);
     let mut out = Vec::new();
 
     let exit = carry_out(
@@ -203,7 +185,6 @@ fn a_signal_at_the_question_stops_the_change_before_it_runs() {
             dry_run: false,
             json: false,
         },
-        None,
         runtime.handle(),
         helper(Outcome::Succeeded),
         &mut prompt,

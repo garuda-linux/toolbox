@@ -1,4 +1,3 @@
-use toolbox_cli::args::{Confirm, UserArgs};
 use toolbox_core::ChangeSet;
 use toolbox_plan::{Toggle, UserName};
 use toolbox_state::Snapshot;
@@ -6,15 +5,8 @@ use toolbox_state::accounts::{AccountLockFlags, Accounts};
 use toolbox_state::probes::FailedProbes;
 
 use super::super::locks::{lock, lock_onto, with_lock_flags};
-use super::{group_of, snapshot, user};
+use super::{group_of, snapshot, user, user_args};
 use crate::change::Refused;
-
-fn user_args(name: &str) -> UserArgs {
-    UserArgs {
-        user: name.parse().unwrap(),
-        confirm: Confirm::default(),
-    }
-}
 
 #[test]
 fn a_second_admin_is_locked_once_the_helper_named_the_lock_flags() {
@@ -35,7 +27,7 @@ fn a_second_admin_is_locked_once_the_helper_named_the_lock_flags() {
     let system =
         with_lock_flags(&grace, Toggle::On, &system, &ChangeSet::default(), flags).unwrap();
 
-    lock(&grace, Toggle::On, &system).unwrap();
+    drop(lock(&grace, Toggle::On, &system).unwrap());
 }
 
 /// ada runs the command. Reading the flags may ask for a password.

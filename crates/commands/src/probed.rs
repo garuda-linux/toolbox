@@ -5,7 +5,7 @@ use toolbox_state::Snapshot;
 use toolbox_system::{Sources, probe_snapshot};
 
 pub fn snapshot(catalogs: &Catalogs) -> Snapshot {
-    probed(&Sources::system().with_config_edits(catalogs.config_edits()))
+    probed(&Sources::system().with_configs(catalogs.configs()))
 }
 
 /// The system without the toggle catalogs.

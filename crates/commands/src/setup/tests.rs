@@ -34,8 +34,11 @@ fn several_choices_land_in_one_plan() {
         .map(|entry| entry.id().clone())
         .collect();
 
-    let one = apply(catalog, &ids[..1], &Snapshot::default()).unwrap();
-    let both = apply(catalog, &ids, &Snapshot::default()).unwrap();
+    let one = apply(catalog, &ids[..1], &Snapshot::default())
+        .unwrap()
+        .plan();
+
+    let both = apply(catalog, &ids, &Snapshot::default()).unwrap().plan();
     let text = |plan: &toolbox_plan::Plan| -> String {
         plan.steps()
             .iter()

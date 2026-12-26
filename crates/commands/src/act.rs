@@ -13,7 +13,6 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, EntryArgs, KernelArgs, ReadList, TaskArgs, UnitArgs, UnitChange};
-use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::live::plan_chroot;
@@ -24,6 +23,7 @@ use toolbox_core::features::services::view::no_boot_switch;
 use toolbox_plan::{Plan, PlannedAction, Toggle, UnitName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::programs::Programs;
+use toolbox_state::Snapshot;
 use toolbox_state::packages::template_of;
 use toolbox_state::services::{ActiveState, Reload, UnitInfo};
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
@@ -31,9 +31,10 @@ use toolbox_system::{
     Libalpm, MachineSource as _, OrphanSource as _, SystemMachine, dead_links, link_roots,
 };
 
+use super::apply::ToRun;
 use super::change::{self, FoundUnit, KernelChange, Refused, Switches, UnitLookup};
 use super::lists::listing::{shown_units, typed_unit, unescaped};
-use super::notes::Notes;
+use super::notes::{Notes, Queued};
 use super::out::Listing;
 use super::queue::{LiveReads, Queueable};
 use super::terminal::Terminal;
@@ -107,7 +108,7 @@ pub fn toggle(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'
     };
 
     let planned = notes.planned(&Queueable::Toggle(args, want), queued, out.settings());
-    run(planned, args.confirm, None, runtime, out)
+    run(planned, args.confirm, runtime, out)
 }
 
 pub fn toggle_pages(catalogs: &Catalogs) -> Vec<&ToggleCatalog> {
@@ -118,10 +119,10 @@ pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>)
     let catalogs = catalogs();
     switches::warn_unread(out.settings(), &catalogs.apps.problem);
     let snapshot = snapshot(&catalogs);
-    super::packages::warn_unread_of(out.settings(), &snapshot);
-    let planned = change::app(&catalogs.apps.apps, args.id.as_str(), want, &snapshot);
+    let queued = change::app(&catalogs.apps.apps, args.id.as_str(), want, &snapshot);
 
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::App(args, want);
+    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
 }
 
 /// A service changed, its state read first so a start of a running unit
@@ -131,21 +132,30 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
     let listed = runtime.block_on(Systemd.list(scope));
     let (unit, lookup, known) = match unit_lookup(args, &listed) {
         Ok(found) => found,
-        Err(refused) => return run(Err(refused), args.confirm, None, runtime, out),
+        Err(refused) => return run::<ToRun>(Err(refused), args.confirm, runtime, out),
     };
 
-    let planned = change::service(change, scope, unit, lookup, &system()).map_err(|refused| {
-        change::left_links(refused, change, (scope, unit), || links_left(scope, unit))
-            .hinted(unit.as_str(), known.iter().map(String::as_str))
-    });
+    let planned = change::at_once(change)
+        .map_or_else(
+            || {
+                let snapshot = system();
+                let queued = change::service(change, scope, unit, lookup, &snapshot);
+                Notes::new(&snapshot, &LiveReads::of(runtime, out)).planned(
+                    &Queueable::Unit(change, args),
+                    queued,
+                    out.settings(),
+                )
+            },
+            |operation| {
+                change::control(operation, scope, unit, lookup).map(|plan| ToRun {
+                    plan,
+                    typed: change::session_unit(change, unit),
+                })
+            },
+        )
+        .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)));
 
-    run(
-        planned,
-        args.confirm,
-        change::session_unit(change, unit).as_ref(),
-        runtime,
-        out,
-    )
+    run(planned, args.confirm, runtime, out)
 }
 
 /// The dead links of `unit` that start it in `scope`.
@@ -233,13 +243,8 @@ pub fn kernel(
     };
 
     let queued = change::kernel(&kernels, &args.kernel, change, &snapshot);
-    let planned = Notes::new(&snapshot, &LiveReads::of(runtime, out)).planned(
-        &Queueable::Kernel(args, change),
-        queued,
-        out.settings(),
-    );
-
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::Kernel(args, change);
+    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
 }
 
 /// The plan of `maintenance run aur-upgrade` with `steps`.
@@ -276,13 +281,12 @@ pub fn task(args: &TaskArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         RunTask::Repair(repair) => Ok(repair.plan()),
     };
 
-    run(
-        planned,
-        confirm,
-        change::typed_task(task).as_ref(),
-        runtime,
-        out,
-    )
+    let to_run = planned.map(|plan| ToRun {
+        plan,
+        typed: change::typed_task(task),
+    });
+
+    run(to_run, confirm, runtime, out)
 }
 
 /// The orphans and pacman's lock as the clean-up tasks find them.
@@ -338,18 +342,33 @@ fn about(task: RunTask) -> Cow<'static, str> {
     toolbox_services::i18n::text_in(&toolbox_services::i18n::FALLBACK, task.detail_id())
 }
 
-pub fn run(
-    planned: Result<Plan, Refused>,
-    confirm: Confirm,
-    typed: Option<&Typed>,
+/// A change of a page carried out now, after its notes.
+pub fn run_change(
+    change: &Queueable<'_>,
+    queued: Result<Queued, Refused>,
+    (snapshot, confirm): (&Snapshot, Confirm),
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
+    let planned =
+        Notes::new(snapshot, &LiveReads::of(runtime, out)).planned(change, queued, out.settings());
+
+    run(planned, confirm, runtime, out)
+}
+
+pub fn run<P>(
+    planned: Result<P, Refused>,
+    confirm: Confirm,
+    runtime: &Runtime,
+    out: &mut Out<'_>,
+) -> Exit
+where
+    P: Into<ToRun>,
+{
     match planned {
-        Ok(plan) => apply::carry_out(
-            plan,
+        Ok(to_run) => apply::carry_out(
+            to_run,
             confirm,
-            typed,
             runtime.handle(),
             super::root::launcher(out.settings()),
             &mut Terminal {

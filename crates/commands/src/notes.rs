@@ -1,32 +1,50 @@
 //! What a change says beside its plan. The command that runs it now and
 //! `queue add` both ask here, so neither knows a note the other lacks.
 
+mod dead_link;
 #[cfg(test)]
 mod tests;
 
 use core::slice;
 
 use toolbox_catalog::ToggleCatalog;
+use toolbox_cli::args::UnitChange;
 use toolbox_core::domains::Packages;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
+use toolbox_core::features::services::{Unasked, asked_units};
 use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{PackageName, Plan, Toggle};
+use toolbox_plan::{EntryId, PackageName, Toggle, UnitScope};
 use toolbox_state::Snapshot;
 use toolbox_state::aur::AurRoute;
 use toolbox_state::boot::BootLoader;
 
+use self::dead_link::dead_link;
 use crate::accounts::home_note;
-use crate::change::{Refused, staying};
+use crate::apply::ToRun;
+use crate::change::{Refused, session_units, staying};
 use crate::out::{OutputSettings, warn};
-use crate::packages::{aur, left_out, still_needed};
+use crate::packages::{aur, left_out, still_needed, warn_unread_of};
 use crate::queue::{Queueable, SystemReads};
+
+/// What a change that runs now puts on an empty queue. Only [`Notes`] opens
+/// it, so no command plans one without its notes.
+#[derive(Debug)]
+#[must_use = "the change does nothing until it is planned"]
+pub struct Queued(ChangeSet);
 
 #[derive(Clone, Copy)]
 pub struct Notes<'a> {
     pub pages: &'a [&'a ToggleCatalog],
     pub snapshot: &'a Snapshot,
     pub system: &'a dyn SystemReads,
+}
+
+#[cfg(test)]
+impl Queued {
+    pub fn plan(&self) -> toolbox_plan::Plan {
+        plan(&self.0)
+    }
 }
 
 impl<'a> Notes<'a> {
@@ -93,24 +111,86 @@ impl<'a> Notes<'a> {
         notes
     }
 
-    /// The plan of `change`, which runs now, after its notes. `queued` is
-    /// what it puts on an empty queue. A refused one gives none.
+    /// Warns of the repositories that could not be read, when one of them may
+    /// hold what `change` names. It comes before a refusal that it explains.
+    pub fn warn_unread(self, change: &Queueable<'_>, settings: OutputSettings) {
+        if change.names_packages() {
+            warn_unread_of(settings, self.snapshot);
+        }
+    }
+
+    /// `refused` of `change`, or what [`Self::dead_link`] says in its place
+    /// when there was nothing to do.
+    pub fn refused(self, change: &Queueable<'_>, refused: Refused) -> Refused {
+        if matches!(refused, Refused::NothingToDo(_) | Refused::Unknown(_)) {
+            self.dead_link(change).unwrap_or(refused)
+        } else {
+            refused
+        }
+    }
+
+    /// The links a deleted unit file left behind, when `change` switches that
+    /// unit off.
+    pub fn dead_link(self, change: &Queueable<'_>) -> Option<Refused> {
+        let Queueable::Unit(UnitChange::Disable, args) = change else {
+            return None;
+        };
+
+        let scope = UnitScope::from_user(args.user);
+        dead_link(
+            scope,
+            &args.unit,
+            &self.system.links_left(scope, &args.unit),
+        )
+    }
+
+    /// The plan of `change`, which runs now, after its notes, with what its
+    /// question wants typed. A refused one prints only that a package database
+    /// was not read.
     ///
     /// # Errors
     ///
-    /// The refusal in `queued`.
+    /// The refusal in `queued`, or [`Self::refused`] in its place.
     pub fn planned(
         self,
         change: &Queueable<'_>,
-        queued: Result<ChangeSet, Refused>,
+        queued: Result<Queued, Refused>,
         settings: OutputSettings,
-    ) -> Result<Plan, Refused> {
-        let queued = queued?;
+    ) -> Result<ToRun, Refused> {
+        self.warn_unread(change, settings);
+        let Queued(queued) = queued.map_err(|refused| self.refused(change, refused))?;
+
         for note in self.of(change, &ChangeSet::default(), &queued) {
             warn(settings, &note);
         }
 
-        Ok(plan(&queued))
+        let to_run = to_run(&queued);
+        Ok(ToRun {
+            typed: to_run.typed.or_else(|| change.typed(self.snapshot)),
+            plan: to_run.plan,
+        })
+    }
+
+    /// [`Self::planned`] of the choices `ids` of the Setup Assistant, which
+    /// never wait in the queue.
+    ///
+    /// # Errors
+    ///
+    /// The refusal in `queued`.
+    pub fn planned_choices(
+        self,
+        ids: &[EntryId],
+        queued: Result<Queued, Refused>,
+        settings: OutputSettings,
+    ) -> Result<ToRun, Refused> {
+        let Queued(queued) = queued?;
+        let empty = ChangeSet::default();
+
+        for note in staying(self.pages, ids, Toggle::On, self.snapshot, &empty) {
+            warn(settings, &note);
+        }
+
+        Ok(to_run(&queued))
     }
 
     /// As on the Kernels page. The GRUB menu is read only once the change
@@ -141,4 +221,35 @@ impl<'a> Notes<'a> {
             "GRUB_DEFAULT names the entry of {kernel}, GRUB will start the first entry after the removal"
         ))
     }
+}
+
+/// The plan of `queue`. One that touches what the session lives on wants the
+/// names of those units typed.
+pub fn to_run(queue: &ChangeSet) -> ToRun {
+    let (plan, asks) = Unasked::of(queue).into_parts();
+
+    ToRun {
+        plan,
+        typed: session_units(&asked_units(&asks)),
+    }
+}
+
+/// A change built onto an empty queue, for a command that carries it out now.
+///
+/// # Errors
+///
+/// What `build` refused, or [`Refused::NothingToDo`] with the reason
+/// `nothing` gives when the system is as asked already.
+pub fn fresh(
+    nothing: impl FnOnce() -> String,
+    build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
+) -> Result<Queued, Refused> {
+    let mut changes = ChangeSet::default();
+    build(&mut changes)?;
+
+    if plan(&changes).is_empty() {
+        return Err(Refused::nothing(nothing()));
+    }
+
+    Ok(Queued(changes))
 }

@@ -15,9 +15,9 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{MergeResolveArgs, MergesCommand, Pick, ReadList};
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::configs::Diff;
 use toolbox_core::features::merges::{self, Standing, choice, mark, standing};
-use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy, Resolution};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::MergeCopies;
@@ -26,11 +26,13 @@ use toolbox_system::{
 };
 use toolbox_text::OutsideText;
 
-use crate::act::run;
+use crate::act::run_change;
 use crate::change::Refused;
 use crate::configs::{Unread, read_problem};
 use crate::names::NoHelper;
+use crate::notes::fresh;
 use crate::out::{Listing, Out, say_error};
+use crate::queue::Queueable;
 use crate::{filter, system, unavailable};
 
 /// A copy the toolbox never opens is withheld as outside text. JSON gives
@@ -121,13 +123,13 @@ pub fn command(command: &MergesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         MergesCommand::Resolve(args) => {
             let pair = read_pair(&helped, &args.copy, &uncancelled());
             let snapshot = system();
-            let mut changes = ChangeSet::default();
+            let queued = fresh(
+                || format!("{} waits no longer", args.copy),
+                |changes| onto(args, &pair, &snapshot, changes),
+            );
 
-            // `onto` refuses a copy that does not wait, so the plan is never
-            // empty and needs no "Nothing to do".
-            let planned = onto(args, &pair, &snapshot, &mut changes).map(|()| plan(&changes));
-
-            run(planned, args.confirm, None, runtime, out)
+            let change = Queueable::Merge(args);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
         }
     }
 }

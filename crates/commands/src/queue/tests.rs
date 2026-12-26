@@ -2,6 +2,7 @@ mod add;
 mod beside_builds;
 mod remove;
 mod show;
+pub(super) mod updater;
 
 use core::cell::RefCell;
 
@@ -16,9 +17,9 @@ use toolbox_services::queue::edit::QueueEdit;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::InstalledPackages;
 
-use super::added::add_change;
+use super::added::{self, Added};
 use super::store::{Store, StoreError};
-use super::{Failed, clear, clear_all, restored, settle};
+use super::{Failed, clear, clear_all, held, restore, settle};
 use crate::change::Refused;
 use crate::testing::under_json;
 
@@ -26,7 +27,7 @@ use crate::testing::under_json;
 pub(super) struct Kept {
     saved: RefCell<SavedChanges>,
     pub(super) window: bool,
-    refusal: Option<Refusal>,
+    pub(super) refusal: Option<Refusal>,
     edits: RefCell<Vec<QueueEdit>>,
     /// A `queue apply` that held the queue took every change once the
     /// lock is free.
@@ -45,8 +46,7 @@ impl Kept {
     }
 
     fn keys(&self) -> Vec<String> {
-        restored(&self.saved.borrow(), &Snapshot::default())
-            .unwrap()
+        restore(&self.saved.borrow(), &Snapshot::default())
             .views()
             .into_iter()
             .map(|view| view.key)
@@ -68,8 +68,8 @@ impl Store for Kept {
             return Err(StoreError::Window(refusal));
         }
 
-        let mut changes = restored(&self.saved.borrow(), &Snapshot::default()).unwrap();
-        edit.apply(&mut changes, &all().unwrap(), &Snapshot::default());
+        let mut changes = restore(&self.saved.borrow(), &Snapshot::default());
+        edit.apply(&mut changes, &all(), &Snapshot::default());
         *self.saved.borrow_mut() = changes.to_saved();
         self.edits.borrow_mut().push(edit.clone());
         Ok(())
@@ -82,6 +82,20 @@ impl Store for Kept {
 
         Ok(())
     }
+}
+
+fn nothing_left_out(note: &str) {
+    panic!("{note}");
+}
+
+/// [`added::add_change`] onto the queue of `store` against `snapshot`.
+fn add_change(
+    store: &dyn Store,
+    snapshot: &Snapshot,
+    build: impl Fn(&mut ChangeSet) -> Result<(), Refused>,
+) -> Result<Added, Failed> {
+    let queue = held(store, snapshot, nothing_left_out)?;
+    added::add_change(store, queue.changes, build)
 }
 
 /// A click on a package against `snapshot`, as a change command makes it.
@@ -244,8 +258,15 @@ fn after_an_apply_the_queue_keeps_only_what_the_system_lacks() {
     let mut after = Snapshot::default();
     after.insert(InstalledPackages(["firefox".parse().unwrap()].into()));
 
-    let (_, owners) = planned(&restored(&kept.saved().unwrap(), &Snapshot::default()).unwrap());
-    settle(&kept, &after, &owners, |_| StepEnd::Well, &[]).unwrap();
+    let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
+    settle(
+        &kept,
+        &after,
+        (&owners, &ChangeSet::default()),
+        |_| StepEnd::Well,
+        &[],
+    )
+    .unwrap();
 
     assert_eq!(kept.keys(), ["vlc"]);
 }
@@ -256,14 +277,20 @@ fn after_a_failed_apply_the_queue_keeps_what_the_system_lacks() {
     let kept = Kept::new(&["firefox", "vlc"]);
     let mut after = Snapshot::default();
     after.insert(InstalledPackages(["firefox".parse().unwrap()].into()));
-    let (_, owners) = planned(&restored(&kept.saved().unwrap(), &Snapshot::default()).unwrap());
+    let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
 
-    settle(&kept, &after, &owners, |_| StepEnd::Badly, &[]).unwrap();
-    let failed: Vec<bool> = restored(&kept.saved().unwrap(), &after)
-        .unwrap()
+    settle(
+        &kept,
+        &after,
+        (&owners, &ChangeSet::default()),
+        |_| StepEnd::Badly,
+        &[],
+    )
+    .unwrap();
+    let failed: Vec<bool> = restore(&kept.saved().unwrap(), &after)
         .views()
         .iter()
-        .map(|change| change.outcome.is_failed())
+        .map(|change| change.outcome.is_unfinished())
         .collect();
 
     assert_eq!(kept.keys(), ["vlc"]);
@@ -310,11 +337,18 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
     .unwrap();
     let kept = Kept::new(&[]);
     *kept.saved.borrow_mut() = queued.to_saved();
-    let changes = restored(&kept.saved().unwrap(), &Snapshot::default()).unwrap();
+    let changes = restore(&kept.saved().unwrap(), &Snapshot::default());
     let (_, owners) = planned(&changes);
 
     let after = super::ready::after(Snapshot::default(), &changes, &Image);
-    settle(&kept, &after, &owners, |_| StepEnd::Well, &[]).unwrap();
+    settle(
+        &kept,
+        &after,
+        (&owners, &ChangeSet::default()),
+        |_| StepEnd::Well,
+        &[],
+    )
+    .unwrap();
 
     assert_eq!(kept.keys(), Vec::<String>::new());
 }

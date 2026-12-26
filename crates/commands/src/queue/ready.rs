@@ -18,7 +18,7 @@ use toolbox_core::features::toggles::Subject;
 use toolbox_core::features::{Guard, Refusal, Refused as PageRefusal, Rejected, Unchecked};
 use toolbox_core::{ChangeSet, Domain as _};
 use toolbox_plan::PackageName;
-use toolbox_services::aur_orders::{self, RouteProblemError};
+use toolbox_services::aur_orders::RouteProblemError;
 use toolbox_services::i18n::FALLBACK;
 use toolbox_services::i18n::changes::why_in;
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
@@ -73,7 +73,7 @@ pub(super) struct Checked {
 
 /// The `restored` queue as it may run against `system`: met by every
 /// guard, with the parts of `reads` read only for a change that waits for
-/// them. The build orders are not read here, see [`filled`].
+/// them. The build orders are not read here, see [`aur::filled`].
 ///
 /// # Errors
 ///
@@ -207,9 +207,15 @@ fn sudo_waits(changes: &ChangeSet, through_sudo: bool) -> Result<(), Refused> {
         return Ok(());
     }
 
+    let (need, builds) = if waiting.len() == 1 {
+        ("needs", "its build")
+    } else {
+        ("need", "their builds")
+    };
+
     Err(Refused::Unavailable(format!(
-        "{} need the window or a polkit agent, sudo cannot start their build\napply the queue in the window, or run this where pkexec can ask",
-        names(&waiting)
+        "{} {need} the window or a polkit agent, sudo cannot start {builds}\napply the queue in the window, or run this where pkexec can ask",
+        toolbox_text::joined(&waiting)
     )))
 }
 
@@ -219,7 +225,7 @@ fn sudo_waits(changes: &ChangeSet, through_sudo: bool) -> Result<(), Refused> {
 ///
 /// # Errors
 ///
-/// As [`sudo_waits`] and [`filled`].
+/// As [`sudo_waits`] and [`aur::filled`].
 pub(super) fn prepared(
     changes: &mut ChangeSet,
     (system, reads): (&Snapshot, &dyn UnprobedReads),
@@ -229,27 +235,7 @@ pub(super) fn prepared(
 ) -> Result<(), Refused> {
     sudo_waits(changes, through_sudo)?;
     let named = beside_builds(changes, system, reads);
-    filled(changes, named.as_ref().unwrap_or(system), route, orders)
-}
-
-/// Reads and fills the build orders of the queued AUR builds before the
-/// plan, as the window does before every Apply. Nothing builds on a
-/// queue that is not all built.
-///
-/// # Errors
-///
-/// [`Refused::Unavailable`] naming the first build without its order.
-pub fn filled(
-    changes: &mut ChangeSet,
-    system: &Snapshot,
-    route: Result<(), RouteProblemError>,
-    orders: &dyn AurOrderSource,
-) -> Result<(), Refused> {
-    aur::filled(changes, system, orders, route, aur_orders::run_counter())
-}
-
-pub fn names(packages: &[PackageName]) -> String {
-    toolbox_text::joined(packages)
+    aur::filled(changes, named.as_ref().unwrap_or(system), orders, route)
 }
 
 /// `probed` after the run of `changes`, with the parts their domains
@@ -266,7 +252,7 @@ pub fn refused(refusal: Refusal, out: &mut Out<'_>) -> Exit {
         }
         Refusal::OrderWaits { names: waiting } => say(
             out,
-            &format!("no build order yet for {}", names(&waiting)),
+            &format!("no build order yet for {}", toolbox_text::joined(&waiting)),
             "take the AUR builds out of the queue with garuda-toolbox queue remove, then apply the rest",
         ),
     }
@@ -284,7 +270,7 @@ const fn guard_words(guard: Guard) -> (&'static str, &'static str) {
             "a queued AUR build waits for the package list of the AUR",
             "the list could not be read: try again later, or take the build back with garuda-toolbox queue remove",
         ),
-        Guard::Users | Guard::Memberships => (
+        Guard::Users | Guard::Memberships | Guard::NewGroups => (
             "a queued account change waits, as the accounts of this system could not be read",
             "try again, or take the change back with garuda-toolbox queue remove",
         ),
@@ -295,10 +281,13 @@ const fn guard_words(guard: Guard) -> (&'static str, &'static str) {
         | Guard::Plymouth
         | Guard::Grub
         | Guard::ModuleBlacklist
-        | Guard::NewGroups
         | Guard::Hblock
         | Guard::WifiBackend
-        | Guard::Services => (
+        | Guard::Services
+        | Guard::SystemMasks
+        | Guard::UserMasks
+        | Guard::UserConfigs
+        | Guard::Upgrade => (
             "a queued change waits for a part of the system that could not be read",
             "try again, or take the change back with garuda-toolbox queue remove",
         ),

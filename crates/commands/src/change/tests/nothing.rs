@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
@@ -10,8 +8,8 @@ use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 use toolbox_state::services::ActiveState;
 
-use super::super::{KernelChange, Refused, kernel, left_links, needless, service, toggle};
-use super::{SWITCHES, found, shown, unit};
+use super::super::{KernelChange, kernel, needless, toggle};
+use super::{SWITCHES, found, service, shown, unit};
 use crate::testing::kernel_system;
 
 #[test]
@@ -112,34 +110,4 @@ fn a_clean_up_the_system_gives_nothing_to_do_says_so() {
     );
     assert!(needless(Operation::RemoveOrphans, Leftovers::default).is_none());
     assert!(needless(Operation::CleanPackageCache, || clean).is_none());
-}
-
-/// systemd lists no unit whose file is gone, so it reads as switched off.
-#[test]
-fn a_link_left_by_a_deleted_unit_file_is_named_in_place_of_nothing_to_do() {
-    let link = "/home/ada/.config/systemd/user/default.target.wants/sshd.service";
-    let nothing = Refused::nothing("sshd.service does not start at login");
-    let left = |refused, links: &[PathBuf]| {
-        let unit = unit();
-        left_links(
-            refused,
-            UnitChange::Disable,
-            (UnitScope::User, &unit),
-            || links.to_vec(),
-        )
-    };
-
-    let named = left(nothing.clone(), &[PathBuf::from(link)]);
-    assert_eq!(named.exit(), Exit::PageRule);
-    assert_eq!(
-        named.message(),
-        format!(
-            "sshd.service has no unit file any more, but the link that started it at login is still there\nremove it with: rm '{link}'"
-        )
-    );
-
-    assert_eq!(left(nothing.clone(), &[]), nothing);
-
-    let masked = Refused::Rule("sshd.service is masked".to_owned());
-    assert_eq!(left(masked.clone(), &[PathBuf::from(link)]), masked);
 }

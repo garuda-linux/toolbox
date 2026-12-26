@@ -8,14 +8,16 @@ use toolbox_cli::args::UserArgs;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::AccountLocks;
 use toolbox_core::features::users::{Refusal, set_locked};
-use toolbox_plan::{Plan, Toggle};
+use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
 
 use super::refused::known_user;
-use crate::act::run;
-use crate::change::{Refused, fresh};
+use crate::act::run_change;
+use crate::change::Refused;
+use crate::notes::{Queued, fresh};
 use crate::out::Out;
+use crate::queue::Queueable;
 
 pub(super) fn lock_now(
     args: &UserArgs,
@@ -25,16 +27,17 @@ pub(super) fn lock_now(
     out: &mut Out<'_>,
 ) -> Exit {
     let read = || crate::root::locks(out.settings());
-    let planned = with_lock_flags(args, locked, snapshot, &ChangeSet::default(), read)
+    let queued = with_lock_flags(args, locked, snapshot, &ChangeSet::default(), read)
         .and_then(|snapshot| lock(args, locked, &snapshot));
 
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::Lock(args, locked);
+    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
 }
 
 /// # Errors
 ///
 /// [`Refused`] for an unknown user or what the page refuses.
-pub fn lock(args: &UserArgs, locked: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn lock(args: &UserArgs, locked: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
     fresh(
         || format!("{} is as asked already", args.user),
         |changes| lock_onto(args, locked, snapshot, changes),

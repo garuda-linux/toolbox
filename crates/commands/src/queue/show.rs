@@ -11,18 +11,22 @@ use toolbox_cli::output::{Row, json};
 use toolbox_core::domains::{
     SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits, waiting_orders,
 };
+use toolbox_core::features::maintenance::{fell_back_to_pacman, queued_upgrader};
 use toolbox_core::features::{Rejected, Unchecked};
 use toolbox_core::{ChangeSet, ChangeView, Domain as _, SavedChanges, Summary, SummaryCode, plan};
 use toolbox_plan::PackageName;
+use toolbox_services::i18n::{FALLBACK, text_in};
 use toolbox_services::queue::edit::Removal;
 use toolbox_state::Snapshot;
 
-use super::ready::{names as names_of, rejected_words};
+use super::ready::rejected_words;
 use super::said::{changes, words};
 use super::store::Store;
 use super::{Failed, restore};
 use crate::apply;
 use crate::out::{Listing, Out, warn, write_listing};
+
+pub(super) const UPDATE_WITH_PACMAN: &str = "changes-update-with-pacman";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ChangeRow {
@@ -34,6 +38,9 @@ pub struct ChangeRow {
     pub key: String,
     /// The change in words, as the Changes list says it.
     pub change: String,
+    /// The last run ended without a word in or before the change, so it may
+    /// be half done.
+    pub cut_off: bool,
     /// What the words name, for `queue remove` as well.
     #[serde(skip)]
     pub names: Vec<String>,
@@ -62,7 +69,6 @@ struct Restored {
     /// How many changes the system met meanwhile. Counted before the
     /// pages' guards, whose refusals are no met change.
     met: usize,
-    rejected: Vec<Rejected>,
 }
 
 impl From<&ChangeRow> for Removal {
@@ -98,6 +104,7 @@ pub fn rows(views: &[ChangeView], words: impl Fn(&Summary) -> String) -> Vec<Cha
             domain: view.domain,
             key: view.key.clone(),
             change: words(&view.summary),
+            cut_off: view.outcome.is_started(),
             names: names(&view.summary),
         })
         .collect()
@@ -125,7 +132,11 @@ pub fn listing(rows: &[ChangeRow], in_window: bool) -> Listing<'_> {
             .map(|row| {
                 Row::plain([
                     Cow::from(row.number.to_string()),
-                    Cow::from(row.change.as_str()),
+                    if row.cut_off {
+                        Cow::from(format!("{} (its run was cut off)", row.change))
+                    } else {
+                        Cow::from(row.change.as_str())
+                    },
                 ])
             })
             .collect(),
@@ -133,10 +144,17 @@ pub fn listing(rows: &[ChangeRow], in_window: bool) -> Listing<'_> {
     }
 }
 
+/// The change of `rows` or `left_out` that `selector` names. Only those of
+/// `rows` have a number, as `queue show` prints none for the others.
+///
 /// # Errors
 ///
 /// [`Unpicked`] for no such change, or a name several changes share.
-pub fn pick(rows: &[ChangeRow], selector: &str) -> Result<Removal, Unpicked> {
+pub fn pick(
+    rows: &[ChangeRow],
+    left_out: &[ChangeRow],
+    selector: &str,
+) -> Result<Removal, Unpicked> {
     if let Ok(number) = selector.parse::<usize>() {
         return rows
             .iter()
@@ -149,13 +167,14 @@ pub fn pick(rows: &[ChangeRow], selector: &str) -> Result<Removal, Unpicked> {
             });
     }
 
-    let named = by_name(rows, selector);
+    let named = by_name(rows, left_out, selector);
     match named.as_slice() {
         [] => {
             let text = format!("no queued change is called `{selector}`, see `queue show`");
             let hint = toolbox_cli::suggest::did_you_mean(
                 selector,
                 rows.iter()
+                    .chain(left_out)
                     .flat_map(|row| iter::once(&row.key).chain(&row.names))
                     .map(String::as_str),
             );
@@ -167,7 +186,7 @@ pub fn pick(rows: &[ChangeRow], selector: &str) -> Result<Removal, Unpicked> {
         }
         [row] => Ok(Removal::from(*row)),
         several => Err(Unpicked::Ambiguous(format!(
-            "`{selector}` names {} queued changes, take one back by its number, see `queue show`",
+            "`{selector}` names {} queued changes, take one back by its number, or a left out one by all its words, see `queue show`",
             several.len()
         ))),
     }
@@ -176,7 +195,11 @@ pub fn pick(rows: &[ChangeRow], selector: &str) -> Result<Removal, Unpicked> {
 /// The changes `selector` names. A change's own name goes before what its
 /// words name, so a group and the package of one name stay apart from
 /// what only mentions them. The line `queue show` prints names one too.
-fn by_name<'a>(rows: &'a [ChangeRow], selector: &str) -> Vec<&'a ChangeRow> {
+fn by_name<'a>(
+    rows: &'a [ChangeRow],
+    left_out: &'a [ChangeRow],
+    selector: &str,
+) -> Vec<&'a ChangeRow> {
     let ways: [fn(&ChangeRow, &str) -> bool; 4] = [
         |row, name| row.key == name,
         is_service,
@@ -187,6 +210,7 @@ fn by_name<'a>(rows: &'a [ChangeRow], selector: &str) -> Vec<&'a ChangeRow> {
     ways.iter()
         .map(|is_named| {
             rows.iter()
+                .chain(left_out)
                 .filter(|row| is_named(row, selector))
                 .collect::<Vec<_>>()
         })
@@ -232,27 +256,30 @@ fn is_service(row: &ChangeRow, selector: &str) -> bool {
 }
 
 /// `queue show`. A change the system met meanwhile is left out, as the
-/// window's Changes list leaves it out, and one line counts those.
-pub(super) fn print(store: &dyn Store, system: &Snapshot, read: Read, out: &mut Out<'_>) -> Exit {
-    let Restored {
-        changes,
-        met,
-        rejected,
-    } = match store
+/// window's Changes list leaves it out, and one line counts those. While a
+/// run has the queue (`applied`) no change counts as cut off.
+pub(super) fn print(
+    store: &dyn Store,
+    system: &Snapshot,
+    applied: bool,
+    read: Read,
+    out: &mut Out<'_>,
+) -> Exit {
+    let settings = out.settings();
+    let Restored { changes, met } = match store
         .saved()
         .map_err(Failed::Store)
-        .and_then(|saved| restored_counting(&saved, system))
+        .map(|saved| restored_counting(&saved, system, |note| warn(settings, note)))
     {
         Ok(restored) => restored,
         Err(failed) => return failed.say(out),
     };
 
-    for gone in &rejected {
-        let why = rejected_words(gone);
-        warn(out.settings(), &format!("left out: {why}"));
+    let mut rows = rows(&changes.views(), words());
+    for row in &mut rows {
+        row.cut_off &= !applied;
     }
 
-    let rows = rows(&changes.views(), words());
     let plan = plan(&changes);
     let builds = waiting_orders(&changes);
 
@@ -278,7 +305,7 @@ pub(super) fn print(store: &dyn Store, system: &Snapshot, read: Read, out: &mut 
     let mut shown = listing(&rows, store.in_window());
     let hint = shown.hint.take();
     let exit = write_listing(shown, out);
-    if let Some(line) = left_out(met) {
+    if let Some(line) = met_line(met) {
         writeln!(out, "{line}");
     }
 
@@ -298,19 +325,37 @@ pub(super) fn print(store: &dyn Store, system: &Snapshot, read: Read, out: &mut 
     exit
 }
 
-fn restored_counting(saved: &SavedChanges, system: &Snapshot) -> Result<Restored, Failed> {
-    let mut changes = restore(saved, system)?;
+/// Runs the pages' guards on `changes` and tells what they dropped from it or
+/// gave another program. The saved queue keeps those until `queue apply` or
+/// `queue remove`.
+pub(super) fn rechecked(
+    changes: &mut ChangeSet,
+    system: &Snapshot,
+    mut tell: impl FnMut(&str),
+) -> Vec<Rejected> {
+    let upgrader = queued_upgrader(changes);
+    let rejected = Unchecked::all().recheck(changes, system);
+
+    for gone in &rejected {
+        tell(&format!("left out: {}", rejected_words(gone)));
+    }
+
+    if fell_back_to_pacman(upgrader, changes) {
+        tell(&text_in(&FALLBACK, UPDATE_WITH_PACMAN));
+    }
+
+    rejected
+}
+
+fn restored_counting(saved: &SavedChanges, system: &Snapshot, tell: impl FnMut(&str)) -> Restored {
+    let mut changes = restore(saved, system);
     let met = saved
         .changes
         .len()
         .saturating_sub(changes.to_saved().changes.len());
 
-    let rejected = Unchecked::all().recheck(&mut changes, system);
-    Ok(Restored {
-        changes,
-        met,
-        rejected,
-    })
+    let _told = rechecked(&mut changes, system, tell);
+    Restored { changes, met }
 }
 
 /// The queued AUR builds the plan holds no steps of, as the queue keeps no
@@ -323,17 +368,17 @@ fn builds_unplanned(packages: &[PackageName]) -> Option<String> {
         )),
         several => Some(format!(
             "The builds of {} from the AUR come on top. Their steps are known once the apply has read their build orders.",
-            names_of(several)
+            toolbox_text::joined(several)
         )),
     }
 }
 
-fn left_out(met: usize) -> Option<String> {
+fn met_line(met: usize) -> Option<String> {
     match met {
         0 => None,
-        1 => Some("1 queued change is left out, the system is like that already.".to_owned()),
+        1 => Some("1 queued change is not listed, the system is like that already.".to_owned()),
         _ => Some(format!(
-            "{met} queued changes are left out, the system is like that already."
+            "{met} queued changes are not listed, the system is like that already."
         )),
     }
 }

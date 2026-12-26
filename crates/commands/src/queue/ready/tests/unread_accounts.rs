@@ -14,7 +14,7 @@ fn unread_accounts_stop_the_run_by_name_without_asking_for_the_locks() {
     let mut system = Snapshot::default();
     system.insert(FailedProbes::new([Probe::Accounts]));
 
-    let refusal = checked(restore(&lock(), &system).unwrap(), &system, &reads).unwrap_err();
+    let refusal = checked(restore(&lock(), &system), &system, &reads).unwrap_err();
 
     assert_eq!(
         refusal,

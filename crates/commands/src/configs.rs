@@ -327,7 +327,7 @@ fn review(
     };
 
     write!(out, "{shown}");
-    let exit = run(Ok(plan), args.confirm, None, runtime, out);
+    let exit = run(Ok(plan), args.confirm, runtime, out);
 
     keep_unsaved(exit, copy, out);
     exit

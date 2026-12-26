@@ -13,6 +13,7 @@ use toolbox_text::joined;
 
 use super::install_onto;
 use crate::change::Refused;
+use crate::notes::{Queued, fresh};
 use crate::out::{OutputSettings, warn};
 
 /// The queue of `packages install --aur`: the builds as the route allows,
@@ -28,12 +29,14 @@ pub fn queue_install(
     snapshot: &Snapshot,
     orders: &dyn AurOrderSource,
     route: Result<(), RouteProblemError>,
-) -> Result<ChangeSet, Refused> {
-    let mut changes = ChangeSet::default();
-    install_onto(packages, aur, snapshot, &mut changes)?;
-
-    filled(&mut changes, snapshot, orders, route, run_counter())?;
-    Ok(changes)
+) -> Result<Queued, Refused> {
+    fresh(
+        || "every package is installed already".to_owned(),
+        |changes| {
+            install_onto(packages, aur, snapshot, changes)?;
+            filled(changes, snapshot, orders, route)
+        },
+    )
 }
 
 /// Reads and fills the build orders of the queued AUR builds, the step every
@@ -47,9 +50,8 @@ pub fn filled(
     snapshot: &Snapshot,
     orders: &dyn AurOrderSource,
     route: Result<(), RouteProblemError>,
-    counter: u64,
 ) -> Result<(), Refused> {
-    let missing = read_into(changes, snapshot, orders, route, counter)
+    let missing = read_into(changes, snapshot, orders, route, run_counter())
         .map_err(|error| Refused::Unavailable(format!("no build run could be named: {error}")))?;
 
     match missing.first() {

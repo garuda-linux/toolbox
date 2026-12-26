@@ -8,7 +8,6 @@ use std::sync::Arc;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, Confirm};
-use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Mark;
 use toolbox_core::features::configs::PassedOver;
 use toolbox_core::features::configs::session::EditedFile;
@@ -27,7 +26,7 @@ use super::{
     FileRow, Unread, edit, file_listing, read_for_edit, read_problem, show, unknown, write_back,
 };
 use crate::out::{Out, OutputSettings};
-use crate::terminal::NoTerminal;
+use crate::testing::{terminal, without_terminal};
 
 const HOSTS: &str = r#"
 [[section]]
@@ -41,10 +40,13 @@ name = "Hosts"
 path = "/etc/hosts"
 "#;
 
-/// Reads every file as the one its links lead to.
-struct LeadsTo(&'static str);
+/// Answers every read of a root-owned file the same way.
+struct Answers<F>(F);
 
-impl ConfigFileSource for LeadsTo {
+impl<F> ConfigFileSource for Answers<F>
+where
+    F: Fn() -> Result<ConfigRead, ConfigReadError> + Send + Sync,
+{
     fn listing(&self, _entries: &[ConfigEntrySpec]) -> Listing {
         Listing::default()
     }
@@ -54,56 +56,38 @@ impl ConfigFileSource for LeadsTo {
         _path: &ConfigFilePath,
         _cancel: &Arc<AtomicBool>,
     ) -> Result<ConfigRead, ConfigReadError> {
+        (self.0)()
+    }
+
+    fn installed(&self, _editor: Editor) -> bool {
+        true
+    }
+
+    fn home_file(&self, _path: &HomePath) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// Reads every file as the one its links lead to.
+fn leads_to(path: &'static str) -> impl ConfigFileSource {
+    Answers(move || {
         Ok(ConfigRead {
-            path: ConfigFilePath::new(self.0).unwrap(),
+            path: ConfigFilePath::new(path).unwrap(),
             content: text("a\n"),
         })
-    }
-
-    fn installed(&self, _editor: Editor) -> bool {
-        true
-    }
-
-    fn home_file(&self, _path: &HomePath) -> Option<PathBuf> {
-        None
-    }
+    })
 }
 
-/// A terminal that answers nothing, so the edit stops at the read.
-struct Silent;
-
-impl Prompt for Silent {
-    fn is_terminal(&self) -> bool {
-        true
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        None
-    }
+fn hosts_listing() -> Listing {
+    let mut listing = Listing::default();
+    listing.insert(EntryId::new("hosts").unwrap(), Found::File { link: None });
+    listing
 }
 
-/// Refuses every read of a root-owned file the same way.
-struct Refusing(fn() -> ConfigReadError);
-
-impl ConfigFileSource for Refusing {
-    fn listing(&self, _entries: &[ConfigEntrySpec]) -> Listing {
-        Listing::default()
-    }
-
-    fn read(
-        &self,
-        _path: &ConfigFilePath,
-        _cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ConfigReadError> {
-        Err((self.0)())
-    }
-
-    fn installed(&self, _editor: Editor) -> bool {
-        true
-    }
-
-    fn home_file(&self, _path: &HomePath) -> Option<PathBuf> {
-        None
+fn edit_args(key: &str) -> ConfigEdit {
+    ConfigEdit {
+        key: key.to_owned(),
+        confirm: Confirm::default(),
     }
 }
 
@@ -242,7 +226,7 @@ fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
         what,
         detail: _,
         exit: _,
-    }) = read_for_edit(asked, &LeadsTo("/etc/sudoers"))
+    }) = read_for_edit(asked, &leads_to("/etc/sudoers"))
     else {
         panic!("the edit started");
     };
@@ -254,7 +238,7 @@ fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
 fn a_link_to_a_writable_file_is_edited_there() {
     let asked = ConfigEntryLocation::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
 
-    let (file, _) = read_for_edit(asked, &LeadsTo("/etc/hosts")).unwrap();
+    let (file, _) = read_for_edit(asked, &leads_to("/etc/hosts")).unwrap();
 
     assert_eq!(file.to_string(), "/etc/hosts");
 }
@@ -263,21 +247,14 @@ fn a_link_to_a_writable_file_is_edited_there() {
 /// `hosts`.
 fn edit_without_terminal(catalog: &str, key: &str) -> (Exit, Vec<u8>) {
     let catalog = ConfigFileCatalog::parse(catalog, "test.toml").unwrap();
-    let mut listing = Listing::default();
-    listing.insert(EntryId::new("hosts").unwrap(), Found::File { link: None });
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let args = ConfigEdit {
-        key: key.to_owned(),
-        confirm: Confirm::default(),
-    };
-
     let mut out = Vec::new();
     let exit = edit(
-        &args,
+        &edit_args(key),
         &catalog,
-        &listing,
-        &LeadsTo("/etc/hosts"),
-        &NoTerminal,
+        &hosts_listing(),
+        &leads_to("/etc/hosts"),
+        &without_terminal(),
         &runtime,
         &mut Out::new(&mut out, OutputSettings::default()),
     );
@@ -308,22 +285,22 @@ fn the_name_and_the_read_only_rule_come_before_the_terminal() {
 }
 
 /// The exit codes of `configs show hosts` and `configs edit hosts`.
-fn show_and_edit(source: &Refusing) -> (Exit, Exit) {
+fn show_and_edit(source: &dyn ConfigFileSource) -> (Exit, Exit) {
     let catalog = ConfigFileCatalog::parse(HOSTS, "test.toml").unwrap();
-    let mut listing = Listing::default();
-    listing.insert(EntryId::new("hosts").unwrap(), Found::File { link: None });
+    let listing = hosts_listing();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut out = Vec::new();
     let mut out = Out::new(&mut out, OutputSettings::default());
 
     let shown = show("hosts", &catalog, &listing, source, &mut out);
-    let args = ConfigEdit {
-        key: "hosts".to_owned(),
-        confirm: Confirm::default(),
-    };
-
     let edited = edit(
-        &args, &catalog, &listing, source, &Silent, &runtime, &mut out,
+        &edit_args("hosts"),
+        &catalog,
+        &listing,
+        source,
+        &terminal(&[]),
+        &runtime,
+        &mut out,
     );
 
     (shown, edited)
@@ -331,9 +308,9 @@ fn show_and_edit(source: &Refusing) -> (Exit, Exit) {
 
 #[test]
 fn show_and_edit_end_alike_for_each_refusal() {
-    let denied = Refusing(|| ConfigReadError::NotRun(Refusal::Denied));
-    let too_large = Refusing(|| ConfigReadError::Refused(FetchRefusal::TooLarge));
-    let missing = Refusing(|| ConfigReadError::Refused(FetchRefusal::Missing));
+    let denied = Answers(|| Err(ConfigReadError::NotRun(Refusal::Denied)));
+    let too_large = Answers(|| Err(ConfigReadError::Refused(FetchRefusal::TooLarge)));
+    let missing = Answers(|| Err(ConfigReadError::Refused(FetchRefusal::Missing)));
 
     assert_eq!(show_and_edit(&denied), (Exit::Refused, Exit::Refused));
     assert_eq!(show_and_edit(&too_large), (Exit::PageRule, Exit::PageRule));

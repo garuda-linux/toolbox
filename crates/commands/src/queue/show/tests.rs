@@ -39,21 +39,21 @@ fn every_change_has_its_number_in_plan_order() {
 
 #[test]
 fn a_number_picks_its_change() {
-    let picked = pick(&shown(), "3").unwrap();
+    let picked = pick(&shown(), &[], "3").unwrap();
 
     assert_eq!(picked, Removal::from(&shown()[2]));
 }
 
 #[test]
 fn a_name_picks_the_one_change_with_it() {
-    let picked = pick(&shown(), "firefox").unwrap();
+    let picked = pick(&shown(), &[], "firefox").unwrap();
 
     assert_eq!(picked.key, "firefox");
 }
 
 #[test]
 fn a_name_of_two_changes_wants_a_number() {
-    let refused = pick(&shown(), "cups").unwrap_err();
+    let refused = pick(&shown(), &[], "cups").unwrap_err();
 
     assert_eq!(refused.exit(), Exit::Usage);
     assert!(refused.message().contains("number"));
@@ -61,9 +61,12 @@ fn a_name_of_two_changes_wants_a_number() {
 
 #[test]
 fn an_unknown_number_or_name_is_refused_with_a_hint() {
-    assert_eq!(pick(&shown(), "9").unwrap_err().exit(), Exit::Unavailable);
+    assert_eq!(
+        pick(&shown(), &[], "9").unwrap_err().exit(),
+        Exit::Unavailable
+    );
 
-    let typo = pick(&shown(), "firefx").unwrap_err();
+    let typo = pick(&shown(), &[], "firefx").unwrap_err();
     assert_eq!(typo.exit(), Exit::Unavailable);
     assert!(typo.message().contains("firefox"));
 }
@@ -90,7 +93,7 @@ fn a_unit_named_without_its_type_is_picked_as_a_service() {
     let rows = rows(&changes.views(), worded);
 
     for (named, key) in [("gtbdel", "gtbdel.service"), ("gtbmask", "gtbmask.service")] {
-        let picked = pick(&rows, named).unwrap();
+        let picked = pick(&rows, &[], named).unwrap();
 
         assert_eq!(picked.key, key);
     }
@@ -104,7 +107,10 @@ fn a_package_is_never_picked_by_a_name_without_service() {
     changes.want::<Packages>("odd.service".parse().unwrap(), Toggle::On, &snapshot);
     let rows = rows(&changes.views(), worded);
 
-    assert_eq!(pick(&rows, "odd").unwrap_err().exit(), Exit::Unavailable);
+    assert_eq!(
+        pick(&rows, &[], "odd").unwrap_err().exit(),
+        Exit::Unavailable
+    );
 }
 
 /// The locale's key carries its character set, which no words print.
@@ -120,7 +126,7 @@ fn a_language_is_picked_by_the_name_the_list_prints() {
     let rows = rows(&changes.views(), worded);
 
     for named in ["fr_FR.UTF-8", "fr_FR.UTF-8 UTF-8"] {
-        assert_eq!(pick(&rows, named).unwrap().key, "fr_FR.UTF-8 UTF-8");
+        assert_eq!(pick(&rows, &[], named).unwrap().key, "fr_FR.UTF-8 UTF-8");
     }
 }
 
@@ -134,10 +140,10 @@ fn a_kernel_parameter_picks_the_change_that_lists_it() {
     let rows = rows(&changes.views(), worded);
 
     for named in ["gt4p=1", "quiet gt4p=1"] {
-        assert_eq!(pick(&rows, named).unwrap().domain, GrubDefaults::ID);
+        assert_eq!(pick(&rows, &[], named).unwrap().domain, GrubDefaults::ID);
     }
 
-    let typo = pick(&rows, "gt4p=").unwrap_err();
+    let typo = pick(&rows, &[], "gt4p=").unwrap_err();
     assert!(typo.message().contains("gt4p=1"), "{typo:?}");
 }
 
@@ -153,11 +159,12 @@ fn a_changes_own_name_goes_before_one_that_only_mentions_it() {
         domain: "memberships",
         key: "ada:wheel".to_owned(),
         change: "Add ada to wheel".to_owned(),
+        cut_off: false,
         names: vec!["ada".to_owned(), "wheel".to_owned()],
     });
 
-    assert_eq!(pick(&rows, "wheel").unwrap().domain, Packages::ID);
-    assert_eq!(pick(&rows, "ada").unwrap().domain, "memberships");
+    assert_eq!(pick(&rows, &[], "wheel").unwrap().domain, Packages::ID);
+    assert_eq!(pick(&rows, &[], "ada").unwrap().domain, "memberships");
 }
 
 #[test]
@@ -165,6 +172,48 @@ fn a_change_is_picked_by_the_line_the_list_prints() {
     let rows = shown();
 
     for row in &rows {
-        assert_eq!(pick(&rows, &row.change).unwrap(), Removal::from(row));
+        assert_eq!(pick(&rows, &[], &row.change).unwrap(), Removal::from(row));
     }
+}
+
+/// Two left out changes of one name have no numbers to tell them apart.
+#[test]
+fn a_name_a_left_out_change_shares_takes_nothing_back() {
+    let (firefox, cups): (Vec<_>, Vec<_>) =
+        shown().into_iter().partition(|row| row.key == "firefox");
+
+    assert_eq!(pick(&cups, &firefox, "firefox").unwrap().key, "firefox");
+
+    let refused = pick(&firefox, &cups, "cups").unwrap_err();
+    assert_eq!(refused.exit(), Exit::Usage);
+    assert!(refused.message().contains("all its words"));
+
+    for row in &cups {
+        assert_eq!(
+            pick(&firefox, &cups, &row.change).unwrap(),
+            Removal::from(row)
+        );
+    }
+
+    let both = pick(&cups[..1], &cups[1..], "cups").unwrap_err();
+    assert_eq!(both.exit(), Exit::Usage);
+}
+
+/// "Delete user ada" is left out while "ada into wheel" stays queued.
+#[test]
+fn a_left_out_change_of_that_name_goes_before_a_queued_one_that_mentions_it() {
+    let row = |key: &str, names: &[&str]| ChangeRow {
+        number: 1,
+        domain: "any",
+        key: key.to_owned(),
+        change: format!("change {key}"),
+        cut_off: false,
+        names: names.iter().map(ToString::to_string).collect(),
+    };
+
+    let queued = [row("ada wheel", &["ada", "wheel"])];
+    let left_out = [row("ada", &["ada"])];
+
+    assert_eq!(pick(&queued, &left_out, "ada").unwrap().key, "ada");
+    assert_eq!(pick(&queued, &left_out, "wheel").unwrap().key, "ada wheel");
 }

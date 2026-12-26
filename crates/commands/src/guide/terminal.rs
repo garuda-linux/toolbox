@@ -194,7 +194,7 @@ fn words(spans: &[Span]) -> String {
     for span in spans {
         text.push_str(&span.text);
         if let Some(Link::Web(address)) = &span.link
-            && *address != span.text
+            && address.as_str() != span.text
         {
             write!(text, " <{address}>").ok();
         }

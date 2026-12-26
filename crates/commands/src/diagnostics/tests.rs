@@ -1,9 +1,7 @@
 use core::sync::atomic::AtomicBool;
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use toolbox_cli::Exit;
-use toolbox_cli::confirm::Prompt;
 use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::diagnostics::page::Page;
 use toolbox_services::diagnostics::service::DiagnosticsNote;
@@ -15,7 +13,7 @@ use toolbox_system::DiagnosticSource;
 
 use super::{Share, collect};
 use crate::out::{Out, OutputSettings};
-use crate::testing::command;
+use crate::testing::{Reply, Scripted, command, terminal};
 
 struct Fixed(Outcome);
 
@@ -41,30 +39,8 @@ impl DiagnosticSource for Nameless {
     }
 }
 
-struct Answers(VecDeque<&'static str>);
-
-impl Prompt for Answers {
-    fn is_terminal(&self) -> bool {
-        true
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        self.0.pop_front().map(str::to_owned)
-    }
-}
-
-/// Answers yes, but a SIGTERM came while the question waited.
-struct TerminatedAtTheQuestion(Arc<crate::interrupt::Presses>);
-
-impl Prompt for TerminatedAtTheQuestion {
-    fn is_terminal(&self) -> bool {
-        true
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        self.0.signal(crate::interrupt::Signal::Terminate);
-        Some("y\n".to_owned())
-    }
+fn report() -> Outcome {
+    Outcome::Report("CPU: fast".to_owned())
 }
 
 fn run(outcome: Outcome, share: Share, answers: &[&'static str]) -> (Exit, String) {
@@ -88,7 +64,7 @@ fn collected(
         runtime.handle(),
         Arc::new(source),
         Arc::new(DryRunTransport),
-        &mut Answers(answers.iter().copied().collect()),
+        &mut terminal(answers),
         &mut Out::new(&mut out, OutputSettings::default()).with_errors(&mut errors),
     );
 
@@ -101,7 +77,7 @@ fn collected(
 
 #[test]
 fn the_report_is_printed_as_the_page_shows_it() {
-    let (exit, out) = run(Outcome::Report("CPU: fast".to_owned()), Share::Skip, &[]);
+    let (exit, out) = run(report(), Share::Skip, &[]);
 
     assert_eq!(exit, Exit::Success);
     assert!(out.contains("CPU: fast"), "{out}");
@@ -168,11 +144,7 @@ fn a_collection_without_a_report_says_why_on_standard_error() {
 
 #[test]
 fn an_upload_asks_first_and_prints_both_links() {
-    let (exit, out) = run(
-        Outcome::Report("CPU: fast".to_owned()),
-        Share::Asking,
-        &["y"],
-    );
+    let (exit, out) = run(report(), Share::Asking, &["y"]);
 
     assert_eq!(exit, Exit::Success);
     assert!(
@@ -185,11 +157,7 @@ fn an_upload_asks_first_and_prints_both_links() {
 
 #[test]
 fn a_declined_upload_keeps_the_report_local() {
-    let (exit, out) = run(
-        Outcome::Report("CPU: fast".to_owned()),
-        Share::Asking,
-        &["n"],
-    );
+    let (exit, out) = run(report(), Share::Asking, &["n"]);
 
     assert_eq!(exit, Exit::Declined);
     assert!(!out.contains("Uploaded"), "{out}");
@@ -237,22 +205,14 @@ fn an_upload_that_keeps_the_user_name_says_so_before_it_asks() {
 
 #[test]
 fn a_blank_line_sets_the_upload_question_apart() {
-    let (_, out) = run(
-        Outcome::Report("CPU: fast".to_owned()),
-        Share::Asking,
-        &["n"],
-    );
+    let (_, out) = run(report(), Share::Asking, &["n"]);
 
     assert!(out.ends_with("replaced before it goes: 0\n\n"), "{out:?}");
 }
 
 #[test]
 fn a_confirmed_upload_asks_nothing() {
-    let (exit, out) = run(
-        Outcome::Report("CPU: fast".to_owned()),
-        Share::Confirmed,
-        &[],
-    );
+    let (exit, out) = run(report(), Share::Confirmed, &[]);
 
     assert_eq!(exit, Exit::Success);
     assert!(out.contains("\n\nUploaded\n\n  link    "), "{out}");
@@ -268,9 +228,9 @@ fn a_signal_at_the_upload_question_ends_with_its_code_and_uploads_nothing() {
         Selection::One(Collector::Inxi),
         Share::Asking,
         runtime.handle(),
-        Arc::new(Fixed(Outcome::Report("CPU: fast".to_owned()))),
+        Arc::new(Fixed(report())),
         Arc::new(DryRunTransport),
-        &mut TerminatedAtTheQuestion(presses),
+        &mut Scripted::new([Reply::Terminated(presses)]),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 

@@ -15,13 +15,15 @@ use toolbox_core::features::locales::view::{list_unread, system_unread, toggle_p
 use toolbox_core::features::locales::{
     Refusal as LocaleRefusal, all_rows, choose_system, language_packs, toggle, wanted_enabled,
 };
-use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Plan, Toggle};
+use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
-use super::act::run;
-use super::change::{DATABASES_UNREAD, Refused, fresh, page_edit, why};
+use super::act::run_change;
+use super::change::{DATABASES_UNREAD, Refused, page_edit, why};
+use super::notes::{Queued, fresh};
 use super::out::{Listing, warn};
+use super::queue::Queueable;
 use super::{filter, listing, lists, spinner, system, unavailable};
 use crate::out::Out;
 
@@ -40,27 +42,21 @@ pub fn command(command: LocalesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
     let snapshot = spinner::while_reading(out.spin(), system);
     match command {
         LocalesCommand::List(list) => print(&list, &snapshot, out),
-        LocalesCommand::Enable(args) => run(
-            switch(&args, Toggle::On, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
-        LocalesCommand::Disable(args) => run(
-            switch(&args, Toggle::Off, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
-        LocalesCommand::System(args) => run(
-            system_locale(&args, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        LocalesCommand::Enable(args) => {
+            let change = Queueable::Locale(&args, Toggle::On);
+            let queued = switch(&args, Toggle::On, &snapshot);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+        }
+        LocalesCommand::Disable(args) => {
+            let change = Queueable::Locale(&args, Toggle::Off);
+            let queued = switch(&args, Toggle::Off, &snapshot);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+        }
+        LocalesCommand::System(args) => {
+            let change = Queueable::SystemLocale(&args);
+            let queued = system_locale(&args, &snapshot);
+            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+        }
         LocalesCommand::Packs(PacksCommand::List(read)) => packs(&read, &snapshot, out),
         LocalesCommand::Packs(PacksCommand::Install(args)) => {
             run_pack(&args, Toggle::On, &snapshot, runtime, out)
@@ -78,8 +74,9 @@ fn run_pack(
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
-    crate::packages::warn_unread_of(out.settings(), snapshot);
-    run(pack(args, want, snapshot), args.confirm, None, runtime, out)
+    let change = Queueable::Pack(args, want);
+    let queued = pack(args, want, snapshot);
+    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
 }
 
 fn print(list: &LocalesList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
@@ -132,7 +129,7 @@ fn system_read(snapshot: &Snapshot) -> Result<(), Refused> {
 ///
 /// [`Refused`] for a locale glibc does not offer here, the system's own
 /// one switched off, or a file that could not be read.
-pub fn switch(args: &LocaleArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn switch(args: &LocaleArgs, want: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
     let state = if want.is_on() {
         "enabled already"
     } else {
@@ -194,7 +191,7 @@ fn offered(
 /// # Errors
 ///
 /// [`Refused`] for a name that is no locale or one the page refuses.
-pub fn system_locale(args: &LocaleArgs, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn system_locale(args: &LocaleArgs, snapshot: &Snapshot) -> Result<Queued, Refused> {
     fresh(
         || format!("{} is the system language already", args.locale),
         |changes| system_locale_onto(args, snapshot, changes),
@@ -221,7 +218,7 @@ pub fn system_locale_onto(
 /// # Errors
 ///
 /// As [`pack_onto`].
-pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
+pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Queued, Refused> {
     let state = if want.is_on() {
         "installed already"
     } else {

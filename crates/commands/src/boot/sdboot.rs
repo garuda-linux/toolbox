@@ -12,16 +12,18 @@ use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::boot::view::{BootEntryId, EntryRow};
 use toolbox_core::features::boot::{self as boot, kernel, set_loader};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderTimeout, SdBootMenu};
-use toolbox_plan::{LoaderDefault, PackageName, Plan, Toggle};
+use toolbox_plan::{LoaderDefault, PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::boot::{CurrentLoader, SdBootKernel};
 
 use super::setting::toggle;
 use super::{entry_listing, unknown_kernel};
-use crate::act::run;
+use crate::act::run_change;
 use crate::boot::MAX_TIMEOUT;
-use crate::change::{Refused, fresh, why};
+use crate::change::{Refused, why};
+use crate::notes::{Queued, fresh};
 use crate::out::{Out, OutputSettings, print_one};
+use crate::queue::Queueable;
 use crate::settings::on_off_text;
 use crate::{print, unavailable};
 
@@ -150,23 +152,20 @@ pub fn read_menu(settings: OutputSettings) -> Option<SdBootMenu> {
 pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     // The page's own edits know where systemd-boot keeps them.
     if is_kernel_key(args.key) {
-        return run(
-            super::set(args, snapshot, || None),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        );
+        let change = Queueable::BootSet(args);
+        let queued = super::set(args, snapshot, || None);
+        return run_change(&change, queued, (snapshot, args.confirm), runtime, out);
     }
 
     let Some(menu) = read_menu(out.settings()) else {
         return unavailable(MENU_UNREAD, out);
     };
 
-    let planned = loader_setting(args.key, &args.value, &menu)
+    let queued = loader_setting(args.key, &args.value, &menu)
         .and_then(|setting| queue(setting, &menu, snapshot));
 
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::BootSet(args);
+    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
 }
 
 pub fn kernel_default(
@@ -179,10 +178,11 @@ pub fn kernel_default(
         return unavailable(MENU_UNREAD, out);
     };
 
-    let planned = default_kernel(&args.kernel, &menu, snapshot)
+    let queued = default_kernel(&args.kernel, &menu, snapshot)
         .and_then(|setting| queue(setting, &menu, snapshot));
 
-    run(planned, args.confirm, None, runtime, out)
+    let change = Queueable::DefaultKernel(args);
+    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
 }
 
 /// # Errors
@@ -248,7 +248,11 @@ pub fn default_kernel_onto(
     )
 }
 
-fn queue(setting: LoaderSetting, menu: &SdBootMenu, snapshot: &Snapshot) -> Result<Plan, Refused> {
+fn queue(
+    setting: LoaderSetting,
+    menu: &SdBootMenu,
+    snapshot: &Snapshot,
+) -> Result<Queued, Refused> {
     fresh(
         || "loader.conf has this setting already".to_owned(),
         |changes| want_onto(setting, menu, snapshot, changes),

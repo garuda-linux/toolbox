@@ -22,7 +22,7 @@ use toolbox_system::skel::shelf::{
 };
 
 use crate::act::run;
-use crate::apply::Branch;
+use crate::apply::{Branch, ToRun};
 use crate::change::Refused;
 use crate::interrupt::Ask;
 use crate::out::{Listing, Out, unavailable};
@@ -82,7 +82,7 @@ pub fn command(args: &ResetArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
                     runtime.handle(),
                     out,
                 ),
-                Err(refused) => run(Err(refused), args.confirm, None, runtime, out),
+                Err(refused) => run::<ToRun>(Err(refused), args.confirm, runtime, out),
             }
         }
     }

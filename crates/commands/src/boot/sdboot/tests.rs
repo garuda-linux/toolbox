@@ -272,6 +272,6 @@ fn remember_off_and_default_none_are_taken_while_it_is_on() {
 
     for (setting, value) in [(BootKey::Remember, "off"), (BootKey::Default, "none")] {
         let setting = loader_setting(setting, value, &menu).unwrap();
-        queue(setting, &menu, &Snapshot::default()).unwrap();
+        drop(queue(setting, &menu, &Snapshot::default()).unwrap());
     }
 }

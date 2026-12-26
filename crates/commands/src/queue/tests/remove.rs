@@ -13,8 +13,9 @@ use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::boot::CurrentLoader;
 use toolbox_state::parts::InstalledPackages;
 
-use super::super::{Failed, remove_change};
+use super::super::{Failed, held};
 use super::Kept;
+use super::show::with_a_refused_change;
 
 /// The AUR's names, or none while its copy cannot be read.
 struct Names(Option<AurNames>);
@@ -31,6 +32,18 @@ impl UnprobedReads for Names {
     fn loader(&self) -> Option<CurrentLoader> {
         None
     }
+}
+
+/// [`super::super::remove_change`] from the queue of `kept`.
+fn remove_change(
+    kept: &Kept,
+    snapshot: &Snapshot,
+    catalogs: &[&ToggleCatalog],
+    reads: &Names,
+    selector: &str,
+) -> Result<(Vec<ChangeView>, usize), Failed> {
+    let queue = held(kept, snapshot, |_| {})?;
+    super::super::remove_change(kept, (&queue, snapshot), catalogs, reads, selector)
 }
 
 fn name(text: &str) -> PackageName {
@@ -128,4 +141,26 @@ also = [{ package = "lib32-gamemode" }]
     assert_eq!(names(&taken), ["gamemode", "lib32-gamemode"]);
     assert_eq!(left, 1);
     assert_eq!(kept.keys(), ["gimp"]);
+}
+
+/// `queue show` prints no number for it, and the numbers of the others are
+/// the ones it prints.
+#[test]
+fn a_change_a_guard_left_out_goes_by_its_name_alone() {
+    for name in ["pacman", "Remove pacman"] {
+        let (kept, system) = with_a_refused_change();
+        let remove = |selector| remove_change(&kept, &system, &[], &Names(None), selector);
+
+        let failed = remove("2").unwrap_err();
+        assert_eq!(failed.exit(), Exit::Unavailable);
+        assert_eq!(kept.keys(), ["firefox", "pacman"]);
+
+        let (taken, left) = remove(name).unwrap();
+        assert_eq!(names(&taken), ["pacman"]);
+        assert_eq!(left, 1);
+        assert_eq!(kept.keys(), ["firefox"]);
+
+        let (numbered, _) = remove("1").unwrap();
+        assert_eq!(names(&numbered), ["firefox"]);
+    }
 }

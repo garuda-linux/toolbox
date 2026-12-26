@@ -1,25 +1,26 @@
 mod agent;
+mod agreed;
 mod cancel;
 mod echo;
 mod ended;
 mod json;
 mod unasked;
 
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use tokio::process::Command as Process;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::{Prompt, Typed};
+use toolbox_cli::confirm::Typed;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
 use toolbox_plan::{
     Plan, Questions, RemoteAction, RootAction, StepId, Upgrader, UserAction, VariantArray as _,
 };
 use toolbox_services::apply::Launcher;
 
-use super::carry_out;
+use super::{ToRun, carry_out};
 use crate::out::{Out, OutputSettings};
+use crate::testing::{Scripted, terminal, without_terminal};
 
 const NO_AGENT: &str = "Error executing command as another user: No authentication agent found.";
 
@@ -34,21 +35,6 @@ impl Launcher for Script {
 
     fn mode(&self) -> Mode {
         Mode::DryRun
-    }
-}
-
-struct Answers {
-    terminal: bool,
-    answers: VecDeque<&'static str>,
-}
-
-impl Prompt for Answers {
-    fn is_terminal(&self) -> bool {
-        self.terminal
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        self.answers.pop_front().map(str::to_owned)
     }
 }
 
@@ -100,7 +86,7 @@ fn plan() -> Plan {
     Plan::root(RootAction::RefreshKeyring)
 }
 
-fn run(plan: Plan, yes: bool, prompt: &mut Answers, outcome: Outcome) -> (Exit, String) {
+fn run(plan: Plan, yes: bool, prompt: &mut Scripted, outcome: Outcome) -> (Exit, String) {
     run_with(helper(outcome), plan, yes, prompt)
 }
 
@@ -108,7 +94,7 @@ fn run_with(
     launcher: Arc<dyn Launcher>,
     plan: Plan,
     yes: bool,
-    prompt: &mut Answers,
+    prompt: &mut Scripted,
 ) -> (Exit, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut out = Vec::new();
@@ -119,7 +105,6 @@ fn run_with(
             dry_run: false,
             json: false,
         },
-        None,
         runtime.handle(),
         launcher,
         prompt,
@@ -127,20 +112,6 @@ fn run_with(
     );
 
     (exit, String::from_utf8(out).unwrap())
-}
-
-fn terminal(answers: &[&'static str]) -> Answers {
-    Answers {
-        terminal: true,
-        answers: answers.iter().copied().collect(),
-    }
-}
-
-fn without_terminal() -> Answers {
-    Answers {
-        terminal: false,
-        answers: VecDeque::new(),
-    }
 }
 
 #[test]
@@ -156,7 +127,6 @@ fn the_plan_is_shown_then_carried_out_with_its_output() {
         out.contains("\n● Refresh the keyring\n│  keyring refreshed\n✓ Refresh"),
         "{out}"
     );
-    assert!(out.contains("keyring refreshed"), "{out}");
 }
 
 #[test]
@@ -197,13 +167,16 @@ fn an_empty_plan_has_nothing_to_ask() {
     assert_eq!(out, "Nothing to do: the system is as asked already.\n");
 }
 
-fn through(words: &'static str, prompt: &mut Answers) -> (Exit, String) {
-    let launcher = Arc::new(Refusing {
+/// A pkexec that ends with `words`, and the sudo that works after it.
+fn refusing(words: &'static str) -> Arc<Refusing> {
+    Arc::new(Refusing {
         words,
         then: helper(Outcome::Succeeded),
-    });
+    })
+}
 
-    run_with(launcher, plan(), true, prompt)
+fn through(words: &'static str, prompt: &mut Scripted) -> (Exit, String) {
+    run_with(refusing(words), plan(), true, prompt)
 }
 
 #[test]
@@ -262,9 +235,11 @@ fn a_dry_run_prints_the_plan_and_never_asks_or_runs() {
     };
 
     let exit = carry_out(
-        plan(),
+        ToRun {
+            plan: plan(),
+            typed: Some(Typed::removal("alice")),
+        },
         confirm,
-        Some(&Typed::removal("alice")),
         runtime.handle(),
         helper(Outcome::Succeeded),
         &mut piped,
@@ -300,10 +275,7 @@ fn a_split_plan_is_never_retried_through_sudo() {
         },
     )]);
 
-    let launcher = Arc::new(Refusing {
-        words: "pkexec must be setuid root",
-        then: helper(Outcome::Succeeded),
-    });
+    let launcher = refusing("pkexec must be setuid root");
 
     let (exit, out) = run_with(launcher, split, true, &mut terminal(&[]));
 

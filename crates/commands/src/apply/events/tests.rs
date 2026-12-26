@@ -6,13 +6,12 @@ use toolbox_core::features::console::StepKind;
 use toolbox_core::testing::features::packages::mirror::PACMAN_404_STDOUT;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{
-    Area, PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
-    UserName,
+    Area, Plan, PlannedAction, RootAction, ShellPath, StepId, UserAction, UserName,
 };
 use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
-use super::{Events, error, needs_typing, planned};
+use super::{Events, error, planned};
 use crate::testing::ticking;
 
 const PLAN: PlanId = PlanId::new(1);
@@ -263,20 +262,6 @@ fn an_error_line_splits_off_its_hint() {
             "\n"
         )
     );
-}
-
-#[test]
-fn paru_needs_typing_and_a_root_step_does_not() {
-    assert!(needs_typing(&PlannedAction::User(UserAction::UpgradeAur)));
-    assert!(needs_typing(&PlannedAction::User(UserAction::InstallAur {
-        packages: TargetList::one(PackageName::new("yay-bin").unwrap()),
-    })));
-    assert!(!needs_typing(&PlannedAction::User(
-        UserAction::GarudaHealth
-    )));
-    assert!(!needs_typing(&PlannedAction::Root(
-        RootAction::RefreshKeyring
-    )));
 }
 
 const fn finished(succeeded: bool) -> Report {

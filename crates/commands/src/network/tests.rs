@@ -12,7 +12,7 @@ use toolbox_plan::{HostName, KernelModule, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::network::hardware::Device;
 use toolbox_state::network::{
-    DefaultRoute, InterfaceCard, Link, Radio, RadioAccess, RadioSwitch, RadioTarget, Signal, Subnet,
+    DefaultRoute, InterfaceCard, Link, Radio, RadioAccess, Signal, Subnet,
 };
 use toolbox_system::{NetworkSource, ProbeError};
 
@@ -33,10 +33,6 @@ impl NetworkSource for Broken {
 
     fn radio_access(&self) -> RadioAccess {
         RadioAccess::Missing
-    }
-
-    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        Err(ProbeError::Unavailable)
     }
 
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
@@ -63,10 +59,6 @@ impl NetworkSource for NoRoute {
         RadioAccess::Missing
     }
 
-    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
         Err(ProbeError::Unavailable)
     }
@@ -74,6 +66,20 @@ impl NetworkSource for NoRoute {
     fn usb_devices(&self) -> Result<Vec<Device>, ProbeError> {
         Err(ProbeError::Unavailable)
     }
+}
+
+/// `network status` of `source` with `cards`: the exit and standard output.
+fn shown(read: Read, source: &dyn NetworkSource, cards: &[InterfaceCard]) -> (Exit, String) {
+    let mut out = Vec::new();
+    let exit = status(
+        read,
+        source,
+        || Ok(interface_views(cards)),
+        || Ok(Vec::new()),
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    (exit, String::from_utf8(out).unwrap())
 }
 
 fn host() -> HostName {
@@ -122,19 +128,11 @@ fn a_failed_read_is_no_missing_router_and_ends_as_a_failure() {
     let unread: Vec<Unread> = view(&Broken).unread.iter().map(|(what, _)| *what).collect();
     assert_eq!(unread, [Unread::Router, Unread::Radios]);
 
-    let mut out = Vec::new();
-    let exit = status(
-        Read { json: false },
-        &Broken,
-        || Ok(Vec::new()),
-        || Ok(Vec::new()),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
-
-    let text = String::from_utf8(out).unwrap();
+    let (exit, text) = shown(Read { json: false }, &Broken, &[]);
 
     assert_eq!(exit, Exit::Failure);
     assert!(text.contains("router     not read\n"), "{text}");
+    assert!(!text.contains("rfkill refused"), "{text}");
     assert!(!text.contains("error:"), "{text}");
 }
 
@@ -164,32 +162,8 @@ fn drivers_are_on_unless_blacklisted() {
 }
 
 #[test]
-fn a_failed_read_keeps_the_program_s_words_out_of_the_output() {
-    let mut out = Vec::new();
-    status(
-        Read { json: false },
-        &Broken,
-        || Ok(Vec::new()),
-        || Ok(Vec::new()),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
-    let text = String::from_utf8(out).unwrap();
-
-    assert!(!text.contains("rfkill refused"), "{text}");
-    assert!(!text.contains("error:"), "{text}");
-}
-
-#[test]
 fn an_unread_router_is_not_none_and_leaves_no_gap_for_its_error() {
-    let mut out = Vec::new();
-    status(
-        Read { json: false },
-        &NoRoute,
-        || Ok(Vec::new()),
-        || Ok(Vec::new()),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
-    let text = String::from_utf8(out).unwrap();
+    let (_, text) = shown(Read { json: false }, &NoRoute, &[]);
 
     assert!(text.contains("router     not read\n"), "{text}");
     assert!(!text.contains("\n\n\n"), "{text}");
@@ -198,16 +172,9 @@ fn an_unread_router_is_not_none_and_leaves_no_gap_for_its_error() {
 
 #[test]
 fn json_stays_json_when_a_read_fails() {
-    let mut out = Vec::new();
-    status(
-        Read { json: true },
-        &Broken,
-        || Ok(Vec::new()),
-        || Ok(Vec::new()),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
+    let (_, text) = shown(Read { json: true }, &Broken, &[]);
 
-    serde_json::from_slice::<serde_json::Value>(&out).unwrap();
+    serde_json::from_str::<serde_json::Value>(&text).unwrap();
 }
 
 #[test]
@@ -275,15 +242,7 @@ fn one_empty_line_stands_before_each_connection() {
         link: Link::Wired { speed: Some(1000) },
     };
 
-    let mut out = Vec::new();
-    status(
-        Read { json: false },
-        &NoRoute,
-        || Ok(interface_views(&[card])),
-        || Ok(Vec::new()),
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
-    let text = String::from_utf8(out).unwrap();
+    let (_, text) = shown(Read { json: false }, &NoRoute, &[card]);
 
     assert!(text.contains("enp1s0"), "{text}");
     assert!(!text.contains("\n\n\n"), "{text}");

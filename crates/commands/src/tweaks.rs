@@ -17,9 +17,11 @@ use toolbox_core::features::tweaks::{self, Tweak};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, VariantArray as _};
 use toolbox_state::Snapshot;
 
-use crate::act::run;
-use crate::change::{Refused, fresh, why};
+use crate::act::run_change;
+use crate::change::{Refused, why};
+use crate::notes::fresh;
 use crate::out::{Listing, Out};
+use crate::queue::Queueable;
 use crate::{filter, system};
 
 /// What a part reads as before its probe delivered it.
@@ -67,12 +69,13 @@ pub fn command(command: &TweaksCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         TweaksCommand::UpdateFlag(args) => args.confirm,
     };
 
-    let planned = fresh(
+    let queued = fresh(
         || unchanged(command, &snapshot),
         |changes| onto(command, &snapshot, changes),
     );
 
-    run(planned, confirm, None, runtime, out)
+    let change = Queueable::Tweak(command);
+    run_change(&change, queued, (&snapshot, confirm), runtime, out)
 }
 
 /// The page's wish behind `command`, onto `changes`. A wish the system

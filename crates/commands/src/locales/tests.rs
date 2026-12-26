@@ -184,10 +184,7 @@ fn unread(probe: Probe) -> Snapshot {
 fn no_locale_changes_while_the_enabled_ones_could_not_be_read() {
     let snapshot = unread(Probe::EnabledLocales);
     let french = locale("fr_FR.UTF-8");
-    let firefox = PackArgs {
-        package: "firefox-i18n-de".parse().unwrap(),
-        confirm: Confirm::default(),
-    };
+    let firefox = pack_args("firefox-i18n-de");
 
     for refused in [
         switch(&french, Toggle::On, &snapshot),
@@ -208,7 +205,7 @@ fn an_unread_locale_conf_keeps_a_locale_from_going() {
     let snapshot = unread(Probe::SystemLocale);
     let french = locale("fr_FR.UTF-8");
 
-    switch(&french, Toggle::On, &snapshot).unwrap();
+    drop(switch(&french, Toggle::On, &snapshot).unwrap());
 
     for refused in [
         switch(&french, Toggle::Off, &snapshot),

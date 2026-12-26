@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use toolbox_cli::args::UnitChange;
 use toolbox_cli::confirm::Typed;
 use toolbox_core::ChangeSet;
@@ -12,8 +10,10 @@ use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
 use toolbox_services::i18n::{Arg, FALLBACK, text_with_in};
 use toolbox_state::Snapshot;
 use toolbox_state::services::{ActiveState, Reload, UnitMask};
+use toolbox_text::joined;
 
-use super::{Refused, fresh};
+use super::Refused;
+use crate::notes::{Queued, fresh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnitLookup {
@@ -33,35 +33,48 @@ pub struct FoundUnit {
     pub no_boot_switch: Option<NoBootSwitch>,
 }
 
+/// What `change` runs at once, `None` for one that goes through the queue.
+pub const fn at_once(change: UnitChange) -> Option<UnitOperation> {
+    match change {
+        UnitChange::Start => Some(UnitOperation::Start),
+        UnitChange::Stop => Some(UnitOperation::Stop),
+        UnitChange::Restart => Some(UnitOperation::Restart),
+        UnitChange::Reload => Some(UnitOperation::Reload),
+        UnitChange::Enable | UnitChange::Disable | UnitChange::Mask | UnitChange::Unmask => None,
+    }
+}
+
 /// # Errors
 ///
 /// [`Refused`] for a unit systemd lacks, or a start of a running unit
 /// and a stop of a stopped one, as the page greys those out.
+pub fn control(
+    operation: UnitOperation,
+    scope: UnitScope,
+    unit: &UnitName,
+    lookup: UnitLookup,
+) -> Result<Plan, Refused> {
+    let now = found(unit, lookup)?;
+
+    control_refusal(operation, now.active, now.mask, now.reload).map_or_else(
+        || Ok(plan_control(operation, scope, unit.clone())),
+        |refusal| Err(refused(unit, scope, refusal)),
+    )
+}
+
+/// # Errors
+///
+/// As [`service_onto`].
 pub fn service(
     change: UnitChange,
     scope: UnitScope,
     unit: &UnitName,
     lookup: UnitLookup,
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    let now = found(unit, lookup)?;
-
-    let operation = match change {
-        UnitChange::Start => UnitOperation::Start,
-        UnitChange::Stop => UnitOperation::Stop,
-        UnitChange::Restart => UnitOperation::Restart,
-        UnitChange::Reload => UnitOperation::Reload,
-        UnitChange::Enable | UnitChange::Disable | UnitChange::Mask | UnitChange::Unmask => {
-            return fresh(
-                || already(change, scope, unit),
-                |changes| service_onto(change, scope, unit, lookup, snapshot, changes),
-            );
-        }
-    };
-
-    control_refusal(operation, now.active, now.mask, now.reload).map_or_else(
-        || Ok(plan_control(operation, scope, unit.clone())),
-        |refusal| Err(refused(unit, scope, refusal)),
+) -> Result<Queued, Refused> {
+    fresh(
+        || already(change, scope, unit),
+        |changes| service_onto(change, scope, unit, lookup, snapshot, changes),
     )
 }
 
@@ -127,12 +140,21 @@ pub fn session_unit(change: UnitChange, unit: &UnitName) -> Option<Typed> {
         UnitChange::Start | UnitChange::Reload | UnitChange::Enable | UnitChange::Unmask => false,
     };
 
-    asks.then(|| Typed {
-        name: unit.to_string(),
+    asks.then(|| session_units(&[unit.as_str()])).flatten()
+}
+
+/// [`session_unit`] of several changes at once: every name is typed. `None`
+/// without a unit.
+pub fn session_units(units: &[&str]) -> Option<Typed> {
+    let shown = joined(units.iter().copied());
+    let count = Arg::from(units.len());
+
+    (!units.is_empty()).then(|| Typed {
+        name: units.join(" "),
         risk: text_with_in(
             &FALLBACK,
             "services-ask-why",
-            &[("unit", Arg::from(unit.as_str()))],
+            &[("count", count), ("unit", Arg::from(&shown))],
         ),
     })
 }
@@ -179,9 +201,7 @@ fn found(unit: &UnitName, lookup: UnitLookup) -> Result<FoundUnit, Refused> {
         _ if unit.is_template() => missing(),
         UnitLookup::Found(found) => Ok(found),
         UnitLookup::Missing => missing(),
-        UnitLookup::Unread => Err(Refused::Unavailable(
-            "not available: systemd could not be asked for its units".to_owned(),
-        )),
+        UnitLookup::Unread => Err(Refused::unread("systemd could not be asked for its units")),
     }
 }
 
@@ -205,50 +225,6 @@ fn already(change: UnitChange, scope: UnitScope, unit: &UnitName) -> String {
             format!("{unit} is as asked already")
         }
     }
-}
-
-/// `refused` of `change`, or [`dead_link`] for a switch-off that has nothing
-/// to do.
-pub fn left_links(
-    refused: Refused,
-    change: UnitChange,
-    (scope, unit): (UnitScope, &UnitName),
-    links: impl FnOnce() -> Vec<PathBuf>,
-) -> Refused {
-    if change != UnitChange::Disable
-        || !matches!(refused, Refused::NothingToDo(_) | Refused::Unknown(_))
-    {
-        return refused;
-    }
-
-    dead_link(scope, unit, &links()).unwrap_or(refused)
-}
-
-/// Says that a deleted unit file left `links` behind. systemd names no such
-/// unit, so nothing here can switch it off, and a file put back would start
-/// with them.
-pub fn dead_link(scope: UnitScope, unit: &UnitName, links: &[PathBuf]) -> Option<Refused> {
-    if links.is_empty() {
-        return None;
-    }
-
-    let left = format!(
-        "{unit} has no unit file any more, but the link that started it {} is still there",
-        started(scope)
-    );
-
-    let commands = links.iter().map(|link| {
-        let rm = if link.starts_with("/etc") {
-            "sudo rm"
-        } else {
-            "rm"
-        };
-
-        format!("remove it with: {rm} '{}'", link.display())
-    });
-
-    let message: Vec<String> = core::iter::once(left).chain(commands).collect();
-    Some(Refused::Rule(message.join("\n")))
 }
 
 /// `systemctl enable` and `disable` leave such a unit as it is.
