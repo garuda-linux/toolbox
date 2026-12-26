@@ -65,7 +65,7 @@ commands for the mouse:
 
 | Menu         | Entries                                                                                        |
 | ------------ | ---------------------------------------------------------------------------------------------- |
-| **File**     | **Review and Apply…**, **Remove All Changes…**, **Quit**                                       |
+| **File**     | **Review and Apply…**, **Clear Queue…**, **Quit**                                              |
 | **View**     | **Expanded Sidebar**, **Console**, **Zoom In**, **Zoom Out**, **Reset Zoom**                   |
 | **Go**       | **Search This Page**, **Command Palette** and the pages                                        |
 | **Settings** | **Configure Garuda Toolbox…**                                                                  |

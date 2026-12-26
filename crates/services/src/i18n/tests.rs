@@ -107,11 +107,16 @@ fn threads_that_ask_for_a_new_text_at_once_get_one_copy() {
 #[test]
 fn the_german_question_and_its_button_say_the_same_word() {
     let german = "de-DE".parse().unwrap();
-    let many = [("count", Arg::from(3_usize))];
-    let title = text_with_in(&german, "changes-remove-all-title", &many);
-    let button = text_with_in(&german, "changes-remove-all", &many);
+    let title = text_in(&german, "changes-clear-title");
+    let button = text_in(&german, "changes-clear");
 
-    let verb = |text: &str| text.split(' ').next_back().map(str::to_owned);
+    let verb = |text: &str| {
+        text.trim_end_matches('?')
+            .split(' ')
+            .next_back()
+            .map(str::to_owned)
+    };
+
     assert_eq!(verb(&title), verb(&button), "{title}, {button}");
 }
 

@@ -93,7 +93,7 @@ fn changes_panel() {
     harness.run();
     results.add(harness.try_snapshot("changes/popover_dark"));
 
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
     results.add(harness.try_snapshot("changes/question_dark"));
 }
@@ -324,7 +324,7 @@ fn frost_in_light() {
     let mut dialog = app(Theme::Light, setup());
     dialog.get_by_label("Review").click();
     dialog.run();
-    dialog.get_by_label("Remove…").click();
+    dialog.get_by_label("Clear Queue…").click();
     dialog.run();
     results.add(dialog.try_snapshot("frost/question_light"));
 

@@ -23,26 +23,18 @@ changes-apply-all =
 # The button that drops one change, named after it for screen readers.
 changes-remove = „{ $change }“ verwerfen
 # Asks first, hence the ellipsis.
-changes-remove-all-ask =
+changes-clear-ask = Alle verwerfen…
+changes-clear = Alle verwerfen
+changes-clear-question =
     { $count ->
-        [one] Verwerfen…
-       *[other] Alle verwerfen…
-    }
-changes-remove-all = Alle verwerfen
-changes-remove-all-question =
-    { $count ->
-        [one] Vorgemerkte Änderung verwerfen?
-       *[other] Alle { $count } vorgemerkten Änderungen verwerfen?
+        [one] Die vorgemerkte Änderung wird verworfen. Am System ändert sich nichts.
+       *[other] Alle { $count } vorgemerkten Änderungen werden verworfen. Am System ändert sich nichts.
     }
 changes-apply = Übernehmen
 # The question before a queue is applied that blocks what the session lives on or turns it off.
 changes-ask-title = Benötigte Dienste ändern?
 # The title of the question that removes every queued change.
-changes-remove-all-title =
-    { $count ->
-        [one] Änderung verwerfen
-       *[other] Alle Änderungen verwerfen
-    }
+changes-clear-title = Alle Änderungen verwerfen?
 changes-keep = Behalten
 # Tag of a change whose last apply stopped before all its steps ended well.
 change-unfinished = Nicht abgeschlossen

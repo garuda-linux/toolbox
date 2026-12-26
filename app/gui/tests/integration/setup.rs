@@ -161,7 +161,7 @@ fn on_the_summary_the_queue_shows_only_for_the_review() {
     harness.get_by_label("Review and Apply").click();
     harness.run();
     assert!(queued_shown(harness));
-    assert!(harness.query_by_label("Remove…").is_some());
+    assert!(harness.query_by_label("Clear Queue…").is_some());
 
     harness.get_by_label("Hide").click();
     harness.run();

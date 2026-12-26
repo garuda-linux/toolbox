@@ -83,15 +83,15 @@ fn one_change_is_removed_by_its_own_button() {
 }
 
 #[test]
-fn removing_all_asks_first_and_keeping_them_changes_nothing() {
+fn clearing_the_queue_asks_first_and_keeping_them_changes_nothing() {
     let mut harness = app_with(&["firefox", "vlc"]);
     review(&mut harness);
 
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
     assert!(
         harness
-            .query_by_label("Remove all 2 queued changes?")
+            .query_by_label("All 2 queued changes are dropped. Your system stays as it is.")
             .is_some()
     );
 
@@ -101,13 +101,13 @@ fn removing_all_asks_first_and_keeping_them_changes_nothing() {
 }
 
 #[test]
-fn removing_all_after_the_question_empties_the_queue() {
+fn clearing_after_the_question_empties_the_queue() {
     let mut harness = app_with(&["firefox", "vlc"]);
     review(&mut harness);
 
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
-    harness.get_by_label("Remove All").click();
+    harness.get_by_label("Clear Queue").click();
     harness.run();
 
     assert!(harness.query_by_label_contains("queued").is_none());

@@ -4144,14 +4144,14 @@
     "changes-remove": {
       "string": "„{change}“ verwerfen"
     },
-    "changes-remove-all-ask": {
-      "string": "{count, plural, one {Verwerfen…} other {Alle verwerfen…}}"
+    "changes-clear-ask": {
+      "string": "Alle verwerfen…"
     },
-    "changes-remove-all": {
+    "changes-clear": {
       "string": "Alle verwerfen"
     },
-    "changes-remove-all-question": {
-      "string": "{count, plural, one {Vorgemerkte Änderung verwerfen?} other {Alle {count} vorgemerkten Änderungen verwerfen?}}"
+    "changes-clear-question": {
+      "string": "{count, plural, one {Die vorgemerkte Änderung wird verworfen. Am System ändert sich nichts.} other {Alle {count} vorgemerkten Änderungen werden verworfen. Am System ändert sich nichts.}}"
     },
     "changes-apply": {
       "string": "Übernehmen"
@@ -4159,8 +4159,8 @@
     "changes-ask-title": {
       "string": "Benötigte Dienste ändern?"
     },
-    "changes-remove-all-title": {
-      "string": "{count, plural, one {Änderung verwerfen} other {Alle Änderungen verwerfen}}"
+    "changes-clear-title": {
+      "string": "Alle Änderungen verwerfen?"
     },
     "changes-keep": {
       "string": "Behalten"

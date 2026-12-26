@@ -13,11 +13,11 @@ pub(super) fn ask_to_clear(
     commands: &CommandSender,
 ) {
     let counted = |id: &str| i18n::text_with(ctx, id, &[("count", Arg::from(count))]);
-    let title = counted("changes-remove-all-title");
+    let title = i18n::text(ctx, "changes-clear-title");
     let close = i18n::text(ctx, "dialog-close");
-    let body = counted("changes-remove-all-question");
+    let body = counted("changes-clear-question");
     let cancel = counted("changes-keep");
-    let confirm = counted("changes-remove-all");
+    let confirm = i18n::text(ctx, "changes-clear");
     let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, Id::unique("toolbox_gui::changes::clear"), texts);

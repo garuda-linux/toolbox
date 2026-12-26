@@ -24,30 +24,18 @@ changes-apply-all =
 # The button that drops one change, named after it for screen readers.
 changes-remove = Remove “{ $change }”
 # Asks first, hence the ellipsis.
-changes-remove-all-ask =
+changes-clear-ask = Clear Queue…
+changes-clear = Clear Queue
+changes-clear-question =
     { $count ->
-        [one] Remove…
-       *[other] Remove All…
-    }
-changes-remove-all =
-    { $count ->
-        [one] Remove Change
-       *[other] Remove All
-    }
-changes-remove-all-question =
-    { $count ->
-        [one] Remove the queued change?
-       *[other] Remove all { $count } queued changes?
+        [one] The queued change is dropped. Your system stays as it is.
+       *[other] All { $count } queued changes are dropped. Your system stays as it is.
     }
 changes-apply = Apply
 # The question before a queue is applied that blocks what the session lives on or turns it off.
 changes-ask-title = Change What Your Session Needs?
 # The title of the question that removes every queued change.
-changes-remove-all-title =
-    { $count ->
-        [one] Remove the Change
-       *[other] Remove All Changes
-    }
+changes-clear-title = Clear the Queue?
 changes-keep =
     { $count ->
         [one] Keep It

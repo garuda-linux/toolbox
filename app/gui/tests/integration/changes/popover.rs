@@ -131,7 +131,7 @@ fn the_popover_steps_aside_for_the_question_and_comes_back() {
     let mut harness = app_with(&["firefox", "vlc"]);
     review(&mut harness);
 
-    harness.get_by_label("Remove All…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
     assert!(pane(&harness, "Changes to apply").is_none());
 
@@ -155,7 +155,7 @@ fn the_popover_opens_upward_from_the_footer() {
     );
 }
 
-/// Remove All stands at the list's bottom left, where a note at the page's
+/// Clear Queue stands at the list's bottom left, where a note at the page's
 /// bottom centre reaches.
 #[test]
 fn a_note_stands_above_the_popover() {
@@ -215,12 +215,12 @@ fn the_question_for_one_change_names_it_alone() {
     let mut harness = app_with(&["firefox"]);
     review(&mut harness);
 
-    harness.get_by_label("Remove…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Dialog, "Remove the Change")
+            .query_by_role_and_label(Role::Dialog, "Clear the Queue?")
             .is_some()
     );
     harness.get_by_label("Keep It").click();
@@ -236,7 +236,7 @@ fn asked_to_remove_all() -> Harness<'static, App> {
     harness.run();
     harness.key_press(Key::Enter);
     harness.run();
-    harness.get_by_label("Remove All…").focus();
+    harness.get_by_label("Clear Queue…").focus();
     harness.run();
     harness.key_press(Key::Enter);
     harness.run();
@@ -246,7 +246,7 @@ fn asked_to_remove_all() -> Harness<'static, App> {
 
 fn asking(harness: &Harness<'static, App>) -> bool {
     harness
-        .query_by_label("Remove all 2 queued changes?")
+        .query_by_label("All 2 queued changes are dropped. Your system stays as it is.")
         .is_some()
 }
 
@@ -271,7 +271,7 @@ fn a_closed_remove_all_question_gives_the_focus_back_to_remove_all() {
         assert!(!asking(&harness), "{key:?}");
         assert_eq!(
             focused(&harness).as_deref(),
-            Some("Remove All…"),
+            Some("Clear Queue…"),
             "after {key:?}"
         );
     }

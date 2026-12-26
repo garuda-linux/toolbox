@@ -12,15 +12,14 @@ use super::PALETTE;
 use crate::common::{press_ctrl as press, queued_shown};
 use crate::console::{JAVA, app, succeeding_script};
 
-const QUESTION: &str = "Remove the queued change?";
+const QUESTION: &str = "The queued change is dropped. Your system stays as it is.";
 
-/// Home with a queue that would apply, and the question about removing all
-/// of it.
+/// Home with a queue that would apply, and the question about clearing it.
 fn asked() -> (Harness<'static, App>, Runtime) {
     let (mut harness, runtime) = app(succeeding_script(), JAVA);
     harness.get_by_label("Review").click();
     harness.run();
-    harness.get_by_label("Remove…").click();
+    harness.get_by_label("Clear Queue…").click();
     harness.run();
     assert!(question_open(&harness));
     (harness, runtime)

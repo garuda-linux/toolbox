@@ -34,8 +34,8 @@ pub fn steps() -> Vec<Step> {
         // only for its review, which the Console would cover.
         Step::click("Hide the Console"),
         Step::click("Review and Apply"),
-        Step::click("Remove…"),
-        Step::click("Remove Change"),
+        Step::click("Clear Queue…"),
+        Step::click("Clear Queue"),
         Step::wait("Done"),
         Step::Shot("setup-success"),
         Step::click("Finish Setup"),

@@ -335,18 +335,13 @@ fn popover(
     (scrolled.inner_rect.height().min(whole), whole)
 }
 
-/// Remove all at the left, Apply at the right. While the build orders of an
+/// Clear Queue at the left, Apply at the right. While the build orders of an
 /// Apply are read, Cancel beside Apply drops that Apply.
 fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &CommandSender) {
     let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
-        let remove_all = i18n::text_with(
-            &ctx,
-            "changes-remove-all-ask",
-            &[("count", Arg::from(count))],
-        );
-
-        if pill_button(ui, &remove_all, ButtonKind::Soft).clicked() {
+        let clear = i18n::text(&ctx, "changes-clear-ask");
+        if pill_button(ui, &clear, ButtonKind::Soft).clicked() {
             commands.send(UiCommand::ClearChanges);
         }
 

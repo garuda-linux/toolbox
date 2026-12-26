@@ -3,7 +3,7 @@
 Most changes wait in a queue until you apply them, so you can collect several
 and enter your password once.
 
-![The list of queued changes above the footer, with Remove All… and Apply](images/changes-popover.png)
+![The list of queued changes above the footer, with Clear Queue… and Apply](images/changes-popover.png)
 
 ## Review the queue
 
@@ -12,8 +12,8 @@ changes queued**. Click **Review** to list them.
 
 - To drop one change, click the × at its end. What came along with the change,
   such as the headers of a kernel, is dropped as well.
-- To drop every change, click **Remove All…** and confirm. With a single
-  change in the list, the button is called **Remove…**.
+- To drop every change, click **Clear Queue…** and confirm. Your system
+  stays as it is.
 - To close the list, click **Hide**.
 
 You can also take back a change on its own page, with **Unqueue**.

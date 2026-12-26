@@ -34,7 +34,7 @@ command-quit = Quit
 command-focus-search = Search This Page
 command-help = Help for This Page
 command-report-bug = Report Bug…
-command-clear-changes = Remove All Changes
+command-clear-changes = Clear Queue
 command-zoom-in = Zoom In
 command-zoom-out = Zoom Out
 command-zoom-reset = Reset Zoom
@@ -54,7 +54,7 @@ appmenu-about = About Garuda Toolbox
 # follows, hence the dots.
 appmenu-review-and-apply = Review and Apply…
 # Asks before it removes every queued change.
-appmenu-clear-changes = Remove All Changes…
+appmenu-clear-changes = Clear Queue…
 # A check item: the sidebar shows the page names.
 appmenu-sidebar-expanded = Expanded Sidebar
 

@@ -4163,15 +4163,15 @@
       "string": "Remove “{change}”",
       "developer_comment": "The button that drops one change, named after it for screen readers."
     },
-    "changes-remove-all-ask": {
-      "string": "{count, plural, one {Remove…} other {Remove All…}}",
+    "changes-clear-ask": {
+      "string": "Clear Queue…",
       "developer_comment": "Asks first, hence the ellipsis."
     },
-    "changes-remove-all": {
-      "string": "{count, plural, one {Remove Change} other {Remove All}}"
+    "changes-clear": {
+      "string": "Clear Queue"
     },
-    "changes-remove-all-question": {
-      "string": "{count, plural, one {Remove the queued change?} other {Remove all {count} queued changes?}}"
+    "changes-clear-question": {
+      "string": "{count, plural, one {The queued change is dropped. Your system stays as it is.} other {All {count} queued changes are dropped. Your system stays as it is.}}"
     },
     "changes-apply": {
       "string": "Apply"
@@ -4180,8 +4180,8 @@
       "string": "Change What Your Session Needs?",
       "developer_comment": "The question before a queue is applied that blocks what the session lives on or turns it off."
     },
-    "changes-remove-all-title": {
-      "string": "{count, plural, one {Remove the Change} other {Remove All Changes}}",
+    "changes-clear-title": {
+      "string": "Clear the Queue?",
       "developer_comment": "The title of the question that removes every queued change."
     },
     "changes-keep": {
@@ -8655,7 +8655,7 @@
       "string": "Report Bug…"
     },
     "command-clear-changes": {
-      "string": "Remove All Changes"
+      "string": "Clear Queue"
     },
     "command-zoom-in": {
       "string": "Zoom In"
@@ -8697,7 +8697,7 @@
       "developer_comment": "Opens the list of queued changes, where they are applied. A dialog\nfollows, hence the dots."
     },
     "appmenu-clear-changes": {
-      "string": "Remove All Changes…",
+      "string": "Clear Queue…",
       "developer_comment": "Asks before it removes every queued change."
     },
     "appmenu-sidebar-expanded": {
