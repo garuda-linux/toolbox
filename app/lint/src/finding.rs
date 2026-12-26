@@ -26,6 +26,8 @@ pub struct Finding {
     pub problem: String,
     pub why: &'static str,
     pub fix: Option<String>,
+    /// A blank line above the row of `at` resolves the finding.
+    pub blank_above: bool,
 }
 
 pub struct Located<'a> {
@@ -46,11 +48,17 @@ impl Finding {
             problem,
             why,
             fix: None,
+            blank_above: false,
         }
     }
 
     pub fn fix(mut self, fix: impl Into<String>) -> Self {
         self.fix = Some(fix.into());
+        self
+    }
+
+    pub const fn fixed_by_blank_above(mut self) -> Self {
+        self.blank_above = true;
         self
     }
 }
@@ -63,6 +71,7 @@ impl fmt::Display for Located<'_> {
             problem,
             why,
             fix,
+            blank_above: _,
         } = self.finding;
 
         writeln!(

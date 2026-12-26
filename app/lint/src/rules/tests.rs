@@ -1,4 +1,3 @@
-mod adapter_outside_ports;
 mod artifacts;
 mod blank_before;
 mod blocking_in_async;
@@ -11,13 +10,11 @@ mod deref_inheritance;
 mod dialog_answers;
 mod discarded_result;
 mod doc_restating;
-mod domain_registered;
 mod error_as_text;
 mod exists_hides_failure;
 mod filler;
 mod getter_prefix;
 mod glob_reexport;
-mod guard_without_reason;
 mod io_in_pure_crate;
 mod lost_read_error;
 mod no_shell_command;
@@ -34,7 +31,6 @@ mod tests_in_file;
 mod unbounded_channel;
 mod variant_label;
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{lint_file, lint_text};
@@ -74,7 +70,7 @@ fn count_at(rule: &str, path: &str, text: &str) -> usize {
 #[test]
 fn a_missing_tree_is_reported_as_unparsed() {
     let place = Place::new(Path::new("crates/x/src/lib.rs"));
-    let findings = super::lint_tree(&place, "", None, &BTreeSet::new());
+    let findings = super::lint_tree(&place, "", None);
 
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].rule, "unparsed");

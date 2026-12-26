@@ -33,7 +33,6 @@ pub struct Source<'t> {
     pub text: &'t str,
     pub comments: Vec<Comment<'t>>,
     pub leaves: Vec<Leaf<'t>>,
-    pub root: Node<'t>,
     pub lines: Vec<&'t str>,
     /// The named nodes by kind, collected once since most rules ask for some.
     pub nodes: BTreeMap<&'t str, Vec<Node<'t>>>,
@@ -45,7 +44,6 @@ impl<'t> Source<'t> {
             text,
             comments: Vec::new(),
             leaves: Vec::new(),
-            root: tree.root_node(),
             lines: text.split('\n').collect(),
             nodes: BTreeMap::new(),
         };

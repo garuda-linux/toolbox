@@ -52,7 +52,8 @@ pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
                 ),
                 "A comment glued to the code above reads as part of it, not as the heading of the step below.",
             )
-            .fix("Add a blank line above the comment."),
+            .fix("Add a blank line above the comment.")
+            .fixed_by_blank_above(),
         );
     }
 }

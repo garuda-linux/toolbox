@@ -1,8 +1,10 @@
 //! `toolbox-lint`: the comment, shape and code rules that clippy and rustfmt do
 //! not cover, for Rust. Run it from the repository root (default folders
-//! `app` and `crates`), or pass files and folders.
+//! `app` and `crates`), or pass files and folders. `--fix` first writes the
+//! blank lines that `separate-statements` and `blank-before-comment` ask for.
 
 mod finding;
+mod fix;
 mod pattern;
 mod rules;
 mod source;
@@ -16,19 +18,33 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::Context as _;
-use finding::Located;
+use finding::{Finding, Located};
 
 const DEFAULT_ROOTS: [&str; 2] = ["app", "crates"];
 
-fn main() -> ExitCode {
-    let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let roots = if args.is_empty() {
-        DEFAULT_ROOTS.iter().map(PathBuf::from).collect()
-    } else {
-        args
-    };
+#[derive(Clone, Copy)]
+enum Mode {
+    Report,
+    Fix,
+}
 
-    match run(&roots) {
+fn main() -> ExitCode {
+    let mut mode = Mode::Report;
+    let mut roots = Vec::new();
+
+    for arg in std::env::args_os().skip(1) {
+        if arg == "--fix" {
+            mode = Mode::Fix;
+        } else {
+            roots.push(PathBuf::from(arg));
+        }
+    }
+
+    if roots.is_empty() {
+        roots.extend(DEFAULT_ROOTS.map(PathBuf::from));
+    }
+
+    match run(&roots, mode) {
         Ok(0) => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
@@ -39,7 +55,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(roots: &[PathBuf]) -> anyhow::Result<usize> {
+fn run(roots: &[PathBuf], mode: Mode) -> anyhow::Result<usize> {
     let mut files = Vec::new();
     let repo = std::env::current_dir()
         .and_then(|folder| folder.canonicalize())
@@ -51,20 +67,11 @@ fn run(roots: &[PathBuf]) -> anyhow::Result<usize> {
 
     files.sort();
 
-    let registry = rules::domain_registered::REGISTRY;
-    let registry_text =
-        fs::read_to_string(registry).with_context(|| format!("cannot read {registry}"))?;
-
-    let domains = rules::domain_registered::registered(&registry_text)?;
-
     let mut out = std::io::stdout().lock();
     let mut count = 0;
 
     for path in &files {
-        let text =
-            fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-
-        for finding in rules::lint_file_in(&in_repo(path, &repo), &text, &domains) {
+        for finding in lint(path, &repo, mode)? {
             writeln!(
                 out,
                 "{}\n",
@@ -85,6 +92,37 @@ fn run(roots: &[PathBuf]) -> anyhow::Result<usize> {
     )
     .ok();
     Ok(count)
+}
+
+/// The findings of the file at `path`, after a fix those that are left.
+fn lint(path: &Path, repo: &Path, mode: Mode) -> anyhow::Result<Vec<Finding>> {
+    let text =
+        fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+
+    let place = in_repo(path, repo);
+    let findings = rules::lint_file(&place, &text);
+
+    let fixed = match mode {
+        Mode::Report => None,
+        Mode::Fix => fix::with_blank_lines(&text, &findings),
+    };
+
+    let Some(fixed) = fixed else {
+        return Ok(findings);
+    };
+
+    if let Some(reason) = fix::obstacle(path, &text)? {
+        writeln!(
+            std::io::stderr(),
+            "toolbox-lint: {} is not fixed, {reason}",
+            path.display()
+        )
+        .ok();
+        return Ok(findings);
+    }
+
+    fix::write(path, &fixed)?;
+    Ok(rules::lint_file(&place, &fixed))
 }
 
 /// `path` from the repository root, so a folder above the repository named

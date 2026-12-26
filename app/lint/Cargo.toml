@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 regex.workspace = true
+toolbox-fs.workspace = true
 tree-sitter.workspace = true
 tree-sitter-rust.workspace = true
 

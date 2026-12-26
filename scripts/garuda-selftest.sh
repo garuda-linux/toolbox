@@ -30,6 +30,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Not services-session: the image enables no unit the session needs.
 [ ${#suites[@]} -gt 0 ] || suites=(all packages-arch packages-aur-orders queue-held services-systemd)
 
 out=target/garuda-selftest

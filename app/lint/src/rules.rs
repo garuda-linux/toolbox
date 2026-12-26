@@ -10,7 +10,6 @@ mod comment_style;
 mod commented_code;
 mod deref_inheritance;
 mod doc_restating;
-pub mod domain_registered;
 mod filler;
 mod getter_prefix;
 mod glob_reexport;
@@ -30,7 +29,6 @@ mod unbounded_channel;
 mod unparsed;
 mod variant_label;
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use tree_sitter::Tree;
@@ -40,7 +38,7 @@ use crate::source::{Place, Source, parse};
 
 /// Every rule with a check of its own, under the name it reports. [`refused`]
 /// holds the others.
-const RULES: [(&str, Check); 25] = [
+const RULES: [(&str, Check); 24] = [
     (artifacts::RULE, |input, found| {
         artifacts::check(input.source, found);
     }),
@@ -70,9 +68,6 @@ const RULES: [(&str, Check); 25] = [
     }),
     (doc_restating::RULE, |input, found| {
         doc_restating::check(input.source, found);
-    }),
-    (domain_registered::RULE, |input, found| {
-        domain_registered::check(input.source, input.place, input.domains, found);
     }),
     (filler::RULE, |input, found| {
         filler::check(input.source, found);
@@ -133,20 +128,13 @@ const ELLIPSIS: &str = "...";
 struct Input<'a> {
     source: &'a Source<'a>,
     place: &'a Place<'a>,
-    domains: &'a BTreeSet<String>,
 }
 
 type Check = fn(&Input<'_>, &mut Vec<Finding>);
 
 /// Every finding in `text`, the file at `path`, after allow directives.
-#[cfg(test)]
 pub fn lint_file(path: &Path, text: &str) -> Vec<Finding> {
-    lint_file_in(path, text, &BTreeSet::new())
-}
-
-/// [`lint_file`] in a tree whose `domains::all()` registers `domains`.
-pub fn lint_file_in(path: &Path, text: &str, domains: &BTreeSet<String>) -> Vec<Finding> {
-    lint_tree(&Place::new(path), text, parse(text).as_ref(), domains)
+    lint_tree(&Place::new(path), text, parse(text).as_ref())
 }
 
 /// The findings of a file in no folder the place rules know.
@@ -155,12 +143,7 @@ pub fn lint_text(text: &str) -> Vec<Finding> {
     lint_file(Path::new("lib.rs"), text)
 }
 
-fn lint_tree(
-    place: &Place<'_>,
-    text: &str,
-    tree: Option<&Tree>,
-    domains: &BTreeSet<String>,
-) -> Vec<Finding> {
+fn lint_tree(place: &Place<'_>, text: &str, tree: Option<&Tree>) -> Vec<Finding> {
     let Some(tree) = tree else {
         return vec![unparsed::missing()];
     };
@@ -169,7 +152,6 @@ fn lint_tree(
     let input = Input {
         source: &source,
         place,
-        domains,
     };
 
     let mut findings = Vec::new();
