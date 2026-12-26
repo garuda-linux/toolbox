@@ -184,7 +184,9 @@ Rules for pages, gui-kit widgets and the command line's output.
   Only a key shows it. A click focuses without showing it
   (`press::Pointer::of_keyboard`, `focus::focus_from_keyboard`). A focused
   push button, tool button, tab, chip or removable cross fills with
-  `decoration_focus`. An unselected list row shows a 1 px `accent_tint`
+  `decoration_focus`. Apply keeps its accent fill and shows a 2 px ring in
+  its text colour (`on_accent`) inside its edge, as the focus colour is the
+  accent in most colour schemes. An unselected list row shows a 1 px `accent_tint`
   line along its bottom edge. A selected row, sidebar entry or guide
   contents entry, whose fill hides that line, shows a 1 px line in its
   text colour along its fill's bottom, inside its corners
@@ -211,7 +213,11 @@ Rules for pages, gui-kit widgets and the command line's output.
   the text where it is nearly the window, as a card is) inset 2 px, the
   `card_outline` at rest, no outline under the focus halo, and a shadow of
   blur 5, 1 px down, in black at 40 (`field::REST_BLUR`).
-- A raised push button (Primary, Soft, Danger) keeps its `card_outline`
+- Apply is the one button on the solid accent (`ButtonKind::Accent`), in the
+  footer, the queue's popover and the Console. Its text is `on_accent`,
+  4.5:1 in every state. Every other leading button stays Primary, the grey
+  `default_button`.
+- A raised push button (Accent, Primary, Soft, Danger) keeps its `card_outline`
   at rest and under the pointer. The focus fill and the press fill
   replace it (`buttons.rs`). Its hover fill is `button_hover`, its pressed
   fill `button_pressed`. The shadow is 1 px down, in `control_shadow`,
@@ -380,7 +386,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   the page area's full width, 47 px tall (KCM footer margins of 13 px and a
   34 px push button), with a Kirigami separator line above it. "N changes
   queued" sits at the left, **Review** (`document-preview`) and **Apply**
-  (`dialog-ok-apply`, the default button) at the right. Review opens its
+  (`dialog-ok-apply`, on the accent) at the right. Review opens its
   popover upward, which keeps the frost. A page with its own way to apply
   hides the footer (`PageView::queue_shown`).
 - The Console is a resizable sheet over the page. The page is not dimmed

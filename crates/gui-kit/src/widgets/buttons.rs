@@ -1,10 +1,13 @@
-//! Buttons in four strengths and the frameless icon button.
+//! Buttons in five strengths and the frameless icon button.
 //!
 //! One rule for every page, so a button's weight tells what it does:
 //!
 //! - Soft is the default.
 //! - One Primary per view at most: the action the view leads to, such as
-//!   Apply. Equal peers stay Soft. A dialog is a view of its own.
+//!   Copy Report. Equal peers stay Soft. A dialog is a view of its own.
+//! - Accent is Apply alone, the button that changes the system. It keeps
+//!   its fill under the focus, which shows as a ring, as the focus colour
+//!   is the accent in most colour schemes.
 //! - Danger for what cannot be taken back. KDE has no red button: it is a
 //!   Breeze button, and the destructive icon and the question say what it
 //!   does. So Danger draws as Soft. When a question guards it, the button
@@ -23,9 +26,9 @@ pub(super) mod look;
 
 pub(super) use flat::paint_small_button;
 pub use flat::{ICON_PADDING, icon_button, icon_button_width, refresh_button_busy, sidebar_button};
-use look::{press_overlay, push_fill, push_shadow, push_width, tool_fill};
+use look::{accent_fill, press_overlay, push_fill, push_shadow, push_width, tool_fill};
 
-use super::focus::focus_from_keyboard;
+use super::focus::{focus_from_keyboard, ring_inside};
 use super::line;
 use super::press::{Pointer, describe_button, first_click, hover_amount};
 use super::top_light::paint_button_top_light;
@@ -48,6 +51,8 @@ pub const SMALL_GLYPH: f32 = 16.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonKind {
+    /// Apply, on the solid accent.
+    Accent,
     Primary,
     /// Other actions, on a field fill.
     Soft,
@@ -70,6 +75,7 @@ impl ButtonKind {
     /// button's grey, which takes the place of the accent.
     const fn base(self, tokens: &Tokens) -> Color32 {
         match self {
+            Self::Accent => tokens.accent_tint,
             Self::Primary => tokens.default_button,
             Self::Soft | Self::Danger => tokens.input,
             Self::Ghost => Color32::TRANSPARENT,
@@ -80,6 +86,7 @@ impl ButtonKind {
         match self {
             // Darkly's flat tool button.
             Self::Ghost => tool_fill(tokens, pointer, focused).unwrap_or(Color32::TRANSPARENT),
+            Self::Accent => accent_fill(tokens.accent_tint, pointer),
             Self::Primary | Self::Soft | Self::Danger => {
                 push_fill(tokens, self.base(tokens), pointer, focused)
             }
@@ -92,13 +99,14 @@ impl ButtonKind {
     fn shows_focus_fill(self, pointer: Pointer, focused: bool) -> bool {
         focused
             && match self {
+                Self::Accent => false,
                 Self::Ghost => pointer == Pointer::Rest,
                 Self::Primary | Self::Soft | Self::Danger => pointer != Pointer::Pressed,
             }
     }
 
     const fn raised(self) -> bool {
-        matches!(self, Self::Primary | Self::Soft | Self::Danger)
+        !matches!(self, Self::Ghost)
     }
 
     /// A press shows at once, as the finger expects it.
@@ -181,6 +189,8 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
         let fill = kind.now(ui, &response, &tokens);
         let ink = if kind.shows_focus_fill(pointer, focused) {
             tokens.on_focus
+        } else if kind == ButtonKind::Accent {
+            tokens.on_accent
         } else {
             // Darkly draws every push button's text in the text colour.
             tokens.text
@@ -201,6 +211,9 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
             };
 
             paint_push_face(ui, face, fill, state);
+            if kind == ButtonKind::Accent && focused {
+                ring_inside(ui, face, CONTROL_RADIUS, ink);
+            }
         } else {
             ui.painter()
                 .rect_filled(face, CornerRadius::same(CONTROL_RADIUS), fill);

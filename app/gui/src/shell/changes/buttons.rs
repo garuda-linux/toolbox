@@ -139,7 +139,7 @@ pub(super) fn apply_button(ui: &mut Ui, held: Option<&Hold>, commands: &CommandS
 pub(super) fn apply_pill(ui: &mut Ui, text: &str, held: Option<&Hold>) -> Response {
     let apply = ui
         .enabled_ui(held.is_none(), |ui| {
-            pill_button_with_icon(ui, text, ButtonKind::Primary, icons::DIALOG_OK_APPLY)
+            pill_button_with_icon(ui, text, ButtonKind::Accent, icons::DIALOG_OK_APPLY)
         })
         .inner;
 

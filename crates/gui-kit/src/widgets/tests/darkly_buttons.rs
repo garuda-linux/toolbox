@@ -5,7 +5,9 @@ use egui::{Key, Modifiers, Theme};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::buttons::ButtonKind;
-use super::super::buttons::look::{press_overlay, push_blur, push_fill, push_width, tool_fill};
+use super::super::buttons::look::{
+    accent_fill, press_overlay, push_blur, push_fill, push_width, tool_fill,
+};
 use super::super::press::Pointer;
 use super::super::{pill_button, sidebar_button};
 use crate::desktop::kde::parse;
@@ -64,20 +66,64 @@ fn a_focused_push_button_is_filled_with_the_focus_colour() {
     }
 }
 
-#[test]
-fn the_text_on_a_focus_fill_reads_at_4_5_at_rest_and_under_the_pointer() {
-    let captures = [INSTALLED_KDEGLOBALS, BREEZEDARK_COLORS]
-        .map(|capture| parse(capture).colors.over(Palette::fallback(Theme::Dark)));
+/// The tokens of the fallback palettes and of two desktops.
+fn every_tokens() -> [(Theme, Tokens); 4] {
+    let desktop = |capture| parse(capture).colors.over(Palette::fallback(Theme::Dark));
 
-    let palettes = [
+    [
         (Theme::Dark, Palette::fallback(Theme::Dark)),
         (Theme::Light, Palette::fallback(Theme::Light)),
-        (Theme::Dark, captures[0]),
-        (Theme::Dark, captures[1]),
-    ];
+        (Theme::Dark, desktop(INSTALLED_KDEGLOBALS)),
+        (Theme::Dark, desktop(BREEZEDARK_COLORS)),
+    ]
+    .map(|(theme, palette)| (theme, Tokens::derive(&palette, theme)))
+}
 
-    for (theme, palette) in palettes {
-        let tokens = Tokens::derive(&palette, theme);
+#[test]
+fn the_text_of_an_accent_button_reads_at_4_5_in_every_state() {
+    for (theme, tokens) in every_tokens() {
+        for pointer in [Pointer::Rest, Pointer::Hovered, Pointer::Pressed] {
+            let fill = accent_fill(tokens.accent_tint, pointer);
+            let ratio = contrast(tokens.on_accent, fill);
+
+            assert!(ratio >= 4.5, "{theme:?} {pointer:?}: {ratio:.2}:1");
+        }
+    }
+}
+
+#[test]
+fn a_focused_accent_button_keeps_its_fill_and_shows_a_ring() {
+    let mut harness = harness(300.0, 100.0).build_ui(|ui| {
+        _ = pill_button(ui, "Apply", ButtonKind::Accent);
+    });
+
+    harness.run();
+    let tokens = crate::tokens::current(&harness.ctx);
+    assert_eq!(fill_at(&harness, "Apply"), Some(tokens.accent_tint));
+    assert_eq!(rings(&harness, tokens.on_accent), 0);
+
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(harness.get_by_label("Apply").is_focused());
+    assert_eq!(fill_at(&harness, "Apply"), Some(tokens.accent_tint));
+    assert_eq!(rings(&harness, tokens.on_accent), 1);
+}
+
+/// How many outlines of `colour` the last frame painted.
+fn rings(harness: &egui_kittest::Harness<'_>, colour: egui::Color32) -> usize {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Rect(rect) if rect.stroke.color == colour)
+        })
+        .count()
+}
+
+#[test]
+fn the_text_on_a_focus_fill_reads_at_4_5_at_rest_and_under_the_pointer() {
+    for (theme, tokens) in every_tokens() {
         for pointer in [Pointer::Rest, Pointer::Hovered] {
             let fill = push_fill(&tokens, tokens.field, pointer, true);
             let ratio = contrast(tokens.on_focus, fill);

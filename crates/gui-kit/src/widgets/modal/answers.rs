@@ -247,7 +247,7 @@ fn buttons(
 /// answer.
 const fn confirm_icon(kind: ButtonKind) -> Option<Icon> {
     match kind {
-        ButtonKind::Primary => Some(icons::DIALOG_OK),
+        ButtonKind::Accent | ButtonKind::Primary => Some(icons::DIALOG_OK),
         ButtonKind::Danger => Some(icons::EDIT_DELETE),
         ButtonKind::Soft | ButtonKind::Ghost => None,
     }

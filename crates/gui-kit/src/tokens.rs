@@ -109,6 +109,12 @@ impl Tokens {
         let button_hover = darkly::lighter(input, 1.05);
         let decoration_focus = palette.decoration_focus.unwrap_or(accent);
         let on_tint = selection_text(palette.on_accent, accent, ends);
+        let accent_button = [
+            accent,
+            darkly::lighter(accent, 1.05),
+            darkly::darker(accent, 1.1),
+        ];
+
         let focus_fill = text_focus_fill(decoration_focus, text, ends);
         let on_focus = fitted(text, &[focus_fill, focus_hovered(focus_fill)], ends);
 
@@ -153,6 +159,7 @@ impl Tokens {
             accent_soft: soft,
             accent_tint: accent,
             on_tint,
+            on_accent: fitted(on_tint, &accent_button, ends),
             decoration_hover: palette.decoration_hover.unwrap_or(accent),
             decoration_focus,
             focus_fill,

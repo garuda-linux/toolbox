@@ -98,6 +98,9 @@ pub struct Tokens {
     /// The selection's text as the desktop names it, Darkly's `HighlightedText`,
     /// or the theme's text or window where that misses 4.5:1 on the accent.
     pub on_tint: Color32,
+    /// The text of an Accent button, at 4.5:1 on its fill at rest, under the
+    /// pointer and pressed.
+    pub on_accent: Color32,
     /// Darkly's view hover, a menu item under the pointer, the accent where
     /// the desktop names none.
     pub decoration_hover: Color32,

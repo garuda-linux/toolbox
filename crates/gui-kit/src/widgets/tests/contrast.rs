@@ -61,7 +61,12 @@ fn a_sidebar_group_label_is_a_heading_heard_as_written() {
 
 #[test]
 fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
-    for kind in [ButtonKind::Primary, ButtonKind::Danger, ButtonKind::Soft] {
+    for kind in [
+        ButtonKind::Accent,
+        ButtonKind::Primary,
+        ButtonKind::Danger,
+        ButtonKind::Soft,
+    ] {
         let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
             ui.enabled_ui(false, |ui| _ = pill_button(ui, "Add user…", kind));
         });
@@ -69,13 +74,12 @@ fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
         harness.run();
         let tokens = tokens::current(&harness.ctx);
 
-        // Every push button's text takes the text colour, and a Primary one
-        // fills with the default button's colour.
-        let ink = tokens.text;
-        let fill = if kind == ButtonKind::Primary {
-            tokens.default_button
-        } else {
-            tokens.input
+        let (ink, fill) = match kind {
+            ButtonKind::Accent => (tokens.on_accent, tokens.accent_tint),
+            ButtonKind::Primary => (tokens.text, tokens.default_button),
+            ButtonKind::Soft | ButtonKind::Ghost | ButtonKind::Danger => {
+                (tokens.text, tokens.input)
+            }
         };
 
         let alpha = harness.ctx.global_style().visuals.disabled_alpha;

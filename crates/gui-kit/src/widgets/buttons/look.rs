@@ -34,6 +34,15 @@ pub(in crate::widgets) fn push_fill(
     }
 }
 
+/// The face of an Accent button, stepped as [`push_fill`] steps the others.
+pub(in crate::widgets) fn accent_fill(accent: Color32, pointer: Pointer) -> Color32 {
+    match pointer {
+        Pointer::Pressed => darkly::darker(accent, 1.1),
+        Pointer::Hovered => darkly::lighter(accent, 1.05),
+        Pointer::Rest => accent,
+    }
+}
+
 /// The blur radius of a push button's shadow (darklyhelper.cpp:829-838).
 pub(in crate::widgets) const fn push_blur(pointer: Pointer, focused: bool) -> u8 {
     match (pointer, focused) {
