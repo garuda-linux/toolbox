@@ -88,7 +88,7 @@ impl AppRow {
         let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
         let title_job = highlighted(ui, &title, query, strong, tokens.text);
 
-        let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+        let small = fonts::font(ui.style(), Weight::Plain, SMALL);
         let words = highlighted(ui, entry.description(), query, small, tokens.secondary);
         let summary = row_control::cut_to(words.clone(), 1);
         let description = row_control::cut(words);

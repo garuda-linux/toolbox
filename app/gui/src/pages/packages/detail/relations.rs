@@ -202,9 +202,7 @@ pub fn optional(
 
             if !value.reason.is_empty() {
                 let reason = format!(": {}", value.reason);
-                ui.add(
-                    Label::new(rich(ui, &reason, Weight::Regular, BODY, tokens.secondary)).wrap(),
-                );
+                ui.add(Label::new(rich(ui, &reason, Weight::Plain, BODY, tokens.secondary)).wrap());
             }
         });
     }
@@ -283,6 +281,6 @@ fn headed(ui: &mut Ui, id: &str, count: usize) -> bool {
 
     let tokens = tokens::current(ui.ctx());
     let text = i18n::text(ui.ctx(), "packages-value-none");
-    ui.label(rich(ui, &text, Weight::Regular, BODY, tokens.secondary));
+    ui.label(rich(ui, &text, Weight::Plain, BODY, tokens.secondary));
     false
 }

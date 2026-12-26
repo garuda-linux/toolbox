@@ -53,7 +53,7 @@ pub(super) fn top_line(ui: &mut Ui, page: &Page, context: &PageContext<'_>) {
         |part| format!("{part} › {}", page.title),
     );
 
-    let trail = rich(ui, &trail, Weight::Regular, SMALL, tokens.secondary);
+    let trail = rich(ui, &trail, Weight::Plain, SMALL, tokens.secondary);
     match PageId::of_guide_file(&page.file) {
         Some(target) => {
             let name = i18n::text(ui.ctx(), target.text_id());

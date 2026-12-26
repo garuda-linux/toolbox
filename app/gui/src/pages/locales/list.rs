@@ -141,7 +141,7 @@ fn item(ui: &Ui, row: &LocaleRow) -> LocaleItem {
 
 /// Cut to the one line the rows have room for. The tooltip keeps the whole.
 pub(super) fn cut_detail(ui: &Ui, detail: &str) -> Arc<LayoutJob> {
-    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+    let font = fonts::font(ui.style(), Weight::Plain, SMALL);
     let secondary = tokens::current(ui.ctx()).secondary;
     Arc::new(control::cut_to(
         highlighted(ui, detail, "", font, secondary),

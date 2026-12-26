@@ -190,7 +190,7 @@ fn failures(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_>, overvie
         let tokens = tokens::current(&ctx);
         for (check, reason) in &overview.failed {
             let line = i18n::text_with(&ctx, failed_id(*check), &[("reason", Arg::from(reason))]);
-            ui.add(Label::new(rich(ui, &line, Weight::Regular, SMALL, tokens.secondary)).wrap());
+            ui.add(Label::new(rich(ui, &line, Weight::Plain, SMALL, tokens.secondary)).wrap());
         }
     }
 

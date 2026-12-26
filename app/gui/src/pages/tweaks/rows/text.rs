@@ -58,7 +58,7 @@ fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
 
     // The cut is the catalog rows' own.
     let whole = i18n::text(&ctx, &format!("{id}-description"));
-    let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+    let small = fonts::font(ui.style(), Weight::Plain, SMALL);
     let cut = control::cut(highlighted(
         ui,
         &whole,

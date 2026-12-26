@@ -269,7 +269,7 @@ impl<'text> ActionRow<'text> {
         }
 
         if let Some(detail) = self.detail {
-            let detail = rich(ui, detail, Weight::Regular, SMALL, tokens.secondary);
+            let detail = rich(ui, detail, Weight::Plain, SMALL, tokens.secondary);
             ui.add(Label::new(detail).wrap());
         }
 

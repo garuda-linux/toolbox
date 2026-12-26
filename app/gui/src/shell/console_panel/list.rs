@@ -63,14 +63,9 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
                                         ui.set_min_width(column);
                                         step_state(ui, step.state, mode);
                                     });
-                                    let command = rich(
-                                        ui,
-                                        &step.command,
-                                        Weight::Regular,
-                                        SMALL,
-                                        tokens.text,
-                                    )
-                                    .family(egui::FontFamily::Monospace);
+                                    let command =
+                                        rich(ui, &step.command, Weight::Plain, SMALL, tokens.text)
+                                            .family(egui::FontFamily::Monospace);
 
                                     ui.add(Label::new(command).truncate());
                                 });

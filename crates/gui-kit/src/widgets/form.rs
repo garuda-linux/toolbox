@@ -54,7 +54,7 @@ pub fn form_note(ui: &mut Ui, field: &Response, hint: &str, problem: Option<&str
 pub fn field_note(ui: &mut Ui, field: &Response, hint: &str, problem: Option<&str>) {
     let tokens = tokens::current(ui.ctx());
     let (note, weight, color) = problem
-        .map_or((hint, Weight::Regular, tokens.secondary), |problem| {
+        .map_or((hint, Weight::Plain, tokens.secondary), |problem| {
             (problem, Weight::Medium, tokens.warning)
         });
 

@@ -149,7 +149,7 @@ fn repair_row(ui: &mut Ui, context: &PageContext<'_>, repair: &RepairRow) -> boo
 
                     let sizes = ui.tokens().sizes;
                     let secondary = ui.tokens().secondary;
-                    ui.label(rich(ui, &needs, Weight::Regular, SMALL, secondary));
+                    ui.label(rich(ui, &needs, Weight::Plain, SMALL, secondary));
                     ui.add_space(sizes.text_to_control - sizes.control_gap);
                 }
 

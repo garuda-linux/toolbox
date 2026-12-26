@@ -73,6 +73,9 @@ impl CssWeight {
 /// The weights the app draws text in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Weight {
+    /// Descriptions and other secondary words, at 400 where the desktop's
+    /// font is heavier, so the titles above them stand out.
+    Plain,
     Regular,
     Medium,
     SemiBold,
@@ -82,7 +85,7 @@ pub enum Weight {
 impl Weight {
     pub const fn css(self) -> CssWeight {
         CssWeight(match self {
-            Self::Regular => 400,
+            Self::Plain | Self::Regular => 400,
             Self::Medium => 500,
             Self::SemiBold => 600,
             Self::Bold => 700,
@@ -90,20 +93,23 @@ impl Weight {
     }
 
     /// KDE and GNOME draw labels, buttons and body text in the desktop's
-    /// own weight, so Regular, Medium and `SemiBold` share its family and
-    /// only Bold steps up from it (Kirigami's headings and emphasis).
+    /// own weight, so Regular, Medium and `SemiBold` share its family.
+    /// Bold steps up from it (Kirigami's headings and emphasis), and Plain
+    /// steps down from a bold one.
     pub fn family(self) -> FontFamily {
         match self {
+            Self::Plain => FontFamily::Name("plain".into()),
             Self::Regular | Self::Medium | Self::SemiBold => FontFamily::Proportional,
             Self::Bold => FontFamily::Name("bold".into()),
         }
     }
 }
 
-/// The desktop's UI font at the two steps the app draws: its own weight for
-/// the regular text, and its bold face for the bold step.
+/// The desktop's UI font at the steps the app draws: its own weight for the
+/// regular text, its bold face, and the face of the descriptions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UiFaces {
+    pub plain: Option<FontFile>,
     pub regular: Option<FontFile>,
     pub bold: Option<FontFile>,
 }
@@ -120,6 +126,7 @@ pub fn definitions(ui: &UiFaces, fixed: Option<&FontFile>) -> FontDefinitions {
     let mut fonts = FontDefinitions::empty();
     let inter = include_bytes!("../assets/fonts/InterVariable.ttf");
     let steps = [
+        (Weight::Plain, ui.plain.as_ref()),
         (Weight::Regular, ui.regular.as_ref()),
         (Weight::Bold, ui.bold.as_ref()),
     ];
@@ -194,7 +201,7 @@ pub fn apply_sizes(ctx: &Context, ui_points: Option<f32>, fixed_points: Option<f
     let body = ui_points.unwrap_or(DEFAULT_POINTS) * PIXELS_PER_POINT;
     let mono = fixed_points.map_or(body, |points| points * PIXELS_PER_POINT);
     let sizes = [
-        (TextStyle::Small, body * SMALL, Weight::Regular.family()),
+        (TextStyle::Small, body * SMALL, Weight::Plain.family()),
         (TextStyle::Body, body, Weight::Regular.family()),
         (TextStyle::Button, body, Weight::Medium.family()),
         (TextStyle::Heading, body * SECTION, Weight::Bold.family()),

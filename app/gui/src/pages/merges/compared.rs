@@ -84,13 +84,7 @@ fn every_change(
 
     let mut asked = None;
     ui.horizontal_wrapped(|ui| {
-        ui.label(rich(
-            ui,
-            &taken,
-            Weight::Regular,
-            BODY,
-            ui.tokens().secondary,
-        ));
+        ui.label(rich(ui, &taken, Weight::Plain, BODY, ui.tokens().secondary));
 
         if pill_button(ui, &label("home-merges-keep-all"), ButtonKind::Soft).clicked() {
             asked = Some(Asked::All(Pick::Keep));

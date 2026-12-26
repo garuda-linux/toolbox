@@ -186,7 +186,7 @@ pub(in crate::widgets) fn slack_below(line: f32, text: f32) -> f32 {
 /// baseline. A card row keeps its capitals this much further from its
 /// top, so the room above them is the room under that baseline.
 pub(in crate::widgets) fn last_descent(ui: &Ui) -> f32 {
-    let capital = fonts::capital(ui, fonts::font(ui.style(), Weight::Regular, SMALL));
+    let capital = fonts::capital(ui, fonts::font(ui.style(), Weight::Plain, SMALL));
 
     (capital.rect.height() - capital.mesh_bounds.bottom()).max(0.0)
 }

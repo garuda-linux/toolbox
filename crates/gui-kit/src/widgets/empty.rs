@@ -46,7 +46,7 @@ pub fn empty_state(ui: &mut Ui, icon: Icon, title: &str, body: &str) -> Response
 
         if !body.is_empty() {
             ui.add_space(LARGE_SPACING);
-            ui.add(Label::new(rich(ui, body, Weight::Regular, BODY, tokens.secondary)).wrap());
+            ui.add(Label::new(rich(ui, body, Weight::Plain, BODY, tokens.secondary)).wrap());
         }
 
         heading.unwrap_or_else(|| ui.allocate_response(vec2(0.0, 0.0), Sense::hover()))

@@ -116,7 +116,7 @@ impl App {
         let close = i18n::text(ctx, "dialog-close");
         let body = |ui: &mut Ui| {
             let detail = i18n::text_with(ctx, texts.detail, &[("files", Arg::from(&files))]);
-            ui.add(Label::new(rich(ui, &detail, Weight::Regular, BODY, tokens.secondary)).wrap());
+            ui.add(Label::new(rich(ui, &detail, Weight::Plain, BODY, tokens.secondary)).wrap());
         };
 
         let modal = Modal::new(Id::unique("toolbox_gui::app::closing"), &question)

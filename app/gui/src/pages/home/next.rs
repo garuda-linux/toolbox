@@ -98,7 +98,7 @@ fn recent(ui: &mut Ui, context: &PageContext<'_>) {
     ui.horizontal_wrapped(|ui| {
         let tokens = tokens::current(&ctx);
         let label = i18n::text(&ctx, "home-recent");
-        ui.label(rich(ui, &label, Weight::Regular, SMALL, tokens.secondary));
+        ui.label(rich(ui, &label, Weight::Plain, SMALL, tokens.secondary));
 
         for page in pages {
             let name = i18n::text(&ctx, page.text_id());

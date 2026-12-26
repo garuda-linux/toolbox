@@ -110,7 +110,7 @@ fn intro(ui: &mut Ui, context: &PageContext<'_>, devices: &[&Device]) {
             |ui| {
                 let secondary = ui.tokens().secondary;
                 let intro = text("network-hardware-intro");
-                ui.add(Label::new(rich(ui, &intro, Weight::Regular, SMALL, secondary)).wrap());
+                ui.add(Label::new(rich(ui, &intro, Weight::Plain, SMALL, secondary)).wrap());
             },
             |ui| {
                 if pill_button(ui, &all, ButtonKind::Soft).clicked() {

@@ -82,5 +82,5 @@ fn ready(ui: &mut Ui, key: &str, outline: &Outline) {
 
 fn secondary(ui: &mut Ui, text: &str) {
     let tokens = tokens::current(ui.ctx());
-    ui.add(Label::new(rich(ui, text, Weight::Regular, SMALL, tokens.secondary)).wrap());
+    ui.add(Label::new(rich(ui, text, Weight::Plain, SMALL, tokens.secondary)).wrap());
 }

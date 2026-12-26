@@ -60,14 +60,14 @@ pub(super) fn show(
 
                 // A kind is no state, so it gets no dot.
                 let kind = i18n::text(&ctx, kind_id(driver.category));
-                ui.label(rich(ui, &kind, Weight::Regular, SMALL, tokens.secondary));
+                ui.label(rich(ui, &kind, Weight::Plain, SMALL, tokens.secondary));
             });
 
             // An empty line would hold the name above its button.
             let detail = detail(&ctx, driver);
             if !detail.is_empty() {
                 ui.add(
-                    Label::new(rich(ui, &detail, Weight::Regular, SMALL, tokens.secondary))
+                    Label::new(rich(ui, &detail, Weight::Plain, SMALL, tokens.secondary))
                         .truncate(),
                 );
             }

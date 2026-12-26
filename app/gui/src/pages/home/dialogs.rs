@@ -49,7 +49,7 @@ fn updates(page: &mut HomePage, ctx: &Context, overview: Option<&Overview<'_>>) 
         .show(ctx, |ui| {
             if pending.is_empty() {
                 let none = i18n::text(ctx, "home-pending-none");
-                ui.label(rich(ui, &none, Weight::Regular, BODY, tokens.secondary));
+                ui.label(rich(ui, &none, Weight::Plain, BODY, tokens.secondary));
             } else {
                 show_paged(ui, ScrollArea::vertical().max_height(LIST_HEIGHT), |ui| {
                     for update in pending {
@@ -95,7 +95,7 @@ fn row(ui: &mut Ui, update: &Pending<'_>) {
                 ],
             );
 
-            let versions = rich(ui, &versions, Weight::Regular, SMALL, tokens.secondary)
+            let versions = rich(ui, &versions, Weight::Plain, SMALL, tokens.secondary)
                 .family(egui::FontFamily::Monospace);
 
             ui.add(Label::new(versions).truncate());

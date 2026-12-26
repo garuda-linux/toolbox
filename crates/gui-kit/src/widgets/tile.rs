@@ -83,7 +83,7 @@ pub fn link_tile(ui: &mut Ui, icon: Icon, title: &str, subtitle: &str, width: f3
 /// subtitle says, so the tiles of one line are as tall.
 fn height(ui: &Ui, tokens: &Tokens) -> f32 {
     let title = text_line_height(ui, Weight::SemiBold, BODY);
-    let subtitle = text_line_height(ui, Weight::Regular, SMALL);
+    let subtitle = text_line_height(ui, Weight::Plain, SMALL);
     let text = subtitle.mul_add(f32::from(SUBTITLE_LINES), title + LEADING);
     tokens.sizes.row_padding.y.mul_add(2.0, text).max(HEIGHT)
 }
@@ -99,7 +99,7 @@ fn paint_text(ui: &Ui, tokens: &Tokens, area: Rect, title: &str, subtitle: &str)
 
     let subtitle = cut_lines(
         ui,
-        rich(ui, subtitle, Weight::Regular, SMALL, tokens.secondary),
+        rich(ui, subtitle, Weight::Plain, SMALL, tokens.secondary),
         width,
         usize::from(SUBTITLE_LINES),
     );

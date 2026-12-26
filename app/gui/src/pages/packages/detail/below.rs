@@ -123,7 +123,7 @@ pub fn files(
             &[("filter", Arg::from(&echoed(filter.trim())))],
         );
 
-        ui.add(Label::new(rich(ui, &none, Weight::Regular, BODY, tokens.secondary)).wrap());
+        ui.add(Label::new(rich(ui, &none, Weight::Plain, BODY, tokens.secondary)).wrap());
 
         return;
     }
@@ -201,7 +201,7 @@ pub fn history(
     if entries.is_empty() {
         let tokens = tokens::current(&ctx);
         let none = i18n::text(&ctx, "packages-history-none");
-        ui.add(Label::new(rich(ui, &none, Weight::Regular, BODY, tokens.secondary)).wrap());
+        ui.add(Label::new(rich(ui, &none, Weight::Plain, BODY, tokens.secondary)).wrap());
         return;
     }
 

@@ -114,7 +114,7 @@ impl DiagnosticsPage {
 
         ui.horizontal_wrapped(|ui| {
             ui.label(rich(ui, &caption, Weight::SemiBold, BODY, tokens.text));
-            ui.label(rich(ui, &meta, Weight::Regular, SMALL, tokens.secondary));
+            ui.label(rich(ui, &meta, Weight::Plain, SMALL, tokens.secondary));
 
             // The controls move under the title together rather than one
             // by one, so the search stays beside the buttons it filters for.

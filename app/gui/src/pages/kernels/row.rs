@@ -51,7 +51,7 @@ impl Listed {
 
         let description = &row.kernel.description;
         let cut = (!description.is_empty()).then(|| {
-            let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+            let font = fonts::font(ui.style(), Weight::Plain, SMALL);
             let secondary = tokens::current(ui.ctx()).secondary;
             Arc::new(control::cut(highlighted(
                 ui,
@@ -224,11 +224,11 @@ fn text(ui: &mut Ui, listed: &Listed) {
         );
     }
 
-    ui.add(Label::new(rich(ui, &version, Weight::Regular, SMALL, tokens.secondary)).wrap());
+    ui.add(Label::new(rich(ui, &version, Weight::Plain, SMALL, tokens.secondary)).wrap());
 
     if row.running && kernel.is_installed() {
         let note = i18n::text(&ctx, "kernels-running-note");
-        ui.add(Label::new(rich(ui, &note, Weight::Regular, SMALL, tokens.secondary)).wrap());
+        ui.add(Label::new(rich(ui, &note, Weight::Plain, SMALL, tokens.secondary)).wrap());
     }
 }
 

@@ -65,7 +65,7 @@ impl UnitRow {
         let unit = row.unit;
         let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
         let title = highlighted(ui, unit.name.as_str(), query, strong, tokens.text);
-        let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+        let small = fonts::font(ui.style(), Weight::Plain, SMALL);
         let description = highlighted(ui, &unit.description, query, small, tokens.secondary);
         let state = texts::state(ctx, unit);
 

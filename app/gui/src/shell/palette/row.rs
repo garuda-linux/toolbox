@@ -88,7 +88,7 @@ fn keycaps<'row>(ui: &Ui, shortcut: &str, ink: Color32) -> Atoms<'row> {
     let edge = Stroke::new(1.0, tokens::current(ui.ctx()).outline);
     let mut caps = Atoms::default();
     for key in shortcut.split('+').filter(|key| !key.is_empty()) {
-        let galley = line(ui, key, Weight::Regular, SMALL, ink);
+        let galley = line(ui, key, Weight::Plain, SMALL, ink);
         let room = galley.size() + vec2(CAP_PADDING * 2.0, CAP_PADDING);
         let size = vec2(room.x.max(room.y), room.y);
         caps.push_right(Atom::paint(size, move |painting, args| {

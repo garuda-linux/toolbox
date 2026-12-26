@@ -36,6 +36,6 @@ fn purpose_id() -> egui::Id {
 
 fn purpose_line(ui: &mut Ui, text: &str) {
     let tokens = tokens::current(ui.ctx());
-    ui.add(Label::new(rich(ui, text, Weight::Regular, BODY, tokens.secondary)).wrap());
+    ui.add(Label::new(rich(ui, text, Weight::Plain, BODY, tokens.secondary)).wrap());
     ui.add_space(tokens.sizes.heading_gap);
 }

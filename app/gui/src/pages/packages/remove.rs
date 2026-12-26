@@ -65,7 +65,7 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
 
         ui.add_space(ui.tokens().sizes.control_gap);
         let note = i18n::text(ctx, "packages-remove-note");
-        ui.add(Label::new(rich(ui, &note, Weight::Regular, BODY, tokens.secondary)).wrap());
+        ui.add(Label::new(rich(ui, &note, Weight::Plain, BODY, tokens.secondary)).wrap());
     };
 
     let modal = Modal::new(Id::unique("toolbox_gui::packages::remove"), &title)

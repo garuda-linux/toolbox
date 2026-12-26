@@ -320,7 +320,7 @@ fn pick_row<T>(
                 // fact rather than a dropdown that never opens.
                 if pick.read == Read::Absent {
                     let secondary = ui.tokens().secondary;
-                    ui.label(rich(ui, &placeholder, Weight::Regular, BODY, secondary));
+                    ui.label(rich(ui, &placeholder, Weight::Plain, BODY, secondary));
                     return;
                 }
 

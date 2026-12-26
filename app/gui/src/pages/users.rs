@@ -198,7 +198,7 @@ impl UsersPage {
 /// A detail line of a row: two lines of it, cut as a catalog row cuts its
 /// description, with the whole text in the tooltip.
 pub fn detail_line(ui: &mut Ui, text: &str) {
-    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+    let font = fonts::font(ui.style(), Weight::Plain, SMALL);
     let secondary = ui.tokens().secondary;
     let job = highlighted(ui, text, "", font, secondary);
     ui.add(Label::new(cut(job)).wrap());

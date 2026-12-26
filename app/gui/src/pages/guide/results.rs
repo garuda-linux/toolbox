@@ -22,7 +22,7 @@ pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Link> {
     let tokens = ui.tokens();
     let count = hits.len();
     let found = i18n::text_with(&ctx, "guide-hits", &[("count", Arg::from(count))]);
-    ui.label(rich(ui, &found, Weight::Regular, SMALL, tokens.secondary));
+    ui.label(rich(ui, &found, Weight::Plain, SMALL, tokens.secondary));
     ui.add_space(tokens.sizes.tight_gap);
 
     let mut jump = None;
@@ -62,7 +62,7 @@ fn place(ui: &mut Ui, hit: &Hit<'_>, query: &str) -> bool {
         let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
         let title = highlighted(ui, &title, query, strong, tokens.accent_text);
         ui.add(Label::new(title).wrap());
-        let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+        let small = fonts::font(ui.style(), Weight::Plain, SMALL);
         let snippet = highlighted(ui, &hit.snippet, query, small, tokens.secondary);
         ui.add(Label::new(snippet).wrap());
     });

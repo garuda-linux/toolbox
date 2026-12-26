@@ -67,10 +67,10 @@ pub(super) fn off_hint(ui: &mut Ui, context: &PageContext<'_>) {
 /// egui centres the smaller line in the link's row, off the link's baseline.
 fn on_link_baseline(ui: &mut Ui, text: &str, colour: Color32) {
     let link = line(ui, "H", Weight::Medium, BODY, Color32::PLACEHOLDER);
-    let own = line(ui, "H", Weight::Regular, SMALL, Color32::PLACEHOLDER);
+    let own = line(ui, "H", Weight::Plain, SMALL, Color32::PLACEHOLDER);
     let drop = link.mesh_bounds.bottom() - own.mesh_bounds.bottom();
 
-    let galley = line(ui, text, Weight::Regular, SMALL, colour);
+    let galley = line(ui, text, Weight::Plain, SMALL, colour);
     let size = vec2(galley.size().x, link.size().y);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
@@ -166,7 +166,7 @@ pub fn note(ui: &mut Ui, context: &PageContext<'_>) {
 
     // Cut to one line, so the list below keeps its place.
     under_chips(ui, |ui| {
-        let note = rich(ui, &text, Weight::Regular, SMALL, tokens.secondary);
+        let note = rich(ui, &text, Weight::Plain, SMALL, tokens.secondary);
         ui.add(Label::new(note).truncate());
     });
 

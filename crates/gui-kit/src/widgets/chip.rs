@@ -185,7 +185,7 @@ pub fn status_dot_then(ui: &mut Ui, label: &str, rest: &str, tone: Tone) -> Resp
     };
 
     job.append(label, 0.0, format(Weight::Medium));
-    job.append(&format!(" {rest}"), 0.0, format(Weight::Regular));
+    job.append(&format!(" {rest}"), 0.0, format(Weight::Plain));
 
     let text = ui.fonts_mut(|fonts| fonts.layout_job(job));
     let name = format!("{label} {rest}");

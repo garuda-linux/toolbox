@@ -155,7 +155,7 @@ where
         };
 
         for line in lines {
-            let small = rich(ui, line, Weight::Regular, SMALL, secondary);
+            let small = rich(ui, line, Weight::Plain, SMALL, secondary);
             ui.add(Label::new(small).truncate());
         }
     });

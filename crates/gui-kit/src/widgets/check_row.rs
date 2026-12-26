@@ -123,7 +123,7 @@ fn text_height(ui: &Ui, with_line: bool) -> f32 {
     let height = if with_line {
         label
             + tokens::current(ui.ctx()).sizes.tight_gap
-            + text_line_height(ui, Weight::Regular, SMALL)
+            + text_line_height(ui, Weight::Plain, SMALL)
     } else {
         label
     };
@@ -176,7 +176,7 @@ fn paint(ui: &Ui, row: &PaintedRow, on: bool, words: Words<'_>) -> bool {
     if let Some(line) = words.line {
         let detail = cut(
             ui,
-            rich(ui, line, Weight::Regular, SMALL, tokens.secondary),
+            rich(ui, line, Weight::Plain, SMALL, tokens.secondary),
             room,
         );
 

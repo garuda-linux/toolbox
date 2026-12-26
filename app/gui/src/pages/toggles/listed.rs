@@ -189,7 +189,7 @@ impl EntryRow {
 
         let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
         let title_job = highlighted(ui, &title, query.as_str(), strong, ink);
-        let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+        let small = fonts::font(ui.style(), Weight::Plain, SMALL);
         let words = entry::description(ctx, catalog, entry);
         let description = control::cut(highlighted(
             ui,

@@ -115,13 +115,7 @@ fn header(ui: &mut Ui, context: &PageContext<'_>, detail: &Detail) {
         let at = picture_slot(ui, Wrap::OneLine);
         ui.vertical(|ui| {
             SectionHeading::new(&row.title).show(ui);
-            ui.add(Label::new(rich(
-                ui,
-                &detail.text,
-                Weight::Regular,
-                BODY,
-                ink,
-            )));
+            ui.add(Label::new(rich(ui, &detail.text, Weight::Plain, BODY, ink)));
             button(ui, context, row);
         });
 

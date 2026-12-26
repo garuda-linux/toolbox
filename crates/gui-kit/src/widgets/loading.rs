@@ -39,7 +39,7 @@ pub(super) fn loading_dots(ui: &mut Ui) -> Response {
 pub fn loading_label(ui: &mut Ui, text: &str) -> Response {
     let tokens = tokens::current(ui.ctx());
     let height = ui.text_style_height(&TextStyle::Body);
-    let galley = line(ui, text, Weight::Regular, BODY, tokens.secondary);
+    let galley = line(ui, text, Weight::Plain, BODY, tokens.secondary);
     mark_and_word(
         ui,
         (dots_size(height), tokens.sizes.text_to_icon),

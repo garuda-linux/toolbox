@@ -31,7 +31,7 @@ pub(super) fn show(ctx: &Context) {
         .title_bar(&close)
         .show(ctx, |ui| {
             let body = i18n::text(ctx, "changes-unsaved-body");
-            ui.add(Label::new(rich(ui, &body, Weight::Regular, BODY, secondary)).wrap());
+            ui.add(Label::new(rich(ui, &body, Weight::Plain, BODY, secondary)).wrap());
         });
 
     if modal.closed {

@@ -41,7 +41,7 @@ pub fn show(
         card(ui, |ui| {
             card_row(ui, Place::First, |ui| {
                 let secondary = ui.tokens().secondary;
-                ui.add(Label::new(rich(ui, &text, Weight::Regular, BODY, secondary)).wrap());
+                ui.add(Label::new(rich(ui, &text, Weight::Plain, BODY, secondary)).wrap());
             });
         });
 

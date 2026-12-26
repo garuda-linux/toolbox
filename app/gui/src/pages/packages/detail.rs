@@ -129,7 +129,7 @@ where
     let text = shown.header_line(&ctx);
 
     ui.horizontal(|ui| {
-        ui.label(rich(ui, &text, Weight::Regular, SMALL, tokens.secondary));
+        ui.label(rich(ui, &text, Weight::Plain, SMALL, tokens.secondary));
         if let Some((id, tone)) = row::state_word(context, shown) {
             status_dot(ui, &i18n::text(&ctx, id), tone);
         }

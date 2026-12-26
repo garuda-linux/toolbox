@@ -50,7 +50,7 @@ pub(super) fn description(ui: &mut Ui, text: &str) {
         return;
     }
 
-    ui.add(Label::new(rich(ui, text, Weight::Regular, BODY, ui.tokens().text)).wrap());
+    ui.add(Label::new(rich(ui, text, Weight::Plain, BODY, ui.tokens().text)).wrap());
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 

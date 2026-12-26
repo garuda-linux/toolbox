@@ -80,7 +80,7 @@ pub(super) fn controls_width(ui: &Ui, removing: bool) -> f32 {
 /// that has room, at most the column's.
 fn root_note_width(ui: &Ui) -> f32 {
     let note = i18n::text(ui.ctx(), "users-root");
-    let words = line(ui, &note, Weight::Regular, SMALL, ui.tokens().secondary);
+    let words = line(ui, &note, Weight::Plain, SMALL, ui.tokens().secondary);
     words.size().x.ceil().min(CONTROLS_WIDTH)
 }
 
@@ -124,7 +124,7 @@ fn words(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow) {
         let full_name = row.shown_full_name();
         let room = ui.available_width() - beside;
         if !full_name.is_empty() && room >= FULL_NAME_LEAST {
-            let shown = rich(ui, full_name, Weight::Regular, BODY, tokens.secondary);
+            let shown = rich(ui, full_name, Weight::Plain, BODY, tokens.secondary);
             ui.scope(|ui| {
                 ui.set_max_width(room);
                 ui.add(Label::new(shown).truncate());
@@ -161,7 +161,7 @@ fn controls(
     let text = |id: &str| i18n::text(&ctx, id);
     if !row.editable {
         let secondary = ui.tokens().secondary;
-        let note = rich(ui, &text("users-root"), Weight::Regular, SMALL, secondary);
+        let note = rich(ui, &text("users-root"), Weight::Plain, SMALL, secondary);
 
         // The controls lie in a row that never wraps, so a long
         // translation needs a width to wrap at.

@@ -303,7 +303,7 @@ fn popover(
             ui.label(rich(
                 ui,
                 &i18n::text(&ctx, "changes-together"),
-                Weight::Regular,
+                Weight::Plain,
                 SMALL,
                 tokens.secondary,
             ));

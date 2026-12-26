@@ -117,7 +117,7 @@ fn connection(ui: &mut Ui, context: &PageContext<'_>) {
     ui.add_space(ui.tokens().sizes.card_gap);
     let secondary = ui.tokens().secondary;
     let note = text("network-address-note");
-    ui.add(Label::new(rich(ui, &note, Weight::Regular, SMALL, secondary)).wrap());
+    ui.add(Label::new(rich(ui, &note, Weight::Plain, SMALL, secondary)).wrap());
 }
 
 const fn internet_state(connectivity: Option<Connectivity>) -> (&'static str, Tone) {

@@ -240,7 +240,7 @@ fn busy_why(ctx: &Context, context: &PageContext<'_>) -> Option<Cow<'static, str
 
 pub fn note(ui: &mut Ui, text: &str) {
     let secondary = ui.tokens().secondary;
-    ui.add(Label::new(rich(ui, text, Weight::Regular, SMALL, secondary)).wrap());
+    ui.add(Label::new(rich(ui, text, Weight::Plain, SMALL, secondary)).wrap());
 }
 
 pub fn title(ui: &mut Ui, text: &str) {

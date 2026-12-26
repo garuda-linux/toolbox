@@ -54,7 +54,7 @@ pub(super) fn column_caption(ui: &mut Ui, scope: UnitScope) {
     );
 
     let secondary = ui.tokens().secondary;
-    let size = line(ui, &caption, Weight::Regular, SMALL, secondary).size();
+    let size = line(ui, &caption, Weight::Plain, SMALL, secondary).size();
     let inset = ui.tokens().sizes.row_padding.x;
     let (room, _) = ui.allocate_exact_size(vec2(ui.available_width(), size.y), Sense::hover());
 
@@ -69,7 +69,7 @@ pub(super) fn column_caption(ui: &mut Ui, scope: UnitScope) {
 
     ui.put(
         at,
-        Label::new(rich(ui, &caption, Weight::Regular, SMALL, secondary)).selectable(false),
+        Label::new(rich(ui, &caption, Weight::Plain, SMALL, secondary)).selectable(false),
     );
 }
 

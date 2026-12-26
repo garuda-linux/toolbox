@@ -125,7 +125,7 @@ fn controls_id() -> Id {
 fn leave_hint(line: &mut Ui, room: Rect) {
     let hint = i18n::text(line.ctx(), "console-leave-hint");
     let secondary = tokens::current(line.ctx()).secondary;
-    let words = rich(line, &hint, Weight::Regular, SMALL, secondary);
+    let words = rich(line, &hint, Weight::Plain, SMALL, secondary);
 
     if whole_width(line, words.clone()) <= room.width() {
         let builder = UiBuilder::new()

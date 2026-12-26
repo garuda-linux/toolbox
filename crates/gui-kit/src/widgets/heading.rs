@@ -55,7 +55,7 @@ impl<'a> SectionHeading<'a> {
             mark_heading(ui, &title, self.title, 2);
 
             if let Some(detail) = self.detail {
-                ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
+                ui.label(rich(ui, detail, Weight::Plain, SMALL, tokens.secondary));
             }
         });
     }
@@ -256,7 +256,7 @@ pub fn minor_heading(ui: &mut Ui, title: &str, detail: Option<&str>) {
             mark_heading(ui, &shown, title, 3);
 
             if let Some(detail) = detail {
-                ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
+                ui.label(rich(ui, detail, Weight::Plain, SMALL, tokens.secondary));
             }
         });
     });
@@ -267,6 +267,6 @@ pub fn minor_heading(ui: &mut Ui, title: &str, detail: Option<&str>) {
 pub fn section_intro(ui: &mut Ui, title: &str, intro: &str) {
     SectionHeading::new(title).show(ui);
     let tokens = tokens::current(ui.ctx());
-    ui.add(Label::new(rich(ui, intro, Weight::Regular, BODY, tokens.secondary)).wrap());
+    ui.add(Label::new(rich(ui, intro, Weight::Plain, BODY, tokens.secondary)).wrap());
     ui.add_space(tokens.sizes.heading_gap);
 }

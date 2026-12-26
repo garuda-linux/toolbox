@@ -204,13 +204,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
             }
             Some(_) => {
                 let none = i18n::text(ctx, "home-merges-none");
-                ui.label(rich(
-                    ui,
-                    &none,
-                    Weight::Regular,
-                    BODY,
-                    ui.tokens().secondary,
-                ));
+                ui.label(rich(ui, &none, Weight::Plain, BODY, ui.tokens().secondary));
             }
             None if pairs.error().is_some() => {
                 let failed = i18n::text(ctx, "home-merges-failed");

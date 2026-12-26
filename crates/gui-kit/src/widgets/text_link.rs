@@ -119,7 +119,7 @@ fn folding(ui: &mut Ui, title: &str, count: Option<&str>, open: bool) -> Respons
     let tokens = tokens::current(ui.ctx());
     let gap = tokens.sizes.control_gap;
     let galley = line(ui, title, Weight::SemiBold, BODY, tokens.text);
-    let number = count.map(|count| line(ui, count, Weight::Regular, SMALL, tokens.secondary));
+    let number = count.map(|count| line(ui, count, Weight::Plain, SMALL, tokens.secondary));
     let number_width = number.as_ref().map_or(0.0, |number| gap + number.size().x);
 
     let size = vec2(

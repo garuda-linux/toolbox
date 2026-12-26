@@ -167,8 +167,7 @@ pub fn stated_row(
                 });
 
                 if let Some(description) = words.description {
-                    let description =
-                        rich(ui, description, Weight::Regular, SMALL, tokens.secondary);
+                    let description = rich(ui, description, Weight::Plain, SMALL, tokens.secondary);
 
                     ui.add(Label::new(description).wrap());
                 }

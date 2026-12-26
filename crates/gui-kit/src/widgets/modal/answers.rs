@@ -187,7 +187,7 @@ fn buttons(
         .sum::<f32>();
 
     let room = (ui.available_width() - taken).max(0.0);
-    let text = why.map(|why| rich(ui, why, Weight::Regular, BODY, tokens.secondary));
+    let text = why.map(|why| rich(ui, why, Weight::Plain, BODY, tokens.secondary));
     let narrow = room < push_height(ui) * LEAST_REASON;
     ui.add_space(sizes.dialog_gap);
     if narrow && let Some(text) = text.clone() {

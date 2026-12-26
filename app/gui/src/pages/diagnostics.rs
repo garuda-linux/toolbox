@@ -130,7 +130,7 @@ fn running(ui: &mut Ui, text: &str, detail: &str) {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
                 loading_label(ui, text);
-                let words = rich(ui, detail, Weight::Regular, BODY, tokens.secondary);
+                let words = rich(ui, detail, Weight::Plain, BODY, tokens.secondary);
                 ui.add(Label::new(words).wrap());
             });
     });

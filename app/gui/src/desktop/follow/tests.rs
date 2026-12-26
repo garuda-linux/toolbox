@@ -112,7 +112,7 @@ async fn the_portal_preference_sets_the_theme_without_desktop_files() {
 }
 
 #[test]
-fn the_regular_face_is_the_desktop_weight_and_bold_asks_for_700() {
+fn a_bold_desktop_font_draws_descriptions_at_400() {
     let spec = FontSpec {
         family: "Inter".to_owned(),
         points: 10.0,
@@ -130,17 +130,18 @@ fn the_regular_face_is_the_desktop_weight_and_bold_asks_for_700() {
         })
     });
 
-    assert_eq!(asked.into_inner(), [700, 700]);
+    assert_eq!(asked.into_inner(), [400, 700, 700]);
+    assert_eq!(faces.plain.map(|face| face.weight.get()), Some(400));
     assert_eq!(faces.regular.map(|face| face.weight.get()), Some(700));
     assert_eq!(faces.bold.map(|face| face.weight.get()), Some(700));
 }
 
 #[test]
-fn a_desktop_at_regular_weight_keeps_bold_at_700() {
+fn a_lighter_desktop_font_draws_descriptions_at_its_own_weight() {
     let spec = FontSpec {
         family: "Noto Sans".to_owned(),
         points: 10.0,
-        weight: CssWeight::new(400),
+        weight: CssWeight::new(300),
     };
 
     let asked = RefCell::new(Vec::new());
@@ -149,5 +150,5 @@ fn a_desktop_at_regular_weight_keeps_bold_at_700() {
         None
     });
 
-    assert_eq!(asked.into_inner(), [400, 700]);
+    assert_eq!(asked.into_inner(), [300, 300, 700]);
 }

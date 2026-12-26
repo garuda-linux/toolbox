@@ -126,7 +126,7 @@ impl Sides<'_> {
     /// A line across both columns, such as the count of lines left out.
     pub fn note(&mut self, text: &str) {
         let tokens = tokens::current(self.ui.ctx());
-        let galley = line(self.ui, text, Weight::Regular, SMALL, tokens.secondary);
+        let galley = line(self.ui, text, Weight::Plain, SMALL, tokens.secondary);
         let (row, response) = self.row(2.0_f32.mul_add(PAD_Y, galley.size().y), Sense::hover());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
 

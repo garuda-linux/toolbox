@@ -243,7 +243,10 @@ Rules for pages, gui-kit widgets and the command line's output.
   `SECTION_TITLE`, `SECTION`, `BODY`, `SMALL`), never a multiple of one.
 - Text weights: Regular, Medium and SemiBold all draw in the desktop's own
   weight (`kdeglobals` `[General] font=`, its third field), Bold is the
-  desktop's bold face. KDE's Inter Bold 10 is therefore bold everywhere.
+  desktop's bold face. Descriptions and other secondary words are Plain:
+  400, or the desktop's weight where that is lighter. With KDE's Inter
+  Bold 10 titles, buttons and body text are therefore bold and the words
+  under them are not. A field's hint and a dropdown's caption stay Regular.
   GTK reads its font and weight from its settings, and a desktop without any
   gets the bundled Inter at 400 and 700.
 - A Soft button on a dialog takes the plain push button fill. Dialogs dim the

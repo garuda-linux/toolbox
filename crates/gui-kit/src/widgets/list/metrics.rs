@@ -43,7 +43,7 @@ pub fn text_block_height_with(ui: &Ui, lines: u8, controls: f32) -> f32 {
     let font = fonts::font(ui.style(), Weight::SemiBold, BODY);
     let rise = capitals_in_line(ui, font, Wrap::OneLine, line) - last_descent(ui);
     let title = line - rise - slack_below(line, text);
-    let small = text_line_height(ui, Weight::Regular, SMALL);
+    let small = text_line_height(ui, Weight::Plain, SMALL);
     small.mul_add(f32::from(lines), title + gap).max(line)
 }
 

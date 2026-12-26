@@ -225,16 +225,7 @@ fn standing_of(
 
 fn note(ui: &mut Ui, id: &str) {
     let text = i18n::text(ui.ctx(), id);
-    ui.add(
-        Label::new(rich(
-            ui,
-            &text,
-            Weight::Regular,
-            SMALL,
-            ui.tokens().secondary,
-        ))
-        .wrap(),
-    );
+    ui.add(Label::new(rich(ui, &text, Weight::Plain, SMALL, ui.tokens().secondary)).wrap());
 }
 
 fn remove_button(ui: &mut Ui, files: &Files<'_>) {

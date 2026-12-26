@@ -52,13 +52,7 @@ pub(super) fn show(ui: &mut Ui, image: &Image, reader: &mut Reader<'_>) {
         placeholder(ui);
     }
 
-    let caption = ui.label(rich(
-        ui,
-        &image.alt,
-        Weight::Regular,
-        SMALL,
-        tokens.secondary,
-    ));
+    let caption = ui.label(rich(ui, &image.alt, Weight::Plain, SMALL, tokens.secondary));
 
     // The picture's button already says the description, so a screen
     // reader would hear it twice.
@@ -84,7 +78,7 @@ fn placeholder(ui: &mut Ui) {
         egui::StrokeKind::Inside,
     );
 
-    let words = rich(ui, &text, Weight::Regular, SMALL, tokens.secondary);
+    let words = rich(ui, &text, Weight::Plain, SMALL, tokens.secondary);
     ui.put(rect, egui::Label::new(words));
 }
 

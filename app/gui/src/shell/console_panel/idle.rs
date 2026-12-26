@@ -19,7 +19,7 @@ pub(super) fn idle_hint(ui: &Ui, terminal: Rect, ran: bool) {
     };
 
     let text = i18n::text(ui.ctx(), id);
-    let words = rich(ui, &text, Weight::Regular, BODY, tokens.secondary);
+    let words = rich(ui, &text, Weight::Plain, BODY, tokens.secondary);
 
     // The same cell the terminal view sizes its grid by, so the hint sits on
     // the grid's columns, two cells in from where output starts.

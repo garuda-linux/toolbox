@@ -315,6 +315,6 @@ fn hotspot(ui: &mut Ui, context: &PageContext<'_>) {
 fn heading(ui: &mut Ui, title: &str, detail: &str) {
     SectionHeading::new(title).show(ui);
     let secondary = ui.tokens().secondary;
-    ui.add(Label::new(rich(ui, detail, Weight::Regular, SMALL, secondary)).wrap());
+    ui.add(Label::new(rich(ui, detail, Weight::Plain, SMALL, secondary)).wrap());
     ui.add_space(ui.tokens().sizes.heading_gap);
 }

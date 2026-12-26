@@ -128,7 +128,7 @@ pub fn show(
 
 fn small(ui: &mut Ui, text: &str) {
     let secondary = ui.tokens().secondary;
-    ui.label(rich(ui, text, Weight::Regular, SMALL, secondary));
+    ui.label(rich(ui, text, Weight::Plain, SMALL, secondary));
 }
 
 fn list(context: &PageContext<'_>, shown: &Shown) -> Listed {

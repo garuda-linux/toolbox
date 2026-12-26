@@ -33,7 +33,7 @@ fn the_desktop_regular_face_draws_regular_text_at_its_own_weight() {
     // A KDE user with Inter Bold 10 gets the face at 700 for all body text.
     let ui = UiFaces {
         regular: Some(desktop_font(INTER, 700)),
-        bold: None,
+        ..UiFaces::default()
     };
 
     let fonts = definitions(&ui, None);
@@ -41,6 +41,26 @@ fn the_desktop_regular_face_draws_regular_text_at_its_own_weight() {
     assert_eq!(
         fonts.families[&FontFamily::Proportional],
         ["Inter 700", "Inter 400"]
+    );
+}
+
+#[test]
+fn descriptions_draw_at_400_beside_a_bold_desktop_font() {
+    let ui = UiFaces {
+        plain: Some(desktop_font("Noto Sans", 400)),
+        regular: Some(desktop_font("Noto Sans", 700)),
+        bold: Some(desktop_font("Noto Sans", 700)),
+    };
+
+    let fonts = definitions(&ui, None);
+
+    assert_eq!(
+        fonts.families[&Weight::Plain.family()],
+        ["Noto Sans 400", "Inter 400"]
+    );
+    assert_eq!(
+        fonts.families[&FontFamily::Proportional],
+        ["Noto Sans 700", "Inter 400"]
     );
 }
 
@@ -55,6 +75,7 @@ fn desktop_faces_go_first_in_the_family_of_their_step() {
     let ui = UiFaces {
         regular: Some(desktop_font("Noto Sans", 400)),
         bold: Some(desktop_font("Noto Sans", 700)),
+        ..UiFaces::default()
     };
 
     let fonts = definitions(&ui, Some(&desktop_font("Hack", 400)));
@@ -80,8 +101,8 @@ fn desktop_faces_go_first_in_the_family_of_their_step() {
 #[test]
 fn a_desktop_face_of_a_bundled_name_and_weight_does_not_replace_it() {
     let ui = UiFaces {
-        regular: None,
         bold: Some(desktop_font(INTER, 700)),
+        ..UiFaces::default()
     };
 
     let fonts = definitions(&ui, None);
@@ -173,13 +194,14 @@ fn the_type_scale_falls_from_title_to_small() {
 fn a_fallback_goes_last_in_every_family() {
     let ui = UiFaces {
         regular: Some(desktop_font("Noto Sans", 400)),
-        bold: None,
+        ..UiFaces::default()
     };
 
     let mut fonts = definitions(&ui, None);
     add_fallback(&mut fonts, &desktop_font("Noto Color Emoji", 400));
 
-    for family in [Weight::Regular.family(), Weight::Bold.family()]
+    for family in [Weight::Plain, Weight::Regular, Weight::Bold]
+        .map(Weight::family)
         .into_iter()
         .chain([FontFamily::Monospace])
     {

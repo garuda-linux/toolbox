@@ -130,7 +130,7 @@ fn progress(ui: &mut Ui, page: &SetupPage, stages: &[(Stage, Cow<'static, str>)]
             .unwrap_or_default(),
     };
 
-    ui.label(rich(ui, &words, Weight::Regular, SMALL, tokens.secondary));
+    ui.label(rich(ui, &words, Weight::Plain, SMALL, tokens.secondary));
     ui.add_space(tokens.sizes.tight_gap);
 
     let (value, most) = filled(&page.stage, at, steps);

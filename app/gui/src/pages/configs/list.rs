@@ -245,21 +245,12 @@ fn lines(ui: &mut Ui, item: &Item) {
         }
     });
 
-    ui.add(
-        Label::new(rich(
-            ui,
-            &row.path,
-            Weight::Regular,
-            SMALL,
-            tokens.secondary,
-        ))
-        .truncate(),
-    );
+    ui.add(Label::new(rich(ui, &row.path, Weight::Plain, SMALL, tokens.secondary)).truncate());
 
     // The reason a file is not edited is the one line worth reading in
     // full, so it wraps where the path is cut.
     if !item.status.is_empty() {
-        let status = rich(ui, &item.status, Weight::Regular, SMALL, tokens.secondary);
+        let status = rich(ui, &item.status, Weight::Plain, SMALL, tokens.secondary);
         ui.add(Label::new(status).wrap());
     }
 }

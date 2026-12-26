@@ -219,7 +219,7 @@ fn dkms_said(ui: &mut Ui, context: &PageContext<'_>, missing_builds: usize) {
         ui.label(rich(
             ui,
             &i18n::text(&ctx, id),
-            Weight::Regular,
+            Weight::Plain,
             SMALL,
             tokens.secondary,
         ));

@@ -250,7 +250,7 @@ fn paint_row(ui: &mut Ui, row: &Row, look: &Look, width: f32) {
         // covers, in words.
         Kind::Hunk(covered) => {
             let words = lines_in_words(ui.ctx(), covered);
-            let small = fonts::font(ui.style(), Weight::Regular, SMALL);
+            let small = fonts::font(ui.style(), Weight::Plain, SMALL);
             painter.text(at, Align2::LEFT_CENTER, &words, small, tokens.secondary);
             words
         }

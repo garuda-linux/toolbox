@@ -98,7 +98,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, filter: &mut DriverFilter, r
     ui.label(rich(
         ui,
         &count,
-        Weight::Regular,
+        Weight::Plain,
         SMALL,
         ui.tokens().secondary,
     ));

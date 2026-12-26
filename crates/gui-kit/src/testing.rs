@@ -63,6 +63,10 @@ pub fn harness_with_font<State>(
             crate::install(ctx);
             if let Some(font) = font {
                 let faces = UiFaces {
+                    plain: Some(FontFile {
+                        weight: Weight::Plain.css(),
+                        ..font.clone()
+                    }),
                     regular: Some(FontFile {
                         weight: Weight::Regular.css(),
                         ..font.clone()

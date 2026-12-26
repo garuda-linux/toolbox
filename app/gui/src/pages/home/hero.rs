@@ -50,7 +50,7 @@ pub fn show(
 fn subtitle(ui: &mut Ui, id: &str) {
     let tokens = tokens::current(ui.ctx());
     let text = i18n::text(ui.ctx(), id);
-    ui.label(rich(ui, &text, Weight::Regular, BODY, tokens.secondary));
+    ui.label(rich(ui, &text, Weight::Plain, BODY, tokens.secondary));
 }
 
 /// The banner under the greeting names checks that could not run, so the

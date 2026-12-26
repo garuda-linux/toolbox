@@ -135,7 +135,7 @@ fn day_and_source(ui: &mut Ui, post: &Post) {
     let secondary = ui.tokens().secondary;
     ui.allocate_ui_with_layout(vec2(DATE_WIDTH, height), layout, |ui| {
         ui.set_min_width(DATE_WIDTH);
-        ui.label(rich(ui, &day, Weight::Regular, SMALL, secondary));
+        ui.label(rich(ui, &day, Weight::Plain, SMALL, secondary));
     });
 
     let source = i18n::text(&ctx, source_id(post.source));

@@ -203,8 +203,9 @@ fn read_files(files: &DesktopFiles, family: Family, kept: Kept) -> FilesRead {
     }
 }
 
-/// The UI font at the two steps the app draws: the desktop's own weight for
-/// regular text (KDE's Inter Bold is bold everywhere), and its bold face.
+/// The UI font at the steps the app draws: the desktop's own weight for
+/// regular text, its bold face, and descriptions at 400 where the desktop's
+/// weight is heavier, such as KDE's Inter Bold.
 fn ui_faces(spec: &FontSpec, find: impl Fn(FontSpec) -> Option<FontFile>) -> UiFaces {
     let face = |weight: CssWeight| {
         find(FontSpec {
@@ -214,6 +215,7 @@ fn ui_faces(spec: &FontSpec, find: impl Fn(FontSpec) -> Option<FontFile>) -> UiF
     };
 
     UiFaces {
+        plain: face(spec.weight.min(Weight::Plain.css())),
         regular: face(spec.weight),
         bold: face(Weight::Bold.css()),
     }
