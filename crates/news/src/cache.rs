@@ -10,20 +10,18 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use toolbox_cache::{CacheError, Throttled};
-use toolbox_https::Conditional;
+use toolbox_https::{Conditional, Fetch};
 
 use crate::feed::parse;
-use crate::https::NewsTransport;
-use crate::{
-    Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, SystemClock, Transport, Validators,
-};
+use crate::https::feed_https;
+use crate::{Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, SystemClock, Validators};
 
 /// The posts of one feed in files of their own, downloaded at most every
 /// [`REFRESH_EVERY`].
 pub struct Cache {
     copy: Throttled<News>,
     source: Source,
-    transport: Arc<dyn Transport>,
+    server: Arc<dyn Fetch<Vec<u8>>>,
 }
 
 impl Cache {
@@ -32,7 +30,7 @@ impl Cache {
     pub fn new(
         folder: PathBuf,
         source: Source,
-        transport: Arc<dyn Transport>,
+        server: Arc<dyn Fetch<Vec<u8>>>,
         clock: Arc<dyn Clock>,
     ) -> Self {
         let copy = format!("{}.json", source.key());
@@ -41,7 +39,7 @@ impl Cache {
         Self {
             copy: Throttled::new(folder, &copy, &meta, REFRESH_EVERY, clock),
             source,
-            transport,
+            server,
         }
     }
 
@@ -50,14 +48,14 @@ impl Cache {
         Self::new(
             folder,
             source,
-            Arc::new(NewsTransport::new(source)),
+            Arc::new(feed_https(source)),
             Arc::new(SystemClock),
         )
     }
 
     fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Conditional<News>, NewsError> {
-        self.transport
-            .get(self.source.feed(), sent)
+        self.server
+            .fetch(self.source.feed(), sent)
             .map_err(|error| NewsError::Request {
                 feed: self.source,
                 error,

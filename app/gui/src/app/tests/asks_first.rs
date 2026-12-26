@@ -21,7 +21,7 @@ use super::launch;
 use super::orders::{click_apply, plan_sent};
 use super::outside_edit::{adding_cowsay, kept_queue, queue_cowsay};
 use super::settle::{gated, land_first_read, system};
-use crate::app::{App, Setup};
+use crate::app::{App, SessionPorts, Setup, SystemPorts};
 use crate::instance::Arrivals;
 use crate::queue::Queue;
 
@@ -79,7 +79,10 @@ fn window_of_a_file(forged: ChangeSet) -> (Harness<'static, App>, (TempDir, Runt
     let (release, snapshot) = gated(&alive.1, machine);
     let mut harness = launch(Setup {
         queue,
-        snapshot: Some(snapshot),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
         ..Setup::default()
     });
 
@@ -231,8 +234,14 @@ fn a_mask_confirmed_on_the_page_outlasts_an_edit_from_outside() {
     let arrivals = Arc::new(Arrivals::new(crate::command::channel().0));
     let mut harness = launch(Setup {
         queue: Queue::in_memory(masking("systemd-logind.service")),
-        snapshot: Some(snapshot),
-        arrivals: Some(Arc::clone(&arrivals)),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
+        session: SessionPorts {
+            arrivals: Some(Arc::clone(&arrivals)),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

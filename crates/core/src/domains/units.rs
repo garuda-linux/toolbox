@@ -9,7 +9,8 @@ use std::borrow::Cow;
 use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UserAction};
 use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 
-use super::{on_off, toggled};
+use super::sides::{Side, on_off};
+use super::toggled;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::{Guard, Guarded};
@@ -42,10 +43,10 @@ impl Domain for SystemUnits {
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
         on_off(
             changes,
-            (Stage::TEARDOWN, |units| {
+            Side(Stage::TEARDOWN, |units| {
                 PlannedAction::Root(RootAction::DisableUnits { units })
             }),
-            (Self::STAGE, |units| {
+            Side(Self::STAGE, |units| {
                 PlannedAction::Root(RootAction::EnableUnits { units })
             }),
         )
@@ -84,10 +85,10 @@ impl Domain for UserUnits {
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
         on_off(
             changes,
-            (USER_TEARDOWN, |units| {
+            Side(USER_TEARDOWN, |units| {
                 PlannedAction::User(UserAction::DisableUserUnits { units })
             }),
-            (Self::STAGE, |units| {
+            Side(Self::STAGE, |units| {
                 PlannedAction::User(UserAction::EnableUserUnits { units })
             }),
         )

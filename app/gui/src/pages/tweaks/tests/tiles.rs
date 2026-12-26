@@ -5,6 +5,7 @@ use egui::{Rect, vec2};
 use toolbox_gui_kit::testing::{painted_text, textured_rects};
 
 use super::{TweaksPage, shipped};
+use crate::pages::Titled;
 use crate::pages::rows::PICTURE_SIZE;
 use crate::testing::assert_text_beside_picture;
 
@@ -33,5 +34,13 @@ fn a_lead_row_has_its_glyph_where_a_catalog_row_has_its_picture() {
 
     let slot = Rect::from_center_size(glyph.center(), vec2(PICTURE_SIZE, PICTURE_SIZE));
 
-    assert_text_beside_picture(&harness, slot, (DNS, DNS_DESCRIPTION), DNS);
+    assert_text_beside_picture(
+        &harness,
+        slot,
+        Titled {
+            title: DNS,
+            detail: DNS_DESCRIPTION,
+        },
+        DNS,
+    );
 }

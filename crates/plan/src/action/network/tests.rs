@@ -1,5 +1,5 @@
 use crate::action::testing::{shown, shown_user};
-use crate::procedure::{Accepted, Builtin, Invocation};
+use crate::procedure::{Accepted, Invocation, RootBuiltin};
 use crate::{
     DriverKind, HopLimit, HostName, KernelModule, PingCount, PingTimeout, RootAction, UserAction,
 };
@@ -108,7 +108,7 @@ fn blacklisting_edits_only_the_apps_own_file() {
 
     assert_eq!(
         on.procedure(),
-        [Invocation::Builtin(Builtin::EditModprobeBlacklist {
+        [Invocation::Builtin(RootBuiltin::EditModprobeBlacklist {
             module: module("mt76_usb"),
             on: crate::Toggle::On,
         })]

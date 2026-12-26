@@ -1,8 +1,7 @@
 use egui::{Key, Rect, Response, Sense, Ui, vec2};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, icon_button, icon_button_width, pill_button_with_icon,
-    pill_button_with_icon_at_least, pill_width_with_icon, push_height,
+    ButtonKind, PillButton, icon_button, icon_button_width, pill_width_with_icon, push_height,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -87,7 +86,10 @@ fn toggle_button(ui: &mut Ui, toggle: Toggle, look: Look, text: &str, icon: Icon
     match look {
         Look::Words => {
             let width = toggle.width(ui);
-            pill_button_with_icon_at_least(ui, text, ButtonKind::Soft, width, icon)
+            PillButton::new(text, ButtonKind::Soft)
+                .at_least(width)
+                .icon(icon)
+                .show(ui)
         }
         Look::Icon => icon_button(ui, icon, text),
     }
@@ -153,7 +155,9 @@ fn apply_button(ui: &mut Ui, held: Option<&Hold>, commands: &CommandSender) -> R
 pub(super) fn apply_pill(ui: &mut Ui, text: &str, held: Option<&Hold>) -> Response {
     let apply = ui
         .enabled_ui(held.is_none(), |ui| {
-            pill_button_with_icon(ui, text, ButtonKind::Accent, icons::DIALOG_OK_APPLY)
+            PillButton::new(text, ButtonKind::Accent)
+                .icon(icons::DIALOG_OK_APPLY)
+                .show(ui)
         })
         .inner;
 

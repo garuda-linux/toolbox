@@ -5,7 +5,7 @@
 
 use egui::{Label, Response, Sense, Ui, vec2};
 
-use super::buttons::pill_button;
+use super::buttons::PillButton;
 use super::{ButtonKind, rich};
 use crate::fonts::{BODY, SECTION_TITLE, Weight};
 use crate::icons::{self, Icon};
@@ -66,6 +66,6 @@ pub fn empty_state_action(
 ) -> Response {
     _ = empty_state(ui, icon, title, body);
     ui.add_space(ACTION_GAP);
-    ui.vertical_centered(|ui| pill_button(ui, action, ButtonKind::Soft))
+    ui.vertical_centered(|ui| PillButton::new(action, ButtonKind::Soft).show(ui))
         .inner
 }

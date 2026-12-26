@@ -29,6 +29,7 @@ use super::search_empty::{echoed, hidden_matches_state, search_empty_state};
 use super::{PageContext, PageView, plan_running};
 use crate::i18n;
 use crate::i18n::Arg;
+use crate::pages::Titled;
 
 #[derive(Debug, Default)]
 pub struct DiscoverPage {
@@ -268,7 +269,14 @@ impl DiscoverPage {
             let title = i18n::text_with(&ctx, "discover-nothing-in-category", &named);
 
             let detail = i18n::text(&ctx, "discover-nothing-in-category-detail");
-            if hidden_matches_state(ui, (&title, &detail), matches) {
+            if hidden_matches_state(
+                ui,
+                Titled {
+                    title: &title,
+                    detail: &detail,
+                },
+                matches,
+            ) {
                 self.category = None;
             }
 

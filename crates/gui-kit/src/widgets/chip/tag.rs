@@ -49,9 +49,9 @@ pub fn tag(ui: &mut Ui, text: &str, tone: Tone) -> Response {
         Tone::Accent | Tone::Warning | Tone::Success | Tone::Error => tokens.text,
     };
 
-    let response = painted_tag(ui, (text, line), ink, (tone.look(&tokens), STATE));
+    let response = painted_tag(ui, text, line, ink, tone.look(&tokens), STATE);
 
-    whole_on_hover(ui, response, (text, line))
+    whole_on_hover(ui, response, text, line)
 }
 
 /// A neutral [`tag`] in the rest of its line, cut there with the whole text
@@ -68,15 +68,14 @@ pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
         let ink = tokens::current(ui.ctx()).selection_text;
         painted_tag(
             ui,
-            (text, room),
+            text,
+            room,
             ink,
-            (
-                ChipLook {
-                    fill: Color32::TRANSPARENT,
-                    frame: ink,
-                },
-                STATE,
-            ),
+            ChipLook {
+                fill: Color32::TRANSPARENT,
+                frame: ink,
+            },
+            STATE,
         )
     } else {
         let tokens = tokens::current(ui.ctx());
@@ -85,14 +84,14 @@ pub fn tag_on_row(ui: &mut Ui, text: &str, selected: bool) -> Response {
             frame: tokens.secondary.gamma_multiply(ROW_FRAME),
         };
 
-        painted_tag(ui, (text, room), tokens.secondary, (look, STATE))
+        painted_tag(ui, text, room, tokens.secondary, look, STATE)
     };
 
-    whole_on_hover(ui, response, (text, room))
+    whole_on_hover(ui, response, text, room)
 }
 
 /// The whole `text` of a tag that `room` cut.
-fn whole_on_hover(ui: &Ui, tag: Response, (text, room): (&str, f32)) -> Response {
+fn whole_on_hover(ui: &Ui, tag: Response, text: &str, room: f32) -> Response {
     if tag_width(ui, text) > room {
         tag.on_hover_text(text)
     } else {
@@ -105,9 +104,11 @@ pub(in crate::widgets) fn cut_tag(ui: &mut Ui, text: &str, room: f32) -> Respons
     let tokens = tokens::current(ui.ctx());
     painted_tag(
         ui,
-        (text, room),
+        text,
+        room,
         tokens.text,
-        (Tone::Neutral.look(&tokens), PARAMETER),
+        Tone::Neutral.look(&tokens),
+        PARAMETER,
     )
 }
 
@@ -143,9 +144,11 @@ fn words_top(ui: &Ui, middle: f32, scale: f32) -> f32 {
 /// A tag with `text` in `ink`, at most `room` wide.
 fn painted_tag(
     ui: &mut Ui,
-    (text, room): (&str, f32),
+    text: &str,
+    room: f32,
     ink: Color32,
-    (look, size): (ChipLook, TagSize),
+    look: ChipLook,
+    size: TagSize,
 ) -> Response {
     let whole = sized_width(ui, text, size);
     let width = whole.min(room);

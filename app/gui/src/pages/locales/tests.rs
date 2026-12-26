@@ -23,6 +23,7 @@ use crate::command::{AppCommand, Command, LocaleCommand};
 use crate::locales::Locales;
 use crate::page::PageId;
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::refused::Refused;
 use crate::testing::{PageFixture, PageState, assert_header, rect_of};
 
@@ -255,10 +256,10 @@ fn the_packs_tab_counts_and_queues_the_missing_packs() {
 #[test]
 fn the_header_stays_put_and_the_toolbar_holds_search_or_sort() {
     let mut harness = page(system());
-    let texts = (
-        "Languages",
-        "The languages, number and date formats this system can use, and translations for your programs.",
-    );
+    let texts = Titled {
+        title: "Languages",
+        detail: "The languages, number and date formats this system can use, and translations for your programs.",
+    };
 
     let tab = rect_of(&harness, Role::RadioButton, "Locales");
     let search = rect_of(&harness, Role::TextInput, "Search languages");

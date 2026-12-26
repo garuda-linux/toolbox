@@ -10,7 +10,7 @@ use strum::VariantArray as _;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, card, card_row, disclosure, pill_button, section_intro,
+    ActionRow, ButtonKind, PillButton, Place, card, card_row, disclosure, section_intro,
 };
 use toolbox_services::diagnostics::page::State;
 use toolbox_state::diagnostics::{Collector, Selection};
@@ -67,7 +67,10 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, choice: Selection) {
         .show(ui, |ui| {
             if running {
                 let cancel = i18n::text(&ctx, "diagnostics-cancel");
-                if pill_button(ui, &cancel, ButtonKind::Soft).clicked() {
+                if PillButton::new(&cancel, ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     context.commands.send(DiagnosticsCommand::Cancel);
                 }
 
@@ -86,7 +89,7 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, choice: Selection) {
             // The link of an upload belongs to the report shown.
             let pressed = ui
                 .enabled_ui(!page.share.running(), |ui| {
-                    pill_button(ui, &collect, ButtonKind::Soft)
+                    PillButton::new(&collect, ButtonKind::Soft).show(ui)
                 })
                 .inner
                 .accessible_name(spoken)

@@ -3,7 +3,7 @@
 use egui::Ui;
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, card, card_row, large_heading, no_banner, pill_button,
+    ActionRow, ButtonKind, PillButton, Place, Tone, card, card_row, large_heading, no_banner,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::programs::Installed;
@@ -52,7 +52,10 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
                     .detail(&detail)
                     .show(ui, |ui| {
                         let start = i18n::text(&ctx, "home-install-button");
-                        if pill_button(ui, &start, ButtonKind::Primary).clicked() {
+                        if PillButton::new(&start, ButtonKind::Primary)
+                            .show(ui)
+                            .clicked()
+                        {
                             context.commands.send(HomeCommand::StartInstaller);
                         }
                     });

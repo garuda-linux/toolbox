@@ -12,7 +12,7 @@ use tokio::runtime::Runtime;
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
 
 use super::{finished, launch, send, started};
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, SystemPorts};
 use crate::apply::{ApplyHandle, Report};
 use crate::command::{AppCommand, ConsoleCommand, ServiceCommand};
 use crate::testing::until;
@@ -56,7 +56,10 @@ impl Fixture {
 
         let harness = launch(Setup {
             apply: Some(apply),
-            units: Some(units),
+            system: SystemPorts {
+                units: Some(units),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         });
 

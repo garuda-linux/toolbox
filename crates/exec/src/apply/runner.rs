@@ -1,11 +1,15 @@
-use toolbox_plan::procedure::{Builtin, Command, Invocation};
+use toolbox_plan::procedure::{Command, Invocation, RootBuiltin, UserBuiltin};
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Caller, ConfigText, RootAction, SecretInput, StepId, UserAction};
 
+use super::RunBuiltin;
 use crate::{QueryError, QueryKind};
 
 pub trait Procedure {
-    fn procedure(&self) -> Vec<Invocation>;
+    /// The builtins of the side the action runs on.
+    type Builtin: RunBuiltin;
+
+    fn procedure(&self) -> Vec<Invocation<Self::Builtin>>;
 
     /// See [`RootAction::refills`].
     fn refills(&self, _removal: &Self) -> bool {
@@ -14,6 +18,8 @@ pub trait Procedure {
 }
 
 impl Procedure for RootAction {
+    type Builtin = RootBuiltin;
+
     fn procedure(&self) -> Vec<Invocation> {
         Self::procedure(self)
     }
@@ -24,7 +30,9 @@ impl Procedure for RootAction {
 }
 
 impl Procedure for UserAction {
-    fn procedure(&self) -> Vec<Invocation> {
+    type Builtin = UserBuiltin;
+
+    fn procedure(&self) -> Vec<Invocation<UserBuiltin>> {
         Self::procedure(self)
     }
 }
@@ -44,8 +52,6 @@ pub trait Runner {
     ///
     /// When the command cannot start or ends in a way `kind` takes as no answer.
     fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError>;
-
-    fn builtin(&mut self, step: StepId, builtin: &Builtin, sink: &mut dyn EventSink) -> Outcome;
 
     /// Whatever the program prints is reported with the secret taken out.
     fn feed(
@@ -76,4 +82,9 @@ pub trait Runner {
     fn caller(&self) -> Option<Caller> {
         None
     }
+}
+
+/// A [`Runner`] that does the work of the builtins `B` itself.
+pub trait BuiltinRunner<B>: Runner {
+    fn builtin(&mut self, step: StepId, builtin: &B, sink: &mut dyn EventSink) -> Outcome;
 }

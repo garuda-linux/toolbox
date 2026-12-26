@@ -125,7 +125,7 @@ pub fn row(
     width: f32,
     control: impl FnOnce(&mut Ui),
 ) {
-    stated_row(ui, (place, None), words, width, control);
+    stated_row(ui, place, None, words, width, control);
 }
 
 /// The width of a wide control, such as a list of menu entries, in a row of
@@ -143,7 +143,8 @@ pub fn wide_control(ui: &Ui) -> f32 {
 /// the way the Services page shows a unit's.
 pub fn stated_row(
     ui: &mut Ui,
-    (place, state): (Place, Option<(&str, Tone)>),
+    place: Place,
+    state: Option<(&str, Tone)>,
     words: &Words<'_>,
     width: f32,
     control: impl FnOnce(&mut Ui),

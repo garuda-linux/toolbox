@@ -45,17 +45,17 @@ pub fn command(command: LocalesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         LocalesCommand::Enable(args) => {
             let change = Queueable::Locale(&args, Toggle::On);
             let queued = switch(&args, Toggle::On, &snapshot);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         LocalesCommand::Disable(args) => {
             let change = Queueable::Locale(&args, Toggle::Off);
             let queued = switch(&args, Toggle::Off, &snapshot);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         LocalesCommand::System(args) => {
             let change = Queueable::SystemLocale(&args);
             let queued = system_locale(&args, &snapshot);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         LocalesCommand::Packs(PacksCommand::List(read)) => packs(&read, &snapshot, out),
         LocalesCommand::Packs(PacksCommand::Install(args)) => {
@@ -76,7 +76,7 @@ fn run_pack(
 ) -> Exit {
     let change = Queueable::Pack(args, want);
     let queued = pack(args, want, snapshot);
-    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, snapshot, args.confirm, runtime, out)
 }
 
 fn print(list: &LocalesList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {

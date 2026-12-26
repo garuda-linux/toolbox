@@ -32,12 +32,7 @@ pub const fn row_top(row: usize, row_height: f32) -> f32 {
 }
 
 /// The piece of one line `row` holds as one job, each run in its colour.
-pub fn layout(
-    runs: &[Run],
-    row: Row,
-    font: &FontId,
-    (ansi, palette): (&Ansi, &Palette),
-) -> LayoutJob {
+pub fn layout(runs: &[Run], row: Row, font: &FontId, ansi: &Ansi, palette: &Palette) -> LayoutJob {
     let mut job = LayoutJob::default();
     for (text, run) in view::piece(runs, row.start, row.end) {
         let color = resolve(run.style.fg, ansi, palette);

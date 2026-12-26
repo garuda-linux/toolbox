@@ -6,7 +6,7 @@
 mod tests;
 
 use super::run;
-use crate::procedure::{AccountRemoval, Builtin, Command, Invocation, Program, home_folder};
+use crate::procedure::{AccountRemoval, Command, Invocation, Program, RootBuiltin, home_folder};
 use crate::{
     AccountKind, FullName, GroupMark, GroupName, HomeChange, HomeFiles, HomeFolder, NewHome,
     NewUser, Password, Toggle, UserName, UserRemoval,
@@ -33,7 +33,9 @@ pub(super) fn create_user(user: &NewUser) -> Vec<Invocation> {
     };
 
     if let NewHome::At(home) = &user.home {
-        steps.push(Invocation::Builtin(Builtin::RequireSafeHome(home.clone())));
+        steps.push(Invocation::Builtin(RootBuiltin::RequireSafeHome(
+            home.clone(),
+        )));
     }
 
     if let Some(uid) = user.uid {
@@ -45,7 +47,7 @@ pub(super) fn create_user(user: &NewUser) -> Vec<Invocation> {
     }
 
     if let Some(shell) = &user.shell {
-        steps.push(Invocation::Builtin(Builtin::RequireListedShell(
+        steps.push(Invocation::Builtin(RootBuiltin::RequireListedShell(
             shell.clone(),
         )));
         command = command.args(["-s", shell.as_str()]);
@@ -66,7 +68,7 @@ pub(super) fn create_user(user: &NewUser) -> Vec<Invocation> {
 /// account.
 pub(super) fn set_password(user: &UserName, password: Option<&Password>) -> Vec<Invocation> {
     vec![
-        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+        Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(user.clone())),
         Invocation::Feed {
             command: Command::new(Program::Chpasswd),
             input: password.map(|password| password.chpasswd_input(user)),
@@ -82,7 +84,7 @@ pub(super) fn delete_user(user: &UserName, removal: &UserRemoval) -> Vec<Invocat
     };
 
     vec![
-        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::User {
+        Invocation::Builtin(RootBuiltin::CheckRemoval(AccountRemoval::User {
             user: user.clone(),
             removal: removal.clone(),
         })),
@@ -96,21 +98,24 @@ pub(super) fn set_locked(user: &UserName, locked: Toggle) -> Vec<Invocation> {
     let flag = if locked.is_on() { "-L" } else { "-U" };
 
     vec![
-        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+        Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(user.clone())),
         run(Command::new(Program::Usermod).args([flag, "--", user.as_str()])),
     ]
 }
 
 pub(super) fn set_home_folder(user: &UserName, change: &HomeChange) -> Vec<Invocation> {
-    let mut procedure = vec![Invocation::Builtin(Builtin::RequireOrdinaryUser(
+    let mut procedure = vec![Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(
         user.clone(),
     ))];
 
     match change.files {
         HomeFiles::Move => procedure.extend([
-            Invocation::Builtin(Builtin::CheckHomeMove(user.clone(), change.clone())),
-            Invocation::Builtin(Builtin::RequireFreeHome(user.clone(), change.home.clone())),
-            Invocation::Builtin(Builtin::MoveHome(user.clone(), change.home.clone())),
+            Invocation::Builtin(RootBuiltin::CheckHomeMove(user.clone(), change.clone())),
+            Invocation::Builtin(RootBuiltin::RequireFreeHome(
+                user.clone(),
+                change.home.clone(),
+            )),
+            Invocation::Builtin(RootBuiltin::MoveHome(user.clone(), change.home.clone())),
         ]),
         HomeFiles::Leave => {
             procedure.push(run(home_folder(user, change.home.as_str(), change.files)));
@@ -139,7 +144,7 @@ pub(super) fn create_group(group: &GroupName) -> Vec<Invocation> {
 
 pub(super) fn delete_group(group: &GroupName, mark: GroupMark) -> Vec<Invocation> {
     vec![
-        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::Group {
+        Invocation::Builtin(RootBuiltin::CheckRemoval(AccountRemoval::Group {
             group: group.clone(),
             mark,
         })),
@@ -154,7 +159,7 @@ pub(super) fn add_to_group(user: &UserName, group: &GroupName) -> Vec<Invocation
 
     if group.is_admin() {
         vec![
-            Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+            Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(user.clone())),
             join,
         ]
     } else {
@@ -164,7 +169,7 @@ pub(super) fn add_to_group(user: &UserName, group: &GroupName) -> Vec<Invocation
 
 pub(super) fn remove_from_group(user: &UserName, group: &GroupName) -> Vec<Invocation> {
     vec![
-        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::Membership {
+        Invocation::Builtin(RootBuiltin::CheckRemoval(AccountRemoval::Membership {
             user: user.clone(),
             group: group.clone(),
         })),

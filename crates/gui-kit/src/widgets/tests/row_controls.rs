@@ -2,8 +2,8 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ButtonKind, ListItem, NumberField, Place, RowHeights, RowList, Select, Wrap, card, card_row,
-    icon_button, pill_button, rich, row_height, segmented, split_row, switch, text_block_height,
+    ButtonKind, ListItem, NumberField, PillButton, Place, RowHeights, RowList, Select, Wrap, card,
+    card_row, icon_button, rich, row_height, segmented, split_row, switch, text_block_height,
     title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
@@ -51,7 +51,7 @@ fn height(in_row: bool, control: Control) -> f32 {
 }
 
 fn button(ui: &mut Ui) -> Rect {
-    pill_button(ui, "Remove", ButtonKind::Soft).rect
+    PillButton::new("Remove", ButtonKind::Soft).show(ui).rect
 }
 
 fn dropdown(ui: &mut Ui) -> Rect {
@@ -203,7 +203,7 @@ fn group_row(ui: &mut Ui, group: &Group) {
         },
         |ui| {
             if group.1 {
-                pill_button(ui, &format!("Remove {}", group.0), ButtonKind::Soft);
+                PillButton::new(&format!("Remove {}", group.0), ButtonKind::Soft).show(ui);
             }
         },
     );

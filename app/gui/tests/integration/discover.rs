@@ -13,7 +13,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::catalogs::Catalogs;
 use toolbox_gui::pictures::{PictureFinder, Pictures};
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::PackageName;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -85,15 +85,21 @@ pub fn pictured_on(
         });
 
         let setup = Setup {
-            look,
             queue: Queue::in_memory(ChangeSet::default()),
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
-            pictures: finder,
             catalogs,
+            desktop: DesktopPorts {
+                look,
+                pictures: finder,
+                ..DesktopPorts::default()
+            },
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

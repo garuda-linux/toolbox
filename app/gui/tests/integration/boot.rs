@@ -10,7 +10,7 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::boot::BootSetup;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup, SystemPorts, snapshot};
 use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::queue::Queue;
@@ -99,18 +99,27 @@ pub fn app_restoring_on(
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::restored_in_memory(changes),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
-                boot: Some(BootSetup {
-                    runtime: handle.clone(),
-                    menu: Arc::clone(&menu),
-                    chooser: Arc::new(Chooser),
-                }),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
+                pages: PagePorts {
+                    boot: Some(BootSetup {
+                        runtime: handle.clone(),
+                        menu: Arc::clone(&menu),
+                        chooser: Arc::new(Chooser),
+                    }),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

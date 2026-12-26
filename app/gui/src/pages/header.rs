@@ -9,6 +9,7 @@ use toolbox_gui_kit::widgets::{
 };
 
 use crate::i18n;
+use crate::pages::Titled;
 
 /// A tab of a page, named by its text id.
 pub(super) trait TabText: Copy + PartialEq {
@@ -45,7 +46,10 @@ pub(super) fn title_header(ui: &mut Ui, title: &str, subtitle: &str) {
 /// sort, see [`PageHeader::toolbar`].
 pub(super) fn refresh_header_reading(
     ui: &mut Ui,
-    (title, subtitle): (&str, &str),
+    Titled {
+        title,
+        detail: subtitle,
+    }: Titled<'_>,
     reading: bool,
     toolbar: impl FnOnce(&mut Ui),
 ) -> bool {
@@ -68,7 +72,8 @@ pub(super) fn tabbed_header_reading<T>(
     ui: &mut Ui,
     ids: TabbedIds<'_>,
     tabs: &[T],
-    (current, reading): (T, bool),
+    current: T,
+    reading: bool,
     toolbar: impl FnOnce(&mut Ui),
 ) -> Tabbed<T>
 where
@@ -95,7 +100,7 @@ where
             slot.spacing_mut().item_spacing.x = 0.0;
             let name = i18n::text(&ctx, ids.tabs);
             let room = slot.available_width() - icon_button_width();
-            done.picked = segmented_within(slot, ids.tabs, (&name, room), &options, current).value;
+            done.picked = segmented_within(slot, ids.tabs, &name, room, &options, current).value;
             done.refresh = read_again(slot, reading);
         })
         .trailing_inset(PILL_INSET)

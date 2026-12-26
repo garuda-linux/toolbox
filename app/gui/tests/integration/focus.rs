@@ -4,15 +4,18 @@
 use egui::Key;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{self, NodeT as _, Queryable as _};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_services::page::PageId;
 
 use crate::common::launch_in;
 
 fn app(page: PageId) -> Harness<'static, App> {
     let setup = Setup {
-        open: Some(page),
         catalogs: crate::discover::source_catalogs(),
+        start: StartState {
+            open: Some(page),
+            ..StartState::default()
+        },
         ..Setup::default()
     };
 

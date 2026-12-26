@@ -19,7 +19,7 @@ use toolbox_core::features::users::run::{PageRun, Retry, RetryStep, RunPhase};
 use toolbox_core::features::users::view::{self, Shown};
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    Tone, banner, card, highlighted, no_banner, page_toolbar, skeleton_rows,
+    Tone, banner, card, empty_state_action, highlighted, no_banner, page_toolbar, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::locks::Locks;
@@ -31,7 +31,10 @@ use super::toggles::control::cut;
 use super::{PageContext, PageView, plan_running};
 use crate::command::UsersCommand;
 use crate::i18n;
+use crate::i18n::Arg;
 use crate::page::PageId;
+use crate::pages::Titled;
+use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
 use crate::users::Users;
 
 /// Placeholder rows while the accounts are read, about as many as a
@@ -101,8 +104,7 @@ impl PageView for UsersPage {
         };
 
         let reading = context.service::<Users>().reading();
-        let now = (self.tab, reading);
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading, |ui| {
             page_toolbar(ui, self, Self::search, |page, ui| match page.tab {
                 Tab::Users => list::sort(ui, &mut page.shown),
                 Tab::Groups => groups::sort(ui, &mut page.shown),
@@ -130,13 +132,15 @@ impl PageView for UsersPage {
             Tab::Users => list::show(
                 ui,
                 context,
-                (&mut self.shown, &mut self.users),
+                &mut self.shown,
+                &mut self.users,
                 &mut self.dialog,
             ),
             Tab::Groups => groups::show(
                 ui,
                 context,
-                (&mut self.shown, &mut self.groups),
+                &mut self.shown,
+                &mut self.groups,
                 &mut self.dialog,
             ),
         }
@@ -189,6 +193,57 @@ impl UsersPage {
     }
 }
 
+/// The text ids for accounts that are not there yet.
+#[derive(Clone, Copy, Debug)]
+pub struct AccountIds {
+    reading: &'static str,
+    unavailable: &'static str,
+}
+
+impl AccountIds {
+    const USERS: Self = Self {
+        reading: "users-reading",
+        unavailable: "users-unavailable",
+    };
+    const GROUPS: Self = Self {
+        reading: "groups-reading",
+        unavailable: "groups-unavailable",
+    };
+}
+
+/// The text ids for a list without a row.
+#[derive(Clone, Copy, Debug)]
+struct NothingIds {
+    none: &'static str,
+    none_detail: &'static str,
+    show_all: &'static str,
+    filter: &'static str,
+    hidden: &'static str,
+    hidden_detail: &'static str,
+    no_match_detail: &'static str,
+}
+
+impl NothingIds {
+    const USERS: Self = Self {
+        none: "users-none-regular",
+        none_detail: "users-none-regular-detail",
+        show_all: "users-show-all",
+        filter: "users-regular-only",
+        hidden: "users-nothing-in-filter",
+        hidden_detail: "users-nothing-in-filter-detail",
+        no_match_detail: "users-search-detail",
+    };
+    const GROUPS: Self = Self {
+        none: "groups-none-regular",
+        none_detail: "groups-none-regular-detail",
+        show_all: "groups-show-all",
+        filter: "groups-hide-system",
+        hidden: "groups-nothing-in-filter",
+        hidden_detail: "groups-nothing-in-filter-detail",
+        no_match_detail: "groups-search-detail",
+    };
+}
+
 /// A detail line of a row: two lines of it, cut as a catalog row cuts its
 /// description, with the whole text in the tooltip.
 pub fn detail_line(ui: &mut Ui, text: &str) {
@@ -203,7 +258,10 @@ pub fn detail_line(ui: &mut Ui, text: &str) {
 pub fn accounts_ready(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (reading_id, unavailable_id): (&str, &str),
+    AccountIds {
+        reading: reading_id,
+        unavailable: unavailable_id,
+    }: AccountIds,
     row_height: f32,
 ) -> bool {
     let ctx = ui.ctx().clone();
@@ -226,6 +284,47 @@ pub fn accounts_ready(
     }
 
     true
+}
+
+/// The empty state of a list: the `filtered` switch hides every account
+/// or all `hidden` matches of the search, or nothing matches.
+fn nothing(ui: &mut Ui, ids: NothingIds, search: &mut String, filtered: &mut bool, hidden: usize) {
+    let ctx = ui.ctx().clone();
+    let text = |id: &str| i18n::text(&ctx, id);
+    if search.is_empty() {
+        let title = text(ids.none);
+        let detail = text(ids.none_detail);
+        let all = text(ids.show_all);
+        if empty_state_action(ui, icons::USER_OTHERS, &title, &detail, &all).clicked() {
+            *filtered = false;
+        }
+
+        return;
+    }
+
+    if hidden > 0 {
+        let filter = text(ids.filter);
+        let echo = echoed(search.trim());
+        let named = [
+            ("filter", Arg::from(&*filter)),
+            ("search", Arg::from(&echo)),
+        ];
+
+        let texts = Titled {
+            title: &i18n::text_with(&ctx, ids.hidden, &named),
+            detail: &text(ids.hidden_detail),
+        };
+
+        if hidden_matches_state(ui, texts, hidden) {
+            *filtered = false;
+        }
+
+        return;
+    }
+
+    if search_empty_state(ui, search, &text(ids.no_match_detail)) {
+        search.clear();
+    }
 }
 
 fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {

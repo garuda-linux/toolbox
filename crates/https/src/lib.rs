@@ -9,6 +9,7 @@
 
 mod answer;
 mod conditional;
+mod fetch;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ use std::sync::Arc;
 
 pub use answer::Answer;
 pub use conditional::{Conditional, Validators};
+pub use fetch::{Fetch, Streamed};
 use jiff::Timestamp;
 /// The client's own error, the source of [`RequestError::NoAnswer`] and
 /// [`RequestError::Unreadable`].

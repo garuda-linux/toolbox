@@ -4,7 +4,7 @@ use egui::{
     Ui, WidgetText, pos2, vec2,
 };
 
-use super::buttons::pill_button;
+use super::buttons::PillButton;
 use super::icon_tile::ICON_EDGE;
 use super::status_tile::paint_status_tile;
 use super::{ButtonKind, Choice, Tone, rich, split_row};
@@ -94,7 +94,7 @@ fn framed(ui: &mut Ui, tone: Tone, text: &str, actions: &[&str]) -> Choice<usize
 
                     let mut clicked = None;
                     for (index, action) in actions.iter().enumerate() {
-                        let response = pill_button(ui, action, ButtonKind::Soft);
+                        let response = PillButton::new(action, ButtonKind::Soft).show(ui);
 
                         if response.clicked() {
                             clicked = Some(index);

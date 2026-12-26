@@ -10,7 +10,7 @@ use tokio::sync::oneshot;
 use toolbox_core::ChangeSet;
 use toolbox_gui::command::{self, AppCommand, CommandBus, CommandSender};
 use toolbox_gui::instance::{Arrival, Arrivals, Front, Opens};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, SessionPorts, Setup};
 use toolbox_instance::bus::queue::{Answered, Ask, Desk as _, Question, Refusal};
 use toolbox_services::page::PageId;
 use toolbox_services::queue::edit::QueueEdit;
@@ -24,7 +24,10 @@ fn app() -> (Harness<'static, App>, CommandSender) {
     let (sender, receiver) = command::channel();
     let commands = sender.clone();
     let harness = launch(Setup {
-        commands: Some(CommandBus { sender, receiver }),
+        session: SessionPorts {
+            commands: Some(CommandBus { sender, receiver }),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 
@@ -89,7 +92,10 @@ fn an_arrival_for_a_hidden_page_says_why_it_does_not_open() {
 fn with_desk() -> (Harness<'static, App>, Arc<Arrivals>) {
     let arrivals = Arc::new(Arrivals::new(command::channel().0));
     let harness = launch(Setup {
-        arrivals: Some(Arc::clone(&arrivals)),
+        session: SessionPorts {
+            arrivals: Some(Arc::clone(&arrivals)),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

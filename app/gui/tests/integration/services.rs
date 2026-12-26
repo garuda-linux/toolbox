@@ -11,7 +11,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::command::{CommandBus, ServiceCommand};
 use toolbox_gui::units::{self, UnitList, UnitLister};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, DesktopPorts, SessionPorts, Setup, SystemPorts};
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_services::apply;
 use toolbox_services::queue::Queue;
@@ -158,10 +158,16 @@ fn services_from(
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                units: Some(units),
                 apply,
+                desktop: DesktopPorts {
+                    look,
+                    ..setup.desktop
+                },
+                system: SystemPorts {
+                    units: Some(units),
+                    ..setup.system
+                },
                 ..setup
             },
         )
@@ -319,7 +325,10 @@ fn a_read_asked_for_beside_the_refresh_button_turns_it_at_once() {
     let bus = CommandBus::new();
     let sender = bus.sender.clone();
     let setup = Setup {
-        commands: Some(bus),
+        session: SessionPorts {
+            commands: Some(bus),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     };
 

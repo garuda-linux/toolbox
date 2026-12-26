@@ -11,7 +11,7 @@ use tokio::runtime::Runtime;
 use toolbox_gui::command::{self, AppCommand, CommandBus};
 use toolbox_gui::instance::{Arrival, Front, Opens};
 use toolbox_gui::testing::FixedClock;
-use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_gui::{App, DesktopPorts, PagePorts, PreferencesSetup, SessionPorts, Setup};
 use toolbox_gui_kit::testing::wheel_at;
 use toolbox_services::diagnostics::{self, DryRunTransport};
 use toolbox_state::diagnostics::{Collector, Outcome, Selection};
@@ -76,10 +76,19 @@ fn diagnostics_page_with(
         App::new(
             cc,
             Setup {
-                look,
-                diagnostics: Some(link),
-                commands,
                 preferences,
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                pages: PagePorts {
+                    diagnostics: Some(link),
+                    ..PagePorts::default()
+                },
+                session: SessionPorts {
+                    commands,
+                    ..SessionPorts::default()
+                },
                 ..Setup::default()
             },
         )

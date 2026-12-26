@@ -205,10 +205,10 @@ pub fn body(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
         }
         Read::Known(None) => gone(ui, &package),
         Read::Known(Some(info)) => {
-            columns(ui, page, context, catalog.as_ref(), (details, info));
+            columns(ui, page, context, catalog.as_ref(), details, info);
             if info.installed.is_some() {
                 group_gap(ui);
-                below::files(page, ui, context, (details, info));
+                below::files(page, ui, context, details, info);
             }
 
             group_gap(ui);
@@ -222,7 +222,8 @@ fn columns(
     page: &mut PackagesPage,
     context: &PageContext<'_>,
     catalog: Option<&Arc<Catalog>>,
-    (details, info): (&Arc<Details>, &PackageDetails),
+    details: &Arc<Details>,
+    info: &PackageDetails,
 ) {
     let facts = page.facts.get(&[], (Same::of(details), Look::of(ui)), || {
         let _build = tracing::trace_span!("build facts").entered();

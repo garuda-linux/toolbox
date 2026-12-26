@@ -11,7 +11,7 @@ use tokio::runtime::Runtime;
 use toolbox_aur::AurSource;
 use toolbox_core::ChangeSet;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
-use toolbox_gui::{App, PreferencesSetup, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, PagePorts, PreferencesSetup, Setup, SystemPorts, snapshot};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -94,23 +94,32 @@ pub fn launch(
             App::new(
                 cc,
                 Setup {
-                    look,
                     queue: Queue::in_memory(ChangeSet::default()),
-                    snapshot: Some(snapshot::spawn(
-                        &handle,
-                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                        probe,
-                    )),
-                    packages: Some(PackagesSetup {
-                        runtime: handle.clone(),
-                        source: Arc::new(Database::captured()),
-                        log: Arc::new(Log),
-                        aur: source,
-                        orders: Arc::new(toolbox_system::SampleAurOrders),
-                        route: Arc::new(toolbox_system::SampleRoute),
-                    }),
                     system_language,
                     preferences: preferences(aur),
+                    desktop: DesktopPorts {
+                        look,
+                        ..DesktopPorts::default()
+                    },
+                    system: SystemPorts {
+                        snapshot: Some(snapshot::spawn(
+                            &handle,
+                            toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                            probe,
+                        )),
+                        ..SystemPorts::default()
+                    },
+                    pages: PagePorts {
+                        packages: Some(PackagesSetup {
+                            runtime: handle.clone(),
+                            source: Arc::new(Database::captured()),
+                            log: Arc::new(Log),
+                            aur: source,
+                            orders: Arc::new(toolbox_system::SampleAurOrders),
+                            route: Arc::new(toolbox_system::SampleRoute),
+                        }),
+                        ..PagePorts::default()
+                    },
                     ..Setup::default()
                 },
             )

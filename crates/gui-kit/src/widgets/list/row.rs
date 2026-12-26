@@ -13,6 +13,7 @@ use super::super::press::{Pointer, hover_amount};
 use super::super::roving;
 use super::{ListItem, RowState, memory};
 use crate::theme::scroll_clear;
+use crate::widgets::list::memory::RowOf;
 use crate::{motion, tokens};
 
 /// Where a row goes and what the keys asked of it.
@@ -103,7 +104,7 @@ where
 
     focus(ui, &response, place.selected);
     if acts {
-        paint_fill(ui, backdrop, &response, (place.selected, place.picks));
+        paint_fill(ui, backdrop, &response, place);
     }
 
     // The divider above counts, so the rows below are placed past it.
@@ -137,9 +138,16 @@ fn centred_frame(ui: &mut Ui, height: f32, place: Place, body: impl FnOnce(&mut 
 
             let content = drawn.response.rect.height();
             if known.is_none_or(|was| moved(was, content)) {
-                memory::update(ui, (place.list, place.id), |row| {
-                    row.content = Some(content);
-                });
+                memory::update(
+                    ui,
+                    RowOf {
+                        list: place.list,
+                        row: place.id,
+                    },
+                    |row| {
+                        row.content = Some(content);
+                    },
+                );
 
                 remeasured(ui, known.is_none(), "fixed row content");
             }
@@ -150,15 +158,15 @@ fn centred_frame(ui: &mut Ui, height: f32, place: Place, body: impl FnOnce(&mut 
 /// under the pointer, as Darkly's item view draws a selected item. In a
 /// list with a selection the hover fills the same cell, so the two never
 /// differ in size. Rows of other lists keep the card's inset hover fill.
-fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, (selected, picks): (bool, bool)) {
-    if !picks {
+fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, place: Place) {
+    if !place.picks {
         paint_hover(ui, backdrop, response);
         return;
     }
 
     let lit = shows_hover(response);
     let tokens = tokens::current(ui.ctx());
-    let fill = match (selected, lit) {
+    let fill = match (place.selected, lit) {
         (true, true) => tokens.tint_hover,
         (true, false) => tokens.selection,
         (false, _) => {
@@ -213,7 +221,14 @@ fn remember(ui: &Ui, place: Place, height: f32) {
         return;
     }
 
-    memory::update(ui, (place.list, id), |row| row.height = Some(height));
+    memory::update(
+        ui,
+        RowOf {
+            list: place.list,
+            row: id,
+        },
+        |row| row.height = Some(height),
+    );
 
     // The rows below moved, so the next frame places them anew.
     heights_changed(ui, place.list);

@@ -5,7 +5,7 @@ use toolbox_core::features::users::{remove_group, remove_user};
 use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{GroupName, HomeFolder, UserName};
 
-use super::{DialogKind, Next, click_refused, dialog, note};
+use super::{DialogKind, Next, Prompt, click_refused, dialog, note};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -43,8 +43,13 @@ impl RemoveUser {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::RemoveUser,
-            (&title, &confirm, ButtonKind::Danger),
-            (why.as_deref(), why.is_none()),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Danger,
+                why: why.as_deref(),
+                ready: why.is_none(),
+            },
             |ui| {
                 self.body(ui, ctx);
             },
@@ -106,8 +111,13 @@ impl RemoveGroup {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::RemoveGroup,
-            (&title, &confirm, ButtonKind::Danger),
-            (why.as_deref(), why.is_none()),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Danger,
+                why: why.as_deref(),
+                ready: why.is_none(),
+            },
             |ui| {
                 ui.add(Label::new(i18n::text(ctx, "groups-remove-detail")).wrap());
             },

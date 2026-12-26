@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::command::{self, CommandBus, UiCommand};
 use toolbox_gui::settings::testing::KeptSettings;
-use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_gui::{App, PreferencesSetup, SessionPorts, Setup, StartState};
 
 use crate::common::{HEIGHT, focus_terminal, launch, launch_running, press_ctrl as press, window};
 
@@ -61,10 +61,13 @@ fn ctrl_plus_and_minus_zoom_in_tenths_and_ctrl_0_resets() {
 fn a_zoom_keeps_the_smallest_window_in_points() {
     let (sender, receiver) = command::channel();
     let mut harness = launch(Setup {
-        commands: Some(CommandBus {
-            sender: sender.clone(),
-            receiver,
-        }),
+        session: SessionPorts {
+            commands: Some(CommandBus {
+                sender: sender.clone(),
+                receiver,
+            }),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 
@@ -104,7 +107,10 @@ fn the_zoom_survives_a_save_and_a_new_start() {
         App::new(
             cc,
             Setup {
-                state,
+                start: StartState {
+                    state,
+                    ..StartState::default()
+                },
                 ..Setup::default()
             },
         )
@@ -127,7 +133,10 @@ fn a_sidebar_the_zoom_folded_unfolds_after_a_restart_too() {
     assert!(harness.query_by_label("Expand sidebar").is_some());
     eframe::App::save(harness.state_mut(), &mut Stored::default());
     let mut restarted = launch(Setup {
-        state: store.states().pop(),
+        start: StartState {
+            state: store.states().pop(),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

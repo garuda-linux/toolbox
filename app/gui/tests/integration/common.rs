@@ -61,7 +61,7 @@ pub fn launch_with(
     setup: Setup,
     fill: fn(Setup, &egui::Context) -> Setup,
 ) -> Harness<'static, App> {
-    let sampled = setup.snapshot.is_none();
+    let sampled = setup.system.snapshot.is_none();
     let mut harness = builder.build_eframe(move |cc| {
         let setup = finish_reads(fill(setup, &cc.egui_ctx), &cc.egui_ctx);
         App::new(cc, setup)
@@ -93,12 +93,12 @@ fn await_sample_read(harness: &mut Harness<'static, App>) {
 /// and its Read again would spin. Nothing found still lists every repair,
 /// greyed out, as the real check does.
 fn finish_reads(mut setup: Setup, ctx: &egui::Context) -> Setup {
-    if setup.snapshot.is_none() {
-        setup.snapshot = Some(sample_reader(ctx, &setup.catalogs, None));
+    if setup.system.snapshot.is_none() {
+        setup.system.snapshot = Some(sample_reader(ctx, &setup.catalogs, None));
     }
 
-    if setup.programs.is_none() {
-        setup.programs = Some(reader::spawn(
+    if setup.home.programs.is_none() {
+        setup.home.programs = Some(reader::spawn(
             shared_runtime().handle(),
             toolbox_gui::waking::repaint(ctx.clone()),
             "programs",

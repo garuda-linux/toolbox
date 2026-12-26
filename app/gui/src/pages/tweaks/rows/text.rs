@@ -14,6 +14,20 @@ use crate::i18n;
 use crate::pages::rows::picture_slot;
 use crate::pages::toggles::{control, paint_glyph};
 
+/// The picture and the words of a lead row, with the search they mark.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct RowText<'a> {
+    pub glyph: Icon,
+    pub id: &'a str,
+    pub query: &'a Needle,
+}
+
+impl<'a> RowText<'a> {
+    pub const fn new(glyph: Icon, id: &'a str, query: &'a Needle) -> Self {
+        Self { glyph, id, query }
+    }
+}
+
 pub(super) const fn dns_id(dns: DnsProvider) -> &'static str {
     match dns {
         DnsProvider::Default => "tweaks-dns-default",
@@ -33,18 +47,18 @@ pub(super) const fn wifi_id(wifi: WifiBackend) -> &'static str {
 /// The row of the text `id`, its tile faded when the row cannot change.
 pub(super) fn lead(
     ui: &mut Ui,
-    (glyph, dim): (Icon, bool),
-    (id, query): (&str, &Needle),
+    RowText { glyph, id, query }: RowText<'_>,
+    dim: bool,
     queued: Option<&str>,
 ) {
     ui.horizontal_top(|ui| {
         let at = picture_slot(ui, Wrap::Wrapped);
-        ui.vertical(|ui| text(ui, (id, query), queued));
+        ui.vertical(|ui| text(ui, id, query, queued));
         dim_picture(ui, at, dim, |ui| paint_glyph(ui, at, glyph));
     });
 }
 
-fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
+fn text(ui: &mut Ui, id: &str, query: &Needle, queued: Option<&str>) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
     toolbox_gui_kit::widgets::title_line(ui, Wrap::Wrapped, |ui| {

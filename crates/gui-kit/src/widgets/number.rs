@@ -144,7 +144,7 @@ impl<'a> NumberField<'a> {
 
         let (response, _) = field(ui, edit, parts);
 
-        describe(ui, &response, name, (*value, &range));
+        describe(ui, &response, name, *value, &range);
 
         // `Response::has_focus` also asks for the window's focus, which a
         // screen reader or the headless self-test may focus the field without.
@@ -218,7 +218,7 @@ fn step(
     })
 }
 
-fn describe(ui: &Ui, response: &Response, name: &str, (value, range): (u32, &RangeInclusive<u32>)) {
+fn describe(ui: &Ui, response: &Response, name: &str, value: u32, range: &RangeInclusive<u32>) {
     let (low, high) = (f64::from(*range.start()), f64::from(*range.end()));
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_role(Role::SpinButton);

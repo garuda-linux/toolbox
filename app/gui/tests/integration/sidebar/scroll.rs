@@ -5,7 +5,7 @@ use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::testing::PATIENCE;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, Setup, StartState, SystemPorts, snapshot};
 use toolbox_gui_kit::testing::lines_in;
 use toolbox_gui_kit::tokens;
 use toolbox_services::page::{Group, PageId};
@@ -310,12 +310,18 @@ fn assert_a_read_moves_no_entry((width, height): (f32, f32), toggled: bool) {
     let mut harness = toolbox_gui_kit::testing::harness(width, height).build_eframe(move |cc| {
         let probe = move || answers.recv_timeout(PATIENCE).unwrap();
         let setup = Setup {
-            open: Some(PageId::Boot),
-            snapshot: Some(snapshot::spawn(
-                shared_runtime().handle(),
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
+            start: StartState {
+                open: Some(PageId::Boot),
+                ..StartState::default()
+            },
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    shared_runtime().handle(),
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

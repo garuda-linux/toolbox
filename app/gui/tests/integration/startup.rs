@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::{TextStyle, Theme};
 use egui_kittest::Harness;
 use toolbox_gui::desktop::DesktopLook;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, DesktopPorts, Setup, StartState};
 use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::fonts::CssWeight;
@@ -18,7 +18,10 @@ fn launch_with_look() -> (
 ) {
     let (sender, receiver) = tokio::sync::watch::channel(DesktopLook::default());
     let harness = launch(Setup {
-        look: Some(receiver),
+        desktop: DesktopPorts {
+            look: Some(receiver),
+            ..DesktopPorts::default()
+        },
         ..Setup::default()
     });
 
@@ -94,7 +97,10 @@ fn the_desktop_font_size_sets_the_text_size() {
 #[test]
 fn without_a_home_one_dialog_says_the_queue_is_not_saved() {
     let mut harness = launch(Setup {
-        homeless: true,
+        start: StartState {
+            homeless: true,
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

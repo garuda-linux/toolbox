@@ -3,9 +3,9 @@
 
 use egui::{Align, Layout, ScrollArea, Ui, vec2};
 
-use super::super::buttons::{pill_button_with_icon, pill_width_with_icon, right_buttons};
+use super::super::buttons::{pill_width_with_icon, right_buttons};
 use super::super::layout::{moved, remeasured};
-use super::super::{ButtonKind, pill_button, pill_width, push_height, rich, scroll_by_page_keys};
+use super::super::{ButtonKind, PillButton, pill_width, push_height, rich, scroll_by_page_keys};
 use super::{Confirmation, focus};
 use crate::fonts::{BODY, Weight};
 use crate::icons::{self, Icon};
@@ -139,15 +139,15 @@ pub fn confirm_buttons_why(
 }
 
 /// The answers of a dialog whose `confirm` runs at once instead of
-/// queueing: it wears the icon of a
-/// [`run_now_button`](super::super::run_now_button). `why` shows while it
-/// is not `ready`.
+/// queueing: it wears the icon of [`PillButton::runs_now`]. `why` shows
+/// while it is not `ready`.
 pub fn run_now_buttons(
     ui: &mut Ui,
     cancel: &str,
     confirm: &str,
     kind: ButtonKind,
-    (why, ready): (Option<&str>, bool),
+    why: Option<&str>,
+    ready: bool,
 ) -> Option<Confirmation> {
     let answers = Answers {
         icon: Some(icons::SYSTEM_RUN),
@@ -157,6 +157,11 @@ pub fn run_now_buttons(
     };
 
     buttons(ui, answers, ready, why.filter(|_| !ready))
+}
+
+fn confirm_button(text: &str, kind: ButtonKind, icon: Option<Icon>) -> PillButton<'_> {
+    let button = PillButton::new(text, kind);
+    icon.map_or(button, |icon| button.icon(icon))
 }
 
 fn buttons(
@@ -198,9 +203,8 @@ fn buttons(
         let enter = focus::enter_answers(row);
         let dangerous = kind == ButtonKind::Danger;
         let answer = row
-            .enabled_ui(ready, |cell| match confirm_icon {
-                Some(shown) => pill_button_with_icon(cell, confirm, kind, shown),
-                None => pill_button(cell, confirm, kind),
+            .enabled_ui(ready, |cell| {
+                confirm_button(confirm, kind, confirm_icon).show(cell)
             })
             .inner;
 
@@ -216,8 +220,10 @@ fn buttons(
             return Some(Confirmation::Confirmed);
         }
 
-        let cancelled =
-            pill_button_with_icon(row, cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked();
+        let cancelled = PillButton::new(cancel, ButtonKind::Soft)
+            .icon(icons::DIALOG_CANCEL)
+            .show(row)
+            .clicked();
 
         (cancelled || (enter && dangerous)).then_some(Confirmation::Cancelled)
     };

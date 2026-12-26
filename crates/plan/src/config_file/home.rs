@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ConfigText, Fingerprint, UNCHANGED_WHY};
 use crate::HomePath;
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, UserBuiltin};
 
 /// One replacement of a file in the home: which, the new text, and the
 /// mark of the version the user started from.
@@ -22,8 +22,8 @@ pub struct HomeWrite {
 }
 
 impl HomeWrite {
-    pub fn invocation(&self) -> Invocation {
-        Invocation::Builtin(Builtin::WriteHomeFile(self.clone()))
+    pub fn invocation(&self) -> Invocation<UserBuiltin> {
+        Invocation::Builtin(UserBuiltin::WriteHomeFile(self.clone()))
     }
 
     /// Where the previous version goes, below the home.

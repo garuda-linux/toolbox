@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ActionRow, ButtonKind, Place, Wrap, card, card_row, pill_button, rich, split_row, switch,
+    ActionRow, ButtonKind, PillButton, Place, Wrap, card, card_row, rich, split_row, switch,
     title_line,
 };
 use super::action_row_tile::{SAME, SNAP, TEXT, TITLE, ink, row_content};
@@ -156,8 +156,8 @@ fn tall_actions() -> (Rect, Rect) {
                     ActionRow::new(icons::CHECKMARK, "Update the system").show(ui, |ui| {
                         *actions = ui
                             .vertical(|ui| {
-                                _ = pill_button(ui, "Run now", ButtonKind::Soft);
-                                _ = pill_button(ui, "Later", ButtonKind::Soft);
+                                _ = PillButton::new("Run now", ButtonKind::Soft).show(ui);
+                                _ = PillButton::new("Later", ButtonKind::Soft).show(ui);
                             })
                             .response
                             .rect;
@@ -233,7 +233,7 @@ fn body_row(lines: u8) -> (Rect, Rect) {
                                 ui.add(Label::new(text).wrap());
                             }
                         },
-                        |ui| *button = pill_button(ui, "Install", ButtonKind::Soft).rect,
+                        |ui| *button = PillButton::new("Install", ButtonKind::Soft).show(ui).rect,
                     );
                 });
 

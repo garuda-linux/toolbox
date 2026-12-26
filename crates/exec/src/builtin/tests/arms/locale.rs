@@ -1,6 +1,6 @@
 use std::fs;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{LocaleEntry, LocaleName};
 
@@ -20,7 +20,7 @@ fn locale_root() -> tempfile::TempDir {
 #[test]
 fn switching_a_locale_line_is_one_step() {
     let root = locale_root();
-    let builtin = Builtin::EditLocaleGen {
+    let builtin = RootBuiltin::EditLocaleGen {
         entry: LocaleEntry::parse("en_US.UTF-8 UTF-8").unwrap(),
         on: toolbox_plan::Toggle::Off,
     };
@@ -39,7 +39,7 @@ fn switching_a_locale_line_is_one_step() {
 #[test]
 fn the_system_locale_is_one_step() {
     let root = locale_root();
-    let builtin = Builtin::SetSystemLocale(LocaleName::new("en_US.UTF-8").unwrap());
+    let builtin = RootBuiltin::SetSystemLocale(LocaleName::new("en_US.UTF-8").unwrap());
 
     assert_eq!(outcome_of(root.path(), &builtin), Outcome::Succeeded);
     assert_eq!(
@@ -47,7 +47,7 @@ fn the_system_locale_is_one_step() {
         toolbox_plan::testing::locales::LOCALE_CONF
     );
 
-    let unwanted = Builtin::SetSystemLocale(LocaleName::new("de_DE.UTF-8").unwrap());
+    let unwanted = RootBuiltin::SetSystemLocale(LocaleName::new("de_DE.UTF-8").unwrap());
 
     assert_failed(outcome_of(root.path(), &unwanted));
 }

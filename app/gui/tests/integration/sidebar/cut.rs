@@ -5,7 +5,7 @@ use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_gui_kit::testing::{lines_in, painted_text};
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
@@ -26,7 +26,10 @@ pub(super) struct Rail {
 
 pub(super) fn app_on(height: f32, page: PageId) -> Harness<'static, App> {
     let setup = Setup {
-        open: Some(page),
+        start: StartState {
+            open: Some(page),
+            ..StartState::default()
+        },
         ..Setup::default()
     };
 

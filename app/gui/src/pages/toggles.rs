@@ -12,7 +12,7 @@ use std::sync::Arc;
 use egui::Ui;
 pub use entry::{estimate, paint_glyph};
 use lead::Pick;
-pub use lead::{LeadChip, LeadSections, NoLead};
+pub use lead::{Lead, LeadChip};
 pub use listed::{Listed, Steps};
 use listed::{SectionChip, SectionRows};
 use toolbox_catalog::{LoadProblem, SectionId};
@@ -89,7 +89,8 @@ impl TogglePage {
 
     /// The search sits in the toolbar at the right, where KDE apps put it,
     /// and waits for the catalog's list, as the chips do.
-    pub fn header(&mut self, ui: &mut Ui, listed: bool) {
+    pub fn header(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
+        let listed = context.catalogs.get(self.catalog).catalog.is_ok();
         let ctx = ui.ctx().clone();
         let width = ui.tokens().sizes.search_width;
         let text = &mut self.search;
@@ -106,10 +107,7 @@ impl TogglePage {
         );
     }
 
-    pub fn ui<L>(&mut self, ui: &mut Ui, context: &PageContext<'_>, (lead, data): (&L, &L::Data))
-    where
-        L: LeadSections,
-    {
+    pub fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>, lead: Option<&Lead<'_>>) {
         let _ui = tracing::trace_span!("toggles ui").entered();
         let ctx = ui.ctx().clone();
         if self.waits {
@@ -120,11 +118,12 @@ impl TogglePage {
         let query = Needle::new(&self.search);
         let listed = self.listed(ui, context, &query);
         let rest = (Same::of(context.snapshot), context.revision, Look::of(ui));
-        let leads = self
-            .leads
-            .get(&[query.as_str()], rest, || lead.chips(&ctx, data, &query));
+        let leads = self.leads.get(&[query.as_str()], rest, || {
+            lead.map_or_else(Vec::new, |lead| (lead.chips)(&ctx, &query))
+        });
 
-        notices(ui, context, listed.unknown + lead.unread(data));
+        let unread = lead.map_or(0, |lead| lead.unread);
+        notices(ui, context, listed.unknown + unread);
         let ready = context.catalogs.get(self.catalog).catalog.is_ok();
         ui.enabled_ui(ready, |ui| self.chips(ui, &leads, &listed.chips));
         ui.add_space(ui.tokens().sizes.filters_gap);
@@ -136,7 +135,7 @@ impl TogglePage {
                 .as_ref()
                 .is_none_or(|picked| *picked == Pick::Lead(chip.id))
             {
-                any |= lead.show(ui, (context, data), chip.id, &query);
+                any |= lead.is_some_and(|lead| (lead.show)(ui, chip.id, &query));
             }
         }
 

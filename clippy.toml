@@ -7,7 +7,7 @@ cognitive-complexity-threshold = 15
 doc-valid-idents = ["NetworkManager", "PipeWire", "PrivateBin", "KWin", "LXQt", "AccessKit", "JetBrains", ".."]
 # Two flags side by side are swapped without a word from the compiler.
 max-fn-params-bools = 1
-too-many-arguments-threshold = 5
+too-many-arguments-threshold = 7
 too-many-lines-threshold = 60
 source-item-ordering = ["module"]
 module-items-ordered-within-groupings = "none"

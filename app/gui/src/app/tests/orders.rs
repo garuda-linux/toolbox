@@ -17,7 +17,7 @@ use toolbox_state::testing::aur::order::{MISSING_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, Libalpm, PacmanLog, SampleRoute};
 
-use crate::app::{App, Setup};
+use crate::app::{App, PagePorts, Setup};
 use crate::command::{Command, UiCommand};
 use crate::packages::{PackagesSetup, SampleAur};
 use crate::queue::Queue;
@@ -62,14 +62,17 @@ pub(super) fn app_with_queue(
             cc,
             Setup {
                 queue,
-                packages: Some(PackagesSetup {
-                    runtime: handle,
-                    source: Arc::new(Libalpm::system()),
-                    log: Arc::new(PacmanLog::system()),
-                    aur: Arc::new(SampleAur),
-                    orders,
-                    route: Arc::new(SampleRoute),
-                }),
+                pages: PagePorts {
+                    packages: Some(PackagesSetup {
+                        runtime: handle,
+                        source: Arc::new(Libalpm::system()),
+                        log: Arc::new(PacmanLog::system()),
+                        aur: Arc::new(SampleAur),
+                        orders,
+                        route: Arc::new(SampleRoute),
+                    }),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

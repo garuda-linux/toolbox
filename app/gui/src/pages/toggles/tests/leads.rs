@@ -7,33 +7,26 @@ use toolbox_core::features::toggles::shown::Tally;
 
 use super::{TogglePage, shipped};
 use crate::catalogs::CatalogId;
-use crate::pages::toggles::{LeadChip, LeadSections};
+use crate::pages::toggles::{Lead, LeadChip};
 use crate::pages::{PageContext, PageView};
-
-#[derive(Clone, Copy, Debug)]
-struct OneLead;
-
-impl LeadSections for OneLead {
-    type Data = ();
-
-    fn data(&self, _context: &PageContext<'_>) {}
-
-    fn chips(&self, ctx: &Context, (): &(), _query: &Needle) -> Vec<LeadChip> {
-        let tally = Tally { on: 0, total: 1 };
-        vec![LeadChip::new(ctx, "lead", "Lead".into(), (tally, true))]
-    }
-
-    fn show(&self, _ui: &mut Ui, _: (&PageContext<'_>, &()), _id: &str, _query: &Needle) -> bool {
-        false
-    }
-}
 
 struct Led(TogglePage);
 
 impl PageView for Led {
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
-        self.0.ui(ui, context, (&OneLead, &()));
+        let lead = Lead {
+            chips: &one_lead,
+            unread: 0,
+            show: &|_, _, _| false,
+        };
+
+        self.0.ui(ui, context, Some(&lead));
     }
+}
+
+fn one_lead(ctx: &Context, _query: &Needle) -> Vec<LeadChip> {
+    let tally = Tally { on: 0, total: 1 };
+    vec![LeadChip::new(ctx, "lead", "Lead".into(), tally, true)]
 }
 
 #[test]

@@ -36,6 +36,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::kernels::Kernels;
 use crate::page::PageId;
+use crate::pages::Titled;
 
 /// Placeholder rows while the system is read, about as many kernels as a
 /// system has installed and on offer.
@@ -152,18 +153,22 @@ fn listing(ui: &mut Ui, context: &PageContext<'_>, built: Option<&Built>) {
         .map(Item)
         .partition(|item| item.0.row.kernel.is_installed());
 
-    section(ui, context, ("kernels-installed", icons::CPU), &installed);
+    section(ui, context, "kernels-installed", icons::CPU, &installed);
     section(
         ui,
         context,
-        ("kernels-available", icons::FOLDER_DOWNLOAD),
+        "kernels-available",
+        icons::FOLDER_DOWNLOAD,
         &available,
     );
 }
 
 fn header(ui: &mut Ui, context: &PageContext<'_>) {
     let reading = context.service::<Kernels>().reading();
-    let titles = ("page-kernels", "kernels-subtitle");
+    let titles = Titled {
+        title: "page-kernels",
+        detail: "kernels-subtitle",
+    };
     if refresh_header_reading(ui, titles, reading, |_| {}) {
         context.commands.send(KernelCommand::Refresh);
     }
@@ -286,7 +291,7 @@ fn default_removed(ui: &mut Ui, built: &Built) {
 
 /// A section of kernels, its heading and its rows on the glyph of the
 /// section.
-fn section(ui: &mut Ui, context: &PageContext<'_>, (id, glyph): (&str, Icon), rows: &[Item<'_>]) {
+fn section(ui: &mut Ui, context: &PageContext<'_>, id: &str, glyph: Icon, rows: &[Item<'_>]) {
     if rows.is_empty() {
         return;
     }

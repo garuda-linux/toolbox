@@ -78,9 +78,9 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::{
-    ButtonKind, NavDensity, NavLook, NavWidth, Place, SearchTexts, Tone, card, card_row, chip,
-    group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
-    pill_button, search_field, section_heading, segmented, switch, tag,
+    ButtonKind, NavDensity, NavLook, NavWidth, PillButton, Place, SearchTexts, Tone, card,
+    card_row, chip, group_label, link_tile, menu_button, menu_heading, menu_item, nav_row,
+    page_header, search_field, section_heading, segmented, switch, tag,
 };
 use crate::testing::harness;
 use crate::{UiExt as _, icons};
@@ -159,9 +159,12 @@ fn page(ui: &mut Ui, state: &mut Gallery) {
 
 fn actions(ui: &mut Ui, state: &mut Gallery) {
     ui.horizontal(|ui| {
-        pill_button(ui, "Review", ButtonKind::Ghost);
-        pill_button(ui, "Remove all", ButtonKind::Soft);
-        if pill_button(ui, "Apply", ButtonKind::Primary).clicked() {
+        PillButton::new("Review", ButtonKind::Ghost).show(ui);
+        PillButton::new("Remove all", ButtonKind::Soft).show(ui);
+        if PillButton::new("Apply", ButtonKind::Primary)
+            .show(ui)
+            .clicked()
+        {
             state.clicks += 1;
         }
     });

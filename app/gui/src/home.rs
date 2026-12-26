@@ -34,8 +34,12 @@ use crate::waking::{self, Wake, Waking};
 /// The readers Home shows. `None` reads nothing, as in tests.
 #[derive(Debug, Default)]
 pub struct HomeReaders {
+    /// Checks updates, files to merge, the last update and garuda-health.
     pub status: Option<ReaderHandle<Status, Infallible>>,
+    /// Reads the packages, the kernel, the disk and the checks besides the
+    /// updates.
     pub facts: Option<ReaderHandle<Facts, Infallible>>,
+    /// Garuda's and Arch's news.
     pub news: Option<ReaderHandle<News, NewsError>>,
     pub programs: Option<ReaderHandle<Programs, Infallible>>,
 }

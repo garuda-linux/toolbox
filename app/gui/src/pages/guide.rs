@@ -20,7 +20,7 @@ mod results;
 use egui::{Rect, ScrollArea, Ui, UiBuilder, pos2};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::toasts;
-use toolbox_gui_kit::widgets::{BodyShape, ButtonKind, named_pill_button, page_toolbar};
+use toolbox_gui_kit::widgets::{BodyShape, ButtonKind, PillButton, page_toolbar};
 use toolbox_guide::{Guide, Hit, Link};
 
 use self::panes::Panes;
@@ -119,7 +119,11 @@ impl GuidePage {
 
         let text = i18n::text(&ctx, text);
         let name = i18n::text(&ctx, name);
-        if named_pill_button(ui, &text, ButtonKind::Soft, &name).clicked() {
+        if PillButton::new(&text, ButtonKind::Soft)
+            .named(&name)
+            .show(ui)
+            .clicked()
+        {
             self.list = if open { List::Closed } else { List::Opening };
             self.search.clear();
         }

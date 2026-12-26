@@ -68,7 +68,8 @@ async fn the_look_follows_an_edited_kdeglobals() {
         &tokio::runtime::Handle::current(),
         egui::Context::default(),
         Family::Kde,
-        (files_in(home.path()), Arc::new(FixedLook::default())),
+        files_in(home.path()),
+        Arc::new(FixedLook::default()),
         super::CatalogApps {
             names: Vec::new().into(),
             pictures: crate::desktop::icon_files::app_index(Vec::new()),
@@ -100,7 +101,8 @@ async fn the_portal_preference_sets_the_theme_without_desktop_files() {
         &tokio::runtime::Handle::current(),
         egui::Context::default(),
         Family::Kde,
-        (files_in(home.path()), Arc::new(portal)),
+        files_in(home.path()),
+        Arc::new(portal),
         super::CatalogApps {
             names: Vec::new().into(),
             pictures: crate::desktop::icon_files::app_index(Vec::new()),

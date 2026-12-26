@@ -1,6 +1,6 @@
 use super::UserAction;
 use crate::action::testing::{packages, shown_user};
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, UserBuiltin};
 use crate::{ConfigReload, HomePath, UserConfigEdit};
 
 fn file_edit() -> UserConfigEdit {
@@ -30,7 +30,7 @@ fn editing_a_user_config_is_a_builtin() {
 
     assert!(matches!(
         procedure.as_slice(),
-        [Invocation::Builtin(Builtin::EditUserConfig {
+        [Invocation::Builtin(UserBuiltin::EditUserConfig {
             edit: _,
             on: crate::Toggle::On,
         })]
@@ -77,7 +77,7 @@ fn a_review_fetches_and_shows_every_base_in_one_builtin() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::ReviewAur {
+        [Invocation::Builtin(UserBuiltin::ReviewAur {
             bases: packages(&["paru-bin", "yay-bin"]),
         })]
     );

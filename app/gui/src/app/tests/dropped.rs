@@ -18,7 +18,7 @@ use toolbox_system::{LockError, LockSource};
 
 use super::launch;
 use super::settle::{cowsay, system};
-use crate::app::Setup;
+use crate::app::{PagePorts, Setup};
 use crate::users::UsersSetup;
 
 struct NoLocks;
@@ -41,10 +41,13 @@ fn a_user_gone_before_the_removal_ran_is_named_with_the_home_folder() {
 
     let mut harness = launch(Setup {
         queue: Queue::restored_in_memory(changes),
-        users: Some(UsersSetup {
-            runtime: runtime.handle().clone(),
-            locks: Arc::new(NoLocks),
-        }),
+        pages: PagePorts {
+            users: Some(UsersSetup {
+                runtime: runtime.handle().clone(),
+                locks: Arc::new(NoLocks),
+            }),
+            ..PagePorts::default()
+        },
         ..Setup::default()
     });
 

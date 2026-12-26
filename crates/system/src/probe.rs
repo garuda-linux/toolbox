@@ -201,7 +201,7 @@ fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, 
         (files.enabled, files.masked)
     });
 
-    insert_both(snapshot, issues, (Probe::Units, Probe::MaskedUnits), system);
+    insert_both(snapshot, issues, [Probe::Units, Probe::MaskedUnits], system);
 
     let user = user.map(|files| {
         snapshot.insert(files.listed);
@@ -212,7 +212,7 @@ fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, 
     insert_both(
         snapshot,
         issues,
-        (Probe::UserUnits, Probe::MaskedUserUnits),
+        [Probe::UserUnits, Probe::MaskedUserUnits],
         user,
     );
 }
@@ -221,7 +221,7 @@ fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, 
 fn insert_both<A, B>(
     snapshot: &mut Snapshot,
     issues: &mut Vec<ProbeIssue>,
-    (first, second): (Probe, Probe),
+    [first, second]: [Probe; 2],
     result: Result<(A, B), ProbeError>,
 ) where
     A: toolbox_state::Part,

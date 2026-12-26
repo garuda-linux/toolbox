@@ -8,8 +8,6 @@ use toolbox_catalog::SectionId;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::Tally;
 
-use crate::pages::PageContext;
-
 /// The chip picked, a lead section's or a catalog section's. The page
 /// keeps the catalog's id owned, the chips borrow it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +53,8 @@ impl LeadChip {
         ctx: &Context,
         id: &'static str,
         title: Cow<'static, str>,
-        (tally, read): (Tally, bool),
+        tally: Tally,
+        read: bool,
     ) -> Self {
         Self {
             id,
@@ -71,7 +70,8 @@ impl LeadChip {
     pub const fn uncounted(
         id: &'static str,
         title: Cow<'static, str>,
-        (tally, read): (Tally, bool),
+        tally: Tally,
+        read: bool,
     ) -> Self {
         Self {
             id,
@@ -83,46 +83,24 @@ impl LeadChip {
     }
 }
 
-pub trait LeadSections {
-    /// What the sections show, read from the system and the queue alone,
-    /// so the page keeps it until either changes.
-    type Data: core::fmt::Debug;
-
-    fn data(&self, context: &PageContext<'_>) -> Self::Data;
-
-    /// Each section's chip, in the order they show, its count over the
-    /// rows `query` matches.
-    fn chips(&self, ctx: &Context, data: &Self::Data, query: &Needle) -> Vec<LeadChip>;
-
+/// The sections a page shows before the catalog's. What they show comes from
+/// the system and the queue alone, so a page keeps their chips until either
+/// changes.
+pub struct Lead<'a> {
+    /// Each section's chip, in the order they show, its count over the rows
+    /// the search matches.
+    pub chips: &'a dyn Fn(&Context, &Needle) -> Vec<LeadChip>,
     /// How many of the rows could not be read, for the page's banner.
-    fn unread(&self, _data: &Self::Data) -> usize {
-        0
-    }
-
-    /// Shows section `id` with its rows that match `query`. Returns whether
-    /// it showed a row.
-    fn show(
-        &self,
-        ui: &mut Ui,
-        on: (&PageContext<'_>, &Self::Data),
-        id: &str,
-        query: &Needle,
-    ) -> bool;
+    pub unread: usize,
+    /// Shows the section of an id with its rows that match the search.
+    /// Returns whether it showed a row.
+    pub show: &'a dyn Fn(&mut Ui, &str, &Needle) -> bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct NoLead;
-
-impl LeadSections for NoLead {
-    type Data = ();
-
-    fn data(&self, _context: &PageContext<'_>) {}
-
-    fn chips(&self, _ctx: &Context, (): &(), _query: &Needle) -> Vec<LeadChip> {
-        Vec::new()
-    }
-
-    fn show(&self, _ui: &mut Ui, _: (&PageContext<'_>, &()), _id: &str, _query: &Needle) -> bool {
-        false
+impl core::fmt::Debug for Lead<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Lead")
+            .field("unread", &self.unread)
+            .finish_non_exhaustive()
     }
 }

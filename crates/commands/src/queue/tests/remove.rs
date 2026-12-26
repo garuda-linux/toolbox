@@ -43,7 +43,7 @@ fn remove_change(
     selector: &str,
 ) -> Result<(Vec<ChangeView>, usize), Failed> {
     let queue = held(kept, snapshot, |_| {})?;
-    super::super::remove_change(kept, (&queue, snapshot), catalogs, reads, selector)
+    super::super::remove_change(kept, &queue, snapshot, catalogs, reads, selector)
 }
 
 fn name(text: &str) -> PackageName {

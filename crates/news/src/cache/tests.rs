@@ -5,16 +5,17 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use parking_lot::Mutex;
+use toolbox_https::{Conditional, Fetch};
 
 use super::{Cache, Clock};
-use crate::{
-    Answer, NewsError, NewsSource as _, REFRESH_EVERY, RequestError, Source, Transport, Validators,
-};
+use crate::{NewsError, NewsSource as _, REFRESH_EVERY, RequestError, Source, Validators};
 
 /// The forum's announcements feed, newest post first.
 const FEED: &str = include_str!("../feed/fixtures/garuda-announcements.rss");
 const NEWEST: &str = "Chaotic-AUR turns 8 years old today! 🎉";
 const START: i64 = 1_000_000;
+
+type Answer = Conditional<Vec<u8>>;
 
 struct FakeClock(AtomicI64);
 
@@ -42,8 +43,8 @@ impl FakeTransport {
     }
 }
 
-impl Transport for FakeTransport {
-    fn get(&self, _url: &str, validators: &Validators) -> Result<Answer, RequestError> {
+impl Fetch<Vec<u8>> for FakeTransport {
+    fn fetch(&self, _url: &str, validators: &Validators) -> Result<Answer, RequestError> {
         self.sent.lock().push(validators.clone());
         let mut answers = self.answers.lock();
         if answers.is_empty() {
@@ -54,8 +55,8 @@ impl Transport for FakeTransport {
     }
 }
 
-impl Transport for BlocksCopy {
-    fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
+impl Fetch<Vec<u8>> for BlocksCopy {
+    fn fetch(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
         std::fs::create_dir_all(&self.copy).unwrap();
 
         feed()

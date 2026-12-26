@@ -149,7 +149,8 @@ fn remove(selector: &str, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
     let removed = queue.and_then(|queue| {
         remove_change(
             context.store,
-            (&queue, context.system),
+            &queue,
+            context.system,
             &context.catalogs.switches(),
             &reads,
             selector,
@@ -214,7 +215,8 @@ fn restore(saved: &SavedChanges, snapshot: &Snapshot) -> ChangeSet {
 /// not take it back.
 fn remove_change(
     store: &dyn Store,
-    (queue, snapshot): (&Held, &Snapshot),
+    queue: &Held,
+    snapshot: &Snapshot,
     catalogs: &[&ToggleCatalog],
     reads: &dyn UnprobedReads,
     selector: &str,
@@ -275,7 +277,8 @@ fn clear_all(store: &dyn Store) -> Result<usize, Failed> {
 fn settle(
     store: &dyn Store,
     after: &Snapshot,
-    (owners, earlier): (&Owners, &ChangeSet),
+    owners: &Owners,
+    earlier: &ChangeSet,
     end: impl Fn(StepId) -> StepEnd,
     done: &[PlannedAction],
 ) -> Result<(), Failed> {

@@ -31,7 +31,7 @@ pub(super) fn lock_now(
         .and_then(|snapshot| lock(args, locked, &snapshot));
 
     let change = Queueable::Lock(args, locked);
-    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, snapshot, args.confirm, runtime, out)
 }
 
 /// # Errors

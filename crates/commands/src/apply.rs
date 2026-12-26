@@ -79,10 +79,6 @@ struct Running {
     resized: Receiver<()>,
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the ports and the terminal, each a seam the tests use"
-)]
 pub fn carry_out(
     to_run: impl Into<ToRun>,
     confirm: Confirm,
@@ -114,10 +110,6 @@ pub fn carry_out(
 /// [`carry_out`], also naming the steps that succeeded, so the queue
 /// settles what ran. `agreed` is called once nothing but the run is left to
 /// do, never for a dry run asked for or a no.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the ports and the terminal, each a seam the tests use"
-)]
 pub fn carry_out_steps(
     to_run: impl Into<ToRun>,
     confirm: Confirm,
@@ -186,7 +178,7 @@ pub fn carry_out_steps(
     };
 
     agreed();
-    let ended = attempt::run(&plan, &first, (fallback, agentless), stopper, out);
+    let ended = attempt::run(&plan, &first, fallback, agentless, stopper, out);
 
     if let Some(left) = cut_off(&plan, &ended) {
         super::out::warn(out.settings(), &left);

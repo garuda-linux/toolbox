@@ -10,6 +10,7 @@ use toolbox_gui_kit::widgets::empty_state_action;
 
 use crate::i18n;
 use crate::i18n::Arg;
+use crate::pages::Titled;
 
 /// How much of a search an empty state repeats. The field shows the rest.
 const ECHO_CHARS: usize = 40;
@@ -43,7 +44,11 @@ pub fn echoed(search: &str) -> Cow<'_, str> {
 ///
 /// Returns whether the button that shows them was pressed, the caller turns
 /// its chips off.
-pub fn hidden_matches_state(ui: &mut Ui, (title, detail): (&str, &str), matches: usize) -> bool {
+pub fn hidden_matches_state(
+    ui: &mut Ui,
+    Titled { title, detail }: Titled<'_>,
+    matches: usize,
+) -> bool {
     let count = [("count", Arg::from(matches))];
     let all = i18n::text_with(ui.ctx(), "search-show-all-matches", &count);
     empty_state_action(ui, icons::SYSTEM_SEARCH, title, detail, &all).clicked()

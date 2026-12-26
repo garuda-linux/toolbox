@@ -42,19 +42,21 @@ pub fn feed(
         FEED_DEADLINE,
     );
 
-    report(step, (command, FEED_DEADLINE), result, input, sink)
+    report(step, command, FEED_DEADLINE, result, input, sink)
 }
 
 fn report(
     step: StepId,
-    (command, deadline): (&Command, Duration),
+    command: &Command,
+    deadline: Duration,
     result: Result<Exited, CaptureError>,
     input: &SecretInput,
     sink: &mut dyn EventSink,
 ) -> Outcome {
     crate::report::captured(
         step,
-        (command, deadline),
+        command,
+        deadline,
         result,
         |printed| input.scrub(printed),
         sink,

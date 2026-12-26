@@ -15,6 +15,7 @@ use super::{
     Tabbed, TabbedIds, field_width, refresh_header_reading, search, tabbed_header_reading,
 };
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::pages::services::ServicesPage;
 use crate::testing::{PageFixture, PageState, rect_of};
 use crate::units::{UnitListing, UnitLists, Units};
@@ -45,7 +46,8 @@ fn tabbed() -> Harness<'static, Option<Tabbed<UnitScope>>> {
                 ui,
                 IDS,
                 &scopes,
-                (UnitScope::System, false),
+                UnitScope::System,
+                false,
                 |_| {},
             ));
         },
@@ -84,8 +86,15 @@ fn a_click_on_another_tab_is_handed_back() {
 fn f5_reads_again() {
     let mut harness = toolbox_gui_kit::testing::harness(900.0, 200.0).build_ui_state(
         |ui, pressed: &mut bool| {
-            *pressed |=
-                refresh_header_reading(ui, ("page-kernels", "kernels-subtitle"), false, |_| {});
+            *pressed |= refresh_header_reading(
+                ui,
+                Titled {
+                    title: "page-kernels",
+                    detail: "kernels-subtitle",
+                },
+                false,
+                |_| {},
+            );
         },
         false,
     );
@@ -120,8 +129,15 @@ fn the_search_is_named_and_clears_with_the_shared_button() {
 fn read_again_waits_while_a_read_runs() {
     let mut harness = toolbox_gui_kit::testing::harness(900.0, 200.0).build_ui_state(
         |ui, pressed: &mut bool| {
-            *pressed |=
-                refresh_header_reading(ui, ("page-kernels", "kernels-subtitle"), true, |_| {});
+            *pressed |= refresh_header_reading(
+                ui,
+                Titled {
+                    title: "page-kernels",
+                    detail: "kernels-subtitle",
+                },
+                true,
+                |_| {},
+            );
         },
         false,
     );
@@ -155,7 +171,8 @@ fn a_tabbed_read_again_waits_while_a_read_runs() {
                 ui,
                 IDS,
                 &scopes,
-                (UnitScope::System, true),
+                UnitScope::System,
+                true,
                 |_| {},
             ));
         },
@@ -316,7 +333,7 @@ fn tabs_wider_than_the_page_keep_read_again_inside() {
     for width in [150.0, 100.0] {
         let mut harness = toolbox_gui_kit::testing::harness(width, 200.0).build_ui(|ui| {
             let scopes = [UnitScope::System, UnitScope::User];
-            tabbed_header_reading(ui, IDS, &scopes, (UnitScope::System, false), |_| {});
+            tabbed_header_reading(ui, IDS, &scopes, UnitScope::System, false, |_| {});
         });
 
         harness.run();

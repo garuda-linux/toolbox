@@ -108,9 +108,12 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
     let side_reading = status_bar::reads_apart(reading, mode);
     sidebar::show(
         ui,
-        (page, side_reading),
+        sidebar::Now {
+            current: page,
+            reading: side_reading,
+            instant: snap.sidebar,
+        },
         sidebar_expanded,
-        snap.sidebar,
         commands,
     );
 
@@ -145,8 +148,7 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
 
     let queue_least = changes::inline_least(ui, queued);
     let draw_queue = |header: &mut Ui| changes::inline(header, queued, changes_ui, commands);
-    let queue = (queue_least, draw_queue);
-    let sheet_shown = console_panel::show(ui.ctx(), at, console, commands, queue);
+    let sheet_shown = console_panel::show(ui.ctx(), at, console, commands, queue_least, draw_queue);
 
     if sheet_shown.is_none() {
         let room = band.unwrap_or(page_rect);

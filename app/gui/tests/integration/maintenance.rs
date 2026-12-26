@@ -10,7 +10,7 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::SkelCatalog;
 use toolbox_gui::catalogs::Catalogs;
 use toolbox_gui::maintenance::MaintenanceSetup;
-use toolbox_gui::{App, Setup, reader};
+use toolbox_gui::{App, DesktopPorts, HomeReaders, PagePorts, Setup, reader};
 use toolbox_services::dry_run::SampleMirrors;
 use toolbox_services::programs::Programs;
 
@@ -82,18 +82,27 @@ pub fn maintenance_on(theme: Theme) -> Fixture {
         App::new(
             cc,
             Setup {
-                look,
-                programs: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    "programs",
-                    programs,
-                )),
                 catalogs: Catalogs {
                     skel: Ok(SkelCatalog::parse(CATALOG, "skel.toml").unwrap()),
                     ..Catalogs::default()
                 },
-                maintenance: Some(setup),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                home: HomeReaders {
+                    programs: Some(reader::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        "programs",
+                        programs,
+                    )),
+                    ..HomeReaders::default()
+                },
+                pages: PagePorts {
+                    maintenance: Some(setup),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

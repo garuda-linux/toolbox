@@ -4,7 +4,7 @@ use egui::Ui;
 use toolbox_core::features::bootrepair::page::{self, TargetChoice};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Select, Tone, banner, break_before_pill, card, pill_button, section_intro,
+    ButtonKind, PillButton, Place, Select, Tone, banner, break_before_pill, card, section_intro,
 };
 use toolbox_plan::RootLayout;
 use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, System};
@@ -13,26 +13,33 @@ use super::dialog::Dialog;
 use super::{BootRepairPage, texts};
 use crate::i18n;
 use crate::pages::setting_row::{Words, row, wide_control};
-use crate::pages::{PageContext, heading};
+use crate::pages::{PageContext, Titled, heading};
 
 const LAYOUTS: [RootLayout; 2] = [RootLayout::Subvolume, RootLayout::Plain];
+
+/// What was read, and the installed system the page works on.
+#[derive(Clone, Copy, Debug)]
+pub struct Found<'a> {
+    pub facts: &'a RepairFacts,
+    pub system: &'a System,
+}
 
 /// Returns the dialog a repair button asks for.
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (facts, system): (&RepairFacts, &System),
+    Found { facts, system }: Found<'_>,
     page: &mut BootRepairPage,
 ) -> Option<Dialog> {
-    installed(ui, (facts, system), page);
+    installed(ui, Found { facts, system }, page);
     ui.add_space(ui.tokens().sizes.section_gap);
-    repair(ui, context, (facts, system), page)
+    repair(ui, context, Found { facts, system }, page)
 }
 
 fn select_row(
     ui: &mut Ui,
     place: Place,
-    (title, detail): (&str, &str),
+    Titled { title, detail }: Titled<'_>,
     names: &[&str],
     selected: Option<usize>,
 ) -> Option<usize> {
@@ -51,16 +58,17 @@ fn select_row(
     picked
 }
 
-fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRepairPage) {
+fn installed(ui: &mut Ui, Found { facts, system }: Found<'_>, page: &mut BootRepairPage) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     heading(ui, "repair-system");
     card(ui, |ui| {
-        root(ui, (facts, system), page);
+        root(ui, Found { facts, system }, page);
         let (firmware, firmware_detail) = texts::firmware(&ctx, facts.firmware);
         fact(
             ui,
-            (&text("repair-firmware"), Some(&firmware_detail)),
+            &text("repair-firmware"),
+            Some(&firmware_detail),
             &firmware,
         );
         let locked =
@@ -68,11 +76,12 @@ fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut B
 
         fact(
             ui,
-            (&text("repair-encryption"), locked.as_deref()),
+            &text("repair-encryption"),
+            locked.as_deref(),
             &texts::encryption(&ctx, system.encryption),
         );
 
-        fact(ui, (&text("repair-disk"), None), &texts::disks(system));
+        fact(ui, &text("repair-disk"), None, &texts::disks(system));
         if let Some(chosen) = page::layout(system, page.layout) {
             layout(ui, chosen, page);
         }
@@ -84,7 +93,7 @@ fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut B
     }
 }
 
-fn fact(ui: &mut Ui, (title, detail): (&str, Option<&str>), value: &str) {
+fn fact(ui: &mut Ui, title: &str, detail: Option<&str>, value: &str) {
     let width = wide_control(ui);
     let mut words = Words::new(title);
     if let Some(detail) = detail {
@@ -107,8 +116,17 @@ fn layout(ui: &mut Ui, chosen: RootLayout, page: &mut BootRepairPage) {
 
     let options: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
     let current = LAYOUTS.iter().position(|each| *each == chosen);
-    if let Some(picked) = select_row(ui, Place::Rest, (&title, &detail), &options, current)
-        .and_then(|index| LAYOUTS.get(index))
+    if let Some(picked) = select_row(
+        ui,
+        Place::Rest,
+        Titled {
+            title: &title,
+            detail: &detail,
+        },
+        &options,
+        current,
+    )
+    .and_then(|index| LAYOUTS.get(index))
     {
         page.layout = Some(*picked);
     }
@@ -117,7 +135,7 @@ fn layout(ui: &mut Ui, chosen: RootLayout, page: &mut BootRepairPage) {
 fn repair(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (facts, system): (&RepairFacts, &System),
+    Found { facts, system }: Found<'_>,
     page: &mut BootRepairPage,
 ) -> Option<Dialog> {
     let ctx = ui.ctx().clone();
@@ -147,7 +165,7 @@ fn repair(
     ui.horizontal_wrapped(|ui| {
         let reinstall = ui
             .enabled_ui(free && target.is_some(), |ui| {
-                pill_button(ui, &text("repair-reinstall"), ButtonKind::Primary)
+                PillButton::new(&text("repair-reinstall"), ButtonKind::Primary).show(ui)
             })
             .inner;
 
@@ -162,7 +180,9 @@ fn repair(
         let build = text("repair-regenerate");
         break_before_pill(ui, &build);
         let regenerate = ui
-            .enabled_ui(free, |ui| pill_button(ui, &build, ButtonKind::Soft))
+            .enabled_ui(free, |ui| {
+                PillButton::new(&build, ButtonKind::Soft).show(ui)
+            })
             .inner;
 
         if regenerate.clicked() {
@@ -195,15 +215,24 @@ fn targets(
 
     let names: Vec<&str> = lines.iter().map(String::as_str).collect();
     let selected = current.and_then(|current| choices.iter().position(|each| each == current));
-    if let Some(picked) = select_row(ui, Place::First, (&title, &detail), &names, selected)
-        .and_then(|index| choices.get(index))
+    if let Some(picked) = select_row(
+        ui,
+        Place::First,
+        Titled {
+            title: &title,
+            detail: &detail,
+        },
+        &names,
+        selected,
+    )
+    .and_then(|index| choices.get(index))
     {
         page.target = Some(picked.target.clone());
     }
 }
 
 /// Another system has its own usual target and layout.
-fn root(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRepairPage) {
+fn root(ui: &mut Ui, Found { facts, system }: Found<'_>, page: &mut BootRepairPage) {
     let ctx = ui.ctx().clone();
     let systems = &facts.inventory.systems;
     let lines: Vec<String> = systems
@@ -216,8 +245,16 @@ fn root(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRe
 
     let title = i18n::text(&ctx, "repair-root");
     let detail = i18n::text(&ctx, "repair-root-detail");
-    if let Some(index) = select_row(ui, Place::First, (&title, &detail), &names, current)
-        && let Some(picked) = systems.get(index)
+    if let Some(index) = select_row(
+        ui,
+        Place::First,
+        Titled {
+            title: &title,
+            detail: &detail,
+        },
+        &names,
+        current,
+    ) && let Some(picked) = systems.get(index)
     {
         page.system = Some(picked.root.clone());
         page.target = None;

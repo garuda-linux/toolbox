@@ -164,24 +164,22 @@ fn a_service_account_is_added_without_a_password() {
 fn a_password_plan_never_shows_its_password() {
     let snapshot = snapshot();
     let plan = plan_set_password(&user_name("grace"), password(), &snapshot).unwrap();
-    let procedure: Vec<_> = plan
+    let procedures = plan.steps().iter().map(|step| match &step.action {
+        PlannedAction::Root(action) => format!("{:?}", action.procedure()),
+        PlannedAction::User(action) => format!("{:?}", action.procedure()),
+    });
+
+    let shown = plan
         .steps()
         .iter()
-        .flat_map(|step| match &step.action {
-            PlannedAction::Root(action) => action.procedure(),
-            PlannedAction::User(action) => action.procedure(),
-        })
-        .collect();
+        .flat_map(|step| step.action.command_lines());
 
-    let shown: Vec<String> = procedure.iter().map(ToString::to_string).collect();
     let texts = [
         format!("{plan:?}"),
         format!("{:?}", plan.clone().into_segments()),
-        format!("{procedure:?}"),
-        shown.join("\n"),
     ];
 
-    for text in texts {
+    for text in texts.into_iter().chain(procedures).chain(shown) {
         assert!(!text.contains(SECRET), "{text}");
     }
 

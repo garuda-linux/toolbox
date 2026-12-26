@@ -1,7 +1,10 @@
-//! The unit lists of systemd's manager (`org.freedesktop.systemd1`), for the
-//! Services page: [`Systemd`] reads them over the bus a scope shares and
-//! `unit_infos` turns the rows into the page's units.
+//! The units of systemd's manager (`org.freedesktop.systemd1`).
+//!
+//! The Services page lists them all, Home the failed ones. [`Systemd`] and
+//! [`FailedUnits`] read them over the bus a scope shares, `unit_infos` turns
+//! the rows into the page's units.
 
+mod failed;
 mod lister;
 mod signals;
 #[cfg(test)]
@@ -11,6 +14,7 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+pub use failed::{FailedUnitSource, FailedUnits};
 pub use lister::{Systemd, UnitList, UnitLister, ping};
 pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;

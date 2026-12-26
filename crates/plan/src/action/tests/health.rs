@@ -23,23 +23,20 @@ fn garuda_health_checks_as_the_user() {
 /// a Python traceback.
 #[test]
 fn only_garuda_healths_findings_end_its_run_well() {
-    for procedure in [
-        RootAction::GarudaHealthFix.procedure(),
-        UserAction::GarudaHealth.procedure(),
-    ] {
-        assert!(
-            matches!(
-                procedure.as_slice(),
-                [Invocation::RunAccepting {
-                    command: _,
-                    accepted: Accepted {
-                        code: 1_i32,
-                        means: _,
-                        unless_printed: Some("Traceback (most recent call last):"),
-                    }
-                }]
-            ),
-            "{procedure:?}"
-        );
+    fn ends_well<B>(procedure: &[Invocation<B>]) -> bool {
+        matches!(
+            procedure,
+            [Invocation::RunAccepting {
+                command: _,
+                accepted: Accepted {
+                    code: 1_i32,
+                    means: _,
+                    unless_printed: Some("Traceback (most recent call last):"),
+                }
+            }]
+        )
     }
+
+    assert!(ends_well(&RootAction::GarudaHealthFix.procedure()));
+    assert!(ends_well(&UserAction::GarudaHealth.procedure()));
 }

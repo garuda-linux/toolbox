@@ -10,7 +10,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::network::NetworkSetup;
 use toolbox_gui::units::{self, UnitList, UnitLister};
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::{KernelModule, UnitScope};
 use toolbox_services::dry_run::DryRunAddress;
 use toolbox_services::queue::Queue;
@@ -172,20 +172,29 @@ pub fn network_with_on(probed: Snapshot, issues: Vec<ProbeIssue>, theme: Theme) 
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
-                units: Some(units),
-                network: Some(NetworkSetup {
-                    runtime: handle.clone(),
-                    source: Arc::new(Machine),
-                    actions: Arc::new(Actions),
-                    address: Arc::new(DryRunAddress),
-                }),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    units: Some(units),
+                    ..SystemPorts::default()
+                },
+                pages: PagePorts {
+                    network: Some(NetworkSetup {
+                        runtime: handle.clone(),
+                        source: Arc::new(Machine),
+                        actions: Arc::new(Actions),
+                        address: Arc::new(DryRunAddress),
+                    }),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

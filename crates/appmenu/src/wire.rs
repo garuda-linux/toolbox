@@ -23,7 +23,8 @@ pub struct Item {
 /// `depth` is negative.
 pub fn item<A>(
     layout: &Layout<A>,
-    (id, node): (i32, &Node<A>),
+    id: i32,
+    node: &Node<A>,
     depth: i32,
     names: &[String],
 ) -> zbus::Result<Item> {
@@ -32,7 +33,7 @@ pub fn item<A>(
         let below = if depth < 0_i32 { depth } else { depth - 1_i32 };
         for &child in &node.children {
             if let Some(found) = layout.node(child) {
-                let built = item(layout, (child, found), below, names)?;
+                let built = item(layout, child, found, below, names)?;
                 children.push(OwnedVariant::try_from(Variant::from(built))?);
             }
         }

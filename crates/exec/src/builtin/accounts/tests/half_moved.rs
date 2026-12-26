@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{HomeChange, HomeDirectory, HomeFiles};
 
@@ -20,7 +20,7 @@ fn again(root: &Path, from: Option<&str>) -> (Outcome, String) {
         from: from.map(|from| HomeDirectory::new(from).unwrap()),
     };
 
-    run(root, &Builtin::CheckHomeMove(user("user"), change))
+    run(root, &RootBuiltin::CheckHomeMove(user("user"), change))
 }
 
 /// A system whose account names `home` and that has a file in each of

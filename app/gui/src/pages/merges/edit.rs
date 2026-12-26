@@ -8,7 +8,7 @@ use toolbox_core::features::merges::{choice, edited};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::shows_new_subject;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Tone, banner, focus_as_keyboard, no_banner, pass_focus, pill_button, pill_width,
+    ButtonKind, PillButton, Tone, banner, focus_as_keyboard, no_banner, pass_focus, pill_width,
     right_buttons, text_box_at,
 };
 use toolbox_plan::{ConfigText, InvalidConfigTextError, MergeCopy, Resolution};
@@ -94,7 +94,7 @@ pub(super) fn show(
     let left = ui
         .scope(|ui| {
             ui.set_max_height(room);
-            merged_box(ui, &pair.copy, edit, (room, start))
+            merged_box(ui, &pair.copy, edit, room, start)
         })
         .inner;
 
@@ -146,14 +146,14 @@ fn footer(
     let queue = i18n::text(&ctx, "home-merges-edit-queue");
     let widths = [pill_width(ui, &back), pill_width(ui, &queue)];
     right_buttons(ui, &widths, |ui| {
-        let back = pill_button(ui, &back, ButtonKind::Soft);
+        let back = PillButton::new(&back, ButtonKind::Soft).show(ui);
         if left {
             focus_as_keyboard(&ctx, back.id);
         }
 
         let queued = ui
             .enabled_ui(resolution.is_ok(), |ui| {
-                pill_button(ui, &queue, ButtonKind::Primary)
+                PillButton::new(&queue, ButtonKind::Primary).show(ui)
             })
             .inner
             .clicked();
@@ -182,12 +182,7 @@ fn first_change(text: &str, current: &str) -> usize {
 /// The box of the merged text. Its scroll place and caret are kept under
 /// one id, so another copy starts at its first change with the caret there.
 /// Returns whether Shift+Tab left the text, where Tab writes one.
-fn merged_box(
-    ui: &mut Ui,
-    copy: &MergeCopy,
-    edit: &mut Edit,
-    (height, start): (f32, usize),
-) -> bool {
+fn merged_box(ui: &mut Ui, copy: &MergeCopy, edit: &mut Edit, height: f32, start: usize) -> bool {
     let name = i18n::text(ui.ctx(), "home-merges-edit-name");
     let salt = "toolbox_gui::home::merges::edit";
     let text_id = ui.make_persistent_id((salt, "text"));
@@ -228,7 +223,7 @@ fn merged_box(
         .code_editor()
         .desired_width(f32::INFINITY);
 
-    text_box_at(ui, (salt, &name), text, height, shown);
+    text_box_at(ui, salt, &name, text, height, shown);
     left
 }
 

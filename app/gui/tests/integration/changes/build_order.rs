@@ -12,7 +12,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_core::testing::features::packages::with_paru;
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -49,16 +49,22 @@ pub(super) fn with_orders_in(
     launch_in(
         builder,
         Setup {
-            look,
             queue: toolbox_services::queue::Queue::in_memory(changes),
-            packages: Some(PackagesSetup {
-                runtime: handle,
-                source: Arc::new(Libalpm::system()),
-                log: Arc::new(PacmanLog::system()),
-                aur: Arc::new(SampleAur),
-                orders,
-                route: Arc::new(SampleRoute),
-            }),
+            desktop: DesktopPorts {
+                look,
+                ..DesktopPorts::default()
+            },
+            pages: PagePorts {
+                packages: Some(PackagesSetup {
+                    runtime: handle,
+                    source: Arc::new(Libalpm::system()),
+                    log: Arc::new(PacmanLog::system()),
+                    aur: Arc::new(SampleAur),
+                    orders,
+                    route: Arc::new(SampleRoute),
+                }),
+                ..PagePorts::default()
+            },
             ..Setup::default()
         },
     )

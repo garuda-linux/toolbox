@@ -20,7 +20,8 @@ pub(super) fn start_reveal(ui: &Ui) {
 pub(super) fn scroll_to_stop(
     ui: &mut Ui,
     fade: &EdgeFade,
-    (tops, room): (Vec<f32>, Option<f32>),
+    tops: Vec<f32>,
+    room: Option<f32>,
     open: Option<Rect>,
 ) -> Option<f32> {
     let stops: Vec<f32> = tops

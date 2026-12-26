@@ -18,7 +18,7 @@ mod tests;
 use std::fmt;
 
 use super::run;
-use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program, Shown, relaxed};
+use crate::procedure::{Command, InitramfsRoot, Invocation, Program, RootBuiltin, Shown, relaxed};
 use crate::protocol::Leftover;
 use crate::repair::{
     ESP_FOLDER, InstalledLoader, REPAIR_MAPPER, REPAIR_VOLUME, ROOT_SUBVOLUME, RepairMount,
@@ -63,7 +63,7 @@ pub(super) fn repair_boot(
     work: &RepairWork,
     passphrase: Option<&Password>,
 ) -> Vec<Invocation> {
-    let mut steps = vec![Invocation::Builtin(Builtin::PrepareRepairMount)];
+    let mut steps = vec![Invocation::Builtin(RootBuiltin::PrepareRepairMount)];
     let mut unlocked = None;
 
     let device = match &system.root {
@@ -77,7 +77,7 @@ pub(super) fn repair_boot(
 
     let mut mounted = vec![(RepairMount::Root, steps.len())];
     steps.push(mount_root(device, system.layout));
-    steps.push(Invocation::Builtin(Builtin::RequireInstalledSystem(
+    steps.push(Invocation::Builtin(RootBuiltin::RequireInstalledSystem(
         work.need(),
     )));
 
@@ -91,7 +91,7 @@ pub(super) fn repair_boot(
 
     // The ESP and efivarfs it mounts lie below the root and `sys`, so the
     // `umount -R` of those takes them along.
-    steps.push(Invocation::Builtin(Builtin::RepairBootLoader {
+    steps.push(Invocation::Builtin(RootBuiltin::RepairBootLoader {
         system: system.clone(),
         work: work.clone(),
     }));
@@ -190,10 +190,10 @@ fn sdboot_steps(
     }
 
     steps.extend([
-        Invocation::Builtin(Builtin::RebuildInitramfs {
+        Invocation::Builtin(RootBuiltin::RebuildInitramfs {
             root: InitramfsRoot::Repair,
         }),
-        Invocation::Builtin(Builtin::RebuildUkis {
+        Invocation::Builtin(RootBuiltin::RebuildUkis {
             root: InitramfsRoot::Repair,
         }),
     ]);
@@ -263,7 +263,7 @@ pub fn loader_why(system: &InstalledSystem, work: &RepairWork) -> Option<&'stati
 /// the rebuild comes first.
 fn boot_files() -> [Invocation; 2] {
     [
-        Invocation::Builtin(Builtin::RebuildInitramfs {
+        Invocation::Builtin(RootBuiltin::RebuildInitramfs {
             root: InitramfsRoot::Repair,
         }),
         run(inside(Program::GrubMkconfig).args(["-o".to_owned(), format!("/{GRUB_CONFIG}")])),
@@ -271,7 +271,7 @@ fn boot_files() -> [Invocation; 2] {
 }
 
 fn recheck(system: &InstalledSystem, work: &RepairWork) -> Invocation {
-    Invocation::Builtin(Builtin::RecheckRepairDevices {
+    Invocation::Builtin(RootBuiltin::RecheckRepairDevices {
         system: system.clone(),
         work: work.clone(),
     })

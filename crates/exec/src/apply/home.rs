@@ -19,7 +19,8 @@ use crate::report::{failure, note};
 pub(super) fn moved(
     root: &Path,
     step: StepId,
-    (user, new): (&UserName, &HomeDirectory),
+    user: &UserName,
+    new: &HomeDirectory,
     runner: &mut dyn Runner,
     sink: &mut dyn EventSink,
 ) -> Outcome {
@@ -40,7 +41,7 @@ pub(super) fn moved(
     );
 
     if outcome != Outcome::Succeeded {
-        undo(root, step, (user, &old, new), runner, sink);
+        undo(root, step, user, &old, new, runner, sink);
     }
 
     outcome
@@ -50,7 +51,9 @@ pub(super) fn moved(
 fn undo(
     root: &Path,
     step: StepId,
-    (user, old, new): (&UserName, &str, &HomeDirectory),
+    user: &UserName,
+    old: &str,
+    new: &HomeDirectory,
     runner: &mut dyn Runner,
     sink: &mut dyn EventSink,
 ) {

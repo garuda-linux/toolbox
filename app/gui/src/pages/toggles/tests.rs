@@ -21,7 +21,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::accounts::{Accounts, CurrentUser, Group};
 use toolbox_state::parts::{EnabledUnits, InstalledPackages};
 
-use super::{NoLead, TogglePage};
+use super::TogglePage;
 use crate::catalogs::{CatalogId, Catalogs};
 use crate::command::{AppCommand, Command};
 use crate::pages::{PageContext, PageView};
@@ -32,13 +32,12 @@ struct Plain(TogglePage);
 
 impl PageView for Plain {
     fn header(&mut self, ui: &mut Ui, context: &PageContext<'_>) -> bool {
-        let listed = context.catalogs.get(self.0.catalog).catalog.is_ok();
-        self.0.header(ui, listed);
+        self.0.header(ui, context);
         true
     }
 
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
-        self.0.ui(ui, context, (&NoLead, &()));
+        self.0.ui(ui, context, None);
     }
 }
 

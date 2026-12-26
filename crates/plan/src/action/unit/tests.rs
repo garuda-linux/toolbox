@@ -157,6 +157,7 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
                 | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
                 | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
                 | Invocation::Builtin(_)
+                | Invocation::WatchStart(_)
                 | Invocation::Always(_)
                 | Invocation::Cleanup {
                     command: _,

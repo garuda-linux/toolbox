@@ -5,8 +5,8 @@ use egui::{Label, Ui};
 use toolbox_core::features::network::{NetworkUnit, ServiceRow, ServiceState, service_rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, SkeletonRows, Tone, banner, card, icon_button, icon_button_width,
-    named_pill_button, pill_button, rich, skeleton_list, status_dot,
+    ButtonKind, PillButton, Place, SkeletonRows, Tone, banner, card, icon_button,
+    icon_button_width, rich, skeleton_list, status_dot,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::UnitScope;
@@ -163,13 +163,13 @@ fn address(ui: &mut Ui, context: &PageContext<'_>) {
                 Address::Failed => {
                     value_label(ui, Value::Placeholder(&text("network-address-failed")));
                     let again = text("network-address-again");
-                    if pill_button(ui, &again, ButtonKind::Soft).clicked() {
+                    if PillButton::new(&again, ButtonKind::Soft).show(ui).clicked() {
                         context.commands.send(NetworkCommand::LookupAddress);
                     }
                 }
                 Address::NotAsked | Address::Forgotten => {
                     let show = text("network-address-show");
-                    if pill_button(ui, &show, ButtonKind::Soft).clicked() {
+                    if PillButton::new(&show, ButtonKind::Soft).show(ui).clicked() {
                         context.commands.send(NetworkCommand::LookupAddress);
                     }
                 }
@@ -235,7 +235,8 @@ fn service_row(ui: &mut Ui, context: &PageContext<'_>, place: Place, service: &S
 
     stated_row(
         ui,
-        (place, Some((&state, tone))),
+        place,
+        Some((&state, tone)),
         &Words::new(&title),
         START_WIDTH,
         |ui| {
@@ -244,7 +245,9 @@ fn service_row(ui: &mut Ui, context: &PageContext<'_>, place: Place, service: &S
                 let name = action_name(&ctx, &start, &title);
                 let clicked = ui
                     .enabled_ui(!context.busy, |ui| {
-                        named_pill_button(ui, &start, ButtonKind::Soft, &name)
+                        PillButton::new(&start, ButtonKind::Soft)
+                            .named(&name)
+                            .show(ui)
                     })
                     .inner
                     .clicked();

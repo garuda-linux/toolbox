@@ -10,6 +10,7 @@ use super::mark_word::mark_and_state;
 use super::{Tone, status_dot};
 use crate::icons::{Icon, colour};
 use crate::tokens::{self, Tokens};
+use crate::widgets::mark_word::LeadMark;
 
 impl Tone {
     /// Information is the accent, a neutral note the secondary text.
@@ -74,8 +75,12 @@ fn marked_word(ui: &mut Ui, label: &str, tone: Tone) -> Response {
     let tokens = tokens::current(ui.ctx());
     mark_and_state(
         ui,
-        (Vec2::splat(ICON_EDGE), tokens.sizes.text_to_icon),
-        (label, None),
+        LeadMark {
+            mark: Vec2::splat(ICON_EDGE),
+            gap: tokens.sizes.text_to_icon,
+        },
+        label,
+        None,
         |ui, mark| paint_status_tile(ui, mark.center(), tone),
     )
 }

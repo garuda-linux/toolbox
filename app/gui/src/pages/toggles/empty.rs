@@ -4,7 +4,7 @@
 
 use egui::Ui;
 use toolbox_catalog::SectionId;
-use toolbox_gui_kit::widgets::{ButtonKind, empty_state, pill_button};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, empty_state};
 use toolbox_gui_kit::{UiExt as _, icons};
 
 use super::listed::SectionChip;
@@ -91,7 +91,11 @@ pub fn show(ui: &mut Ui, search: &str, hidden: Option<&Picked>) -> Option<Clear>
     empty_state(ui, icons::SYSTEM_SEARCH, &title, &detail);
     ui.add_space(ui.tokens().sizes.card_gap);
     let clicked = ui
-        .vertical_centered(|ui| pill_button(ui, &button, ButtonKind::Soft).clicked())
+        .vertical_centered(|ui| {
+            PillButton::new(&button, ButtonKind::Soft)
+                .show(ui)
+                .clicked()
+        })
         .inner;
 
     clicked.then_some(Clear::Section)

@@ -101,7 +101,8 @@ pub fn spin_field(
         id.with("more"),
         up,
         Step::More,
-        (texts.more, *value >= most),
+        texts.more,
+        *value >= most,
     ) {
         *value = value.saturating_add(1);
     }
@@ -111,7 +112,8 @@ pub fn spin_field(
         id.with("less"),
         down,
         Step::Less,
-        (texts.less, *value <= least),
+        texts.less,
+        *value <= least,
     ) {
         *value = value.saturating_sub(1);
     }
@@ -124,7 +126,7 @@ pub fn spin_field(
 
 /// One arrow of the column, named and at its limit or not. It is a click
 /// target with no fill of its own.
-fn stepper(ui: &Ui, id: Id, rect: Rect, step: Step, (name, at_limit): (&str, bool)) -> bool {
+fn stepper(ui: &Ui, id: Id, rect: Rect, step: Step, name: &str, at_limit: bool) -> bool {
     let response = ui.interact(rect, id, Sense::click());
     let enabled = ui.is_enabled() && !at_limit;
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));

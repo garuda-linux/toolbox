@@ -16,7 +16,7 @@ use toolbox_plan::{AUR_CLONE, PackageName, StepId, TargetList};
 use super::console::Scripted;
 use crate::Environment;
 use crate::apply::EventSink;
-use crate::aur::review::{Console, run};
+use crate::aur::review::{Console, ReviewTools, run};
 use crate::pty_runner::PtyRunner;
 use crate::test_support::{ada_home, git_program, printed};
 
@@ -317,7 +317,10 @@ fn review_by(
 
     run(
         console,
-        (&case.paru, &case.git),
+        ReviewTools {
+            paru: &case.paru,
+            git: &case.git,
+        },
         StepId::new(1),
         &targets,
         session,

@@ -24,7 +24,7 @@ use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::frost::{self, Glass};
 use toolbox_gui_kit::motion::{self, Timing};
 use toolbox_gui_kit::theme::{POPOVER_RADIUS, show_scroll};
-use toolbox_gui_kit::widgets::{ButtonKind, pill_button, rich, scroll_by_page_keys};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, rich, scroll_by_page_keys};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
 
@@ -88,6 +88,14 @@ pub struct Queued<'view> {
     /// The run is the queue's own, not one of a page beside it.
     pub applying: bool,
     pub console_open: bool,
+}
+
+/// Where the popover rises from.
+#[derive(Clone, Copy, Debug)]
+struct Anchor {
+    review: Rect,
+    parent: LayerId,
+    rise: f32,
 }
 
 fn count_words(ctx: &Context, count: usize, applying: bool) -> Cow<'static, str> {
@@ -188,8 +196,14 @@ fn overlays(
         let rise = (1.0 - shown) * motion::POPOVER_RISE;
         popover_at(
             ctx,
-            (anchor.0, anchor.1, rise),
-            (list, held, notes),
+            Anchor {
+                review: anchor.0,
+                parent: anchor.1,
+                rise,
+            },
+            list,
+            held,
+            notes,
             &mut state.open,
             commands,
         );
@@ -207,8 +221,14 @@ fn overlays(
 /// place toward Review. egui closes it on a click beside it and on Escape.
 fn popover_at(
     ctx: &Context,
-    (review, parent, rise): (Rect, LayerId, f32),
-    (list, held, notes): (&[ChangeView], Option<&Hold>, &[(PackageName, BuildNote)]),
+    Anchor {
+        review,
+        parent,
+        rise,
+    }: Anchor,
+    list: &[ChangeView],
+    held: Option<&Hold>,
+    notes: &[(PackageName, BuildNote)],
     open: &mut bool,
     commands: &CommandSender,
 ) {
@@ -238,7 +258,7 @@ fn popover_at(
         .open_bool(open)
         .show(|ui| {
             glass.inside(ui, |ui| {
-                popover(ui, list, (held, notes, placed.list), commands)
+                popover(ui, list, held, notes, placed.list, commands)
             })
         });
 
@@ -272,7 +292,9 @@ fn glass(ctx: &Context) -> Glass {
 fn popover(
     ui: &mut Ui,
     changes: &[ChangeView],
-    (held, notes, list): (Option<&Hold>, &[(PackageName, BuildNote)], f32),
+    held: Option<&Hold>,
+    notes: &[(PackageName, BuildNote)],
+    list: f32,
     commands: &CommandSender,
 ) -> (f32, f32) {
     let ctx = ui.ctx().clone();
@@ -333,7 +355,7 @@ fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &Comman
     let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
         let clear = i18n::text(&ctx, "changes-clear-ask");
-        if pill_button(ui, &clear, ButtonKind::Soft).clicked() {
+        if PillButton::new(&clear, ButtonKind::Soft).show(ui).clicked() {
             commands.send(UiCommand::ClearChanges);
         }
 
@@ -348,7 +370,10 @@ fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &Comman
 
             if held.is_some_and(|hold| hold.reason == HoldReason::Reading) {
                 let cancel = i18n::text(&ctx, "changes-cancel-apply");
-                if pill_button(ui, &cancel, ButtonKind::Soft).clicked() {
+                if PillButton::new(&cancel, ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     commands.send(PackagesCommand::CancelApply);
                 }
             }

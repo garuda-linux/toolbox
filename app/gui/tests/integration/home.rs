@@ -7,17 +7,17 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::ChangeSet;
 use toolbox_gui::launch::ProgramStarter;
 use toolbox_gui::news::SampleNews;
 use toolbox_gui::power::Power;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::waking::Waking;
-use toolbox_gui::{App, Setup, reader, snapshot};
+use toolbox_gui::{
+    App, DesktopPorts, HomeReaders, SessionPorts, Setup, SystemPorts, reader, snapshot,
+};
 use toolbox_news::{News, NewsError, NewsSource as _};
 use toolbox_plan::{PackageName, UserName};
 use toolbox_services::programs::{Installed, Programs};
-use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 pub use toolbox_system::testing::status::quiet;
 use toolbox_system::{
@@ -126,6 +126,7 @@ pub fn home_with_on(
 
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let ctx = cc.egui_ctx.clone();
+        let repaint = || toolbox_gui::waking::repaint(ctx.clone());
         let probe = move || (system.clone(), Vec::new());
         let read = move || Status::clone(&status);
         let read_facts = move || Facts::clone(&facts);
@@ -138,34 +139,25 @@ pub fn home_with_on(
         App::new(
             cc,
             Setup {
-                look,
-                queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx.clone()),
-                    probe,
-                )),
-                status: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx.clone()),
-                    "status",
-                    read,
-                )),
-                news: Some(sample_news(&handle, &ctx)),
-                facts: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx.clone()),
-                    "facts",
-                    read_facts,
-                )),
-                programs: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx),
-                    "programs",
-                    programs,
-                )),
-                power: Some(shared),
-                launcher: Some(Arc::new(BrokenLauncher)),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(&handle, repaint(), probe)),
+                    ..SystemPorts::default()
+                },
+                home: HomeReaders {
+                    status: Some(reader::spawn(&handle, repaint(), "status", read)),
+                    news: Some(sample_news(&handle, &ctx)),
+                    facts: Some(reader::spawn(&handle, repaint(), "facts", read_facts)),
+                    programs: Some(reader::spawn(&handle, repaint(), "programs", programs)),
+                },
+                session: SessionPorts {
+                    power: Some(shared),
+                    launcher: Some(Arc::new(BrokenLauncher)),
+                    ..SessionPorts::default()
+                },
                 ..Setup::default()
             },
         )

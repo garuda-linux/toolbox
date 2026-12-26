@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::Path;
 
-use toolbox_plan::procedure::{Builtin, Program};
+use toolbox_plan::procedure::{Program, RootBuiltin};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
     InstalledSystem, PartitionDevice, RepairMount, RepairNeed, RepairRoot, RepairWork, RootLayout,
@@ -52,7 +52,7 @@ fn the_image_passes_both_repairs_of_a_uefi_machine() {
     for need in [RepairNeed::MenuWithEsp, RepairNeed::InstallerWithEsp] {
         assert_eq!(installed_system(machine.root(), need).unwrap(), None);
         assert_eq!(
-            run(machine.root(), &Builtin::RequireInstalledSystem(need)).0,
+            run(machine.root(), &RootBuiltin::RequireInstalledSystem(need)).0,
             Outcome::Succeeded
         );
     }

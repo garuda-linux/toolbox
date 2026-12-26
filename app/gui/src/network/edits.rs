@@ -54,7 +54,7 @@ impl Network {
             on,
         });
 
-        queue_or_refuse(&mut self.refusal, (command, subject), changes, |changes| {
+        queue_or_refuse(&mut self.refusal, command, subject, changes, |changes| {
             queue_blacklist(module, on, changes, snapshot)
         })
     }
@@ -63,7 +63,8 @@ impl Network {
     fn toggle_tool(
         &mut self,
         package: &PackageName,
-        (command, wish): (&NetworkCommand, Toggle),
+        command: &NetworkCommand,
+        wish: Toggle,
         changes: &ChangeSet,
         snapshot: &Snapshot,
     ) -> Handled {
@@ -95,10 +96,10 @@ impl PageService for Network {
                 self.blacklist(module, *on, changes, snapshot)
             }
             NetworkCommand::ToggleHotspot { wish } => {
-                self.toggle_tool(&HOTSPOT_PACKAGE, (command, *wish), changes, snapshot)
+                self.toggle_tool(&HOTSPOT_PACKAGE, command, *wish, changes, snapshot)
             }
             NetworkCommand::TogglePciutils { wish } => {
-                self.toggle_tool(&PCIUTILS_PACKAGE, (command, *wish), changes, snapshot)
+                self.toggle_tool(&PCIUTILS_PACKAGE, command, *wish, changes, snapshot)
             }
             // The page also lists the system's units, which App reads in.
             NetworkCommand::Refresh => {

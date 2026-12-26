@@ -146,7 +146,8 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         let node = known(&self.layout, parent_id)?;
         let item = wire::item(
             &self.layout,
-            (parent_id, node),
+            parent_id,
+            node,
             recursion_depth,
             &property_names,
         )?;

@@ -178,7 +178,8 @@ impl App {
 
 pub(super) const fn view(
     prefs: &Preferences,
-    (theme, motion): (ThemeChoice, MotionChoice),
+    theme: ThemeChoice,
+    motion: MotionChoice,
 ) -> SettingsView<'_> {
     SettingsView {
         settings: &prefs.setup.settings,

@@ -12,8 +12,8 @@ use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, banner, card, card_row, icon_button_width, large_heading,
-    loading_indicator, loading_label, no_banner, rich, run_now_button, split_row,
+    ActionRow, ButtonKind, PillButton, Place, Tone, banner, card, card_row, icon_button_width,
+    large_heading, loading_indicator, loading_label, no_banner, rich, split_row,
 };
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_services::home::{Check, Overview, Row};
@@ -201,7 +201,9 @@ fn failures(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_>, overvie
 fn run_button(ui: &mut Ui, context: &PageContext<'_>, id: &str, run: RunNow, kind: ButtonKind) {
     let text = i18n::text(ui.ctx(), id);
     let pressed = ui
-        .enabled_ui(!context.busy, |ui| run_now_button(ui, &text, kind))
+        .enabled_ui(!context.busy, |ui| {
+            PillButton::new(&text, kind).runs_now().show(ui)
+        })
         .inner;
 
     if pressed.clicked() {

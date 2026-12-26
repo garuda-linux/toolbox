@@ -14,7 +14,7 @@ use tokio::runtime::{Handle, Runtime};
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
 use toolbox_core::ChangeSet;
 use toolbox_gui::configs::ConfigsSetup;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup};
 use toolbox_plan::ConfigFilePath;
 use toolbox_plan::protocol::Mode;
 use toolbox_services::apply::{self, Launcher};
@@ -139,14 +139,20 @@ pub fn configs_edited_by(theme: Theme, editing: Arc<dyn Editing>) -> Fixture {
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                configs: Some(setup),
                 apply: Some(apply::spawn(
                     &handle,
                     toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                     Arc::new(NoEditor(FakeLauncher(silent_script()))),
                 )),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                pages: PagePorts {
+                    configs: Some(setup),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

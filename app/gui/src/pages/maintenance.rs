@@ -96,7 +96,7 @@ impl PageView for MaintenancePage {
         };
 
         let reading = context.home.programs.is_none() && !context.home.programs_failed;
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, (self.tab, reading), |_| {});
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading, |_| {});
         if let Some(picked) = done.picked.filter(|picked| *picked != self.tab) {
             self.show_tab(picked);
         }
@@ -116,7 +116,7 @@ impl PageView for MaintenancePage {
 
         problem(ui, context);
         match self.tab {
-            Tab::Common => common::show(ui, context, (&mut self.asking, &mut self.merges)),
+            Tab::Common => common::show(ui, context, &mut self.asking, &mut self.merges),
             Tab::Reset => reset::show(ui, context),
             Tab::Repairs => repairs::show(ui, context, &mut self.asking),
         }

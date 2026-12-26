@@ -2,21 +2,18 @@ use egui::Ui;
 use toolbox_core::features::users::listing::UserOrder;
 use toolbox_core::features::users::rows::UserRow;
 use toolbox_core::features::users::view::{self, Shown};
+use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowList, empty_state_action, pill_button, rich, toggle_chips,
-};
-use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_gui_kit::widgets::{ButtonKind, ListItem, PillButton, RowList, rich, toggle_chips};
 use toolbox_state::Snapshot;
 
 use super::dialogs::Dialog;
-use super::{accounts_ready, row};
+use super::{AccountIds, NothingIds, accounts_ready, nothing, row};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::sort_select_on_tab;
-use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
 
 pub(super) const ORDERS: [(UserOrder, &str); 5] = [
     (UserOrder::Name, "users-order-name"),
@@ -75,15 +72,15 @@ pub type Rows = RowCache<(bool, UserOrder, Same<Snapshot>, u64), Listed>;
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (shown, cache): (&mut Shown, &mut Rows),
+    shown: &mut Shown,
+    cache: &mut Rows,
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     let known = view::accounts_known(context.snapshot);
     toolbar(ui, context, shown, dialog, known);
-    let ids = ("users-reading", "users-unavailable");
-    if !accounts_ready(ui, context, ids, row::height(ui)) {
+    if !accounts_ready(ui, context, AccountIds::USERS, row::height(ui)) {
         return;
     }
 
@@ -104,7 +101,14 @@ pub fn show(
     small(ui, &i18n::text_with(&ctx, "users-count", &counts));
     ui.add_space(ui.tokens().sizes.card_gap);
     if listed.rows.is_empty() {
-        nobody(ui, shown, listed.hidden);
+        let search = &mut shown.user_search;
+        nothing(
+            ui,
+            NothingIds::USERS,
+            search,
+            &mut shown.regular_only,
+            listed.hidden,
+        );
         return;
     }
 
@@ -116,7 +120,7 @@ pub fn show(
         listed.rows.as_slice(),
         |ui, item, state| {
             focused |= state.response.has_focus();
-            row::show(ui, context, (&item.row, state), dialog);
+            row::show(ui, context, &item.row, state, dialog);
         },
     );
 
@@ -164,7 +168,7 @@ fn toolbar(
     ui.horizontal(|ui| {
         let add = ui
             .enabled_ui(known && !context.busy, |ui| {
-                pill_button(ui, &text("users-add"), ButtonKind::Primary)
+                PillButton::new(&text("users-add"), ButtonKind::Primary).show(ui)
             })
             .inner;
 
@@ -187,38 +191,7 @@ fn toolbar(
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 
-fn nobody(ui: &mut Ui, shown: &mut Shown, hidden: usize) {
-    let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id);
-    if shown.user_search.is_empty() {
-        let detail = text("users-none-regular-detail");
-        let show_all = text("users-show-all");
-        let title = text("users-none-regular");
-        if empty_state_action(ui, icons::USER_OTHERS, &title, &detail, &show_all).clicked() {
-            shown.regular_only = false;
-        }
-
-        return;
-    }
-    if hidden > 0 {
-        let chip = text("users-regular-only");
-        let echo = echoed(shown.user_search.trim());
-        let named = [("filter", Arg::from(&*chip)), ("search", Arg::from(&echo))];
-        let title = i18n::text_with(&ctx, "users-nothing-in-filter", &named);
-        let detail = text("users-nothing-in-filter-detail");
-        if hidden_matches_state(ui, (&title, &detail), hidden) {
-            shown.regular_only = false;
-        }
-
-        return;
-    }
-
-    if search_empty_state(ui, &shown.user_search, &text("users-search-detail")) {
-        shown.user_search.clear();
-    }
-}
-
 pub fn sort(ui: &mut Ui, shown: &mut Shown) {
     let beside = super::groups::ORDERS.map(|(_, text)| text);
-    sort_select_on_tab(ui, "users-sort", (&ORDERS, &beside), &mut shown.user_order);
+    sort_select_on_tab(ui, "users-sort", &ORDERS, &beside, &mut shown.user_order);
 }

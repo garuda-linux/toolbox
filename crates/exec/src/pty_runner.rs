@@ -1,3 +1,4 @@
+mod builtins;
 mod console;
 mod program;
 mod query;
@@ -8,14 +9,14 @@ mod stops;
 mod tests;
 
 use core::time::Duration;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 use std::{io, thread};
 
 pub use query::{QueryError, QueryKind};
 pub use stops::Stops;
-use toolbox_plan::procedure::{Builtin, Command, Program};
+use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize as WireSize};
 use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
 use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, Session, TerminalSize};
@@ -24,11 +25,10 @@ use zeroize::Zeroize as _;
 use self::program::{Cancel, forward_rest, report};
 use self::shielded::Shielded;
 use crate::apply::{EventSink, Runner};
-use crate::builtin::{self, SYSTEM_ROOT};
+use crate::check;
 pub use crate::environment::Environment;
 use crate::feed::feed;
 use crate::report::captured;
-use crate::{aur, check};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -59,7 +59,7 @@ pub struct PtyRunner {
     guard: Guard,
     /// The cancel found the running program ended already.
     late: bool,
-    /// The user's home for edits of their config files, `None` in the helper.
+    /// The user's home, which every [`UserBuiltin`] needs.
     home: Option<PathBuf>,
     /// Who started the helper, as the kernel names the peer of its stdin.
     caller: Option<Caller>,
@@ -82,8 +82,7 @@ impl PtyRunner {
         }
     }
 
-    /// Lets builtins edit config files below `home`. Only the app, running
-    /// as the user, sets one.
+    /// The home a [`UserBuiltin`] writes below.
     #[must_use = "builder methods return the changed runner"]
     pub fn with_home(mut self, home: PathBuf) -> Self {
         self.home = Some(home);
@@ -284,27 +283,6 @@ impl Runner for PtyRunner {
         query::run(program, command, kind, self.environment, &cancel)
     }
 
-    fn builtin(&mut self, step: StepId, builtin: &Builtin, sink: &mut dyn EventSink) -> Outcome {
-        if let Builtin::ReviewAur { bases } = builtin {
-            let paru = crate::located::program(Program::Paru, Environment::Inherited);
-            let git = crate::located::program(Program::Git, Environment::Clean);
-            return aur::review::run(self, (paru.as_path(), git.as_path()), step, bases, sink);
-        }
-        let Builtin::BuildAur { base, run } = builtin else {
-            return builtin::execute(
-                Path::new(SYSTEM_ROOT),
-                self.home.as_deref(),
-                step,
-                builtin,
-                sink,
-            );
-        };
-
-        let makepkg = crate::located::program(Program::Makepkg, self.environment);
-        let git = crate::located::program(Program::Git, Environment::Clean);
-        self.build_aur(step, (makepkg.as_path(), git.as_path()), (base, run), sink)
-    }
-
     fn feed(
         &mut self,
         step: StepId,
@@ -336,7 +314,8 @@ impl Runner for PtyRunner {
 
         captured(
             step,
-            (command, check::CHECK_DEADLINE),
+            command,
+            check::CHECK_DEADLINE,
             checked,
             str::to_owned,
             sink,

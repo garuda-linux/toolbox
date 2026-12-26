@@ -154,7 +154,7 @@ pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out
     if is_kernel_key(args.key) {
         let change = Queueable::BootSet(args);
         let queued = super::set(args, snapshot, || None);
-        return run_change(&change, queued, (snapshot, args.confirm), runtime, out);
+        return run_change(&change, queued, snapshot, args.confirm, runtime, out);
     }
     let Some(menu) = read_menu(out.settings()) else {
         return unavailable(MENU_UNREAD, out);
@@ -164,7 +164,7 @@ pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out
         .and_then(|setting| queue(setting, &menu, snapshot));
 
     let change = Queueable::BootSet(args);
-    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, snapshot, args.confirm, runtime, out)
 }
 
 pub fn kernel_default(
@@ -181,7 +181,7 @@ pub fn kernel_default(
         .and_then(|setting| queue(setting, &menu, snapshot));
 
     let change = Queueable::DefaultKernel(args);
-    run_change(&change, queued, (snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, snapshot, args.confirm, runtime, out)
 }
 
 /// # Errors

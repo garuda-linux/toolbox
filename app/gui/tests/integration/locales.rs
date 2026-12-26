@@ -8,7 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::{LocaleEntry, LocaleName};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -74,13 +74,19 @@ pub fn languages_on(theme: Theme) -> Fixture {
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
                 ..Setup::default()
             },
         )

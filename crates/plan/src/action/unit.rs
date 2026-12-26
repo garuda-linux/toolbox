@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{TargetList, names, run, systemctl};
 use crate::UnitName;
-use crate::procedure::{Builtin, Command, Invocation};
+use crate::procedure::{Command, Invocation};
 
 /// A one-off operation on running units. Enabling and masking are states
 /// and go through the queue instead. Its string is the systemctl verb, also
@@ -37,7 +37,7 @@ pub enum UnitOperation {
 
 impl UnitOperation {
     /// The operation on `units` of the manager `flags` picks.
-    pub(super) fn on(self, flags: &[&str], units: &TargetList<UnitName>) -> Vec<Invocation> {
+    pub(super) fn on<B>(self, flags: &[&str], units: &TargetList<UnitName>) -> Vec<Invocation<B>> {
         let operated = run(on_all(flags, &[self.into_str()], units));
 
         match self {
@@ -77,9 +77,9 @@ impl UnitScope {
 
 /// Looks whether one of `units` of the manager `flags` picks fails right
 /// after its start.
-pub(super) fn watch_start(flags: &[&str], units: &TargetList<UnitName>) -> Invocation {
+pub(super) fn watch_start<B>(flags: &[&str], units: &TargetList<UnitName>) -> Invocation<B> {
     let show = ["show", "--property=Id,ActiveState,Type"];
-    Invocation::Builtin(Builtin::WatchStart(on_all(flags, &show, units)))
+    Invocation::WatchStart(on_all(flags, &show, units))
 }
 
 /// The `--` keeps a unit name from being read as an option.

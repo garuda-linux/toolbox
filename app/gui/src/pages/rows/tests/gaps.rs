@@ -8,7 +8,7 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{harness, painted_text};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Wrap, card, card_row, paint_letter_tile, pill_button, rich, split_row,
+    ButtonKind, PillButton, Place, Wrap, card, card_row, paint_letter_tile, rich, split_row,
     switch, title_line,
 };
 
@@ -68,7 +68,7 @@ fn pictured(ui: &mut Ui) -> Rect {
 }
 
 fn button(ui: &mut Ui) {
-    _ = pill_button(ui, "Edit", ButtonKind::Soft);
+    _ = PillButton::new("Edit", ButtonKind::Soft).show(ui);
 }
 
 fn drawn() -> (Harness<'static, Rows>, Rows) {

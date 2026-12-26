@@ -39,7 +39,8 @@ pub(super) fn paint_pill(
     response: &Response,
     rect: Rect,
     shown: &str,
-    (swatch, sunken): (Option<[Color32; 3]>, bool),
+    swatch: Option<[Color32; 3]>,
+    sunken: bool,
 ) -> bool {
     if !ui.is_rect_visible(rect) {
         return false;

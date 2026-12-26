@@ -18,7 +18,7 @@ use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{HomeFiles, UserName};
 
 use super::shell::{ShellDefault, shell_choice};
-use super::{DialogKind, Next, dialog, field, note, title};
+use super::{DialogKind, FieldTexts, Next, Prompt, dialog, field, note, title};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -70,8 +70,13 @@ impl Edit {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::Edit,
-            (&title, &confirm, ButtonKind::Primary),
-            (why.as_deref(), ready),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Primary,
+                why: why.as_deref(),
+                ready,
+            },
             |ui| {
                 self.body(ui, ctx, context, &changes);
             },
@@ -97,7 +102,10 @@ impl Edit {
         let label = text("users-field-full-name");
         field(
             ui,
-            (&label, ""),
+            FieldTexts {
+                label: &label,
+                hint: "",
+            },
             &mut self.fields.full_name,
             problem.as_deref(),
         );
@@ -124,7 +132,10 @@ impl Edit {
         let hint = i18n::text(ctx, "users-field-home-edit-hint");
         field(
             ui,
-            (&label, &hint),
+            FieldTexts {
+                label: &label,
+                hint: &hint,
+            },
             &mut self.fields.home,
             problem.as_deref(),
         );

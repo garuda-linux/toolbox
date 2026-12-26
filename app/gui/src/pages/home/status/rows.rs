@@ -5,7 +5,7 @@ use toolbox_core::features::maintenance::{
 };
 use toolbox_core::features::merges::is_queued;
 use toolbox_core::features::status::cleanup_detail_id;
-use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, pill_button, run_now_button, text_button};
+use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, PillButton, text_button};
 use toolbox_gui_kit::{Loadable, UiExt as _, icons};
 use toolbox_plan::UnitName;
 use toolbox_services::home::{Overview, leftovers};
@@ -100,7 +100,7 @@ fn aur_button(ui: &mut Ui, context: &PageContext<'_>) {
     let text = i18n::text(&ctx, id);
     let pressed = ui
         .enabled_ui(!context.busy && !reading, |ui| {
-            run_now_button(ui, &text, ButtonKind::Soft)
+            PillButton::new(&text, ButtonKind::Soft).runs_now().show(ui)
         })
         .inner;
 
@@ -174,7 +174,10 @@ pub(super) fn merges(
                 }
 
                 let review = i18n::text(&ctx, "home-merges-review");
-                if pill_button(ui, &review, ButtonKind::Soft).clicked() {
+                if PillButton::new(&review, ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     crate::pages::merges::open(&mut page.merges, context);
                 }
             });
@@ -220,7 +223,9 @@ pub(super) fn restart(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_
             let restart = i18n::text(&ctx, "home-restart-button");
             let pressed = ui
                 .enabled_ui(!context.busy, |ui| {
-                    run_now_button(ui, &restart, ButtonKind::Soft)
+                    PillButton::new(&restart, ButtonKind::Soft)
+                        .runs_now()
+                        .show(ui)
                 })
                 .inner;
 
@@ -238,7 +243,7 @@ pub(super) fn disk(ui: &mut Ui, context: &PageContext<'_>) {
         .detail(&detail)
         .show(ui, |ui| {
             let open = i18n::text(&ctx, "home-disk-button");
-            if pill_button(ui, &open, ButtonKind::Soft).clicked() {
+            if PillButton::new(&open, ButtonKind::Soft).show(ui).clicked() {
                 context
                     .commands
                     .send(UiCommand::Navigate(PageId::Maintenance));
@@ -262,7 +267,7 @@ pub(super) fn services(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvi
         .detail(&units.join("\n"))
         .show(ui, |ui| {
             let open = i18n::text(&ctx, "home-services-button");
-            if pill_button(ui, &open, ButtonKind::Soft).clicked() {
+            if PillButton::new(&open, ButtonKind::Soft).show(ui).clicked() {
                 context.commands.send(Reveal::FailedServices);
             }
         });
@@ -296,7 +301,10 @@ pub(super) fn cleanup(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvie
                 "home-cleanup-queue"
             };
 
-            if pill_button(ui, &i18n::text(&ctx, id), ButtonKind::Soft).clicked() {
+            if PillButton::new(&i18n::text(&ctx, id), ButtonKind::Soft)
+                .show(ui)
+                .clicked()
+            {
                 let facts = context.home.facts.and_then(Loadable::get);
                 let needless = |operation: Operation| {
                     facts.is_some_and(|facts| operation.needless(leftovers(facts)))

@@ -1,7 +1,7 @@
 use core::sync::atomic::Ordering;
 
-use super::{FEED, NEWEST, START, feed, hours, setup, tagged};
-use crate::{Answer, NewsSource as _, Validators};
+use super::{Answer, FEED, NEWEST, START, feed, hours, setup, tagged};
+use crate::{NewsSource as _, Validators};
 
 fn tagged_feed(etag: &str) -> Answer {
     Answer::Fresh {

@@ -7,13 +7,21 @@ use toolbox_gui_kit::widgets::{empty_state, empty_state_action};
 
 use crate::i18n;
 use crate::i18n::Arg;
+use crate::pages::Titled;
 use crate::pages::search_empty::{echoed, hidden_matches_state};
 
 /// The Locales tab without a row, while `found` locales match the search
 /// with both chips off.
 pub fn locales(ui: &mut Ui, filter: &mut Filter, found: usize) {
     if found == 0 {
-        nothing(ui, ("locales-none", "locales-none-detail"), filter);
+        nothing(
+            ui,
+            Titled {
+                title: "locales-none",
+                detail: "locales-none-detail",
+            },
+            filter,
+        );
         return;
     }
 
@@ -43,7 +51,14 @@ pub fn locales(ui: &mut Ui, filter: &mut Filter, found: usize) {
         empty_state_action(ui, icons::SYSTEM_SEARCH, &title, &detail, &all).clicked()
     } else {
         let title = i18n::text_with(&ctx, "locales-no-match-in-filter", &named);
-        hidden_matches_state(ui, (&title, &detail), found)
+        hidden_matches_state(
+            ui,
+            Titled {
+                title: &title,
+                detail: &detail,
+            },
+            found,
+        )
     };
 
     if show_all {
@@ -54,7 +69,14 @@ pub fn locales(ui: &mut Ui, filter: &mut Filter, found: usize) {
 
 /// `id` above `detail_id`, with Clear Search under it while there is a
 /// search to clear.
-pub fn nothing(ui: &mut Ui, (id, detail_id): (&str, &str), filter: &mut Filter) {
+pub fn nothing(
+    ui: &mut Ui,
+    Titled {
+        title: id,
+        detail: detail_id,
+    }: Titled<'_>,
+    filter: &mut Filter,
+) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, id);
     let detail = i18n::text(&ctx, detail_id);

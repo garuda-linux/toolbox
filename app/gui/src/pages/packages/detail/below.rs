@@ -12,8 +12,8 @@ use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::theme::{show_scroll_rows, shows_new_subject};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SearchTexts, counted_disclosure, disclosure, loading_indicator, padded_card,
-    pill_button, property_list, push_height, rich, search_field,
+    ButtonKind, PillButton, SearchTexts, counted_disclosure, disclosure, loading_indicator,
+    padded_card, property_list, push_height, rich, search_field,
 };
 use toolbox_gui_kit::{UiExt as _, toasts, tokens};
 use toolbox_plan::PackageName;
@@ -57,7 +57,8 @@ pub fn files(
     page: &mut PackagesPage,
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (details, info): (&Arc<Details>, &PackageDetails),
+    details: &Arc<Details>,
+    info: &PackageDetails,
 ) {
     let Some(installed) = &info.installed else {
         return;
@@ -79,7 +80,9 @@ pub fn files(
             let copy = i18n::text(&ctx, "packages-copy-list");
             let enabled = !installed.files.is_empty();
             let clicked = ui
-                .enabled_ui(enabled, |ui| pill_button(ui, &copy, ButtonKind::Soft))
+                .enabled_ui(enabled, |ui| {
+                    PillButton::new(&copy, ButtonKind::Soft).show(ui)
+                })
                 .inner
                 .clicked();
 
@@ -228,7 +231,7 @@ pub fn history(
     if built.hidden > 0 {
         ui.add_space(ui.tokens().sizes.card_gap);
         let all = i18n::text(&ctx, "packages-history-all");
-        if pill_button(ui, &all, ButtonKind::Soft).clicked() {
+        if PillButton::new(&all, ButtonKind::Soft).show(ui).clicked() {
             page.unfolded.history_all = true;
         }
     }

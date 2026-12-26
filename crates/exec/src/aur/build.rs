@@ -55,6 +55,13 @@ impl From<io::Error> for BuildError {
     }
 }
 
+/// The programs a build runs.
+#[derive(Clone, Copy, Debug)]
+pub struct BuildTools<'a> {
+    pub makepkg: &'a Path,
+    pub git: &'a Path,
+}
+
 /// The command that builds `base` in its clone, with the packages going to
 /// the run folder. The clone must hold the commit the user reviewed, with
 /// no change to a tracked file. Old run folders go first, and the run folder
@@ -68,8 +75,9 @@ impl From<io::Error> for BuildError {
 /// folder cannot be made.
 pub fn prepare(
     home: &Path,
-    (makepkg, git): (&Path, &Path),
-    (base, run): (&PackageName, &BuildRun),
+    BuildTools { makepkg, git }: BuildTools<'_>,
+    base: &PackageName,
+    run: &BuildRun,
     now: SystemTime,
     cancel: &Arc<AtomicBool>,
 ) -> Result<PtyCommand, BuildError> {

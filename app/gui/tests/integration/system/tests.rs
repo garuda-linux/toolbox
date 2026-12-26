@@ -1,5 +1,6 @@
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::NodeT as _;
+use toolbox_gui::SystemPorts;
 
 use super::*;
 
@@ -32,11 +33,14 @@ fn the_first_frame_says_the_system_is_read_before_the_reader_runs() {
     let handle = idle.handle().clone();
     let mut harness = window(HEIGHT).build_eframe(move |cc| {
         let setup = Setup {
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                || (Snapshot::default(), Vec::new()),
-            )),
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    || (Snapshot::default(), Vec::new()),
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

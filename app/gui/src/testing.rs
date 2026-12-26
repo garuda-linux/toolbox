@@ -40,7 +40,7 @@ use crate::command::{self, Command, CommandReceiver, CommandSender};
 use crate::page::PageId;
 use crate::page_service::Services;
 use crate::pages::home::{HomeFacts, HomeProblem};
-use crate::pages::{PageContext, PageView, Plans};
+use crate::pages::{PageContext, PageView, Plans, Titled};
 use crate::programs::Programs;
 use crate::settings::{MotionChoice, SettingsView, ThemeChoice};
 pub use crate::shell::console_layer;
@@ -343,7 +343,10 @@ where
 /// When a node is missing or out of place.
 pub fn assert_header<S>(
     harness: &Harness<'_, S>,
-    (title, subtitle): (&str, &str),
+    Titled {
+        title,
+        detail: subtitle,
+    }: Titled<'_>,
     control: Option<Rect>,
     search: Option<Rect>,
 ) {

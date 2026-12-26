@@ -1,5 +1,5 @@
 use crate::action::testing::shown;
-use crate::procedure::{Builtin, InitramfsRoot, Invocation, Program};
+use crate::procedure::{InitramfsRoot, Invocation, Program, RootBuiltin};
 use crate::testing::grub::adds;
 use crate::{
     DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, Initramfs, PlymouthTheme, RootAction,
@@ -23,7 +23,9 @@ fn grub_settings_are_one_typed_edit_and_no_program() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::EditGrubDefaults(settings()))]
+        [Invocation::Builtin(RootBuiltin::EditGrubDefaults(
+            settings()
+        ))]
     );
     assert_eq!(
         shown(&action),
@@ -66,7 +68,7 @@ fn the_plymouth_theme_is_set_and_the_initramfs_rebuilt() {
     );
     assert!(matches!(
         action.procedure().as_slice(),
-        [Invocation::Run(command), Invocation::Builtin(Builtin::RebuildInitramfs { root: InitramfsRoot::System })]
+        [Invocation::Run(command), Invocation::Builtin(RootBuiltin::RebuildInitramfs { root: InitramfsRoot::System })]
             if command.program().path() == "/usr/bin/plymouth-set-default-theme"
     ));
 }
@@ -143,7 +145,7 @@ fn the_kernel_cmdline_is_one_write_that_names_no_path() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::WriteKernelCmdline(adds(
+        [Invocation::Builtin(RootBuiltin::WriteKernelCmdline(adds(
             "nowatchdog gt=1"
         )))]
     );
@@ -193,10 +195,10 @@ fn the_ukis_are_built_after_the_initramfs_only_when_asked() {
         .procedure()
         .as_slice(),
         [
-            Invocation::Builtin(Builtin::RebuildInitramfs {
+            Invocation::Builtin(RootBuiltin::RebuildInitramfs {
                 root: InitramfsRoot::System
             }),
-            Invocation::Builtin(Builtin::RebuildUkis {
+            Invocation::Builtin(RootBuiltin::RebuildUkis {
                 root: InitramfsRoot::System
             }),
         ]

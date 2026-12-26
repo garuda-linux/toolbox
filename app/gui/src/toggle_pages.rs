@@ -151,7 +151,7 @@ impl PageService for TogglePages {
                 edit: Some(edit),
                 answers: rivals
                     .iter()
-                    .map(|rival| stays_on(&self.ctx, (*catalog, toggle_catalog), entry, rival))
+                    .map(|rival| stays_on(&self.ctx, *catalog, toggle_catalog, entry, rival))
                     .collect(),
             },
             Err(refused) => {
@@ -171,7 +171,8 @@ impl PageService for TogglePages {
 /// The note about a rival of `clicked` that refused to go off.
 fn stays_on(
     ctx: &egui::Context,
-    (id, catalog): (CatalogId, &ToggleCatalog),
+    id: CatalogId,
+    catalog: &ToggleCatalog,
     clicked: &EntryId,
     stays: &StaysOn,
 ) -> AppCommand {

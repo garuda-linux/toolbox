@@ -5,7 +5,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
-use toolbox_plan::procedure::{Builtin, Program};
+use toolbox_plan::procedure::{Program, RootBuiltin};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{REPAIR_ROOT, RepairMount, RepairNeed};
 
@@ -93,7 +93,7 @@ fn an_installed_system_with_grub_passes_every_need() {
     ] {
         assert_eq!(installed_system(machine.root(), need).unwrap(), None);
         assert_eq!(
-            run(machine.root(), &Builtin::RequireInstalledSystem(need)).0,
+            run(machine.root(), &RootBuiltin::RequireInstalledSystem(need)).0,
             Outcome::Succeeded
         );
     }
@@ -125,7 +125,7 @@ fn a_partition_without_grub_is_no_system_to_repair() {
 
     let (outcome, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Installer),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Installer),
     );
 
     assert!(matches!(
@@ -169,7 +169,7 @@ fn a_boot_folder_without_a_kernel_means_a_separate_boot_partition() {
 
     let (_, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert!(text.contains("no kernel in /boot"), "{text}");
@@ -207,7 +207,7 @@ fn a_bind_target_that_is_a_symlink_stops_the_repair() {
 
     let (_, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert!(text.contains("/dev is missing or a symlink"), "{text}");

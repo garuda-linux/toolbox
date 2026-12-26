@@ -12,7 +12,7 @@ use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::catalogs::Catalogs;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::protocol::Mode;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -61,15 +61,21 @@ fn app_on(
     let mut harness = window(HEIGHT).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
         let setup = Setup {
-            look,
             queue: Queue::in_memory(ChangeSet::default()),
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
             catalogs,
             mode,
+            desktop: DesktopPorts {
+                look,
+                ..DesktopPorts::default()
+            },
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

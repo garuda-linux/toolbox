@@ -19,7 +19,7 @@ use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{finished, launch, package_step, started};
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, SystemPorts};
 use crate::apply::{ApplyHandle, PlanId, Report};
 use crate::console::Status;
 use crate::page_service::{Owner, Run};
@@ -86,8 +86,11 @@ fn a_run_ends_in_the_frame_its_read_settles_the_queue() {
     let (reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = launch(Setup {
         queue: Queue::in_memory(removing_cowsay()),
-        snapshot: Some(snapshot),
         apply: Some(apply),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
         ..Setup::default()
     });
 
@@ -165,8 +168,11 @@ fn an_editor_ends_without_a_read() {
     let (release, snapshot) = gated(&runtime, Snapshot::default);
     let (reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = launch(Setup {
-        snapshot: Some(snapshot),
         apply: Some(apply),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
         ..Setup::default()
     });
 

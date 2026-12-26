@@ -5,7 +5,7 @@ use toolbox_catalog::ToggleEntry;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::toggles::summary::summary as queued;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, card, card_row, large_heading, pill_button, status_tile,
+    ActionRow, ButtonKind, PillButton, Place, Tone, card, card_row, large_heading, status_tile,
     text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -209,7 +209,7 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
         if changed {
             let pressed = ui
                 .enabled_ui(!context.busy, |ui| {
-                    pill_button(ui, &text("setup-restart"), ButtonKind::Primary)
+                    PillButton::new(&text("setup-restart"), ButtonKind::Primary).show(ui)
                 })
                 .inner;
 
@@ -218,7 +218,10 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
             }
         }
 
-        if pill_button(ui, &text("setup-finish-setup"), finish).clicked() {
+        if PillButton::new(&text("setup-finish-setup"), finish)
+            .show(ui)
+            .clicked()
+        {
             page.stage = Stage::Welcome;
 
             context.commands.send(UiCommand::Navigate(PageId::Home));

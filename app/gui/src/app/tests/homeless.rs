@@ -3,7 +3,7 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, StartState};
 
 const NAMES_HOME: &str = "HOME";
 
@@ -12,7 +12,10 @@ fn app(homeless: bool) -> Harness<'static, App> {
         App::new(
             cc,
             Setup {
-                homeless,
+                start: StartState {
+                    homeless,
+                    ..StartState::default()
+                },
                 ..Setup::default()
             },
         )

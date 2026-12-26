@@ -9,7 +9,7 @@ use egui::{Key, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use strum::VariantArray as _;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_services::page::PageId;
 
 use crate::captured::launch_covered;
@@ -22,8 +22,11 @@ const SKIPPED: [PageId; 1] = [PageId::BootRepair];
 
 fn page(page: PageId, theme: Theme, size: (f32, f32), setup: Setup) -> Harness<'static, App> {
     let setup = Setup {
-        open: Some(page),
         catalogs: crate::discover::source_catalogs(),
+        start: StartState {
+            open: Some(page),
+            ..setup.start
+        },
         ..setup
     };
 

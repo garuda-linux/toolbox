@@ -2,12 +2,13 @@
 
 use std::fmt;
 
-use super::{Builtin, Command, Shown};
+use super::{Builtin, Command, RootBuiltin, Shown};
 use crate::SecretInput;
 use crate::protocol::Leftover;
 
+/// `B` are the builtins of the side it runs on, the helper's unless named.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Invocation {
+pub enum Invocation<B = RootBuiltin> {
     Run(Command),
     /// [`Invocation::Run`] that also runs after an earlier one failed, and
     /// not after a cancel. For work on several things that have nothing to
@@ -59,7 +60,12 @@ pub enum Invocation {
         preview: Command,
         run: Command,
     },
-    Builtin(Builtin),
+    Builtin(B),
+    /// Runs the `systemctl show` again and again, for about a second at
+    /// most, and fails when a unit it names failed. systemd starts most
+    /// services without waiting for what they do next, so `systemctl start`
+    /// ends with 0 for one that ends with an error at once.
+    WatchStart(Command),
     /// Runs even when an earlier invocation of the same step failed or was
     /// cancelled, and cannot be cancelled itself. For work that must undo a
     /// temporary state, such as starting a service the step stopped. The
@@ -105,21 +111,21 @@ pub struct PrintedFailure {
     pub means: &'static str,
 }
 
-impl fmt::Display for Invocation {
+impl<B: Builtin> fmt::Display for Invocation<B> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_command(f, Shown::WithNotes)?;
         self.why().map_or(Ok(()), |why| write!(f, "  # {why}"))
     }
 }
 
-impl Invocation {
+impl<B: Builtin> Invocation<B> {
     /// The part's command as the Console shows it, without its note.
     pub fn command(&self) -> String {
         fmt::from_fn(|out| self.write_command(out, Shown::Commands)).to_string()
     }
 
     /// Why the part runs, after `#` in the output of `queue show`.
-    pub const fn why(&self) -> Option<&'static str> {
+    pub fn why(&self) -> Option<&'static str> {
         match self {
             Self::RunWithTargetsFrom { query: _, run: _ } => Some("again until it prints nothing"),
             Self::RunWithUnmetFrom { test: _, run: _ } => Some(
@@ -149,14 +155,16 @@ impl Invocation {
                 command: _,
                 failure,
             } => Some(failure.means),
+            Self::WatchStart(_) => {
+                Some("again for up to a second, fails when a service failed right after its start")
+            }
+            Self::Builtin(builtin) => builtin.why(),
             Self::Run(_)
             | Self::RunRegardless(_)
-            | Self::RunUnlessItRemovesProtected { preview: _, run: _ }
-            | Self::Builtin(_) => None,
+            | Self::RunUnlessItRemovesProtected { preview: _, run: _ } => None,
         }
     }
 
-    /// A builtin's own note stays only with [`Shown::WithNotes`].
     fn write_command(&self, out: &mut fmt::Formatter<'_>, shown: Shown) -> fmt::Result {
         match self {
             // The preview changes nothing, so the command shown is what runs.
@@ -179,6 +187,7 @@ impl Invocation {
                 run: command,
             }
             | Self::Always(command)
+            | Self::WatchStart(command)
             | Self::Cleanup {
                 command,
                 leftover: _,
@@ -190,7 +199,6 @@ impl Invocation {
             | Self::RunWithOrphansFrom { query: test, run } => {
                 write!(out, "{run} $({test})")
             }
-            Self::Builtin(builtin) if shown == Shown::WithNotes => fmt::Display::fmt(builtin, out),
             Self::Builtin(builtin) => builtin.write_command(out, shown),
         }
     }

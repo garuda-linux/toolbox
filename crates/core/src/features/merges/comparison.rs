@@ -97,7 +97,7 @@ impl Comparison {
                 Part::Same(text) => {
                     let after = if index == 0 { 0 } else { context };
                     let before = if index == last { 0 } else { context };
-                    shared(&mut rows, text, (after, before));
+                    shared(&mut rows, text, Lengths { after, before });
                 }
             }
         }
@@ -187,9 +187,16 @@ impl CachedComparison {
     }
 }
 
+/// How many unchanged lines show after a change and before the next one.
+#[derive(Clone, Copy, Debug)]
+struct Lengths {
+    after: usize,
+    before: usize,
+}
+
 /// The rows of unchanged `text`: its first `after` lines, its last `before`
 /// lines and the count of those between them.
-fn shared<'text>(rows: &mut Vec<Row<'text>>, text: &'text str, (after, before): (usize, usize)) {
+fn shared<'text>(rows: &mut Vec<Row<'text>>, text: &'text str, Lengths { after, before }: Lengths) {
     let lengths: Vec<usize> = text.split_inclusive('\n').map(str::len).collect();
     if after + before >= lengths.len() {
         rows.push(Row::Same(text));

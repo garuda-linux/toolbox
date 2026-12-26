@@ -5,8 +5,8 @@ use egui::{Frame, Label, Margin, Ui};
 use toolbox_core::features::network::{PCIUTILS_PACKAGE, PackageState, package_state};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Tone, banner, card, empty_state, empty_state_action, named_pill_button,
-    no_banner, pill_button, pill_width, rich, split_row,
+    ButtonKind, PillButton, Place, Tone, banner, card, empty_state, empty_state_action, no_banner,
+    pill_width, rich, split_row,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::Toggle;
@@ -113,7 +113,7 @@ fn intro(ui: &mut Ui, context: &PageContext<'_>, devices: &[&Device]) {
                 ui.add(Label::new(rich(ui, &intro, Weight::Plain, SMALL, secondary)).wrap());
             },
             |ui| {
-                if pill_button(ui, &all, ButtonKind::Soft).clicked() {
+                if PillButton::new(&all, ButtonKind::Soft).show(ui).clicked() {
                     let lines = copy_text(devices.iter().copied());
                     copy(&ctx, context.commands, &lines, "common-copied");
                 }
@@ -179,7 +179,11 @@ fn line(ui: &mut Ui, context: &PageContext<'_>, place: Place, device: &Device) {
     row(ui, place, &words, COPY_WIDTH, |ui| {
         let text = i18n::text(&ctx, "network-hardware-copy-line");
         let name = action_name(&ctx, &text, &device.description);
-        if named_pill_button(ui, &text, ButtonKind::Soft, &name).clicked() {
+        if PillButton::new(&text, ButtonKind::Soft)
+            .named(&name)
+            .show(ui)
+            .clicked()
+        {
             copy(&ctx, context.commands, &device.raw, "common-copied");
         }
     });

@@ -28,6 +28,7 @@ use crate::command::{AppCommand, BootRepairCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
+use crate::pages::Titled;
 use crate::refused::Shown as _;
 
 /// Placeholder rows while the disks are read, as many as the system card has.
@@ -53,7 +54,15 @@ impl PageView for BootRepairPage {
     fn header(&mut self, ui: &mut Ui, context: &PageContext<'_>) -> bool {
         let (title, subtitle) = ("page-boot-repair", "page-boot-repair-subtitle");
         let reading = context.service::<BootRepair>().reading();
-        if refresh_header_reading(ui, (title, subtitle), reading, |_| {}) {
+        if refresh_header_reading(
+            ui,
+            Titled {
+                title,
+                detail: subtitle,
+            },
+            reading,
+            |_| {},
+        ) {
             context.commands.send(BootRepairCommand::Refresh);
         }
 
@@ -109,7 +118,7 @@ impl PageView for BootRepairPage {
             return;
         };
 
-        let picks = system::show(ui, context, (facts, system), self);
+        let picks = system::show(ui, context, system::Found { facts, system }, self);
         if let Some(dialog) = picks {
             self.dialog = Some(dialog);
         }

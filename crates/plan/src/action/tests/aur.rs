@@ -1,7 +1,7 @@
 use super::packages;
 use crate::action::testing::{shown, shown_user};
 use crate::action::{RootAction, UserAction};
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Command, Invocation, Program, RootBuiltin, UserBuiltin};
 use crate::{BuildRun, InstallReason, PackageName};
 
 fn run() -> BuildRun {
@@ -46,7 +46,7 @@ fn built_packages_install_through_the_helper_from_the_run() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::InstallBuilt {
+        [Invocation::Builtin(RootBuiltin::InstallBuilt {
             run: run(),
             packages: packages(&["octopi-git"]),
             reason: InstallReason::Explicit,
@@ -96,7 +96,7 @@ fn a_build_runs_makepkg_as_the_user_into_its_run() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::BuildAur {
+        [Invocation::Builtin(UserBuiltin::BuildAur {
             base: PackageName::new("octopi-git").unwrap(),
             run: run(),
         })]

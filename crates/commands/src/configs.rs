@@ -182,7 +182,6 @@ fn show(
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "one command's parts, used once")]
 fn edit(
     args: &ConfigEdit,
     catalog: &ConfigFileCatalog,
@@ -275,7 +274,6 @@ fn read_for_edit(
     }
 }
 
-#[expect(clippy::too_many_arguments, reason = "one edit's parts, used once")]
 fn review(
     editor: Editor,
     copy: &mut Removed<'_>,

@@ -26,6 +26,7 @@ use self::fetch::fetch;
 use self::git::{EMPTY_TREE, FETCHED, Git, GitError, REVIEWED};
 use super::route::{route_from_home, route_user_id};
 use crate::apply::EventSink;
+use crate::aur::review::fetch::Fetching;
 use crate::capture::{CaptureError, Captured, Policy};
 use crate::report::{failure, note, output};
 use crate::secure;
@@ -105,11 +106,18 @@ struct Part {
     body: Option<String>,
 }
 
+/// The programs a review runs.
+#[derive(Clone, Copy, Debug)]
+pub struct ReviewTools<'a> {
+    pub paru: &'a Path,
+    pub git: &'a Path,
+}
+
 /// Fetches every base with one `paru -G`, shows each one and asks once.
 /// Only a yes marks the shown commits reviewed.
 pub fn run(
     console: &mut dyn Console,
-    (paru, git): (&Path, &Path),
+    ReviewTools { paru, git }: ReviewTools<'_>,
     step: StepId,
     bases: &TargetList<PackageName>,
     sink: &mut dyn EventSink,
@@ -129,7 +137,7 @@ pub fn run(
     if let Err(error) = make_clone(&home) {
         return failure(step, sink, format!("cannot make ~/{AUR_CLONE}: {error}"));
     }
-    if let Err(outcome) = fetch(console, (paru, &home), bases, step, sink) {
+    if let Err(outcome) = fetch(console, Fetching { paru, home: &home }, bases, step, sink) {
         return outcome;
     }
 

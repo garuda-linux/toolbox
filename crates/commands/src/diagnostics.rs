@@ -59,10 +59,6 @@ pub fn json_refused(command: &Command) -> Option<String> {
 }
 
 /// Collects `selection`, prints it, and uploads it as `share` says.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the ports and the terminal, each a seam the tests use"
-)]
 pub fn collect(
     selection: Selection,
     share: Share,

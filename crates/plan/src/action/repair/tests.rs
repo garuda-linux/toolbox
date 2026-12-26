@@ -7,7 +7,7 @@ mod trust;
 use runs::every_run;
 
 use super::LoaderRefusalError;
-use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program};
+use crate::procedure::{Command, InitramfsRoot, Invocation, Program, RootBuiltin};
 use crate::{
     BootloaderId, DiskDevice, InstalledLoader, InstalledSystem, PartitionDevice, Password,
     RepairRoot, RepairWork, RootAction, RootLayout, SecretInput, VolumeDevice, boot_loader_steps,
@@ -228,6 +228,7 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
         | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
         | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
         | Invocation::Builtin(_)
+        | Invocation::WatchStart(_)
         | Invocation::Feed {
             command: _,
             input: _,
@@ -305,6 +306,7 @@ fn only_the_listed_programs_run() {
                     failure: _,
                 }
                 | Invocation::Always(command)
+                | Invocation::WatchStart(command)
                 | Invocation::Cleanup {
                     command,
                     leftover: _,
@@ -352,7 +354,7 @@ fn every_repair_builds_the_initramfs_right_before_the_menu() {
 
         assert_eq!(
             procedure.get(menu.wrapping_sub(1)),
-            Some(&Invocation::Builtin(Builtin::RebuildInitramfs {
+            Some(&Invocation::Builtin(RootBuiltin::RebuildInitramfs {
                 root: InitramfsRoot::Repair
             })),
             "{action:?}"
@@ -361,7 +363,7 @@ fn every_repair_builds_the_initramfs_right_before_the_menu() {
 }
 
 /// What the helper runs once it has seen `loader`: the
-/// [`Builtin::RepairBootLoader`] step replaced by its steps.
+/// [`RootBuiltin::RepairBootLoader`] step replaced by its steps.
 fn as_run(
     action: &RootAction,
     loader: InstalledLoader,
@@ -380,7 +382,7 @@ fn as_run(
     for invocation in action.procedure() {
         if matches!(
             invocation,
-            Invocation::Builtin(Builtin::RepairBootLoader { system: _, work: _ })
+            Invocation::Builtin(RootBuiltin::RepairBootLoader { system: _, work: _ })
         ) {
             steps.extend(boot_loader_steps(system, work, loader)?);
         } else {

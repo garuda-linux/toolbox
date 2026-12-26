@@ -66,7 +66,7 @@ pub fn sort_select<T>(ui: &mut Ui, label_id: &str, orders: &[(T, &str)], order: 
 where
     T: Copy + PartialEq,
 {
-    sort_select_on_tab(ui, label_id, (orders, &[]), order);
+    sort_select_on_tab(ui, label_id, orders, &[], order);
 }
 
 /// A [`sort_select`] on one of a page's tabs, with room for the texts `beside`
@@ -77,7 +77,8 @@ where
 pub fn sort_select_on_tab<T>(
     ui: &mut Ui,
     label_id: &str,
-    (orders, beside): (&[(T, &str)], &[&str]),
+    orders: &[(T, &str)],
+    beside: &[&str],
     order: &mut T,
 ) where
     T: Copy + PartialEq,

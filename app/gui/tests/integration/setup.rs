@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, StartState, SystemPorts, snapshot};
 use toolbox_services::page::PageId;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -54,15 +54,24 @@ fn assistant_with_on(queued: ChangeSet, theme: Theme) -> Fixture {
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(queued),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
                 catalogs: source_catalogs(),
-                open: Some(PageId::Setup),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
+                start: StartState {
+                    open: Some(PageId::Setup),
+                    ..StartState::default()
+                },
                 ..Setup::default()
             },
         )

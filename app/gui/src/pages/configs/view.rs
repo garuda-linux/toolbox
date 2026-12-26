@@ -5,7 +5,7 @@ use egui::{Context, Id, Label, TextEdit, Ui};
 use toolbox_core::features::configs::viewing::{View, Viewed};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Modal, Tone, banner, loading_label, pill_button, pill_width,
+    ButtonKind, DialogWidth, Modal, PillButton, Tone, banner, loading_label, pill_width,
     right_buttons, text_box,
 };
 
@@ -89,7 +89,8 @@ fn shown(ui: &mut Ui, read: &Viewed, path: &str) {
 
     text_box(
         ui,
-        (&name, &name),
+        &name,
+        &name,
         TextEdit::multiline(&mut text).code_editor(),
         f32::INFINITY,
     );
@@ -110,7 +111,9 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, read: Option<&Viewed>) -> boo
     ui.add_space(ui.tokens().sizes.dialog_gap);
     right_buttons(ui, &widths, |ui| {
         if let (Some(read), Some(copy_all)) = (read, &copy_all)
-            && pill_button(ui, copy_all, ButtonKind::Soft).clicked()
+            && PillButton::new(copy_all, ButtonKind::Soft)
+                .show(ui)
+                .clicked()
         {
             crate::share::view::copy(
                 &ctx,
@@ -120,6 +123,8 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, read: Option<&Viewed>) -> boo
             );
         }
 
-        pill_button(ui, &close, ButtonKind::Primary).clicked()
+        PillButton::new(&close, ButtonKind::Primary)
+            .show(ui)
+            .clicked()
     })
 }

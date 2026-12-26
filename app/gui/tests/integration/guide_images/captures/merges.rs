@@ -9,7 +9,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use image::RgbaImage;
 use tokio::runtime::Runtime;
-use toolbox_gui::{App, Setup, reader};
+use toolbox_gui::{App, DesktopPorts, HomeReaders, PagePorts, Setup, reader};
 use toolbox_services::queue::Queue;
 use toolbox_system::testing::packages::PACMAN_CONF;
 
@@ -45,15 +45,24 @@ pub(super) fn dialog_of_pacman_conf(theme: Theme) -> RgbaImage {
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(toolbox_core::ChangeSet::default()),
-                status: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    "status",
-                    read,
-                )),
-                configs: Some(configs),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                home: HomeReaders {
+                    status: Some(reader::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        "status",
+                        read,
+                    )),
+                    ..HomeReaders::default()
+                },
+                pages: PagePorts {
+                    configs: Some(configs),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

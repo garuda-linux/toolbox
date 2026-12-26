@@ -31,7 +31,7 @@ fn the_package_a_build_replaces_stays_until_the_build_is_done() {
     changes.want::<AurPackages>(git, AurWish::Waiting, &system);
 
     let source = FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]);
-    prepared(&mut changes, (&system, &reads), false, Ok(()), &source).unwrap();
+    prepared(&mut changes, &system, &reads, false, Ok(()), &source).unwrap();
 
     let labels: Vec<&str> = plan(&changes)
         .steps()

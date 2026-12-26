@@ -12,8 +12,8 @@ use toolbox_core::features::toggles;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SectionHeading, Wrap, minor_heading, padded_card, pass_focus,
-    pill_button_with_icon, rich, status_dot, text_link,
+    ButtonKind, PillButton, SectionHeading, Wrap, minor_heading, padded_card, pass_focus, rich,
+    status_dot, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::{EntryId, PackageName};
@@ -98,7 +98,9 @@ fn back(ui: &mut Ui, focused: bool) -> bool {
     let ctx = ui.ctx().clone();
     let text = i18n::text(&ctx, "discover-back");
     let name = i18n::text(&ctx, "discover-back-name");
-    let button = pill_button_with_icon(ui, &text, ButtonKind::Ghost, icons::GO_PREVIOUS)
+    let button = PillButton::new(&text, ButtonKind::Ghost)
+        .icon(icons::GO_PREVIOUS)
+        .show(ui)
         .accessible_name(name);
 
     if focused {

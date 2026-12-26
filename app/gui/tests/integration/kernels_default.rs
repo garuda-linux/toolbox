@@ -9,7 +9,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::boot::BootSetup;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, PagePorts, Setup};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, KernelRelease};
 use toolbox_state::boot::CurrentGrub;
 use toolbox_state::kernels::RunningKernel;
@@ -71,11 +71,14 @@ fn running_default(
     let runtime = Runtime::new().unwrap();
     let setup = Setup {
         system_language: language.parse().unwrap(),
-        boot: Some(BootSetup {
-            runtime: runtime.handle().clone(),
-            menu: Arc::new(LimaMenu),
-            chooser: Arc::new(NoFile),
-        }),
+        pages: PagePorts {
+            boot: Some(BootSetup {
+                runtime: runtime.handle().clone(),
+                menu: Arc::new(LimaMenu),
+                chooser: Arc::new(NoFile),
+            }),
+            ..PagePorts::default()
+        },
         ..Setup::default()
     };
 

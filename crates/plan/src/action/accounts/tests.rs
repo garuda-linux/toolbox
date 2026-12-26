@@ -3,7 +3,7 @@ mod homes;
 use std::collections::BTreeSet;
 
 use crate::action::testing::shown;
-use crate::procedure::{AccountRemoval, Builtin, Invocation};
+use crate::procedure::{AccountRemoval, Invocation, RootBuiltin};
 use crate::protocol::{Mode, Request, RequestError, encode};
 use crate::{
     AccountKind, FullName, GroupMark, GroupName, HomeFolder, NewHome, NewUser, NewUserParts,
@@ -199,7 +199,7 @@ fn a_dry_run_asks_for_no_secret() {
 
 #[test]
 fn removing_a_user_keeps_the_home_unless_asked() {
-    let guard = Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::User {
+    let guard = Invocation::Builtin(RootBuiltin::CheckRemoval(AccountRemoval::User {
         user: user("ada"),
         removal: HomeFolder::Keep.into(),
     }));

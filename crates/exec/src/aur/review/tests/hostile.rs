@@ -1,10 +1,7 @@
-use toolbox_plan::procedure::Builtin;
-use toolbox_plan::{PackageName, TargetList};
-
 use super::support::{
     Fetch, OCTOPI, QUESTION, asked, case, commit, enter_at, git, marker_program, review, shown,
 };
-use crate::test_support::{ada_home, assert_failed, run_builtin};
+use crate::test_support::assert_failed;
 
 #[test]
 fn a_repository_config_cannot_run_a_diff_driver() {
@@ -85,15 +82,4 @@ fn a_link_among_the_build_files_is_refused() {
 
     assert_failed(outcome);
     assert!(!asked(&session));
-}
-
-#[test]
-fn the_helper_fails_a_review_because_it_has_no_console() {
-    let (root, _home) = ada_home();
-    let bases = TargetList::new([PackageName::new(OCTOPI).unwrap()]).unwrap();
-
-    let (outcome, printed) = run_builtin(root.path(), &Builtin::ReviewAur { bases });
-
-    assert_failed(outcome);
-    assert!(printed.contains("needs a runner"), "{printed}");
 }

@@ -316,8 +316,9 @@ dependencies nothing requires and never a protected package: the builder
 drops those names (`toolbox_plan::protection`) before the request is made,
 and the helper refuses a request that names one anyway.
 
-The build is the `BuildAur` builtin, run by the app only
-(`crates/exec/src/aur/build.rs`). The helper fails it, as it has no home.
+The build is the `UserBuiltin::BuildAur` step, run by the app only
+(`crates/exec/src/aur/build.rs`). The helper runs `RootBuiltin`s, so a user
+step does not compile there.
 
 - `makepkg` runs as the user in `~/.cache/garuda-toolbox/aur-clone/<base>`
   (`AUR_CLONE`, the app's own clone, not paru's), with

@@ -122,7 +122,7 @@ pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>)
     let queued = change::app(&catalogs.apps.apps, args.id.as_str(), want, &snapshot);
 
     let change = Queueable::App(args, want);
-    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, &snapshot, args.confirm, runtime, out)
 }
 
 /// A service changed, its state read first so a start of a running unit
@@ -244,7 +244,7 @@ pub fn kernel(
 
     let queued = change::kernel(&kernels, &args.kernel, change, &snapshot);
     let change = Queueable::Kernel(args, change);
-    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, &snapshot, args.confirm, runtime, out)
 }
 
 /// The plan of `maintenance run aur-upgrade` with `steps`.
@@ -346,7 +346,8 @@ fn about(task: RunTask) -> Cow<'static, str> {
 pub fn run_change(
     change: &Queueable<'_>,
     queued: Result<Queued, Refused>,
-    (snapshot, confirm): (&Snapshot, Confirm),
+    snapshot: &Snapshot,
+    confirm: Confirm,
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {

@@ -8,7 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
-use toolbox_gui::{App, PreferencesSetup, Setup, share};
+use toolbox_gui::{App, DesktopPorts, PreferencesSetup, Setup, SystemPorts, share};
 use toolbox_services::apply;
 use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::queue::Queue;
@@ -42,12 +42,6 @@ pub fn applied_with(script: String, copy: bool, theme: Theme) -> (Harness<'stati
         let mut preferences = PreferencesSetup::default();
         preferences.settings.diagnostics.copy_to_clipboard = copy;
         let setup = Setup {
-            look,
-            snapshot: Some(crate::console::installed_after_the_run(
-                &handle,
-                &cc.egui_ctx,
-                JAVA,
-            )),
             queue: Queue::in_memory(changes),
             apply: Some(apply::spawn(
                 &handle,
@@ -61,6 +55,18 @@ pub fn applied_with(script: String, copy: bool, theme: Theme) -> (Harness<'stati
                 Known::default(),
             )),
             preferences,
+            desktop: DesktopPorts {
+                look,
+                ..DesktopPorts::default()
+            },
+            system: SystemPorts {
+                snapshot: Some(crate::console::installed_after_the_run(
+                    &handle,
+                    &cc.egui_ctx,
+                    JAVA,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

@@ -62,7 +62,7 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
         UsersCommand::Edit(args) => {
             let queued = edit(&args, &snapshot);
             let change = Queueable::EditUser(&args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         UsersCommand::Password(args) => {
             let planned = password(
@@ -78,7 +78,7 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
         UsersCommand::Remove(args) => {
             let queued = remove(&args, &snapshot);
             let change = Queueable::RemoveUser(&args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
     }
 }
@@ -90,12 +90,12 @@ pub fn groups_command(command: GroupsCommand, runtime: &Runtime, out: &mut Out<'
         GroupsCommand::Add(args) => {
             let change = Queueable::Group(&args, Toggle::On);
             let queued = group(&args, Toggle::On, &snapshot);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         GroupsCommand::Remove(args) => {
             let change = Queueable::Group(&args, Toggle::Off);
             let queued = group(&args, Toggle::Off, &snapshot);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
     }
 }

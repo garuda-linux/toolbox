@@ -24,6 +24,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use super::DiscoverPage;
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, Command, DiscoverCommand};
+use crate::pages::Titled;
 use crate::testing::{
     PageFixture, PageState, assert_header, assert_rows_hold_their_parts,
     assert_text_beside_picture, body_font, picture_beside, rect_of,
@@ -302,10 +303,10 @@ fn the_toolbar_lines_up_with_the_list() {
         .unwrap()
         .rect();
 
-    let texts = (
-        "App Catalog",
-        "Apps from the Arch Linux wiki, sorted into categories. Changes wait in the queue until you apply them.",
-    );
+    let texts = Titled {
+        title: "App Catalog",
+        detail: "Apps from the Arch Linux wiki, sorted into categories. Changes wait in the queue until you apply them.",
+    };
 
     assert_header(&harness, texts, None, Some(search));
 
@@ -326,5 +327,13 @@ fn an_apps_title_and_description_start_one_picture_gap_right_of_its_picture() {
     harness.run();
 
     let picture = picture_beside(&harness, "Firefox");
-    assert_text_beside_picture(&harness, picture, ("Firefox", DESCRIPTION), "Firefox");
+    assert_text_beside_picture(
+        &harness,
+        picture,
+        Titled {
+            title: "Firefox",
+            detail: DESCRIPTION,
+        },
+        "Firefox",
+    );
 }

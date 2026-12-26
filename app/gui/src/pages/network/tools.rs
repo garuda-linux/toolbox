@@ -9,8 +9,8 @@ use toolbox_core::features::network::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, NumberField, Place, SectionHeading, Tone, banner, card, no_banner, pill_button,
-    rich, run_now_button, text_field,
+    ButtonKind, NumberField, PillButton, Place, SectionHeading, Tone, banner, card, no_banner,
+    rich, text_field,
 };
 use toolbox_plan::{
     Bounded, DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, DEFAULT_TEST_HOST, HopLimit,
@@ -212,14 +212,18 @@ fn buttons(ui: &mut Ui, can_run: impl Fn(Tool) -> bool) -> Option<Tool> {
     ui.horizontal(|ui| {
         let ping = ui
             .enabled_ui(can_run(Tool::Ping), |ui| {
-                run_now_button(ui, &text("network-ping"), ButtonKind::Soft)
+                PillButton::new(&text("network-ping"), ButtonKind::Soft)
+                    .runs_now()
+                    .show(ui)
             })
             .inner
             .clicked();
 
         let trace = ui
             .enabled_ui(can_run(Tool::Traceroute), |ui| {
-                run_now_button(ui, &text("network-traceroute"), ButtonKind::Soft)
+                PillButton::new(&text("network-traceroute"), ButtonKind::Soft)
+                    .runs_now()
+                    .show(ui)
             })
             .inner
             .clicked();
@@ -285,7 +289,7 @@ fn hotspot(ui: &mut Ui, context: &PageContext<'_>) {
 
     let clicked = ui
         .enabled_ui(state != PackageState::Unknown, |ui| {
-            pill_button(ui, &text(button), ButtonKind::Soft)
+            PillButton::new(&text(button), ButtonKind::Soft).show(ui)
         })
         .inner
         .clicked();

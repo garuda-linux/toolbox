@@ -7,7 +7,7 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::bootrepair::BootRepairSetup;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup, SystemPorts, snapshot};
 use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
@@ -51,21 +51,30 @@ fn launched(forced: Toggle, theme: Theme, live: bool) -> Fixture {
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                boot_repair: Some(setup),
-                snapshot: live.then(|| {
-                    let probe = || {
-                        let host = crate::home::host_with(|host| host.live_iso = true);
-                        (host, Vec::new())
-                    };
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                pages: PagePorts {
+                    boot_repair: Some(setup),
+                    ..PagePorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: live.then(|| {
+                        let probe = || {
+                            let host = crate::home::host_with(|host| host.live_iso = true);
+                            (host, Vec::new())
+                        };
 
-                    snapshot::spawn(
-                        &handle,
-                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                        probe,
-                    )
-                }),
+                        snapshot::spawn(
+                            &handle,
+                            toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                            probe,
+                        )
+                    }),
+                    ..SystemPorts::default()
+                },
                 ..Setup::default()
             },
         )

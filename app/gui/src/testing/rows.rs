@@ -7,6 +7,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui_kit::testing::{filled_rects, painted_text, textured_rects};
 use toolbox_gui_kit::tokens::{self, LETTER_HUES};
 
+use crate::pages::Titled;
 use crate::pages::rows::PICTURE_SIZE;
 
 /// Every row on screen is `height` tall and holds all its content, so no
@@ -109,7 +110,10 @@ pub fn text_left<S>(harness: &Harness<'_, S>, text: &str) -> f32 {
 pub fn assert_text_beside_picture<S>(
     harness: &Harness<'_, S>,
     picture: egui::Rect,
-    (title, description): (&str, &str),
+    Titled {
+        title,
+        detail: description,
+    }: Titled<'_>,
     what: &str,
 ) {
     /// Off by less than this, two edges count as one.

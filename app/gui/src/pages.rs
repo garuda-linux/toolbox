@@ -9,11 +9,9 @@ pub mod about;
 pub mod boot;
 pub mod bootrepair;
 mod catalog;
-mod components;
 pub mod configs;
 pub mod diagnostics;
 pub mod discover;
-mod gaming;
 pub mod guide;
 mod header;
 pub mod home;
@@ -31,6 +29,7 @@ pub mod setting_row;
 pub mod settings;
 pub mod setup;
 mod tiles;
+mod titled;
 pub mod toggles;
 pub mod tweaks;
 #[cfg(test)]
@@ -42,12 +41,11 @@ use std::sync::Arc;
 use about::AboutPage;
 use boot::BootPage;
 use bootrepair::BootRepairPage;
-use components::ComponentsPage;
+use catalog::CatalogPages;
 use configs::ConfigsPage;
 use diagnostics::DiagnosticsPage;
 use discover::DiscoverPage;
 use egui::Ui;
-use gaming::GamingPage;
 use guide::GuidePage;
 use home::{HomeFacts, HomePage};
 use kernels::KernelsPage;
@@ -58,6 +56,7 @@ use packages::PackagesPage;
 use services::ServicesPage;
 use settings::SettingsPage;
 use setup::SetupPage;
+pub use titled::Titled;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::configs::session::Session;
@@ -228,10 +227,9 @@ impl QueueShown {
 pub struct Pages {
     about: AboutPage,
     boot: BootPage,
-    components: ComponentsPage,
+    catalogs: CatalogPages,
     diagnostics: DiagnosticsPage,
     discover: DiscoverPage,
-    gaming: GamingPage,
     guide: GuidePage,
     home: HomePage,
     kernels: KernelsPage,
@@ -255,10 +253,10 @@ impl Pages {
 
     pub fn view(&mut self, page: PageId) -> &mut dyn PageView {
         match page {
-            PageId::Components => &mut self.components,
+            PageId::Components => &mut self.catalogs.components,
             PageId::Diagnostics => &mut self.diagnostics,
             PageId::Discover => &mut self.discover,
-            PageId::Gaming => &mut self.gaming,
+            PageId::Gaming => &mut self.catalogs.gaming,
             PageId::Home => &mut self.home,
             PageId::Kernels => &mut self.kernels,
             PageId::Locales => &mut self.locales,

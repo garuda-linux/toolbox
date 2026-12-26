@@ -30,6 +30,7 @@ use super::UsersPage;
 use crate::command::{AppCommand, Command, UserEdit, UsersCommand};
 use crate::page::PageId;
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::refused::Refused;
 use crate::testing::{PageFixture, PageState, assert_header, button_kind, paints_icon, rect_of};
 use crate::users::Users;
@@ -285,10 +286,10 @@ fn the_groups_tab_removes_a_group_after_asking() {
 #[test]
 fn the_header_stays_put_and_each_tab_sorts_in_the_toolbar() {
     let mut harness = page(unlocked());
-    let texts = (
-        "Users and Groups",
-        "Add users, set passwords, lock accounts and change groups.",
-    );
+    let texts = Titled {
+        title: "Users and Groups",
+        detail: "Add users, set passwords, lock accounts and change groups.",
+    };
 
     let tab = rect_of(&harness, Role::RadioButton, "Users");
     let refresh = rect_of(&harness, Role::Button, "Read Again");

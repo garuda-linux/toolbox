@@ -12,7 +12,7 @@ use toolbox_state::Snapshot;
 
 use super::orders::{app_with_queue, click_apply, gated, plan_sent, queued};
 use crate::app::apply_wait::ApplyWait;
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, StartState};
 use crate::pages::home::HomeProblem;
 use crate::queue::{Queue, Restored, lock, store};
 use crate::waking::Wake;
@@ -26,7 +26,10 @@ fn held_app(queue: Queue) -> Harness<'static, App> {
             cc,
             Setup {
                 queue,
-                queue_problem: Some(HomeProblem::QueueHeld),
+                start: StartState {
+                    queue_problem: Some(HomeProblem::QueueHeld),
+                    ..StartState::default()
+                },
                 ..Setup::default()
             },
         )

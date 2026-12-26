@@ -2,7 +2,7 @@
 //! window fill over the translucent layer, and with it off the fill stays.
 
 use egui::{Context, Pos2, Theme};
-use toolbox_gui::{PreferencesSetup, Setup};
+use toolbox_gui::{DesktopPorts, PreferencesSetup, Setup};
 use toolbox_gui_kit::testing::opaque_fills_at;
 use toolbox_gui_kit::tokens;
 
@@ -27,10 +27,13 @@ fn glass_off(setup: Setup, ctx: &Context) -> Setup {
 /// The app on its first page, in `theme`, with the desktop blur on or off.
 fn home(theme: Theme, blur: bool) -> egui_kittest::Harness<'static, toolbox_gui::App> {
     let setup = Setup {
-        look: look_for(shared_runtime(), theme),
         preferences: PreferencesSetup {
             desktop_blur: blur,
             ..PreferencesSetup::default()
+        },
+        desktop: DesktopPorts {
+            look: look_for(shared_runtime(), theme),
+            ..DesktopPorts::default()
         },
         ..Setup::default()
     };

@@ -9,7 +9,9 @@ use std::sync::Arc;
 use toolbox_plan::{InvalidNameError, NameKind, PackageName, Reason};
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::bootrepair::parse_lsblk;
-use toolbox_system::{MissingFactError, ProbeError, SourceError, Stop, Subject, ValueError};
+use toolbox_system::{
+    CallError, MissingFactError, ProbeError, SourceError, Stop, Subject, ValueError,
+};
 
 use super::failure;
 use crate::i18n::set_language;
@@ -100,6 +102,10 @@ fn samples() -> Vec<ProbeError> {
         }),
         ProbeError::Failed(SourceError::UnreadRepositories {
             names: "core, extra".to_owned(),
+        }),
+        ProbeError::Failed(SourceError::Bus {
+            what: Subject::Data("org.freedesktop.systemd1".to_owned()),
+            error: CallError::Denied,
         }),
         ProbeError::Failed(SourceError::Panicked),
         ProbeError::fake("/etc/x"),

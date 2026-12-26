@@ -21,7 +21,7 @@ fn root(open: &[&str]) -> (tempfile::TempDir, PathBuf) {
 }
 
 fn run(root: &Path) -> (Outcome, String) {
-    run_builtin(root, &Builtin::RemovePartialDownloads)
+    run_builtin(root, &RootBuiltin::RemovePartialDownloads)
 }
 
 #[test]

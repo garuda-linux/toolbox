@@ -3,7 +3,7 @@ use egui::{Color32, Theme};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::press::{Pointer, item_fill};
-use super::super::{ButtonKind, pill_button, removable_tag};
+use super::super::{ButtonKind, PillButton, removable_tag};
 use crate::palette::Palette;
 use crate::testing::{double_click_at, harness};
 use crate::tokens::Tokens;
@@ -56,7 +56,7 @@ fn presses(shown: fn(&mut egui::Ui) -> egui::Response) -> u8 {
 
 #[test]
 fn a_double_click_presses_a_push_button_once() {
-    let pressed = presses(|ui| pill_button(ui, "Install", ButtonKind::Soft));
+    let pressed = presses(|ui| PillButton::new("Install", ButtonKind::Soft).show(ui));
 
     assert_eq!(pressed, 1);
 }

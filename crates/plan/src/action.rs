@@ -283,14 +283,14 @@ where
     targets.iter().map(|target| target.as_ref().to_owned())
 }
 
-const fn run(command: Command) -> Invocation {
+const fn run<B>(command: Command) -> Invocation<B> {
     Invocation::Run(command)
 }
 
 /// garuda-health exits 1 when it finds an issue of low severity or above,
 /// with or without `--fix`. That is its answer, not a failure. Python
 /// exits 1 on an uncaught exception too, and then prints a traceback.
-fn garuda_health<const N: usize>(args: [&str; N]) -> Invocation {
+fn garuda_health<B, const N: usize>(args: [&str; N]) -> Invocation<B> {
     Invocation::RunAccepting {
         command: Command::new(Program::GarudaHealth).args(args),
         accepted: Accepted {
@@ -308,14 +308,20 @@ fn systemctl<const N: usize>(args: [&str; N]) -> Command {
 /// One command per unit: systemctl enables or disables none of several when one
 /// of them is unknown, and a unit that fails to start must not hold up the
 /// others.
-fn on_each_unit<const N: usize>(verbs: [&str; N], units: &TargetList<UnitName>) -> Vec<Invocation> {
+fn on_each_unit<B, const N: usize>(
+    verbs: [&str; N],
+    units: &TargetList<UnitName>,
+) -> Vec<Invocation<B>> {
     names(units)
         .map(|unit| Invocation::RunRegardless(systemctl(verbs).arg("--").arg(unit)))
         .collect()
 }
 
 /// Enables and starts each unit, then watches all of them.
-fn enable_now<const N: usize>(manager: [&str; N], units: &TargetList<UnitName>) -> Vec<Invocation> {
+fn enable_now<B, const N: usize>(
+    manager: [&str; N],
+    units: &TargetList<UnitName>,
+) -> Vec<Invocation<B>> {
     let enable = names(units).map(|unit| {
         let enable = systemctl(manager).args(["enable", "--now", "--"]);
         Invocation::RunRegardless(enable.arg(unit))
@@ -325,6 +331,9 @@ fn enable_now<const N: usize>(manager: [&str; N], units: &TargetList<UnitName>) 
 }
 
 /// The `--` keeps a unit name from being read as an option.
-fn on_units<const N: usize>(verbs: [&str; N], units: &TargetList<UnitName>) -> Vec<Invocation> {
+fn on_units<B, const N: usize>(
+    verbs: [&str; N],
+    units: &TargetList<UnitName>,
+) -> Vec<Invocation<B>> {
     vec![run(systemctl(verbs).arg("--").args(names(units)))]
 }

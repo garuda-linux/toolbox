@@ -26,7 +26,7 @@ pub(super) fn run_blacklist(
     let queued = blacklist(args, wish, &snapshot);
 
     let change = Queueable::Driver(args, wish);
-    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, &snapshot, args.confirm, runtime, out)
 }
 
 /// # Errors

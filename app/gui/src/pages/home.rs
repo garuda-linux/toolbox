@@ -107,7 +107,7 @@ impl PageView for HomePage {
             .map(|overview| overview.rows(Reboot::of(host)))
             .unwrap_or_default();
 
-        hero::show(ui, context, (host, live), overview.as_ref(), &rows);
+        hero::show(ui, context, host, live, overview.as_ref(), &rows);
         ui.add_space(ui.tokens().sizes.block_gap);
         notice(ui, context);
 

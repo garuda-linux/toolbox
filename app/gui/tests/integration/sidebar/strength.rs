@@ -1,7 +1,7 @@
 use egui::{Rect, Shape};
 use egui_kittest::Harness;
 use toolbox_gui::page_ui::PageLook as _;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_gui_kit::testing::painted_text;
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
@@ -46,7 +46,10 @@ fn the_open_entry_near_a_bottom_cut_keeps_its_whole_strength() {
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
         for page in [PageId::Boot, PageId::Maintenance, PageId::Diagnostics] {
             let setup = Setup {
-                open: Some(page),
+                start: StartState {
+                    open: Some(page),
+                    ..StartState::default()
+                },
                 ..Setup::default()
             };
 

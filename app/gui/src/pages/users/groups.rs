@@ -4,25 +4,24 @@ use egui::Ui;
 use toolbox_core::features::users::listing::GroupOrder;
 use toolbox_core::features::users::rows::GroupRow;
 use toolbox_core::features::users::view::{self, Shown};
+use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, RowState, Tone, Wrap, empty_state_action,
-    named_pill_button, pill_button, pill_width, push_height, rich, row_height, split_row,
-    status_dot, status_dot_width, text_block_height_with, title_beside, toggle_chips,
+    ButtonKind, ListItem, PillButton, RowHeights, RowList, RowState, Tone, Wrap, pill_width,
+    push_height, rich, row_height, split_row, status_dot, status_dot_width, text_block_height_with,
+    title_beside, toggle_chips,
 };
-use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 
 use super::dialogs::{AddGroup, Dialog, RemoveGroup};
-use super::{accounts_ready, texts};
+use super::{AccountIds, NothingIds, accounts_ready, nothing, texts};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::sort_select_on_tab;
-use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
 
 pub(super) const ORDERS: [(GroupOrder, &str); 3] = [
     (GroupOrder::Name, "groups-order-name"),
@@ -72,15 +71,13 @@ pub type Rows = RowCache<(bool, GroupOrder, Same<Snapshot>, u64), Vec<Item>>;
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (shown, cache): (&mut Shown, &mut Rows),
+    shown: &mut Shown,
+    cache: &mut Rows,
     dialog: &mut Option<Dialog>,
 ) {
-    let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id);
     let known = view::accounts_known(context.snapshot);
     toolbar(ui, shown, dialog, known);
-    let ids = ("groups-reading", "groups-unavailable");
-    if !accounts_ready(ui, context, ids, group_height(ui)) {
+    if !accounts_ready(ui, context, AccountIds::GROUPS, group_height(ui)) {
         return;
     }
 
@@ -100,52 +97,26 @@ pub fn show(
     });
 
     if rows.is_empty() {
-        nothing(ui, context, shown);
+        let search = &mut shown.group_search;
+        let hidden = view::groups_found(context.snapshot, context.changes, search);
+        nothing(
+            ui,
+            NothingIds::GROUPS,
+            search,
+            &mut shown.own_groups_only,
+            hidden,
+        );
         return;
     }
 
-    let name = text("groups-list");
+    let name = i18n::text(ui.ctx(), "groups-list");
     let heights = RowHeights::Measured {
         estimate: group_height(ui),
     };
 
     RowList::new("groups-list", &name, heights).show(ui, rows.as_slice(), |ui, item, state| {
-        row(ui, context, (&item.0, state), dialog);
+        row(ui, context, &item.0, state, dialog);
     });
-}
-
-/// The filter hides the matches or every group, or there is no match.
-fn nothing(ui: &mut Ui, context: &PageContext<'_>, shown: &mut Shown) {
-    let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id);
-    if shown.group_search.is_empty() {
-        let title = text("groups-none-regular");
-        let detail = text("groups-none-regular-detail");
-        let all = text("groups-show-all");
-        if empty_state_action(ui, icons::USER_OTHERS, &title, &detail, &all).clicked() {
-            shown.own_groups_only = false;
-        }
-
-        return;
-    }
-
-    let hidden = view::groups_found(context.snapshot, context.changes, &shown.group_search);
-    if hidden > 0 {
-        let chip = text("groups-hide-system");
-        let echo = echoed(shown.group_search.trim());
-        let named = [("filter", Arg::from(&*chip)), ("search", Arg::from(&echo))];
-        let title = i18n::text_with(&ctx, "groups-nothing-in-filter", &named);
-        let detail = text("groups-nothing-in-filter-detail");
-        if hidden_matches_state(ui, (&title, &detail), hidden) {
-            shown.own_groups_only = false;
-        }
-
-        return;
-    }
-
-    if search_empty_state(ui, &shown.group_search, &text("groups-search-detail")) {
-        shown.group_search.clear();
-    }
 }
 
 fn toolbar(ui: &mut Ui, shown: &mut Shown, dialog: &mut Option<Dialog>, known: bool) {
@@ -154,7 +125,7 @@ fn toolbar(ui: &mut Ui, shown: &mut Shown, dialog: &mut Option<Dialog>, known: b
     ui.horizontal(|ui| {
         let add = ui
             .enabled_ui(known, |ui| {
-                pill_button(ui, &text("groups-add"), ButtonKind::Primary)
+                PillButton::new(&text("groups-add"), ButtonKind::Primary).show(ui)
             })
             .inner;
 
@@ -197,7 +168,8 @@ fn controls_width(ui: &Ui) -> f32 {
 fn row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (group, state): (&GroupRow, &RowState),
+    group: &GroupRow,
+    state: &RowState,
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
@@ -231,7 +203,7 @@ fn row(
             let detail = detail(&ctx, group);
             super::detail_line(ui, &detail);
         },
-        |ui| button(ui, context, (group, state), dialog),
+        |ui| button(ui, context, group, state, dialog),
     );
 }
 
@@ -257,7 +229,8 @@ fn detail(ctx: &egui::Context, group: &GroupRow) -> Cow<'static, str> {
 fn button(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (group, state): (&GroupRow, &RowState),
+    group: &GroupRow,
+    state: &RowState,
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
@@ -274,7 +247,11 @@ fn button(
     let label = i18n::text(&ctx, id);
     let name = i18n::text_with(&ctx, named_id, &[("group", Arg::from(group.name.as_str()))]);
 
-    let clicked = named_pill_button(ui, &label, ButtonKind::Soft, &name).clicked();
+    let clicked = PillButton::new(&label, ButtonKind::Soft)
+        .named(&name)
+        .show(ui)
+        .clicked();
+
     if !clicked && !state.pressed() {
         return;
     }
@@ -298,10 +275,5 @@ fn button(
 
 pub fn sort(ui: &mut Ui, shown: &mut Shown) {
     let beside = super::list::ORDERS.map(|(_, text)| text);
-    sort_select_on_tab(
-        ui,
-        "groups-sort",
-        (&ORDERS, &beside),
-        &mut shown.group_order,
-    );
+    sort_select_on_tab(ui, "groups-sort", &ORDERS, &beside, &mut shown.group_order);
 }

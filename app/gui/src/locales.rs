@@ -52,7 +52,8 @@ impl PageService for Locales {
                 let subject = entry.locale.as_str().to_owned();
                 queue_or_refuse(
                     &mut self.refusal,
-                    (command.clone(), subject),
+                    command.clone(),
+                    subject,
                     changes,
                     |changes| core_locales::toggle(entry, *on, changes, snapshot),
                 )
@@ -61,7 +62,8 @@ impl PageService for Locales {
                 let subject = locale.as_str().to_owned();
                 queue_or_refuse(
                     &mut self.refusal,
-                    (command.clone(), subject),
+                    command.clone(),
+                    subject,
                     changes,
                     |changes| choose_system(locale.clone(), changes, snapshot),
                 )

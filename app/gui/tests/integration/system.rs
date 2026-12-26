@@ -14,7 +14,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::testing::PATIENCE;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::protocol::Mode;
 use toolbox_services::apply;
 use toolbox_services::queue::Queue;
@@ -88,19 +88,25 @@ fn app_sized(height: f32, mode: Mode, theme: Theme) -> Reading {
         };
 
         let setup = Setup {
-            look,
             queue: Queue::restored_in_memory(changes),
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
             apply: Some(apply::spawn(
                 &handle,
                 toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                 launcher,
             )),
             mode,
+            desktop: DesktopPorts {
+                look,
+                ..DesktopPorts::default()
+            },
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

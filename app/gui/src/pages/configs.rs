@@ -19,7 +19,7 @@ pub use list::entry_name;
 use toolbox_core::features::configs::session::Session;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Tone, banner, mono_small, no_banner, page_toolbar, pill_button,
+    ButtonKind, PillButton, Tone, banner, mono_small, no_banner, page_toolbar,
 };
 use toolbox_plan::EntryId;
 
@@ -30,6 +30,7 @@ use crate::command::ConfigsCommand;
 use crate::configs::Configs;
 use crate::i18n;
 use crate::page::PageId;
+use crate::pages::Titled;
 
 #[derive(Debug, Default)]
 pub struct ConfigsPage {
@@ -50,7 +51,10 @@ impl PageView for ConfigsPage {
         let reading = context.service::<Configs>().reading();
         if refresh_header_reading(
             ui,
-            ("page-configs", "page-configs-subtitle"),
+            Titled {
+                title: "page-configs",
+                detail: "page-configs-subtitle",
+            },
             reading,
             |ui| {
                 page_toolbar(
@@ -75,7 +79,8 @@ impl PageView for ConfigsPage {
         list::show(
             ui,
             context,
-            (&mut self.search, &mut self.expanded),
+            &mut self.search,
+            &mut self.expanded,
             &mut self.rows,
         );
 
@@ -84,8 +89,8 @@ impl PageView for ConfigsPage {
         let session = configs.session();
         if let Session::Review(edited, problem) = session {
             if !self.review_closed {
-                let shown = (edited, problem.as_ref());
-                self.review_closed = review::show(&ctx, context, shown, &mut self.measured);
+                self.review_closed =
+                    review::show(&ctx, context, edited, problem.as_ref(), &mut self.measured);
             }
         } else {
             self.review_closed = false;
@@ -142,16 +147,25 @@ impl ConfigsPage {
         let word = |id: &str| i18n::text(&ctx, id);
         ui.horizontal(|ui| match session {
             Session::Editing(_, _) => {
-                if pill_button(ui, &word("common-show-console"), ButtonKind::Soft).clicked() {
+                if PillButton::new(&word("common-show-console"), ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     context.commands.send(ConfigsCommand::ShowConsole);
                 }
 
-                if pill_button(ui, &word("configs-cancel-edit"), ButtonKind::Soft).clicked() {
+                if PillButton::new(&word("configs-cancel-edit"), ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     context.commands.send(ConfigsCommand::Discard);
                 }
             }
             Session::Review(_, _) if self.review_closed => {
-                if pill_button(ui, &word("configs-review"), ButtonKind::Soft).clicked() {
+                if PillButton::new(&word("configs-review"), ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     self.review_closed = false;
                 }
             }

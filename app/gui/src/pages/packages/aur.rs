@@ -137,8 +137,15 @@ pub fn body(
     };
 
     let list = i18n::text(&ctx, "packages-filter-aur");
-    let rows = ("packages-aur", list.as_ref(), Side::Aur);
-    if let Some(package) = super::list::shown_rows(page, ui, context, &shown, rows) {
+    if let Some(package) = super::list::shown_rows(
+        page,
+        ui,
+        context,
+        &shown,
+        "packages-aur",
+        list.as_ref(),
+        Side::Aur,
+    ) {
         page.open(&package, Side::Aur, context);
     }
 }

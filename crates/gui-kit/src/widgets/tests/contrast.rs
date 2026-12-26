@@ -2,7 +2,7 @@ use egui::Color32;
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ButtonKind, NavDensity, SectionHeading, Tone, group_label, menu_heading, pill_button,
+    ButtonKind, NavDensity, PillButton, SectionHeading, Tone, group_label, menu_heading,
 };
 use crate::palette::Palette;
 use crate::testing::{fill_under, harness, painted_text, text_colour};
@@ -68,7 +68,7 @@ fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
         ButtonKind::Soft,
     ] {
         let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
-            ui.enabled_ui(false, |ui| _ = pill_button(ui, "Add user…", kind));
+            ui.enabled_ui(false, |ui| _ = PillButton::new("Add user…", kind).show(ui));
         });
 
         harness.run();
@@ -103,7 +103,7 @@ fn a_disabled_button_keeps_its_colours_under_egui_s_fade_alone() {
 fn a_disabled_ghost_button_stays_without_a_fill() {
     let mut harness = harness(400.0, 200.0).build_ui(|ui| {
         ui.enabled_ui(false, |ui| {
-            _ = pill_button(ui, "Details", ButtonKind::Ghost);
+            _ = PillButton::new("Details", ButtonKind::Ghost).show(ui);
         });
     });
 

@@ -3,8 +3,8 @@
 
 use egui::{Color32, Theme, Ui};
 
-use super::super::buttons::ButtonKind;
-use super::super::{check_row, pill_button};
+use super::super::buttons::{ButtonKind, PillButton};
+use super::super::check_row;
 use crate::testing::{filled_rect, harness, rim_colours_around};
 use crate::tokens::{self, Tokens};
 
@@ -37,7 +37,7 @@ fn a_soft_or_danger_button_at_rest_is_the_input_fill_inside_the_card_outline() {
     for kind in [ButtonKind::Soft, ButtonKind::Danger] {
         rests_in_outline(
             "push button",
-            move |ui| _ = pill_button(ui, "Apply", kind),
+            move |ui| _ = PillButton::new("Apply", kind).show(ui),
             |tokens| tokens.input,
         );
     }
@@ -47,7 +47,7 @@ fn a_soft_or_danger_button_at_rest_is_the_input_fill_inside_the_card_outline() {
 fn a_primary_button_at_rest_is_its_grey_inside_the_card_outline() {
     rests_in_outline(
         "primary button",
-        |ui| _ = pill_button(ui, "Apply", ButtonKind::Primary),
+        |ui| _ = PillButton::new("Apply", ButtonKind::Primary).show(ui),
         |tokens| tokens.default_button,
     );
 }

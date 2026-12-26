@@ -36,12 +36,7 @@ const KINDS: [fn(&mut Ui); 5] = [
         search_field(ui, "test-search", &mut String::new(), texts, 300.0);
     },
     |ui| {
-        _ = text_box(
-            ui,
-            (NAME, NAME),
-            TextEdit::multiline(&mut "one\ntwo"),
-            160.0,
-        );
+        _ = text_box(ui, NAME, NAME, TextEdit::multiline(&mut "one\ntwo"), 160.0);
     },
 ];
 

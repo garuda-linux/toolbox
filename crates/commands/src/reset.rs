@@ -158,10 +158,6 @@ fn chosen(
     Ok(entries)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the ports and the terminal, each a seam the tests use"
-)]
 fn carry_out(
     entries: &[SkelEntry],
     confirm: Confirm,

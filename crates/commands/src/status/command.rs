@@ -26,7 +26,7 @@ pub fn status(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
         return watched(args, runtime, out);
     }
 
-    let view = read(out.spin());
+    let view = read(out.spin(), runtime);
     let verbose = out.verbose();
     print_one(args.read, &view, out, |paint, view| {
         if args.brief {
@@ -57,17 +57,17 @@ fn watched(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
 
     watch(
         Watch::new(shape),
-        || read(spin),
+        || read(spin, runtime),
         || waited(&mut stopper, interval),
         || jiff::ZonedDateTime::now().strftime("%H:%M").to_string(),
         out,
     )
 }
 
-fn read(spin: Spin) -> StatusView {
+fn read(spin: Spin, runtime: &Handle) -> StatusView {
     let (found, facts, restart) = spinner::while_reading(spin, || {
         let found = probe_status(&StatusSources::system());
-        let facts = probe_facts(&FactSources::system());
+        let facts = probe_facts(&FactSources::system(runtime.clone()));
         (found, facts, SystemHost::from_process().is_reboot_pending())
     });
 

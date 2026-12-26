@@ -3,7 +3,7 @@
 
 use egui::{Label, Ui, vec2};
 use toolbox_gui_kit::fonts::{TITLE, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Tone, pill_button, rich, tag};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, Tone, rich, tag};
 use toolbox_gui_kit::{Loadable, tokens};
 use toolbox_services::home::details::system_details;
 use toolbox_system::Host;
@@ -30,7 +30,10 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         tag(ui, context.version, Tone::Neutral);
         ui.add_space(tokens.sizes.control_gap);
 
-        if pill_button(ui, &copy_label, ButtonKind::Soft).clicked() {
+        if PillButton::new(&copy_label, ButtonKind::Soft)
+            .show(ui)
+            .clicked()
+        {
             let host = context.snapshot.part::<Host>();
             let facts = context.home.facts.and_then(Loadable::get);
             let details = system_details(context.version, host, facts);

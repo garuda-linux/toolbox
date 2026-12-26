@@ -2,7 +2,7 @@ use egui::accesskit::Role;
 use egui::{Event, Shape};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{SIDE_INSET, highlight_rect};
 use toolbox_services::page::PageId;
@@ -78,7 +78,10 @@ fn open_harness(open: Option<PageId>) -> Harness<'static, App> {
     let mut harness = launch_in(
         window(HEIGHT),
         Setup {
-            open,
+            start: StartState {
+                open,
+                ..StartState::default()
+            },
             ..Setup::default()
         },
     );

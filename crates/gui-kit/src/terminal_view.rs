@@ -135,13 +135,14 @@ impl<'a> TerminalView<'a> {
             .data_mut(|data| data.insert_temp(owner_id(), owner));
 
         let focused = leaves || response.has_focus();
-        let mut bytes = self.keys(ui, response.id, (&events, held), focused);
+        let mut bytes = self.keys(ui, response.id, &events, held, focused);
         bytes.extend(pointer::handle(
             ui,
             &response,
             &grid,
             self.terminal,
-            (&events, held),
+            &events,
+            held,
         ));
 
         // The terminal sits on the darkest surface, set off from the sheet.

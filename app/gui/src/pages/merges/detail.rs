@@ -5,7 +5,7 @@ use egui::{Label, Ui};
 use toolbox_core::features::merges::{Settled, choice, mark, queued, settled};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, Tone, banner, queued_tag, rich};
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 use toolbox_system::MergePair;
 
@@ -140,7 +140,7 @@ fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy, by_hand: bo
 
             queued_tag(ui, &i18n::text(&ctx, id), Tone::Accent);
             let back = i18n::text(&ctx, "home-merges-take-back");
-            if pill_button(ui, &back, ButtonKind::Ghost).clicked() {
+            if PillButton::new(&back, ButtonKind::Ghost).show(ui).clicked() {
                 context.commands.send(HomeCommand::Merge {
                     copy: copy.clone(),
                     choice: None,
@@ -201,7 +201,7 @@ fn standing_of(
             note(ui, "home-merges-gone");
             ui.horizontal(|ui| {
                 let take = i18n::text(ui.ctx(), take_file_id(copy.kind()));
-                if pill_button(ui, &take, ButtonKind::Soft).clicked() {
+                if PillButton::new(&take, ButtonKind::Soft).show(ui).clicked() {
                     files.queue(Resolution::TakeCopy {
                         current: files.current.map(mark),
                     });
@@ -229,11 +229,11 @@ fn note(ui: &mut Ui, id: &str) {
 }
 
 fn remove_button(ui: &mut Ui, files: &Files<'_>) {
-    if pill_button(
-        ui,
+    if PillButton::new(
         &i18n::text(ui.ctx(), "home-merges-remove"),
         ButtonKind::Soft,
     )
+    .show(ui)
     .clicked()
     {
         files.queue(Resolution::KeepCurrent {

@@ -8,7 +8,7 @@ mod switches;
 
 use super::testing::{packages, shown, shown_user, units};
 use super::{Questions, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, RootBuiltin};
 use crate::{GroupName, Mirrorlist, PackageName, UserName};
 
 #[test]
@@ -166,7 +166,9 @@ fn the_mirrorlist_is_written_by_a_builtin() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::InstallMirrorlist(mirrorlist))]
+        [Invocation::Builtin(RootBuiltin::InstallMirrorlist(
+            mirrorlist
+        ))]
     );
     assert_eq!(
         shown(&action),
@@ -208,7 +210,7 @@ fn remove_orphans_takes_its_targets_from_a_query() {
 fn removing_the_database_lock_is_a_checked_builtin() {
     assert_eq!(
         RootAction::RemoveDatabaseLock.procedure(),
-        [Invocation::Builtin(Builtin::RemoveDatabaseLock)]
+        [Invocation::Builtin(RootBuiltin::RemoveDatabaseLock)]
     );
 }
 
@@ -316,7 +318,7 @@ fn a_locale_switch_is_one_typed_edit_of_locale_gen() {
 
     assert_eq!(
         on.procedure(),
-        [Invocation::Builtin(Builtin::EditLocaleGen {
+        [Invocation::Builtin(RootBuiltin::EditLocaleGen {
             entry: locale,
             on: crate::Toggle::On
         })]
@@ -348,7 +350,7 @@ fn the_system_locale_is_a_checked_edit_of_locale_conf() {
     );
     assert!(matches!(
         action.procedure().as_slice(),
-        [Invocation::Builtin(Builtin::SetSystemLocale(_))]
+        [Invocation::Builtin(RootBuiltin::SetSystemLocale(_))]
     ));
 }
 

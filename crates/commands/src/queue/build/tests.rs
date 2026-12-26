@@ -5,11 +5,11 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use toolbox_aur::{Answer, AurError, AurSource, Cache, Transport};
+use toolbox_aur::{AurError, AurSource, Cache};
 use toolbox_cli::args::{Confirm, PackageArgs, PackageInstall};
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::AurPackages;
-use toolbox_https::{ClientError, Clock, RequestError, Validators};
+use toolbox_https::{ClientError, Clock, Conditional, Fetch, RequestError, Streamed, Validators};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
@@ -42,8 +42,12 @@ struct Offline {
     requests: AtomicUsize,
 }
 
-impl Transport for Offline {
-    fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
+impl Fetch<Streamed> for Offline {
+    fn fetch(
+        &self,
+        _url: &str,
+        _validators: &Validators,
+    ) -> Result<Conditional<Streamed>, RequestError> {
         self.requests.fetch_add(1, Ordering::SeqCst);
         Err(RequestError::NoAnswer(Arc::new(ClientError::Io(
             std::io::Error::other("offline"),

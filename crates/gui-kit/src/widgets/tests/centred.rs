@@ -5,8 +5,8 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::select::LIST_MAX_WIDTH;
 use super::super::{
-    ButtonKind, NumberField, Place, Select, Tone, Wrap, banner, card, card_row, highlighted,
-    menu_action, menu_button, menu_item, named_chips, pill_button, segmented, split_row,
+    ButtonKind, NumberField, PillButton, Place, Select, Tone, Wrap, banner, card, card_row,
+    highlighted, menu_action, menu_button, menu_item, named_chips, segmented, split_row,
     status_dot, switch, tag, text_field, title_line, trailing,
 };
 use crate::fonts::FontFile;
@@ -63,7 +63,7 @@ fn assert_centred(harness: &Harness<'_>, what: &str, text: &str, rect: Rect) {
 }
 
 fn button(ui: &mut Ui) {
-    pill_button(ui, "Remove", ButtonKind::Soft);
+    PillButton::new("Remove", ButtonKind::Soft).show(ui);
 }
 
 fn dropdown(ui: &mut Ui) {

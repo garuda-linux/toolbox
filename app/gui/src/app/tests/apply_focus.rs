@@ -10,7 +10,7 @@ use toolbox_services::testing::until;
 use super::launch;
 use super::orders::plan_sent;
 use super::settle::{cowsay, gated, land_first_read, removing_cowsay, system};
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, SystemPorts};
 use crate::apply::ApplyHandle;
 use crate::queue::Queue;
 use crate::waking::Wake;
@@ -24,8 +24,11 @@ fn waiting(runtime: &Runtime) -> (Harness<'static, App>, std::sync::mpsc::Sender
     let (_reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = launch(Setup {
         queue: Queue::in_memory(removing_cowsay()),
-        snapshot: Some(snapshot),
         apply: Some(apply),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
         ..Setup::default()
     });
 

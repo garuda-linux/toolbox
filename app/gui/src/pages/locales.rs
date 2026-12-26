@@ -28,6 +28,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::locales::{LocaleRefusal, Locales};
 use crate::page::PageId;
+use crate::pages::Titled;
 use crate::refused::Shown;
 use crate::snapshot::SnapshotRead;
 
@@ -87,8 +88,7 @@ impl PageView for LocalesPage {
             SnapshotRead::FirstFailed => false,
         };
 
-        let now = (self.tab, reading);
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading, |ui| {
             // One search for both tabs, so the toolbar keeps its shape.
             // The sort waits for a list, as the chips do. The search does not,
             // so what is typed right after the page opens is kept.
@@ -229,7 +229,8 @@ impl LocalesPage {
         let listed = packs::rows(
             ui,
             context,
-            (self.order, &self.filter.search),
+            self.order,
+            &self.filter.search,
             &mut self.packs,
         );
 
@@ -264,7 +265,10 @@ impl LocalesPage {
             return;
         }
         if listed.items.is_empty() {
-            let texts = ("locales-packs-no-match", "locales-packs-no-match-detail");
+            let texts = Titled {
+                title: "locales-packs-no-match",
+                detail: "locales-packs-no-match-detail",
+            };
             empty::nothing(ui, texts, &mut self.filter);
             return;
         }

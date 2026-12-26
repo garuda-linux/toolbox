@@ -228,7 +228,8 @@ fn sudo_waits(changes: &ChangeSet, through_sudo: bool) -> Result<(), Refused> {
 /// As [`sudo_waits`] and [`aur::filled`].
 pub(super) fn prepared(
     changes: &mut ChangeSet,
-    (system, reads): (&Snapshot, &dyn UnprobedReads),
+    system: &Snapshot,
+    reads: &dyn UnprobedReads,
     through_sudo: bool,
     route: Result<(), RouteProblemError>,
     orders: &dyn AurOrderSource,

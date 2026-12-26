@@ -1,6 +1,6 @@
 use super::HomeWrite;
 use crate::action::testing::shown_user;
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, UserBuiltin};
 use crate::{ConfigText, Fingerprint, HomePath, UserAction};
 
 fn write(path: &str, content: &str, original: &[u8]) -> HomeWrite {
@@ -20,7 +20,7 @@ fn a_home_write_is_one_builtin_run_as_the_user() {
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::WriteHomeFile(write))]
+        [Invocation::Builtin(UserBuiltin::WriteHomeFile(write))]
     );
 }
 

@@ -9,7 +9,7 @@ use toolbox_core::features::packages::graph::{Graph, Removal};
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, TextRow, TextRows, confirm_buttons, pill_button,
+    ButtonKind, Confirmation, DialogWidth, Modal, PillButton, TextRow, TextRows, confirm_buttons,
     pill_width, rich, right_buttons,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
@@ -103,7 +103,9 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
 fn close_button(ui: &mut Ui, close: &str) -> Option<Confirmation> {
     let width = pill_width(ui, close);
     let closed = right_buttons(ui, &[width], |ui| {
-        pill_button(ui, close, ButtonKind::Primary).clicked()
+        PillButton::new(close, ButtonKind::Primary)
+            .show(ui)
+            .clicked()
     });
 
     closed.then_some(Confirmation::Cancelled)

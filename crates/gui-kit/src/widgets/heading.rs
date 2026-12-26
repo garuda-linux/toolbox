@@ -14,6 +14,7 @@ use super::page::{stash_purpose, strip_to_come};
 use super::rich;
 use crate::fonts::{BODY, PAGE_TITLE, SECTION, SMALL, Weight};
 use crate::tokens;
+use crate::widgets::heading::row::RowActions;
 
 /// The least width of a page's search field, as its room shrinks to. It
 /// holds the glyph, the hint and the clear button of the field.
@@ -158,7 +159,15 @@ impl<'a> PageHeader<'a> {
             row::stacked(ui, &row, leading, trailing);
             run(self.toolbar, ui);
         } else {
-            row::beside(ui, &row, leading, (self.toolbar, trailing));
+            row::beside(
+                ui,
+                &row,
+                RowActions {
+                    leading,
+                    toolbar: self.toolbar,
+                    trailing,
+                },
+            );
         }
     }
 }

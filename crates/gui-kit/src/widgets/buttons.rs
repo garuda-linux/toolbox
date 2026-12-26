@@ -123,45 +123,66 @@ impl ButtonKind {
     }
 }
 
-pub fn pill_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
-    pill(ui, text, kind, 0.0, None)
-}
-
-/// Screen readers hear `name`, for a row of buttons that would all say "Edit" or "Wiki".
-pub fn named_pill_button(ui: &mut Ui, text: &str, kind: ButtonKind, name: &str) -> Response {
-    pill(ui, text, kind, 0.0, None).accessible_name(name)
-}
-
-/// A button that runs its action at once instead of queueing it. All of them
-/// wear one icon, so the two kinds are told apart at a glance.
-pub fn run_now_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
-    pill(ui, text, kind, 0.0, Some(icons::SYSTEM_RUN))
-}
-
-/// A soft button at least `width` wide, so the buttons of a list line up.
-pub fn pill_button_at_least(ui: &mut Ui, text: &str, width: f32) -> Response {
-    pill(ui, text, ButtonKind::Soft, width, None)
-}
-
-/// A button with its standard icon before the text, as KDE's dialog
-/// buttons show theirs (`ButtonsHaveIcons`).
-pub fn pill_button_with_icon(ui: &mut Ui, text: &str, kind: ButtonKind, icon: Icon) -> Response {
-    pill(ui, text, kind, 0.0, Some(icon))
-}
-
-/// [`pill_button_with_icon`] at least `width` wide, for a text that changes.
-pub fn pill_button_with_icon_at_least(
-    ui: &mut Ui,
-    text: &str,
+/// A button with a text, drawn by [`PillButton::show`].
+#[derive(Clone, Copy, Debug)]
+#[must_use = "a button does nothing until it is shown"]
+pub struct PillButton<'a> {
+    text: &'a str,
     kind: ButtonKind,
+    name: Option<&'a str>,
     width: f32,
-    icon: Icon,
-) -> Response {
-    pill(ui, text, kind, width, Some(icon))
+    icon: Option<Icon>,
 }
 
-/// How wide [`pill_button_with_icon`] draws `text`, whichever icon it has, for
-/// a layout that places it before drawing.
+impl<'a> PillButton<'a> {
+    pub const fn new(text: &'a str, kind: ButtonKind) -> Self {
+        Self {
+            text,
+            kind,
+            name: None,
+            width: 0.0,
+            icon: None,
+        }
+    }
+
+    /// Screen readers hear `name`, for a row of buttons that would all say "Edit" or "Wiki".
+    pub const fn named(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
+    /// At least `width` wide, so the buttons of a list line up and one whose
+    /// text changes keeps its size.
+    pub const fn at_least(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// The standard icon before the text, as KDE's dialog buttons show
+    /// theirs (`ButtonsHaveIcons`).
+    pub const fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// For an action that runs at once instead of being queued. All of them
+    /// wear one icon, so the two kinds are told apart at a glance.
+    pub const fn runs_now(self) -> Self {
+        self.icon(icons::SYSTEM_RUN)
+    }
+
+    pub fn show(self, ui: &mut Ui) -> Response {
+        let response = pill(ui, self);
+
+        match self.name {
+            Some(name) => response.accessible_name(name),
+            None => response,
+        }
+    }
+}
+
+/// How wide a [`PillButton`] with an icon draws `text`, for a layout that
+/// places it before drawing.
 pub fn pill_width_with_icon(ui: &Ui, text: &str) -> f32 {
     let galley = line(ui, text, Weight::Regular, BODY, Color32::PLACEHOLDER);
     push_width(galley.size().x + icon_run(), 0.0)
@@ -172,7 +193,15 @@ const fn icon_run() -> f32 {
     ICON_SIZE + ITEM_SPACING
 }
 
-fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon>) -> Response {
+fn pill(ui: &mut Ui, button: PillButton<'_>) -> Response {
+    let PillButton {
+        text,
+        kind,
+        name: _,
+        width,
+        icon,
+    } = button;
+
     let tokens = tokens::current(ui.ctx());
     let galley = line(ui, text, Weight::Regular, BODY, Color32::PLACEHOLDER);
     let run = if icon.is_some() { icon_run() } else { 0.0 };
@@ -286,14 +315,14 @@ pub fn push_height(ui: &Ui) -> f32 {
     super::list::text_line_height(ui, Weight::Regular, BODY) + BUTTON_EXTRA_HEIGHT
 }
 
-/// How wide [`pill_button`] draws `text`, for a layout that places it
+/// How wide a [`PillButton`] draws `text`, for a layout that places it
 /// before drawing.
 pub fn pill_width(ui: &Ui, text: &str) -> f32 {
     let galley = line(ui, text, Weight::Regular, BODY, Color32::PLACEHOLDER);
     push_width(galley.size().x, 0.0)
 }
 
-/// Ends a wrapped line that has no room for a [`pill_button`] of `text`.
+/// Ends a wrapped line that has no room for a [`PillButton`] of `text`.
 ///
 /// Call it before a button inside `Ui::enabled_ui`, as that child never
 /// wraps by itself.

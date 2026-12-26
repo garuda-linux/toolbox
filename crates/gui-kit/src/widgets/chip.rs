@@ -17,6 +17,7 @@ use super::text::spoken_with_count;
 use super::{line, roving};
 use crate::fonts::{self, BODY, SMALL, Weight};
 use crate::tokens::{self, FRAME_CONTRAST, Tokens, mix};
+use crate::widgets::mark_word::LeadMark;
 
 /// Kirigami.Chip as the desktop style lays it out at a 10 pt font
 /// (measured from a render).
@@ -164,9 +165,18 @@ pub fn status_dot_on_row(ui: &mut Ui, label: &str, tone: Tone, selected: bool) -
 }
 
 fn dot_and_word(ui: &mut Ui, label: &str, dot: Color32, ink: Option<Color32>) -> Response {
-    mark_and_state(ui, (Vec2::splat(DOT), DOT_GAP), (label, ink), |ui, mark| {
-        ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
-    })
+    mark_and_state(
+        ui,
+        LeadMark {
+            mark: Vec2::splat(DOT),
+            gap: DOT_GAP,
+        },
+        label,
+        ink,
+        |ui, mark| {
+            ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
+        },
+    )
 }
 
 /// [`status_dot`] whose word goes on with `rest` in the regular weight,
@@ -192,9 +202,14 @@ pub fn status_dot_then(ui: &mut Ui, label: &str, rest: &str, tone: Tone) -> Resp
     let dot = tone.status_colour(&tokens);
     mark_and_word(
         ui,
-        (Vec2::splat(DOT), DOT_GAP),
-        (text, None),
-        (Role::Label, &name),
+        LeadMark {
+            mark: Vec2::splat(DOT),
+            gap: DOT_GAP,
+        },
+        text,
+        None,
+        Role::Label,
+        &name,
         |ui, mark| {
             ui.painter().circle_filled(mark.center(), DOT / 2.0, dot);
         },

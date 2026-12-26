@@ -5,7 +5,7 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 
 use crate::common::{launch, launch_in, palette, press_ctrl as press};
 use crate::shell::SETUP;
@@ -295,7 +295,10 @@ fn a_narrow_window_starts_with_the_sidebar_folded_and_ctrl_b_unfolds_it() {
 #[test]
 fn f1_opens_the_guide_on_the_page_it_was_pressed_on() {
     let mut harness = launch(Setup {
-        open: Some(toolbox_services::page::PageId::Kernels),
+        start: StartState {
+            open: Some(toolbox_services::page::PageId::Kernels),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

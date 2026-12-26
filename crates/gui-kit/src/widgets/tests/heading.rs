@@ -6,10 +6,10 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::super::{
     SEARCH_LEAST, SearchTexts, SectionHeading, icon_button, icon_button_width, page_header,
-    page_toolbar, pill_button, search_field,
+    page_toolbar, search_field,
 };
 use crate::testing::{harness, spoken_words};
-use crate::widgets::ButtonKind;
+use crate::widgets::{ButtonKind, PillButton};
 use crate::{UiExt as _, icons};
 
 const TABS: [(usize, &str); 4] = [(0, "Status"), (1, "Hardware"), (2, "Drivers"), (3, "Tools")];
@@ -22,8 +22,8 @@ fn toolbar(width: f32) -> egui_kittest::Harness<'static> {
         page_toolbar(
             ui,
             &mut (),
-            |(), ui| _ = pill_button(ui, "Search", ButtonKind::Soft),
-            |(), ui| _ = pill_button(ui, "Sort", ButtonKind::Soft),
+            |(), ui| _ = PillButton::new("Search", ButtonKind::Soft).show(ui),
+            |(), ui| _ = PillButton::new("Sort", ButtonKind::Soft).show(ui),
         );
     });
 
@@ -82,7 +82,7 @@ fn a_toolbar_that_changes_its_row_keeps_the_focus_of_its_search() {
 
                     _ = search_field(ui, "groups", text, texts, SEARCH_LEAST);
                 },
-                |_, ui| _ = pill_button(ui, "Sort", ButtonKind::Soft),
+                |_, ui| _ = PillButton::new("Sort", ButtonKind::Soft).show(ui),
             );
         },
         (String::new(), 400.0),

@@ -87,8 +87,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   field's accessible name says the unit.
 - Every row menu entry has an icon, or none of the menu's entries do.
 - A button that runs its action at once instead of queueing it shows
-  `system-run` before its text: a row's `run_now_button` (Maintenance, Home,
-  the Network tests) and a dialog's `run_now_buttons` (Add User Now, Set
+  `system-run` before its text: a row's `PillButton::runs_now` (Maintenance,
+  Home, the Network tests) and a dialog's `run_now_buttons` (Add User Now, Set
   Password, Reinstall the Boot Loader, a Maintenance question, Save in the
   Config Files review). Every other answer keeps its standard icon. A
   service's menu entries keep the icon of their operation.

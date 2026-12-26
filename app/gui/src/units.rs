@@ -310,13 +310,14 @@ pub fn spawn(
     spawn_logged(
         runtime,
         "unit lists",
-        serve((receiver, watched), lister, lists, wake, settle),
+        serve(receiver, watched, lister, lists, wake, settle),
     );
     handle
 }
 
 async fn serve(
-    (mut requests, view): (UnboundedReceiver<Request>, channel::Receiver<View>),
+    mut requests: UnboundedReceiver<Request>,
+    view: channel::Receiver<View>,
     lister: Arc<dyn UnitLister>,
     outlet: channel::Sender<UnitLists>,
     wake: Wake,

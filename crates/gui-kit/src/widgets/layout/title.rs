@@ -15,6 +15,13 @@ pub enum Wrap {
     OneLine,
 }
 
+/// How far a column starts above the cursor, and how wide it is.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::widgets) struct Raise {
+    pub(in crate::widgets) rise: f32,
+    pub(in crate::widgets) width: f32,
+}
+
 /// At the top of a card's row the title's capitals start as far under
 /// the row's top as the last line's baseline ends above its bottom.
 pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -44,7 +51,7 @@ pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) 
     let rise = capitals_in_line(ui, title_font(ui), layout, line) - last_descent(ui);
     let width = ui.available_rect_before_wrap().width();
     let salt = ui.next_auto_id().with("title_line");
-    let (mut child, room) = raised_column(ui, (rise, width), salt);
+    let (mut child, room) = raised_column(ui, Raise { rise, width }, salt);
 
     let inner = lines(&mut child);
     let taken = child.min_rect();
@@ -144,7 +151,7 @@ pub(in crate::widgets) fn capitals_in_line(
 /// and the room it started in, whose top the caller measures from.
 pub(in crate::widgets) fn raised_column(
     ui: &mut Ui,
-    (rise, width): (f32, f32),
+    Raise { rise, width }: Raise,
     salt: Id,
 ) -> (Ui, egui::Rect) {
     let room = ui.available_rect_before_wrap();

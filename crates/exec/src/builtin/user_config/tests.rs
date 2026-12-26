@@ -3,12 +3,11 @@ use std::path::Path;
 use std::{fs, io};
 
 use toolbox_fs::testing::as_person;
-use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, StepId, Toggle, UserConfigEdit};
 
 use super::edit_user_config;
-use crate::builtin::{FileChange, execute};
+use crate::builtin::{FileChange, user_config};
 use crate::test_support::{assert_failed, mode, printed};
 
 /// The `kwinrc` that `kwriteconfig6` wrote with the switch on in Lima.
@@ -214,19 +213,14 @@ fn a_symlinked_file_stays_a_link_and_its_target_changes() {
 #[test]
 fn the_step_names_the_file_and_fails_without_a_home() {
     let home = tempfile::tempdir().unwrap();
-    let builtin = Builtin::EditUserConfig {
-        edit: kwin(),
-        on: Toggle::On,
-    };
-
     let mut events = Vec::new();
 
     assert_eq!(
-        execute(
-            Path::new("/"),
+        user_config(
             Some(home.path()),
             StepId::new(1),
-            &builtin,
+            &kwin(),
+            Toggle::On,
             &mut events
         ),
         Outcome::Succeeded
@@ -239,11 +233,11 @@ fn the_step_names_the_file_and_fails_without_a_home() {
         }]
     );
 
-    assert_failed(execute(
-        Path::new("/"),
+    assert_failed(user_config(
         None,
         StepId::new(2),
-        &builtin,
+        &kwin(),
+        Toggle::On,
         &mut Vec::new(),
     ));
 }
@@ -306,19 +300,14 @@ fn a_folder_that_cannot_be_synced_is_named_beside_the_changed_file() {
     fs::write(folder.join("kwinrc"), session_kwinrc_off()).unwrap();
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).unwrap();
 
-    let builtin = Builtin::EditUserConfig {
-        edit: kwin(),
-        on: Toggle::On,
-    };
-
     let mut events = Vec::new();
 
     let outcome = as_person(|| {
-        execute(
-            Path::new("/"),
+        user_config(
             Some(home.path()),
             StepId::new(1),
-            &builtin,
+            &kwin(),
+            Toggle::On,
             &mut events,
         )
     });

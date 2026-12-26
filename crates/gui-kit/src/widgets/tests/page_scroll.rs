@@ -156,9 +156,13 @@ fn the_toolbar_ends_where_the_body_does() {
                             ui,
                             &mut (),
                             |(), ui| {
-                                _ = crate::widgets::pill_button(ui, "Search", ButtonKind::Soft);
+                                _ = crate::widgets::PillButton::new("Search", ButtonKind::Soft)
+                                    .show(ui);
                             },
-                            |(), ui| _ = crate::widgets::pill_button(ui, "Sort", ButtonKind::Soft),
+                            |(), ui| {
+                                _ = crate::widgets::PillButton::new("Sort", ButtonKind::Soft)
+                                    .show(ui);
+                            },
                         );
                         true
                     },

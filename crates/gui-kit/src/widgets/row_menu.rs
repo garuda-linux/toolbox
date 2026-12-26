@@ -29,7 +29,7 @@ pub fn row_menu(
 
     menu_for(ui, &button, open, &mut items);
     if enabled {
-        context_menu(ui, (row, &button), name, &mut items);
+        context_menu(ui, row, &button, name, &mut items);
     }
 
     button
@@ -39,7 +39,8 @@ pub fn row_menu(
 /// list's Tab stop.
 fn context_menu(
     ui: &Ui,
-    (row, button): (&RowState, &Response),
+    row: &RowState,
+    button: &Response,
     name: &str,
     items: &mut dyn FnMut(&mut Ui),
 ) {

@@ -105,7 +105,7 @@ impl TextRows<'_> {
                         vec2(lines.width(), height),
                     );
 
-                    if show_row(list, slot, &roving, (group.with(index), index), row(index)) {
+                    if show_row(list, slot, &roving, group.with(index), index, row(index)) {
                         pressed = Some(index);
                     }
                 }
@@ -125,13 +125,7 @@ impl TextRows<'_> {
 }
 
 /// Returns whether the row was pressed.
-fn show_row(
-    ui: &Ui,
-    slot: Rect,
-    roving: &Roving,
-    (id, index): (Id, usize),
-    row: TextRow<'_>,
-) -> bool {
+fn show_row(ui: &Ui, slot: Rect, roving: &Roving, id: Id, index: usize, row: TextRow<'_>) -> bool {
     let tokens = tokens::current(ui.ctx());
     let is_stop = roving.is_stop(index);
     let (text, weight, ink, role, sense) = match row {

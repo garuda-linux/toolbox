@@ -14,17 +14,18 @@ mod uki;
 
 use core::fmt::{self, Write as _};
 
-pub use builtin::Builtin;
+pub use builtin::{Builtin, RootBuiltin, UserBuiltin};
 pub use home::home_folder;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
 pub use invocation::{Accepted, Invocation, PrintedFailure};
-pub(crate) use notes::Shown;
+pub use notes::Shown;
+use notes::root_why;
 pub use program::Program;
 pub use removal::AccountRemoval;
 pub(crate) use uki::relaxed;
 pub use uki::{in_root, uki_rebuilds};
 
-/// Where [`Builtin::InstallMirrorlist`] writes, relative to `/`.
+/// Where [`RootBuiltin::InstallMirrorlist`] writes, relative to `/`.
 pub const CHAOTIC_MIRRORLIST: &str = "etc/pacman.d/chaotic-mirrorlist";
 
 /// The lock pacman holds while it runs, relative to `/`.

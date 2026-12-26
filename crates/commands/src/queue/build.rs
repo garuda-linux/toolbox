@@ -62,7 +62,7 @@ pub fn build(
             let id = args.id.as_str();
             change::app_onto(&catalogs.apps.apps, id, want, snapshot, changes)
         }
-        Queueable::Unit(unit_change, args) => unit(args, (unit_change, system), snapshot, changes),
+        Queueable::Unit(unit_change, args) => unit(args, unit_change, system, snapshot, changes),
         Queueable::Kernel(args, kernel_change) => kernel(args, kernel_change, snapshot, changes),
         Queueable::DefaultKernel(args) if BootLoader::is_sdboot(snapshot) => {
             boot::sdboot::default_kernel_onto(&args.kernel, system.boot_menu(), snapshot, changes)
@@ -70,8 +70,8 @@ pub fn build(
         Queueable::DefaultKernel(args) => {
             boot::default_kernel_onto(&args.kernel, system.grub_menu(), snapshot, changes)
         }
-        Queueable::Package(args, want) => package(args, (want, system), snapshot, changes),
-        Queueable::Install(args) => install(args, (system, aur), snapshot, changes),
+        Queueable::Package(args, want) => package(args, want, system, snapshot, changes),
+        Queueable::Install(args) => install(args, system, aur, snapshot, changes),
         Queueable::Task(operation) => {
             let upgrader = upgrader(snapshot, system.garuda_update());
             maintenance::queue(operation.task(upgrader), Toggle::On, changes, snapshot);
@@ -106,7 +106,8 @@ pub fn build(
 
 fn unit(
     args: &UnitArgs,
-    (change, system): (UnitChange, &dyn SystemReads),
+    change: UnitChange,
+    system: &dyn SystemReads,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
@@ -123,7 +124,8 @@ fn unit(
 
 fn package(
     args: &PackageArgs,
-    (want, system): (Toggle, &dyn SystemReads),
+    want: Toggle,
+    system: &dyn SystemReads,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
@@ -137,7 +139,8 @@ fn package(
 
 fn install(
     args: &PackageInstall,
-    (system, aur): (&dyn SystemReads, &dyn AurSource),
+    system: &dyn SystemReads,
+    aur: &dyn AurSource,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {

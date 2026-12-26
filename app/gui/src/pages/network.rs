@@ -65,8 +65,7 @@ impl PageView for NetworkPage {
         };
 
         let reading = context.service::<Network>().reading();
-        let now = (self.tab, reading);
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading, |ui| {
             if self.tab == Tab::Drivers {
                 page_toolbar(
                     ui,

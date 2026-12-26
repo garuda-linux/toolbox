@@ -75,7 +75,7 @@ pub fn command(command: &TweaksCommand, runtime: &Runtime, out: &mut Out<'_>) ->
     );
 
     let change = Queueable::Tweak(command);
-    run_change(&change, queued, (&snapshot, confirm), runtime, out)
+    run_change(&change, queued, &snapshot, confirm, runtime, out)
 }
 
 /// The page's wish behind `command`, onto `changes`. A wish the system

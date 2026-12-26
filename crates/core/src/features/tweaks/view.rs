@@ -77,20 +77,16 @@ impl Choices {
         Self {
             shell: pick(
                 available,
-                (
-                    current_shell,
-                    Read::of(snapshot, current_shell, &shell_probes),
-                ),
+                current_shell,
+                Read::of(snapshot, current_shell, &shell_probes),
                 user.and_then(|user| changes.wish::<LoginShells>(user)),
             ),
             dns: {
                 let state = snapshot.part::<CurrentDns>();
                 pick(
                     DnsProvider::VARIANTS.to_vec(),
-                    (
-                        state.and_then(CurrentDns::provider),
-                        Read::of(snapshot, state, &[Probe::Dns]),
-                    ),
+                    state.and_then(CurrentDns::provider),
+                    Read::of(snapshot, state, &[Probe::Dns]),
                     changes.wish::<Dns>(&Single),
                 )
             },
@@ -99,7 +95,8 @@ impl Choices {
                 let current = snapshot.part::<CurrentWifiBackend>().map(|wifi| &wifi.0);
                 pick(
                     WifiBackend::VARIANTS.to_vec(),
-                    (current, Read::of(snapshot, current, &[Probe::WifiBackend])),
+                    current,
+                    Read::of(snapshot, current, &[Probe::WifiBackend]),
                     changes.wish::<WifiBackends>(&Single),
                 )
             },
@@ -170,7 +167,7 @@ pub fn garuda_update_tally(
     (tally, matching.into_iter().all(|(_, flip)| flip.known()))
 }
 
-fn pick<T>(options: Vec<T>, (current, read): (Option<&T>, Read), queued: Option<&T>) -> Pick<T>
+fn pick<T>(options: Vec<T>, current: Option<&T>, read: Read, queued: Option<&T>) -> Pick<T>
 where
     T: PartialEq,
 {

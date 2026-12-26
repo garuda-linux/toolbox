@@ -4,13 +4,14 @@ use std::path::Path;
 use std::sync::mpsc::channel;
 use std::time::Instant;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::UserBuiltin;
 use toolbox_plan::protocol::{Answer, Event, Outcome};
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName, StepId};
 
 use super::super::{Environment, PtyRunner};
-use crate::apply::Runner as _;
+use crate::apply::BuiltinRunner as _;
 use crate::aur;
+use crate::aur::build::BuildTools;
 use crate::test_support::{
     ada_home, answer_after, assert_failed, git_program, mode, printed, reviewed_clone, stand_in,
 };
@@ -64,8 +65,12 @@ fn build(runner: &mut PtyRunner, makepkg: &Path, events: &mut Vec<Event>) -> Out
 
     runner.build_aur(
         StepId::new(1),
-        (makepkg, git.as_path()),
-        (&octopi(), &run()),
+        BuildTools {
+            makepkg,
+            git: git.as_path(),
+        },
+        &octopi(),
+        &run(),
         events,
     )
 }
@@ -123,7 +128,7 @@ fn a_helper_runner_fails_the_build_without_running_it() {
     let (_app, answers) = channel();
     let mut runner = PtyRunner::new(answers, Environment::Clean);
     let mut events = Vec::new();
-    let step = Builtin::BuildAur {
+    let step = UserBuiltin::BuildAur {
         base: octopi(),
         run: run(),
     };

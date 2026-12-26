@@ -31,6 +31,7 @@ use crate::command::{AppCommand, ServiceCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
+use crate::pages::Titled;
 use crate::refused::Shown as _;
 use crate::units::{Units, UnitsFailure, UnitsProblem};
 
@@ -230,7 +231,14 @@ impl ServicesPage {
         let filter = [("filter", Arg::from(&*chip))];
         let title = i18n::text_with(&ctx, "services-nothing-in-filter", &filter);
         let detail = i18n::text(&ctx, "services-nothing-in-filter-detail");
-        if hidden_matches_state(ui, (&title, &detail), counts.all) {
+        if hidden_matches_state(
+            ui,
+            Titled {
+                title: &title,
+                detail: &detail,
+            },
+            counts.all,
+        ) {
             self.filter.shown = Shown::All;
         }
     }
@@ -244,8 +252,7 @@ impl ServicesPage {
 
         let scopes = [UnitScope::System, UnitScope::User];
         let reading = context.service::<Units>().get(self.scope).is_loading();
-        let now = (self.scope, reading);
-        let done = tabbed_header_reading(ui, ids, &scopes, now, |ui| {
+        let done = tabbed_header_reading(ui, ids, &scopes, self.scope, reading, |ui| {
             // The sort shows off until a list exists. The search is on while
             // one is read, so what is typed right after the page opens is kept.
             let listed = context

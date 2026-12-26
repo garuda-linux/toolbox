@@ -11,8 +11,9 @@ use toolbox_state::Snapshot;
 use toolbox_system::{Facts, ProbeError};
 
 use super::{launch, started};
-use crate::app::Setup;
+use crate::app::{Setup, SystemPorts};
 use crate::apply::ApplyHandle;
+use crate::home::HomeReaders;
 use crate::waking::Wake;
 
 fn unread_facts() -> Facts {
@@ -48,10 +49,16 @@ fn changed_system_files_read_the_system_again_but_not_during_a_run() {
     let (accounts, system_files) = watch::channel(());
     let (reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = launch(Setup {
-        snapshot: Some(snapshot),
-        facts: Some(facts),
-        system_files: Some(system_files),
         apply: Some(apply),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            system_files: Some(system_files),
+            ..SystemPorts::default()
+        },
+        home: HomeReaders {
+            facts: Some(facts),
+            ..HomeReaders::default()
+        },
         ..Setup::default()
     });
 

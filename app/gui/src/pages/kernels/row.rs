@@ -10,8 +10,8 @@ use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, ListItem, RowState, Tone, actions_stacked, break_before_pill,
-    counted_disclosure, highlighted, named_pill_button, pill_width, push_height, queued_tag, rich,
+    ActionRow, ButtonKind, ListItem, PillButton, RowState, Tone, actions_stacked,
+    break_before_pill, counted_disclosure, highlighted, pill_width, push_height, queued_tag, rich,
     row_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
@@ -371,7 +371,9 @@ fn waiting_button(ui: &mut Ui, context: &PageContext<'_>, id: &str, row: &Row) -
 
     break_before_pill(ui, &text);
     ui.enabled_ui(!context.busy, |ui| {
-        named_pill_button(ui, &text, ButtonKind::Soft, &name)
+        PillButton::new(&text, ButtonKind::Soft)
+            .named(&name)
+            .show(ui)
     })
     .inner
 }
@@ -388,9 +390,8 @@ fn default_link(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
         &[("kernel", Arg::from(name))],
     );
 
-    let response = named_pill_button(ui, &text, ButtonKind::Soft, &label);
-
-    if response.clicked() {
+    let link = PillButton::new(&text, ButtonKind::Soft).named(&label);
+    if link.show(ui).clicked() {
         context
             .commands
             .send(BootCommand::Propose(row.kernel.name.clone()));

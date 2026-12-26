@@ -9,7 +9,6 @@ use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::Tally;
 use toolbox_core::features::tweaks::view::{Choices, Flip, Pick, flag_id, garuda_update_tally};
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
     ListItem, RowHeights, RowList, RowState, Select, dimmed, rich, section_heading, split_row,
     split_row_in,
@@ -28,6 +27,7 @@ use crate::pages::PageContext;
 use crate::pages::rows::{SWITCH_WIDTH, row_switch};
 use crate::pages::setting_row::Switch;
 use crate::pages::toggles::{estimate, shown_count};
+use crate::pages::tweaks::rows::text::RowText;
 
 const NARROW_CONTROL: f32 = tokens::Sizes::DEFAULT.setting_control_narrow;
 
@@ -125,7 +125,7 @@ pub fn unread(choices: &Choices) -> usize {
     .count()
 }
 
-fn section_title(ui: &mut Ui, title: &str, (tally, read): (Tally, bool)) {
+fn section_title(ui: &mut Ui, title: &str, tally: Tally, read: bool) {
     let count = shown_count(ui.ctx(), tally, read).unwrap_or_default();
     section_heading(ui, title, &count);
     ui.add_space(ui.tokens().sizes.heading_gap);
@@ -157,7 +157,7 @@ pub(super) fn shell_network(
         &matching,
         |ui, tweak, state| {
             let choice = tweak.what;
-            let row = (choice.glyph(), choice.text_id(), query);
+            let row = RowText::new(choice.glyph(), choice.text_id(), query);
             match choice {
                 Choice::Shell => pick_row(ui, context, row, &shells(&choices.shell)),
                 Choice::Dns => pick_row(ui, context, row, &dns_offer(&ctx, choices)),
@@ -173,7 +173,8 @@ pub(super) fn shell_network(
                     flip_row(
                         ui,
                         context,
-                        (choice.glyph(), choice.text_id(), state, query),
+                        row,
+                        state,
                         choices.hblock,
                         TweakCommand::Hblock,
                     );
@@ -211,16 +212,16 @@ pub fn garuda_update(
     }
 
     let title = i18n::text(&ctx, "tweaks-garuda-update");
-    let tally = garuda_update_tally(flags, |id| matches(&ctx, id, query));
-    section_title(ui, &title, tally);
+    let (tally, read) = garuda_update_tally(flags, |id| matches(&ctx, id, query));
+    section_title(ui, &title, tally, read);
     let _rows = tracing::trace_span!("rows").entered();
     RowList::new(super::GARUDA_UPDATE, &title, heights(ui)).show(
         ui,
         &matching,
         |ui, tweak, state| {
             let (flag, flip) = tweak.what;
-            let row = (flag_glyph(flag), tweak.id.as_ref(), state, query);
-            flip_row(ui, context, row, flip, |wish| {
+            let row = RowText::new(flag_glyph(flag), tweak.id.as_ref(), query);
+            flip_row(ui, context, row, state, flip, |wish| {
                 TweakCommand::Flag(flag, wish)
             });
         },
@@ -293,7 +294,7 @@ fn dns_offer<'a>(ctx: &Context, choices: &'a Choices) -> Offer<'a, DnsProvider> 
 fn pick_row<T>(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (glyph, id, query): (Icon, &str, &Needle),
+    text: RowText<'_>,
     Offer {
         pick,
         entries,
@@ -301,7 +302,7 @@ fn pick_row<T>(
     }: &Offer<'_, T>,
 ) {
     let ctx = ui.ctx().clone();
-    let title = i18n::text(&ctx, id);
+    let title = i18n::text(&ctx, text.id);
     let names: Vec<_> = entries
         .iter()
         .map(|entry| (entry.name.as_str(), None))
@@ -329,7 +330,7 @@ fn pick_row<T>(
         split_row(
             ui,
             NARROW_CONTROL,
-            |ui| lead(ui, (glyph, !known), (id, query), queued),
+            |ui| lead(ui, text, !known, queued),
             |ui| {
                 // Nothing to pick from is no control, so it reads as a
                 // fact rather than a dropdown that never opens.
@@ -362,11 +363,12 @@ fn pick_row<T>(
 fn flip_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (glyph, id, state, query): (Icon, &str, &RowState, &Needle),
+    text: RowText<'_>,
+    state: &RowState,
     flip: Flip,
     command: impl Fn(Toggle) -> TweakCommand,
 ) {
-    let title = i18n::text(ui.ctx(), id);
+    let title = i18n::text(ui.ctx(), text.id);
     let tag = flip.queued().then_some(if flip.on() {
         "toggles-turns-on"
     } else {
@@ -378,7 +380,7 @@ fn flip_row(
             ui,
             state.row,
             SWITCH_WIDTH,
-            |ui| lead(ui, (glyph, !flip.known()), (id, query), tag),
+            |ui| lead(ui, text, !flip.known(), tag),
             |ui| {
                 let toggle = Switch {
                     on: flip.on(),

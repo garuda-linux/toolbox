@@ -43,6 +43,13 @@ struct Kept {
     rows: IdSet,
 }
 
+/// A row and the list it belongs to.
+#[derive(Clone, Copy, Debug)]
+pub struct RowOf {
+    pub list: Id,
+    pub row: Id,
+}
+
 pub fn get(ui: &Ui, row: Id) -> RowMemory {
     ui.data(|data| data.get_temp::<RowMemory>(memory_id(row)))
         .unwrap_or_default()
@@ -55,7 +62,7 @@ pub fn write(ctx: &Context, row: Id, change: impl FnOnce(&mut RowMemory)) {
 
 /// [`write`] for a row of `list`, which the list then sweeps with the rest of
 /// its rows.
-pub fn update(ui: &Ui, (list, row): (Id, Id), change: impl FnOnce(&mut RowMemory)) {
+pub fn update(ui: &Ui, RowOf { list, row }: RowOf, change: impl FnOnce(&mut RowMemory)) {
     write(ui.ctx(), row, change);
     ui.data_mut(|data| {
         data.get_temp_mut_or_default::<Kept>(kept_id(list))

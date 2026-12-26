@@ -61,15 +61,16 @@ pub struct At {
     pub locked: bool,
 }
 
-/// Draws the sheet at its place over the page. `queue` is the least width of
-/// the queued changes and what draws them into the header. Returns the sheet's
+/// Draws the sheet at its place over the page. `queue` draws the queued
+/// changes into the header, at least `queue_least` wide. Returns the sheet's
 /// rect while any of it shows, so the footer and the toasts keep clear.
 pub fn show(
     ctx: &Context,
     at: At,
     console: &mut Console,
     commands: &CommandSender,
-    queue: (f32, impl FnOnce(&mut Ui)),
+    queue_least: f32,
+    queue: impl FnOnce(&mut Ui),
 ) -> Option<Rect> {
     let _ui = tracing::trace_span!("console ui").entered();
     let At {
@@ -97,7 +98,7 @@ pub fn show(
     let grip = i18n::text(ctx, "console-resize");
     let shown = sheet::show(ctx, place, &grip, frame, |ui| {
         ui.name_pane(&i18n::text(ui.ctx(), "pane-console"));
-        header::show(ui, console, sheet.mode, commands, queue);
+        header::show(ui, console, sheet.mode, commands, queue_least, queue);
         notices(ui, console, editing);
         older_app(ui, console, commands);
         output::share(ui, console, commands);

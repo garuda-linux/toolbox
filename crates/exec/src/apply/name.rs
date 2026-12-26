@@ -2,7 +2,7 @@
 
 use toolbox_plan::procedure::Invocation;
 
-pub(super) fn program_name(procedure: &[Invocation]) -> &'static str {
+pub(super) fn program_name<B>(procedure: &[Invocation<B>]) -> &'static str {
     procedure
         .first()
         .map_or("nothing", |invocation| match invocation {
@@ -13,6 +13,7 @@ pub(super) fn program_name(procedure: &[Invocation]) -> &'static str {
                 undoes: _,
             }
             | Invocation::Run(command)
+            | Invocation::WatchStart(command)
             | Invocation::RunRegardless(command)
             | Invocation::RunAccepting {
                 command,

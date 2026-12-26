@@ -1,22 +1,19 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use toolbox_plan::UnitName;
 
-use super::{
-    FailedUnitSource as _, Systemctl, UnitSource as _, list_args, parse_failed, parse_listed,
-};
+use super::{Systemctl, UnitSource as _, list_args, parse_listed};
 use crate::ProbeError;
 use crate::test_support::fake_program;
 
 /// The listings of the Lima VM, each from the argv of [`list_args`] with one
-/// `--state` added, or from `list-units --state=failed`.
+/// `--state` added.
 const LISTED_ENABLED: &str = include_str!("fixtures/enabled");
 const LISTED_ENABLED_RUNTIME: &str = include_str!("fixtures/enabled-runtime");
 const LISTED_MASKED: &str = include_str!("fixtures/masked");
 const LISTED_USER_ENABLED: &str = include_str!("fixtures/user-enabled");
 const LISTED_USER_MASKED: &str = include_str!("fixtures/user-masked");
-const LISTED_FAILED: &str = include_str!("fixtures/failed");
 /// The whole list of an installed Garuda, from the argv of [`list_args`].
 const INSTALLED: &str = include_str!("fixtures/installed/system");
 const INSTALLED_USER: &str = include_str!("fixtures/installed/user");
@@ -219,51 +216,6 @@ fn the_listing_asks_systemctl_once_per_scope() {
             "--plain"
         ]
     );
-}
-
-/// The Lima listing with a made-up blank line and summary appended.
-#[test]
-fn a_failed_unit_is_named_by_its_first_column() {
-    let output = format!("{LISTED_FAILED}\n2 loaded units listed.\n");
-
-    assert_eq!(
-        parse_failed(&output),
-        units(&["cloud-init-main.service", "toolbox-fixture-failed.service"])
-    );
-}
-
-#[test]
-fn the_failed_units_come_from_systemctl() {
-    let (_folder, program) = fake_program(LISTED_FAILED, "", 0);
-
-    assert_eq!(
-        Systemctl::with_program(program).failed_units(),
-        Ok(vec![
-            UnitName::new("cloud-init-main.service").unwrap(),
-            UnitName::new("toolbox-fixture-failed.service").unwrap(),
-        ])
-    );
-}
-
-/// Where systemd runs, a missing systemctl hides failed services. Without
-/// systemd there are none to hide.
-#[test]
-fn a_missing_systemctl_is_a_failure_only_where_systemd_runs() {
-    let booted = tempfile::tempdir().unwrap();
-    let missing = Systemctl::with_program("toolbox-system-no-such-program");
-    let beside = |path: PathBuf| Systemctl {
-        booted: path,
-        ..missing.clone()
-    };
-
-    let failed = beside(booted.path().to_path_buf()).failed_units();
-    let elsewhere = beside(booted.path().join("none")).failed_units();
-
-    assert!(
-        matches!(&failed, Err(error) if error.is_failure()),
-        "{failed:?}"
-    );
-    assert_eq!(elsewhere, Err(ProbeError::Unavailable));
 }
 
 /// systemctl prints nothing and exits 1 when it lists no unit (systemd 261.3

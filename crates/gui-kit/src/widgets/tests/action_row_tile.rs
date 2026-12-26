@@ -1,6 +1,6 @@
 use egui::Rect;
 
-use super::super::{ActionRow, ButtonKind, Place, card, card_row, pill_button};
+use super::super::{ActionRow, ButtonKind, PillButton, Place, card, card_row};
 use crate::fonts::FontFile;
 use crate::testing::{harness_with_font, painted_text, test_fonts, textured_rects};
 use crate::{icons, tokens};
@@ -25,7 +25,7 @@ pub(super) fn row_content(ui: &mut egui::Ui, detail: &str) -> Rect {
             ActionRow::new(icons::CHECKMARK, TITLE)
                 .detail(detail)
                 .show(ui, |ui| {
-                    _ = pill_button(ui, "Run now", ButtonKind::Soft);
+                    _ = PillButton::new("Run now", ButtonKind::Soft).show(ui);
                 });
         });
 

@@ -11,6 +11,7 @@ mod modules;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod user;
 mod user_config;
 
 use std::io;
@@ -26,14 +27,14 @@ pub use modules::edit_modprobe_blacklist;
 use rustix::io::Errno;
 pub use settings::{set_garuda_update_flag, shell_is_listed, write_dns_config, write_wifi_backend};
 use toolbox_fs::absent_as_none;
-use toolbox_plan::procedure::{Builtin, DATABASE_LOCK, SHELLS};
+use toolbox_plan::procedure::{DATABASE_LOCK, RootBuiltin, SHELLS};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::sdboot::KERNEL_CMDLINE;
 use toolbox_plan::{
-    DNS_CONFIG, GARUDA_UPDATE_CONFIG, HomeWrite, LOCALE_CONF, LOCALE_GEN, LocaleName,
-    MODPROBE_BLACKLIST, NETWORKMANAGER_CONF_D, ShellPath, StepId, Toggle, UserConfigEdit,
-    WIFI_BACKEND_CONFIG,
+    DNS_CONFIG, GARUDA_UPDATE_CONFIG, LOCALE_CONF, LOCALE_GEN, LocaleName, MODPROBE_BLACKLIST,
+    NETWORKMANAGER_CONF_D, ShellPath, StepId, WIFI_BACKEND_CONFIG,
 };
+pub use user::{home_write, user_config};
 pub use user_config::edit_user_config;
 
 use self::accounts::{check_home_move, require_free_home};
@@ -57,99 +58,99 @@ enum LockRemoval {
     },
 }
 
-/// Runs `builtin` against the system below `root` and the user's home
-/// `home`, and reports to `sink`. The helper has no home: edits of user
-/// files fail there.
+/// Runs `builtin` against the system below `root` and reports to `sink`.
 #[expect(
     clippy::too_many_lines,
     reason = "one arm per builtin, a new builtin fails to compile until it is run"
 )]
 pub fn execute(
     root: &Path,
-    home: Option<&Path>,
     step: StepId,
-    builtin: &Builtin,
+    builtin: &RootBuiltin,
     sink: &mut dyn EventSink,
 ) -> Outcome {
     match builtin {
-        Builtin::RemoveDatabaseLock => database_lock(root, step, sink),
-        Builtin::RemovePartialDownloads => downloads::removed(root, step, sink),
-        Builtin::InstallMirrorlist(mirrorlist) => {
+        RootBuiltin::RemoveDatabaseLock => database_lock(root, step, sink),
+        RootBuiltin::RemovePartialDownloads => downloads::removed(root, step, sink),
+        RootBuiltin::InstallMirrorlist(mirrorlist) => {
             mirrorlist_written(step, install_mirrorlist(root, mirrorlist), sink)
         }
-        Builtin::RequireListedShell(shell) => listed_shell(root, step, shell, sink),
-        Builtin::WriteDnsConfig(provider) => changed(
+        RootBuiltin::RequireListedShell(shell) => listed_shell(root, step, shell, sink),
+        RootBuiltin::WriteDnsConfig(provider) => changed(
             step,
             sink,
             &format!("/{NETWORKMANAGER_CONF_D}/{DNS_CONFIG}"),
             write_dns_config(root, *provider),
         ),
-        Builtin::WriteWifiBackend(backend) => changed(
+        RootBuiltin::WriteWifiBackend(backend) => changed(
             step,
             sink,
             &format!("/{NETWORKMANAGER_CONF_D}/{WIFI_BACKEND_CONFIG}"),
             write_wifi_backend(root, *backend),
         ),
-        Builtin::SetGarudaUpdateFlag { flag, on } => changed(
+        RootBuiltin::SetGarudaUpdateFlag { flag, on } => changed(
             step,
             sink,
             &format!("/{GARUDA_UPDATE_CONFIG}"),
             set_garuda_update_flag(root, *flag, *on),
         ),
-        Builtin::EditUserConfig { edit, on } => user_config(home, step, edit, *on, sink),
-        Builtin::EditLocaleGen { entry, on } => changed(
+        RootBuiltin::EditLocaleGen { entry, on } => changed(
             step,
             sink,
             &format!("/{LOCALE_GEN}"),
             edit_locale_gen(root, entry, *on),
         ),
-        Builtin::SetSystemLocale(locale) => system_locale(root, step, locale, sink),
-        Builtin::RequireOrdinaryUser(who) => accounts::require_ordinary_user(root, step, who, sink),
-        Builtin::CheckRemoval(removal) => accounts::check_removal(root, step, removal, sink),
-        Builtin::CheckHomeMove(who, change) => check_home_move(root, step, who, change, sink),
-        Builtin::RequireFreeHome(who, folder) => require_free_home(root, step, who, folder, sink),
-        Builtin::RequireSafeHome(folder) => accounts::require_safe_home(root, step, folder, sink),
-        Builtin::WriteConfigFile(write) => config_file::execute(root, step, write, sink),
-        Builtin::WriteHomeFile(write) => home_write(home, step, write, sink),
-        Builtin::EditModprobeBlacklist { module, on } => changed(
+        RootBuiltin::SetSystemLocale(locale) => system_locale(root, step, locale, sink),
+        RootBuiltin::RequireOrdinaryUser(who) => {
+            accounts::require_ordinary_user(root, step, who, sink)
+        }
+        RootBuiltin::CheckRemoval(removal) => accounts::check_removal(root, step, removal, sink),
+        RootBuiltin::CheckHomeMove(who, change) => check_home_move(root, step, who, change, sink),
+        RootBuiltin::RequireFreeHome(who, folder) => {
+            require_free_home(root, step, who, folder, sink)
+        }
+        RootBuiltin::RequireSafeHome(folder) => {
+            accounts::require_safe_home(root, step, folder, sink)
+        }
+        RootBuiltin::WriteConfigFile(write) => config_file::execute(root, step, write, sink),
+        RootBuiltin::EditModprobeBlacklist { module, on } => changed(
             step,
             sink,
             &format!("/{MODPROBE_BLACKLIST}"),
             edit_modprobe_blacklist(root, module, *on),
         ),
-        Builtin::EditGrubDefaults(settings) => grub::execute(root, step, settings, sink),
-        Builtin::EditLoaderConf(change) => changed(
+        RootBuiltin::EditGrubDefaults(settings) => grub::execute(root, step, settings, sink),
+        RootBuiltin::EditLoaderConf(change) => changed(
             step,
             sink,
             "loader.conf on the EFI system partition",
             loader::edit_loader_conf(root, change),
         ),
-        Builtin::WriteKernelCmdline(parameters) => changed(
+        RootBuiltin::WriteKernelCmdline(parameters) => changed(
             step,
             sink,
             &format!("/{KERNEL_CMDLINE}"),
             write_kernel_cmdline(root, parameters),
         ),
-        Builtin::PrepareRepairMount => repair::execute_prepare(root, step, sink),
-        Builtin::RequireInstalledSystem(need) => repair::execute_require(root, step, *need, sink),
-        Builtin::RecheckRepairDevices { system, work } => {
+        RootBuiltin::PrepareRepairMount => repair::execute_prepare(root, step, sink),
+        RootBuiltin::RequireInstalledSystem(need) => {
+            repair::execute_require(root, step, *need, sink)
+        }
+        RootBuiltin::RecheckRepairDevices { system, work } => {
             repair::execute_recheck(root, step, system, work, sink)
         }
         // They run programs, which only the runner can: `apply` hands them there.
-        Builtin::RebuildInitramfs { root: _ }
-        | Builtin::RebuildUkis { root: _ }
-        | Builtin::SnapshotBeforeMerges
-        | Builtin::MoveHome(_, _)
-        | Builtin::WatchStart(_)
-        | Builtin::ResolveMerge(_)
-        | Builtin::InstallBuilt {
+        RootBuiltin::RebuildInitramfs { root: _ }
+        | RootBuiltin::RebuildUkis { root: _ }
+        | RootBuiltin::SnapshotBeforeMerges
+        | RootBuiltin::MoveHome(_, _)
+        | RootBuiltin::ResolveMerge(_)
+        | RootBuiltin::InstallBuilt {
             run: _,
             packages: _,
             reason: _,
         }
-        | Builtin::BuildAur { base: _, run: _ }
-        | Builtin::ReviewAur { bases: _ }
-        | Builtin::RepairBootLoader { system: _, work: _ } => failure(step, sink, NEEDS_RUNNER),
+        | RootBuiltin::RepairBootLoader { system: _, work: _ } => failure(step, sink, NEEDS_RUNNER),
     }
 }
 
@@ -259,45 +260,6 @@ fn database_lock(root: &Path, step: StepId, sink: &mut dyn EventSink) -> Outcome
             step,
             sink,
             format!("cannot remove the pacman lock: {error}"),
-        ),
-    }
-}
-
-fn user_config(
-    home: Option<&Path>,
-    step: StepId,
-    edit: &UserConfigEdit,
-    on: Toggle,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    match home {
-        Some(home) => {
-            // The display form, with the leading `~/` the user knows.
-            let file = edit.path().to_string();
-
-            changed(step, sink, &file, edit_user_config(home, edit, on))
-        }
-        None => failure(
-            step,
-            sink,
-            format!("{edit} is a file of the user, so only the app may change it"),
-        ),
-    }
-}
-
-fn home_write(
-    home: Option<&Path>,
-    step: StepId,
-    write: &HomeWrite,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    let file = format!("~/{}", write.path.as_str());
-    match home {
-        Some(home) => changed(step, sink, &file, write_home_file(home, write)),
-        None => failure(
-            step,
-            sink,
-            format!("{file} is a file of the user, so only the app may write it"),
         ),
     }
 }

@@ -16,7 +16,7 @@ use toolbox_system::testing::notify::Recorder;
 use super::closing::ask_to_close;
 use super::settle::{edit_kdeglobals, removing_cowsay};
 use super::{finished, launch, send};
-use crate::app::{App, Setup};
+use crate::app::{App, SessionPorts, Setup};
 use crate::apply::{ApplyHandle, Listed, PlanId, Problem, Report};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page_service::{Owner, Run};
@@ -140,7 +140,10 @@ fn service_run(
     let (reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = launch(Setup {
         apply: Some(apply),
-        notifier,
+        session: SessionPorts {
+            notifier,
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

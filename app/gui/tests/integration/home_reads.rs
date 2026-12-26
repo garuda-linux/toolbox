@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
-use toolbox_gui::{App, Setup, reader, snapshot};
+use toolbox_gui::{App, HomeReaders, Setup, SystemPorts, reader, snapshot};
 use toolbox_services::programs::Programs;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -31,23 +31,29 @@ fn failing(system: Snapshot) -> (Harness<'static, App>, Runtime) {
             cc,
             Setup {
                 queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx.clone()),
-                    probe,
-                )),
-                status: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx.clone()),
-                    "status",
-                    status,
-                )),
-                programs: Some(reader::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(ctx),
-                    "programs",
-                    programs,
-                )),
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
+                home: HomeReaders {
+                    status: Some(reader::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(ctx.clone()),
+                        "status",
+                        status,
+                    )),
+                    programs: Some(reader::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(ctx),
+                        "programs",
+                        programs,
+                    )),
+                    ..HomeReaders::default()
+                },
                 ..Setup::default()
             },
         )

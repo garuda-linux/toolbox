@@ -1,6 +1,6 @@
 use egui::Ui;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, MIN_TEXT_WIDTH, icon_button, icon_button_width, pass_focus, pill_button_with_icon,
+    ButtonKind, MIN_TEXT_WIDTH, PillButton, icon_button, icon_button_width, pass_focus,
     pill_width_with_icon,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -63,7 +63,9 @@ impl Back {
     pub(super) fn show(&self, ui: &mut Ui, focused: bool) -> bool {
         let icon = icons::GO_PREVIOUS;
         let button = if self.as_text {
-            pill_button_with_icon(ui, &self.text, ButtonKind::Ghost, icon)
+            PillButton::new(&self.text, ButtonKind::Ghost)
+                .icon(icon)
+                .show(ui)
                 .accessible_name(&self.name)
         } else {
             icon_button(ui, icon, &self.name)

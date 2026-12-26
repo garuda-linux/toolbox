@@ -6,7 +6,7 @@ use toolbox_appmenu::{Entry, Item, Menu, Toggle};
 use toolbox_core::ChangeSet;
 use toolbox_gui::appmenu::{MenuBar, StartMenuBar};
 use toolbox_gui::command::{CommandSender, UiCommand};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, SessionPorts, Setup};
 use toolbox_services::page::PageId;
 use toolbox_services::queue::Queue;
 
@@ -38,12 +38,15 @@ fn launched(queue: Queue) -> (Harness<'static, App>, Recorded) {
     let clicks = Arc::clone(&recorded.clicks);
     let harness = launch(Setup {
         queue,
-        menu_bar: Some(StartMenuBar::new(move |_, commands| {
-            *clicks.lock() = Some(commands);
+        session: SessionPorts {
+            menu_bar: Some(StartMenuBar::new(move |_, commands| {
+                *clicks.lock() = Some(commands);
 
-            let bar: Box<dyn MenuBar> = Box::new(Bar(shown));
-            Some(bar)
-        })),
+                let bar: Box<dyn MenuBar> = Box::new(Bar(shown));
+                Some(bar)
+            })),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

@@ -23,14 +23,17 @@ pub(super) fn rows(
     send: Sink<'_>,
 ) {
     let none = ColourSchemeCatalog::default();
-    let shown = (
-        schemes.as_ref().unwrap_or(&none),
-        &view.settings.colours,
-        view.desktop,
-    );
-
-    scheme(ui, SchemeMode::Dark, shown, send);
-    scheme(ui, SchemeMode::Light, shown, send);
+    let catalog = schemes.as_ref().unwrap_or(&none);
+    for mode in [SchemeMode::Dark, SchemeMode::Light] {
+        scheme(
+            ui,
+            mode,
+            catalog,
+            &view.settings.colours,
+            &view.desktop,
+            send,
+        );
+    }
 
     if let Err(problem) = schemes {
         let title = i18n::text(ui.ctx(), "settings-schemes-unread");
@@ -43,7 +46,9 @@ pub(super) fn rows(
 fn scheme(
     ui: &mut Ui,
     mode: SchemeMode,
-    (catalog, colours, desktop): (&ColourSchemeCatalog, &Colours, Palettes),
+    catalog: &ColourSchemeCatalog,
+    colours: &Colours,
+    desktop: &Palettes,
     send: Sink<'_>,
 ) {
     let ctx = ui.ctx().clone();

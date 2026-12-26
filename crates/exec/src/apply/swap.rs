@@ -1,11 +1,11 @@
 //! The two steps that replace a package. A stop between them, or one that
 //! cuts either off, would leave neither package installed.
 
-use toolbox_plan::procedure::{Builtin, Command};
+use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{Caller, ConfigText, SecretInput, Step, StepId};
 
-use super::{EventSink, Procedure, Runner};
+use super::{BuiltinRunner, EventSink, Procedure, Runner};
 use crate::{QueryError, QueryKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,9 +38,9 @@ impl Part {
 }
 
 /// Runs every program to its end, also after a cancel.
-pub(super) struct Unstopped<'runner>(pub(super) &'runner mut dyn Runner);
+pub(super) struct Unstopped<'runner, B>(pub(super) &'runner mut dyn BuiltinRunner<B>);
 
-impl Runner for Unstopped<'_> {
+impl<B> Runner for Unstopped<'_, B> {
     fn run(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         self.0.run_always(step, command, sink)
     }
@@ -51,10 +51,6 @@ impl Runner for Unstopped<'_> {
 
     fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError> {
         self.0.query(command, kind)
-    }
-
-    fn builtin(&mut self, step: StepId, builtin: &Builtin, sink: &mut dyn EventSink) -> Outcome {
-        self.0.builtin(step, builtin, sink)
     }
 
     fn feed(
@@ -87,5 +83,11 @@ impl Runner for Unstopped<'_> {
 
     fn caller(&self) -> Option<Caller> {
         self.0.caller()
+    }
+}
+
+impl<B> BuiltinRunner<B> for Unstopped<'_, B> {
+    fn builtin(&mut self, step: StepId, builtin: &B, sink: &mut dyn EventSink) -> Outcome {
+        self.0.builtin(step, builtin, sink)
     }
 }

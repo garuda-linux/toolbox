@@ -13,7 +13,7 @@ use fluent_templates::LanguageIdentifier;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::toasts::{self, Toasts};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, PropertyTexts, empty_state, pill_button, property_list, rich,
+    ButtonKind, PillButton, PropertyTexts, empty_state, property_list, rich,
 };
 use toolbox_gui_kit::{icons, tokens};
 
@@ -157,7 +157,7 @@ fn state(ui: &mut Ui, dir: &Path) {
     ui.add_space(gap);
     let quit = text("missing-catalog-quit");
     if ui
-        .vertical_centered(|ui| pill_button(ui, &quit, ButtonKind::Soft).clicked())
+        .vertical_centered(|ui| PillButton::new(&quit, ButtonKind::Soft).show(ui).clicked())
         .inner
     {
         ctx.send_viewport_cmd(ViewportCommand::Close);

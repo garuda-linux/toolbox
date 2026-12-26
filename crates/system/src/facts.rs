@@ -14,11 +14,12 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 pub use machine::{DiskSpace, MachineSource, SystemMachine};
+use tokio::runtime::Handle;
 use toolbox_plan::{PackageName, UnitName};
 
 use crate::error::ProbeError;
 use crate::packages::{Libalpm, OrphanSource, PackageSource, SyncSource};
-use crate::units::{FailedUnitSource, Systemctl};
+use crate::systemd::{FailedUnitSource, FailedUnits};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PackageCount {
@@ -62,8 +63,9 @@ impl fmt::Debug for FactSources {
 }
 
 impl FactSources {
+    /// `runtime` waits for systemd's answer.
     #[must_use = "the sources do nothing until probed"]
-    pub fn system() -> Self {
+    pub fn system(runtime: Handle) -> Self {
         let alpm = Arc::new(Libalpm::system());
 
         Self {
@@ -71,7 +73,7 @@ impl FactSources {
             offered: Arc::<Libalpm>::clone(&alpm),
             orphans: alpm,
             machine: Arc::new(SystemMachine::system()),
-            units: Arc::new(Systemctl::new()),
+            units: Arc::new(FailedUnits::new(runtime)),
         }
     }
 }

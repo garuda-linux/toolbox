@@ -18,6 +18,7 @@ use super::setting_row::{Switch, Words, focused_switch_row, row, switch_row};
 use super::{PageContext, PageView};
 use crate::i18n;
 use crate::i18n::Arg;
+use crate::pages::settings::minutes::FieldWords;
 use crate::settings::{MotionChoice, SettingsCommand, SettingsView, ThemeChoice};
 
 const NARROW_CONTROL: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.setting_control_narrow;
@@ -130,7 +131,10 @@ impl SettingsPage {
         let minutes = view.settings.status.minutes();
         let field = &mut self.minutes;
         row(ui, Place::Rest, &words, MINUTES_WIDTH, |ui| {
-            let texts = (name.as_ref(), unit.as_ref());
+            let texts = FieldWords {
+                name: name.as_ref(),
+                unit: unit.as_ref(),
+            };
             if let Some(interval) = field.show(ui, minutes, texts, MINUTES_WIDTH) {
                 send(SettingsCommand::Refresh(interval));
             }

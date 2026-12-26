@@ -181,7 +181,7 @@ impl<'a> RowList<'a> {
 
                     let (height, response) = row::show(ui, place, item, &mut body);
                     roving.apply(ui, index, id, &response);
-                    check_place(ui, list, (&offsets, index), height);
+                    check_place(ui, list, &offsets, index, height);
                     at += height;
                 }
 
@@ -259,7 +259,7 @@ pub fn forget_rows(ctx: &egui::Context) {
 
 /// A drawn row whose height is not its place in the kept offsets, as
 /// after rows swapped places, makes them stale.
-fn check_place(ui: &Ui, list: Id, (offsets, index): (&Offsets, usize), height: f32) {
+fn check_place(ui: &Ui, list: Id, offsets: &Offsets, index: usize, height: f32) {
     let slot = offsets.top(index.saturating_add(1)) - offsets.top(index);
     if matches!(offsets, Offsets::Measured { bottoms: _ }) && (slot - height).abs() >= SETTLED {
         row::heights_changed(ui, list);

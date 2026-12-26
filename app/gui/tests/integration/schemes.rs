@@ -11,7 +11,7 @@ use toolbox_catalog::SchemeMode;
 use toolbox_config::{SettingChange, Settings};
 use toolbox_gui::settings::SettingsStore;
 use toolbox_gui::settings::testing::KeptSettings;
-use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_gui::{App, PreferencesSetup, Setup, StartState};
 use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::tokens::{self, LETTER_HUES, Tokens};
 use toolbox_gui_kit::widgets::{hue_of, paint_letter_tile};
@@ -34,13 +34,16 @@ fn app(
     let store = Arc::new(KeptSettings::default());
     let kept: Arc<dyn SettingsStore> = Arc::<KeptSettings>::clone(&store);
     let setup = Setup {
-        open: Some(page),
         catalogs: crate::discover::source_catalogs(),
         preferences: PreferencesSetup {
             desktop_blur: false,
             settings,
             store: Some(kept),
             ..PreferencesSetup::default()
+        },
+        start: StartState {
+            open: Some(page),
+            ..StartState::default()
         },
         ..Setup::default()
     };
@@ -196,7 +199,6 @@ fn pages_under_picked_schemes() {
 fn the_german_pickers_fit() {
     let store = Arc::new(KeptSettings::default());
     let setup = Setup {
-        open: Some(PageId::Settings),
         system_language: "de-DE".parse().unwrap(),
         catalogs: crate::discover::source_catalogs(),
         preferences: PreferencesSetup {
@@ -204,6 +206,10 @@ fn the_german_pickers_fit() {
             settings: picked(Some("catppuccin-macchiato"), Some("dracula-alucard")),
             store: Some(store),
             ..PreferencesSetup::default()
+        },
+        start: StartState {
+            open: Some(PageId::Settings),
+            ..StartState::default()
         },
         ..Setup::default()
     };

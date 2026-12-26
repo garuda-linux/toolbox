@@ -3,15 +3,13 @@
 //! a conditional request, keeps a trimmed copy in the cache folder and
 //! answers from it. Every text of the dump is cleaned before it is kept.
 //!
-//! HTTP sits behind [`Transport`] and time behind
+//! HTTP sits behind [`toolbox_https::Fetch`] and time behind
 //! [`toolbox_https::Clock`], so the rules are tested without a network.
-//! [`AurTransport`] is the real transport.
 
 mod cache;
 mod clean;
 mod dump;
 mod https;
-mod transport;
 
 use core::time::Duration;
 use std::io;
@@ -20,12 +18,10 @@ use std::sync::Arc;
 
 pub use cache::Cache;
 pub use dump::DumpError;
-pub use https::AurTransport;
 use jiff::Timestamp;
 pub use toolbox_cache::moment;
 use toolbox_https::RequestError;
 use toolbox_state::aur::AurIndex;
-pub use transport::{Answer, Transport};
 
 /// Spelled once, so the dump's address and the host the transport is
 /// pinned to cannot drift apart.

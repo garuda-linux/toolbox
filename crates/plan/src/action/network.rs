@@ -5,7 +5,7 @@
 mod tests;
 
 use super::{run, systemctl};
-use crate::procedure::{Accepted, Builtin, Command, Invocation, Program};
+use crate::procedure::{Accepted, Command, Invocation, Program, RootBuiltin, UserBuiltin};
 use crate::{DriverKind, HopLimit, HostName, KernelModule, PingCount, PingTimeout, Toggle};
 
 const NETWORK_MANAGER: &str = "NetworkManager.service";
@@ -57,7 +57,7 @@ pub(super) fn set_module_blacklisted(
     module: &KernelModule,
     blacklisted: Toggle,
 ) -> Vec<Invocation> {
-    vec![Invocation::Builtin(Builtin::EditModprobeBlacklist {
+    vec![Invocation::Builtin(RootBuiltin::EditModprobeBlacklist {
         module: module.clone(),
         on: blacklisted,
     })]
@@ -65,7 +65,11 @@ pub(super) fn set_module_blacklisted(
 
 /// `-W` is the wait for each answer. The host follows a `--`, and its
 /// rule keeps a leading `-` out anyway.
-pub fn ping(host: &HostName, count: PingCount, timeout: PingTimeout) -> Vec<Invocation> {
+pub fn ping(
+    host: &HostName,
+    count: PingCount,
+    timeout: PingTimeout,
+) -> Vec<Invocation<UserBuiltin>> {
     vec![run(Command::new(Program::Ping).args([
         "-c".to_owned(),
         count.to_string(),
@@ -76,7 +80,7 @@ pub fn ping(host: &HostName, count: PingCount, timeout: PingTimeout) -> Vec<Invo
     ]))]
 }
 
-pub fn traceroute(host: &HostName, max_hops: HopLimit) -> Vec<Invocation> {
+pub fn traceroute(host: &HostName, max_hops: HopLimit) -> Vec<Invocation<UserBuiltin>> {
     vec![run(Command::new(Program::Traceroute).args([
         "-m".to_owned(),
         max_hops.to_string(),

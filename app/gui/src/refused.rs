@@ -144,7 +144,8 @@ impl<T> AnySlot for Slot<T> {
 /// that asks it again.
 pub fn queue_or_refuse<R, S>(
     slot: &mut Slot<Refused<R, S>>,
-    (command, subject): (AppCommand, S),
+    command: AppCommand,
+    subject: S,
     changes: &ChangeSet,
     click: impl FnOnce(&mut ChangeSet) -> Result<(), R>,
 ) -> Handled {

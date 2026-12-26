@@ -6,8 +6,8 @@ mod title;
 use egui::{Align, Id, Layout, Ui, UiBuilder, Vec2, vec2};
 #[cfg(test)]
 pub use title::title_line_height;
+pub(super) use title::{Raise, capitals_in_line, last_descent, raised_column, slack_below};
 pub use title::{Wrap, title_beside, title_capitals_top, title_line};
-pub(super) use title::{capitals_in_line, last_descent, raised_column, slack_below};
 use title::{tail_id, title_tail};
 
 use super::card::in_card_row;
@@ -36,6 +36,29 @@ impl Measure for Vec2 {
     }
 }
 
+/// The room before a body, the width it may take and the height of its line.
+#[derive(Clone, Copy, Debug)]
+struct Unsqueezed {
+    lead: f32,
+    width: f32,
+    line: f32,
+}
+
+/// Where the controls of a row go, in points.
+#[derive(Clone, Copy, Debug)]
+struct ControlsBox {
+    width: f32,
+    height: f32,
+    /// The controls' height last frame, 0 before the first.
+    line: f32,
+    /// The room above the controls.
+    drop: f32,
+    /// The room before the controls.
+    lead: f32,
+    /// The room between two controls.
+    gap: f32,
+}
+
 /// The text's width beside controls `controls` wide in `full`, `gap` from
 /// them, `None` when that leaves it less than [`MIN_TEXT_WIDTH`] and the
 /// controls go below.
@@ -62,7 +85,8 @@ pub(super) fn moved(was: f32, now: f32) -> bool {
 /// A first measurement discards its pass, as [`remember`] does.
 pub(super) fn remember_width(
     ui: &Ui,
-    (row, field): (Id, Size),
+    row: Id,
+    field: Size,
     kept: Option<f32>,
     now: f32,
     reason: &'static str,
@@ -190,8 +214,14 @@ fn split_row_at<L, R>(
         let lead = (right_width - width_was).max(0.0);
         let (right, controls_height, controls_width) = controls_box(
             ui,
-            (right_width, height, controls_was),
-            (drop, lead, spacing.x),
+            ControlsBox {
+                width: right_width,
+                height,
+                line: controls_was,
+                drop,
+                lead,
+                gap: spacing.x,
+            },
             right,
         );
 
@@ -215,8 +245,14 @@ fn split_row_at<L, R>(
 /// seen and still end at the row's right edge.
 fn controls_box<R>(
     ui: &mut Ui,
-    (width, height, line): (f32, f32, f32),
-    (drop, lead, gap): (f32, f32, f32),
+    ControlsBox {
+        width,
+        height,
+        line,
+        drop,
+        lead,
+        gap,
+    }: ControlsBox,
     right: impl FnOnce(&mut Ui) -> R,
 ) -> (R, f32, f32) {
     ui.allocate_ui_with_layout(vec2(width, height), Layout::top_down(Align::Min), |ui| {
@@ -228,7 +264,7 @@ fn controls_box<R>(
         // every later frame. The row inside still centres a caption.
         let (inner, taken_width, taken_height) = unsqueezed_at(
             ui,
-            (lead, width, line),
+            Unsqueezed { lead, width, line },
             Layout::top_down(Align::Min),
             |ui| {
                 ui.spacing_mut().interact_size.y = line_height(ui, ui.spacing().interact_size.y);
@@ -251,7 +287,7 @@ fn controls_box<R>(
 /// lead then puts it back inside. Returns the width and height it took.
 fn unsqueezed_at<R>(
     ui: &mut Ui,
-    (lead, width, line): (f32, f32, f32),
+    Unsqueezed { lead, width, line }: Unsqueezed,
     layout: Layout,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, f32, f32) {
@@ -283,13 +319,21 @@ pub fn trailing<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
 
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
         let layout = Layout::left_to_right(Align::Center);
-        let (inner, width, _) = unsqueezed_at(ui, (lead, room, 0.0), layout, body);
+        let (inner, width, _) = unsqueezed_at(
+            ui,
+            Unsqueezed {
+                lead,
+                width: room,
+                line: 0.0,
+            },
+            layout,
+            body,
+        );
 
         remember_width(
             ui,
-            (row, |kept_row: &mut memory::RowMemory| {
-                &mut kept_row.trailing
-            }),
+            row,
+            |kept_row: &mut memory::RowMemory| &mut kept_row.trailing,
             width_was,
             width,
             "trailing width",

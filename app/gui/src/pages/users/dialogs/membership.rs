@@ -11,7 +11,7 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{GroupName, UserName};
 
-use super::{DialogKind, Next, click_refused, dialog, group_search, note};
+use super::{DialogKind, Next, Prompt, click_refused, dialog, group_search, note};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -72,8 +72,13 @@ impl Membership {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::Membership,
-            (&title, &confirm, ButtonKind::Primary),
-            (why.as_deref(), ready),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Primary,
+                why: why.as_deref(),
+                ready,
+            },
             |ui| {
                 note(ui, &i18n::text(ctx, "users-groups-note"));
                 ui.add_space(ui.spacing().item_spacing.y);

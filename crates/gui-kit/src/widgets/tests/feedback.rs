@@ -7,8 +7,8 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::loading::loading_dots;
 use super::super::{
-    ButtonKind, card, dimmed, empty_state, empty_state_action, loading_indicator, loading_label,
-    pill_button, refresh_button_busy, skeleton_rows,
+    ButtonKind, PillButton, card, dimmed, empty_state, empty_state_action, loading_indicator,
+    loading_label, refresh_button_busy, skeleton_rows,
 };
 use super::motion::repaint_delay;
 use crate::testing::{Cover, cover, freeze_shimmer, harness, repaints_once_settled};
@@ -142,8 +142,8 @@ fn feedback_in_both_themes() {
             );
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                pill_button(ui, "Cancel", ButtonKind::Soft);
-                pill_button(ui, "Remove all", ButtonKind::Danger);
+                PillButton::new("Cancel", ButtonKind::Soft).show(ui);
+                PillButton::new("Remove all", ButtonKind::Danger).show(ui);
             });
         });
 

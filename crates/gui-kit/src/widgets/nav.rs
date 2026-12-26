@@ -1,6 +1,6 @@
 //! The sidebar's entries and the labels of its groups.
 
-use egui::{Color32, Id, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
+use egui::{Color32, Id, Pos2, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::focus::{item_focus_line, selected_focus_ring};
 use super::press::{Pointer, item_fill, paint_item};
@@ -166,27 +166,30 @@ impl NavGroup {
     pub fn row(
         &self,
         ui: &mut Ui,
-        (index, icon, label): (usize, Icon, &str),
+        index: usize,
+        icon: Icon,
+        label: &str,
         selected: bool,
         look: NavLook,
     ) -> Response {
         let id = self.id.with(index);
         let member = Some((id, self.roving.is_stop(index)));
-        let response = row_in(ui, (icon, label), selected, look, member);
+        let response = row_in(ui, icon, label, selected, look, member);
         self.roving.take(ui, index, id, &response);
         response
     }
 }
 
 pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLook) -> Response {
-    row_in(ui, (icon, label), selected, look, None)
+    row_in(ui, icon, label, selected, look, None)
 }
 
 /// `member` is the entry's id in its [`NavGroup`] and whether it is the
 /// group's Tab stop.
 fn row_in(
     ui: &mut Ui,
-    (icon, label): (Icon, &str),
+    icon: Icon,
+    label: &str,
     selected: bool,
     look: NavLook,
     member: Option<(Id, bool)>,
@@ -249,7 +252,7 @@ fn row_in(
         if expanded {
             let text = rich(ui, label, Weight::Regular, BODY, ink);
             let text_left = glyph_rect.right() + ICON_GAP;
-            was_cut = paint_label(ui, rect, (text_left, middle), text, ink);
+            was_cut = paint_label(ui, rect, pos2(text_left, middle), text, ink);
         }
     }
 
@@ -345,19 +348,13 @@ pub(super) fn mark_selected(ui: &Ui, response: &Response, selected: bool) {
     });
 }
 
-/// Paints `text` from `left` to the padding of `rect`, its line box
-/// centred on `middle`. Returns whether it was cut.
-fn paint_label(
-    ui: &Ui,
-    rect: egui::Rect,
-    (left, middle): (f32, f32),
-    text: egui::RichText,
-    ink: Color32,
-) -> bool {
-    let room = (rect.right() - NAV_INSET - left).max(0.0);
+/// Paints `text` from `start` to the padding of `rect`, its line box
+/// centred on the height of `start`. Returns whether it was cut.
+fn paint_label(ui: &Ui, rect: egui::Rect, start: Pos2, text: egui::RichText, ink: Color32) -> bool {
+    let room = (rect.right() - NAV_INSET - start.x).max(0.0);
     let galley = cut(ui, text, room);
     let was_cut = galley.elided;
-    let at = pos2(left, middle - galley.size().y / 2.0);
+    let at = pos2(start.x, start.y - galley.size().y / 2.0);
     ui.painter().galley(at, galley, ink);
     was_cut
 }

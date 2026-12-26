@@ -259,14 +259,8 @@ fn after_an_apply_the_queue_keeps_only_what_the_system_lacks() {
     after.insert(InstalledPackages(["firefox".parse().unwrap()].into()));
 
     let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
-    settle(
-        &kept,
-        &after,
-        (&owners, &ChangeSet::default()),
-        |_| StepEnd::Well,
-        &[],
-    )
-    .unwrap();
+    let none = ChangeSet::default();
+    settle(&kept, &after, &owners, &none, |_| StepEnd::Well, &[]).unwrap();
 
     assert_eq!(kept.keys(), ["vlc"]);
 }
@@ -279,14 +273,8 @@ fn after_a_failed_apply_the_queue_keeps_what_the_system_lacks() {
     after.insert(InstalledPackages(["firefox".parse().unwrap()].into()));
     let (_, owners) = planned(&restore(&kept.saved().unwrap(), &Snapshot::default()));
 
-    settle(
-        &kept,
-        &after,
-        (&owners, &ChangeSet::default()),
-        |_| StepEnd::Badly,
-        &[],
-    )
-    .unwrap();
+    let none = ChangeSet::default();
+    settle(&kept, &after, &owners, &none, |_| StepEnd::Badly, &[]).unwrap();
     let failed: Vec<bool> = restore(&kept.saved().unwrap(), &after)
         .views()
         .iter()
@@ -341,14 +329,8 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
     let (_, owners) = planned(&changes);
 
     let after = super::ready::after(Snapshot::default(), &changes, &Image);
-    settle(
-        &kept,
-        &after,
-        (&owners, &ChangeSet::default()),
-        |_| StepEnd::Well,
-        &[],
-    )
-    .unwrap();
+    let none = ChangeSet::default();
+    settle(&kept, &after, &owners, &none, |_| StepEnd::Well, &[]).unwrap();
 
     assert_eq!(kept.keys(), Vec::<String>::new());
 }

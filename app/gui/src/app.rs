@@ -41,7 +41,9 @@ use self::apply_wait::ApplyWait;
 pub use self::preferences::PreferencesSetup;
 use self::preferences::{Desktop, Preferences};
 use self::services::{Holds, HoldsKey};
-pub use self::setup::{FIXED_VERSION, Setup};
+pub use self::setup::{
+    DesktopPorts, FIXED_VERSION, PagePorts, SessionPorts, Setup, StartState, SystemPorts,
+};
 use crate::apply::ApplyHandle;
 use crate::artwork::Artwork;
 use crate::boot::Boot;
@@ -52,7 +54,7 @@ use crate::configs::Configs;
 use crate::console::Console;
 use crate::desktop::{DesktopLook, Fonts};
 use crate::diagnostics::Diagnostics;
-use crate::home::{Home, HomeReaders, MergeReads};
+use crate::home::{Home, MergeReads};
 use crate::instance::Arrivals;
 use crate::kernels::Kernels;
 use crate::launch::ProgramStarter;
@@ -142,20 +144,18 @@ impl App {
 
         let prefs = Preferences::new(setup.preferences, setup.system_language);
         let catalogs = Arc::new(setup.catalogs);
-        let CommandBus { sender, receiver } = setup.commands.unwrap_or_default();
-        let mut maintenance = Maintenance::new(setup.maintenance, cc.egui_ctx.clone());
+        let CommandBus { sender, receiver } = setup.session.commands.unwrap_or_default();
+        let mut maintenance = Maintenance::new(setup.pages.maintenance, cc.egui_ctx.clone());
         maintenance.set_catalogs(Arc::clone(&catalogs));
-        maintenance.set_launcher(setup.launcher.clone());
-        let readers = HomeReaders {
-            status: setup.status,
-            facts: setup.facts,
-            news: setup.news,
-            programs: setup.programs,
-        };
+        maintenance.set_launcher(setup.session.launcher.clone());
+        let mut home = Home::new(
+            setup.home,
+            setup.session.power,
+            waking::repaint(cc.egui_ctx.clone()),
+        );
 
-        let mut home = Home::new(readers, setup.power, waking::repaint(cc.egui_ctx.clone()));
-        home.set_problem(setup.queue_problem);
-        if let Some(configs) = &setup.configs {
+        home.set_problem(setup.start.queue_problem);
+        if let Some(configs) = &setup.pages.configs {
             home.set_merge_reads(MergeReads::new(
                 configs.runtime.clone(),
                 waking::repaint(cc.egui_ctx.clone()),
@@ -166,12 +166,12 @@ impl App {
         let app = Self {
             pages: preferences::pages_for(&prefs),
             prefs,
-            state: kept::restored(cc, setup.state, setup.open),
+            state: kept::restored(cc, setup.start.state, setup.start.open),
             kept: None,
-            look: setup.look,
+            look: setup.desktop.look,
             fonts: Fonts::default(),
             glyphs: None,
-            menu_bar: crate::appmenu::Shown::start(setup.menu_bar, cc, &sender),
+            menu_bar: crate::appmenu::Shown::start(setup.session.menu_bar, cc, &sender),
             sender,
             receiver,
             palette: Palette::default(),
@@ -184,40 +184,40 @@ impl App {
             console: Console::knowing(ShareLink::known_of(setup.output_share.as_ref())),
             apply: setup.apply,
             apply_wait: ApplyWait::default(),
-            notifier: setup.notifier,
-            reading: match setup.snapshot {
+            notifier: setup.session.notifier,
+            reading: match setup.system.snapshot {
                 Some(_) => Reading::Loading { previous: None },
                 None => Reading::default(),
             },
-            snapshot: setup.snapshot,
-            system_files: setup.system_files,
+            snapshot: setup.system.snapshot,
+            system_files: setup.system.system_files,
             focused: true,
             catalogs: Arc::clone(&catalogs),
-            desktops: setup.desktops,
+            desktops: setup.desktop.desktops,
             version: setup.version,
             mode: setup.mode,
-            launcher: setup.launcher,
+            launcher: setup.session.launcher,
             services: Services {
                 home,
                 maintenance,
-                diagnostics: Diagnostics::new(setup.diagnostics),
-                boot: Boot::new(setup.boot, cc.egui_ctx.clone()),
-                network: Network::new(setup.network, cc.egui_ctx.clone()),
-                packages: Packages::new(setup.packages, cc.egui_ctx.clone()),
-                users: Users::new(setup.users, cc.egui_ctx.clone()),
-                configs: Configs::new(setup.configs, cc.egui_ctx.clone()),
-                boot_repair: BootRepair::new(setup.boot_repair, cc.egui_ctx.clone()),
+                diagnostics: Diagnostics::new(setup.pages.diagnostics),
+                boot: Boot::new(setup.pages.boot, cc.egui_ctx.clone()),
+                network: Network::new(setup.pages.network, cc.egui_ctx.clone()),
+                packages: Packages::new(setup.pages.packages, cc.egui_ctx.clone()),
+                users: Users::new(setup.pages.users, cc.egui_ctx.clone()),
+                configs: Configs::new(setup.pages.configs, cc.egui_ctx.clone()),
+                boot_repair: BootRepair::new(setup.pages.boot_repair, cc.egui_ctx.clone()),
                 toggle_pages: TogglePages::new(catalogs, cc.egui_ctx.clone()),
-                kernels: Kernels::new(setup.dkms),
-                units: Units::new(setup.units),
-                artwork: Artwork::new(setup.pictures),
+                kernels: Kernels::new(setup.system.dkms),
+                units: Units::new(setup.system.units),
+                artwork: Artwork::new(setup.desktop.pictures),
                 locales: Locales::default(),
                 waiting: Waiting::default(),
                 page: None,
                 rechecked: None,
             },
             output_share: setup.output_share,
-            arrivals: setup.arrivals,
+            arrivals: setup.session.arrivals,
             plans: Plans::default(),
             closing: closing::Closing::default(),
             seen: Arc::default(),
@@ -304,8 +304,8 @@ impl eframe::App for App {
         let _ui = tracing::trace_span!("app ui").entered();
         self.remember_page();
         self.drop_dismissed_apply();
-        let queue = (self.queue.changes(), self.queue.revision());
-        self.services.recheck(queue, &self.seen);
+        self.services
+            .recheck(self.queue.changes(), self.queue.revision(), &self.seen);
         let boot = &self.services.boot;
         let key = (self.queue.revision(), boot.menu_identity());
         let changes = self.views.get(&[], key, || {
@@ -333,7 +333,7 @@ impl eframe::App for App {
             desktops: &self.desktops,
             version: self.version,
             commands: &self.sender,
-            preferences: preferences::view(&self.prefs, (self.state.theme, self.state.motion)),
+            preferences: preferences::view(&self.prefs, self.state.theme, self.state.motion),
         };
 
         let view = shell::View {

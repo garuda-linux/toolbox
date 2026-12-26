@@ -13,8 +13,9 @@ use std::borrow::Cow;
 use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UserAction};
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
 
+use super::sides::{Side, on_off};
+use super::toggled;
 use super::units::USER_TEARDOWN;
-use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::{Guard, Guarded};
@@ -46,10 +47,10 @@ impl Domain for SystemUnitMasks {
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
         on_off(
             changes,
-            (Self::STAGE, |units| {
+            Side(Self::STAGE, |units| {
                 PlannedAction::Root(RootAction::UnmaskUnits { units })
             }),
-            (SYSTEM_MASK, |units| {
+            Side(SYSTEM_MASK, |units| {
                 PlannedAction::Root(RootAction::MaskUnits { units })
             }),
         )
@@ -87,10 +88,10 @@ impl Domain for UserUnitMasks {
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
         on_off(
             changes,
-            (Self::STAGE, |units| {
+            Side(Self::STAGE, |units| {
                 PlannedAction::User(UserAction::UnmaskUserUnits { units })
             }),
-            (USER_MASK, |units| {
+            Side(USER_MASK, |units| {
                 PlannedAction::User(UserAction::MaskUserUnits { units })
             }),
         )

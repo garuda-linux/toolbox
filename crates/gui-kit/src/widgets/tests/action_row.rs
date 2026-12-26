@@ -2,7 +2,7 @@ use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{ActionRow, ButtonKind, Place, actions_stacked, card_row, pill_button};
+use super::super::{ActionRow, ButtonKind, PillButton, Place, actions_stacked, card_row};
 use crate::icons;
 use crate::testing::{capitals_top, harness};
 
@@ -33,7 +33,7 @@ fn task_row(width: f32) -> egui_kittest::Harness<'static> {
         ActionRow::new(icons::CHECKMARK, "Update the system")
             .detail("Installs the newest versions of every package.")
             .show(ui, |ui| {
-                _ = pill_button(ui, "Run now", ButtonKind::Soft);
+                _ = PillButton::new("Run now", ButtonKind::Soft).show(ui);
             });
     });
 
@@ -91,7 +91,7 @@ fn several_actions_stay_on_one_line_beside_the_words() {
             .detail("Update now in the Console, or queue the update.")
             .show(ui, |ui| {
                 for name in ["Update now", "Queue update", "Show packages"] {
-                    _ = pill_button(ui, name, ButtonKind::Soft);
+                    _ = PillButton::new(name, ButtonKind::Soft).show(ui);
                 }
             });
     });
@@ -114,8 +114,8 @@ fn several_actions_stay_on_one_line_beside_the_words() {
 fn actions_beside_the_words_keep_the_order_they_were_added_in() {
     let mut harness = harness(700.0, 300.0).build_ui(|ui| {
         ActionRow::new(icons::CHECKMARK, "AUR updates available").show(ui, |ui| {
-            _ = pill_button(ui, "Update in Console", ButtonKind::Soft);
-            _ = pill_button(ui, "Show packages", ButtonKind::Soft);
+            _ = PillButton::new("Update in Console", ButtonKind::Soft).show(ui);
+            _ = PillButton::new("Show packages", ButtonKind::Soft).show(ui);
         });
     });
 
@@ -158,7 +158,7 @@ fn spaced() -> (Rect, Rect, Rect, Rect) {
         ActionRow::new(icons::CHECKMARK, "Update the system")
             .detail(detail)
             .show(ui, |ui| {
-                _ = pill_button(ui, "Run now", ButtonKind::Soft);
+                _ = PillButton::new("Run now", ButtonKind::Soft).show(ui);
             });
     });
 
@@ -219,7 +219,7 @@ fn row_height(queued: &'static str) -> f32 {
                         .detail("Installs the newest versions of every package.")
                         .queued(queued)
                         .show(ui, |ui| {
-                            _ = pill_button(ui, "Run now", ButtonKind::Soft);
+                            _ = PillButton::new("Run now", ButtonKind::Soft).show(ui);
                         });
                 })
                 .response
@@ -256,8 +256,8 @@ fn a_tall_row_keeps_its_actions_on_its_middle() {
                  rebuild after an update still finds what it needs.",
                 )
                 .show(ui, |ui| {
-                    _ = pill_button(ui, "Set as default…", ButtonKind::Soft);
-                    _ = pill_button(ui, "Remove", ButtonKind::Soft);
+                    _ = PillButton::new("Set as default…", ButtonKind::Soft).show(ui);
+                    _ = PillButton::new("Remove", ButtonKind::Soft).show(ui);
                 });
         });
     });
@@ -294,7 +294,7 @@ fn a_stacked_row_starts_its_actions_at_the_words_left_edge() {
                         ui.add_space(70.0);
                     }
 
-                    _ = pill_button(ui, "Remove", ButtonKind::Soft);
+                    _ = PillButton::new("Remove", ButtonKind::Soft).show(ui);
                 });
         });
     });
@@ -327,7 +327,7 @@ fn a_note_beside_an_action_is_centred_on_the_button() {
                 .detail("Delete every snapshot")
                 .show(ui, |ui| {
                     ui.label("Needs garuda-health");
-                    _ = pill_button(ui, "Run", ButtonKind::Soft);
+                    _ = PillButton::new("Run", ButtonKind::Soft).show(ui);
                 });
         });
     });

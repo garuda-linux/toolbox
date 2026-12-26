@@ -1,7 +1,7 @@
 use egui::{Align, Id, Label, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 
 use super::icon_tile::{ICON_EDGE, paint_icon};
-use super::layout::{self, raised_column, remember_width};
+use super::layout::{self, Raise, raised_column, remember_width};
 use super::list::memory::{self, RowMemory};
 use super::{Tone, queued_tag, rich, status_dot};
 use crate::fonts::{BODY, SMALL, Weight};
@@ -114,8 +114,7 @@ impl<'text> ActionRow<'text> {
         let actions_width = known.unwrap_or_default();
         let sizes = tokens::current(ui.ctx()).sizes;
         let (tile_gap, actions_gap) = (sizes.picture_gap, sizes.text_to_control);
-        let edge = ICON_EDGE;
-        let full = ui.available_width() - edge - tile_gap;
+        let full = ui.available_width() - ICON_EDGE - tile_gap;
         let fits = layout::beside(full, actions_width, actions_gap);
         let words_room = fits.filter(|_| actions.is_some());
 
@@ -127,38 +126,40 @@ impl<'text> ActionRow<'text> {
         let raised_id = row.with("raised");
         let words_height = words_was.unwrap_or_default();
         let actions_height = words_room.and(height_was).unwrap_or_default();
-        let line = edge.max(actions_height).max(words_height);
+        let line = ICON_EDGE.max(actions_height).max(words_height);
         let block = if words_room.is_some() {
             line
         } else {
-            edge.max(words_height)
+            ICON_EDGE.max(words_height)
         };
 
-        let words_drop = ((block - words_height) / 2.0).max(0.0);
+        let rise = -((block - words_height) / 2.0).max(0.0);
+        let at = |width| Raise { rise, width };
         let top = ui.cursor().top();
 
         let drawn = ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = tile_gap;
-            let (slot, _) = ui.allocate_exact_size(Vec2::splat(edge), Sense::hover());
+            let (slot, _) = ui.allocate_exact_size(Vec2::splat(ICON_EDGE), Sense::hover());
             ui.spacing_mut().item_spacing.x = actions_gap;
             let Some(words_room) = words_room else {
                 let width = ui.available_width();
-                raised(ui, (-words_drop, width), raised_id, |ui| {
-                    self.stacked(ui, (actions, body), (row, known, words_was));
+                raised(ui, at(width), raised_id, |ui| {
+                    self.stacked(ui, row, actions, body);
                 });
                 return slot;
             };
 
-            let words = raised(ui, (-words_drop, words_room), raised_id, |ui| {
+            let words = raised(ui, at(words_room), raised_id, |ui| {
                 ui.set_width(words_room);
                 self.words(ui, body);
             });
 
             remember_width(
                 ui,
-                (row, |kept_row: &mut RowMemory| &mut kept_row.words),
+                row,
+                |kept_row: &mut RowMemory| &mut kept_row.words,
                 words_was,
-                words - words_drop,
+                words + rise,
                 HEIGHT_REASON,
             );
 
@@ -182,14 +183,18 @@ impl<'text> ActionRow<'text> {
     fn stacked(
         self,
         ui: &mut Ui,
-        (actions, body): (Option<impl FnOnce(&mut Ui)>, Option<impl FnOnce(&mut Ui)>),
-        (row, known, words_was): (Id, Option<f32>, Option<f32>),
+        row: Id,
+        actions: Option<impl FnOnce(&mut Ui)>,
+        body: Option<impl FnOnce(&mut Ui)>,
     ) {
+        let kept = memory::get(ui, row);
+        let (known, words_was) = (kept.actions_width, kept.words);
         ui.vertical(|ui| {
             self.words(ui, body);
             remember_width(
                 ui,
-                (row, |kept_row: &mut RowMemory| &mut kept_row.words),
+                row,
+                |kept_row: &mut RowMemory| &mut kept_row.words,
                 words_was,
                 ui.min_rect().height(),
                 HEIGHT_REASON,
@@ -224,7 +229,8 @@ impl<'text> ActionRow<'text> {
                 if !one_line || known.is_none() {
                     remember_width(
                         ui,
-                        (row, |kept_row: &mut RowMemory| &mut kept_row.actions_width),
+                        row,
+                        |kept_row: &mut RowMemory| &mut kept_row.actions_width,
                         known,
                         width,
                         WIDTH_REASON,
@@ -297,7 +303,8 @@ fn actions_beside(ui: &mut Ui, line: f32, measures: Measures, actions: impl FnOn
 
     // Only the width and the height below the cursor are allocated, so the
     // controls after the words keep the rest of the row.
-    let (mut column, room_rect) = raised_column(ui, (rise, room), row.with("actions"));
+    let (mut column, room_rect) =
+        raised_column(ui, Raise { rise, width: room }, row.with("actions"));
 
     // Centred on the tallest control of the last frame, so a note before a
     // button sits on the button's middle.
@@ -320,14 +327,16 @@ fn actions_beside(ui: &mut Ui, line: f32, measures: Measures, actions: impl FnOn
 
     remember_width(
         ui,
-        (row, |kept_row: &mut RowMemory| &mut kept_row.actions_width),
+        row,
+        |kept_row: &mut RowMemory| &mut kept_row.actions_width,
         width_was,
         taken.width(),
         WIDTH_REASON,
     );
     remember_width(
         ui,
-        (row, |kept_row: &mut RowMemory| &mut kept_row.actions_height),
+        row,
+        |kept_row: &mut RowMemory| &mut kept_row.actions_height,
         height_was,
         taken.height(),
         HEIGHT_REASON,
@@ -354,8 +363,8 @@ fn stacked_id(row: Id) -> Id {
 /// `body` drawn `rise` points above the cursor, or below it for a negative
 /// `rise`, in a column `width` wide, taking room only for what reaches
 /// below the cursor. Returns that height, `rise` included.
-fn raised(ui: &mut Ui, (rise, width): (f32, f32), id: Id, body: impl FnOnce(&mut Ui)) -> f32 {
-    let (mut child, room) = raised_column(ui, (rise, width), id);
+fn raised(ui: &mut Ui, Raise { rise, width }: Raise, id: Id, body: impl FnOnce(&mut Ui)) -> f32 {
+    let (mut child, room) = raised_column(ui, Raise { rise, width }, id);
     body(&mut child);
 
     let below = (child.min_rect().bottom() - room.top()).max(0.0);

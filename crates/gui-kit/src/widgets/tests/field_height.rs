@@ -125,7 +125,7 @@ fn a_search_field_and_a_push_button_in_one_row_share_their_edges() {
                 };
 
                 search_field(ui, "row-search", text, texts, 300.0);
-                pill_button(ui, "Copy Report", ButtonKind::Primary);
+                PillButton::new("Copy Report", ButtonKind::Primary).show(ui);
             });
         },
         String::new(),

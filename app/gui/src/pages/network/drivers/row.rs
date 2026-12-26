@@ -7,8 +7,7 @@ use egui::{Label, Ui};
 use toolbox_core::features::network::{DriverDetail, DriverRow, switches_drivers};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowState, Tone, Wrap, named_pill_button, rich, row_menu, split_row, status_dot,
-    title_line,
+    ButtonKind, PillButton, RowState, Tone, Wrap, rich, row_menu, split_row, status_dot, title_line,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::Toggle;
@@ -21,11 +20,7 @@ use crate::pages::PageContext;
 use crate::pages::rows::action_name;
 use crate::pages::rows::more::item;
 
-pub(super) fn show(
-    ui: &mut Ui,
-    context: &PageContext<'_>,
-    (driver, state): (&DriverRow, &RowState),
-) {
+pub(super) fn show(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow, state: &RowState) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
     split_row(
@@ -72,7 +67,7 @@ pub(super) fn show(
                 );
             }
         },
-        |ui| buttons(ui, context, (driver, state)),
+        |ui| buttons(ui, context, driver, state),
     );
 }
 
@@ -92,7 +87,7 @@ fn detail(ctx: &egui::Context, driver: &DriverRow) -> Cow<'static, str> {
 
 /// Load or Unload, which run at once, and the blacklist, which queues, in
 /// the ⋮ menu.
-fn buttons(ui: &mut Ui, context: &PageContext<'_>, (driver, state): (&DriverRow, &RowState)) {
+fn buttons(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow, state: &RowState) {
     if let Some(action) = driver.blacklist_action() {
         let name = [("name", Arg::from(driver.name.as_str()))];
         let more = i18n::text_with(ui.ctx(), "row-more", &name);
@@ -107,13 +102,13 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, (driver, state): (&DriverRow,
     }
 
     if switches_drivers(context.snapshot) {
-        load_button(ui, context, (driver, state));
+        load_button(ui, context, driver, state);
     }
 }
 
 /// A click on the button or `Space` on the focused row, but no click beside
 /// the button.
-fn load_button(ui: &mut Ui, context: &PageContext<'_>, (driver, state): (&DriverRow, &RowState)) {
+fn load_button(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow, state: &RowState) {
     let ctx = ui.ctx().clone();
     let load = if driver.loaded() {
         "network-driver-unload-ask"
@@ -125,7 +120,9 @@ fn load_button(ui: &mut Ui, context: &PageContext<'_>, (driver, state): (&Driver
     let name = action_name(&ctx, &text, driver.name.as_str());
     let button = ui
         .enabled_ui(!context.busy, |ui| {
-            named_pill_button(ui, &text, ButtonKind::Soft, &name)
+            PillButton::new(&text, ButtonKind::Soft)
+                .named(&name)
+                .show(ui)
         })
         .inner;
 

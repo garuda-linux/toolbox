@@ -9,7 +9,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, WifiBackend};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -66,14 +66,20 @@ pub fn tweaks_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Runt
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
                 catalogs,
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
                 ..Setup::default()
             },
         )

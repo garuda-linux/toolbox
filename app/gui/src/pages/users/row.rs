@@ -6,9 +6,9 @@ use toolbox_core::features::users::view::LockAction;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowHeights, RowState, Tone, Wrap, icon_button_width, line, menu_item,
-    named_pill_button, pill_width, push_height, rich, row_height, row_menu, split_row_in,
-    status_dot, status_dot_width, text_block_height_with, title_beside, title_line,
+    ButtonKind, PillButton, RowHeights, RowState, Tone, Wrap, icon_button_width, line, menu_item,
+    pill_width, push_height, rich, row_height, row_menu, split_row_in, status_dot,
+    status_dot_width, text_block_height_with, title_beside, title_line,
 };
 use toolbox_plan::Toggle;
 
@@ -42,7 +42,8 @@ pub fn heights(ui: &Ui) -> RowHeights {
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (row, state): (&UserRow, &RowState),
+    row: &UserRow,
+    state: &RowState,
     dialog: &mut Option<Dialog>,
 ) {
     let focused = state.response.has_focus();
@@ -62,7 +63,7 @@ pub fn show(
         state.row,
         reserved,
         |ui| words(ui, context, row),
-        |ui| controls(ui, context, (row, state), dialog),
+        |ui| controls(ui, context, row, state, dialog),
     );
 }
 
@@ -154,7 +155,8 @@ fn words(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow) {
 fn controls(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (row, state): (&UserRow, &RowState),
+    row: &UserRow,
+    state: &RowState,
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
@@ -185,7 +187,10 @@ fn controls(
     if row.queued.removal.is_some() {
         let label = text("users-keep");
         let keep_name = action_name(&ctx, &label, name.as_str());
-        let keep = named_pill_button(ui, &label, ButtonKind::Soft, &keep_name);
+        let keep = PillButton::new(&label, ButtonKind::Soft)
+            .named(&keep_name)
+            .show(ui);
+
         if keep.clicked() || asked {
             context.commands.send(UsersCommand::Keep(name.clone()));
         }
@@ -194,7 +199,10 @@ fn controls(
         // for a screen reader.
         let user = [("user", Arg::from(name.as_str()))];
         let edit_name = i18n::text_with(&ctx, "users-edit-named", &user);
-        let edit = named_pill_button(ui, &text("users-edit"), ButtonKind::Soft, &edit_name);
+        let edit = PillButton::new(&text("users-edit"), ButtonKind::Soft)
+            .named(&edit_name)
+            .show(ui);
+
         if edit.clicked() || asked {
             *dialog = Some(Dialog::Edit(Edit::new(row)));
         }

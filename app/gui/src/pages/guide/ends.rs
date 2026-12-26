@@ -7,9 +7,7 @@ use std::borrow::Cow;
 use egui::{Align, Layout, RichText, TextStyle, TextWrapMode, Ui, WidgetText};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
-use toolbox_gui_kit::widgets::{
-    ButtonKind, named_pill_button, pill_width, rich, wrapped_text_link,
-};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, pill_width, rich, wrapped_text_link};
 use toolbox_guide::{Guide, Link, Page};
 
 use crate::command::UiCommand;
@@ -80,7 +78,11 @@ pub(super) fn top_line(ui: &mut Ui, page: &Page, context: &PageContext<'_>) {
 }
 
 fn open_button(ui: &mut Ui, label: &str, target: PageId, context: &PageContext<'_>) {
-    if named_pill_button(ui, label, ButtonKind::Soft, label).clicked() {
+    if PillButton::new(label, ButtonKind::Soft)
+        .named(label)
+        .show(ui)
+        .clicked()
+    {
         context.commands.send(UiCommand::Navigate(target));
     }
 }

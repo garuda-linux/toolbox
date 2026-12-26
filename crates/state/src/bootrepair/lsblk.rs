@@ -203,7 +203,7 @@ fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
     };
 
     if let Some(root) = root {
-        add_system(node, (root, file_system), place, inventory);
+        add_system(node, root, file_system, place, inventory);
     }
 
     for child in &node.children {
@@ -215,7 +215,8 @@ fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
 /// of them: one system then, on all those disks.
 fn add_system(
     node: &Node,
-    (root, file_system): (RepairRoot, Option<FileSystem>),
+    root: RepairRoot,
+    file_system: Option<FileSystem>,
     place: &Place<'_>,
     inventory: &mut Inventory,
 ) {

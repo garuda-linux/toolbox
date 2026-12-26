@@ -5,8 +5,8 @@ use toolbox_core::features::boot::{Flag, kernel};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, card, card_row, field_note, locked_tag, pill_button, pill_width,
-    push_height, removable_tag, rich, text_field,
+    ButtonKind, PillButton, Place, card, card_row, field_note, locked_tag, pill_width, push_height,
+    removable_tag, rich, text_field,
 };
 use toolbox_plan::{Toggle, VariantArray as _};
 use toolbox_state::boot::{CmdlineSource, SdBootKernel};
@@ -24,7 +24,8 @@ pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
     page: &Page,
-    (typed, problem): (&mut String, Option<&str>),
+    typed: &mut String,
+    problem: Option<&str>,
 ) -> Option<String> {
     let ctx = ui.ctx().clone();
     let sdboot = kernel(context.snapshot);
@@ -49,7 +50,7 @@ pub fn show(
     }
 
     card(ui, |ui| {
-        let added = parameters(ui, context, page, sdboot, (typed, problem));
+        let added = parameters(ui, context, page, sdboot, typed, problem);
         let queued_flags = page.flags_queued();
         for &flag in Flag::VARIANTS {
             let on = page.flag(flag);
@@ -70,7 +71,8 @@ fn parameters(
     context: &PageContext<'_>,
     page: &Page,
     sdboot: Option<&SdBootKernel>,
-    (typed, problem): (&mut String, Option<&str>),
+    typed: &mut String,
+    problem: Option<&str>,
 ) -> Option<String> {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, "boot-parameters");
@@ -129,7 +131,7 @@ fn parameters(
                 field.request_focus();
             }
 
-            let clicked = pill_button(ui, &add, ButtonKind::Soft).clicked();
+            let clicked = PillButton::new(&add, ButtonKind::Soft).show(ui).clicked();
             if (entered || clicked) && !typed.trim().is_empty() {
                 added = Some(typed.trim().to_owned());
             }

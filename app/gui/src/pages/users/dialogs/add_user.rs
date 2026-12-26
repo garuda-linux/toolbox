@@ -27,7 +27,7 @@ use toolbox_plan::{AccountKind, FullName, GroupName, NewUser, UserName};
 
 use super::password::PasswordPair;
 use super::shell::{ShellDefault, shell_choice};
-use super::{DialogKind, Next, check_with_note, dialog, field, note};
+use super::{DialogKind, FieldTexts, Next, Prompt, check_with_note, dialog, field, note};
 use crate::command::UsersCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -92,8 +92,13 @@ impl AddUser {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::AddUser,
-            (&title, &confirm, ButtonKind::Primary),
-            (why.as_deref(), ready),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Primary,
+                why: why.as_deref(),
+                ready,
+            },
             |ui| {
                 // It is about the whole dialog. Under the last option it
                 // read as that option's description.
@@ -253,7 +258,10 @@ impl AddUser {
 
         let full_name = field(
             ui,
-            (&full_labels.0, &full_labels.1),
+            FieldTexts {
+                label: &full_labels.0,
+                hint: &full_labels.1,
+            },
             &mut self.full_name,
             problems.full_name.as_deref(),
         );
@@ -265,7 +273,10 @@ impl AddUser {
         let login_labels = (text("users-field-name"), text("users-field-name-hint"));
         let login = field(
             ui,
-            (&login_labels.0, &login_labels.1),
+            FieldTexts {
+                label: &login_labels.0,
+                hint: &login_labels.1,
+            },
             &mut self.name,
             problems.name.as_deref(),
         );

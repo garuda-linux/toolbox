@@ -7,8 +7,8 @@ use std::sync::Arc;
 use egui::{Align, Id, Label, Layout, Ui, vec2};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, Tone, banner, confirm_buttons, icon_button_width,
-    loading_label, menu_button, menu_item, pill_button, pill_width, push_height, rich,
+    ButtonKind, Confirmation, DialogWidth, Modal, PillButton, Tone, banner, confirm_buttons,
+    icon_button_width, loading_label, menu_button, menu_item, pill_width, push_height, rich,
 };
 use toolbox_gui_kit::{UiExt as _, toasts};
 use toolbox_privatebin::{Paste, SERVER};
@@ -101,7 +101,10 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
             },
         );
 
-        if pill_button(ui, &copy_link, ButtonKind::Primary).clicked() {
+        if PillButton::new(&copy_link, ButtonKind::Primary)
+            .show(ui)
+            .clicked()
+        {
             copy(
                 &ctx,
                 view.commands,
@@ -110,7 +113,7 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
             );
         }
 
-        if pill_button(ui, &hide, ButtonKind::Soft).clicked() {
+        if PillButton::new(&hide, ButtonKind::Soft).show(ui).clicked() {
             view.commands.send(view.hide.clone());
         }
 

@@ -72,7 +72,7 @@ pub(crate) fn user_rows(
         .users
         .iter()
         .filter(|user| !regular_only || user.is_regular())
-        .map(|user| user_row(user, &memberships, snapshot, (changes, &queued)))
+        .map(|user| user_row(user, &memberships, snapshot, changes, &queued))
         .collect()
 }
 
@@ -80,7 +80,8 @@ fn user_row(
     user: &User,
     memberships: &Memberships<'_>,
     snapshot: &Snapshot,
-    (changes, queued): (&ChangeSet, &[(Membership, bool)]),
+    changes: &ChangeSet,
+    queued: &[(Membership, bool)],
 ) -> UserRow {
     UserRow {
         user: user.clone(),

@@ -9,8 +9,8 @@ use toolbox_core::features::merges::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, Side, SidePick, Sides, above_answers, confirm_buttons_why,
-    pill_button, rich, show_paged,
+    ButtonKind, Confirmation, PillButton, Side, SidePick, Sides, above_answers,
+    confirm_buttons_why, rich, show_paged,
 };
 use toolbox_plan::{CopyKind, InvalidConfigTextError, MergeCopy, Resolution};
 
@@ -50,7 +50,7 @@ pub(super) fn show(
                 ui,
                 |ui| {
                     words(ui);
-                    let all = every_change(ui, files, (comparison, picks), merged);
+                    let all = every_change(ui, files, comparison, picks, merged);
                     ui.add_space(ui.tokens().sizes.control_gap);
                     let one = columns(ui, files.copy, picks, comparison);
                     all.or(one)
@@ -68,7 +68,8 @@ pub(super) fn show(
 fn every_change(
     ui: &mut Ui,
     files: &Files<'_>,
-    (comparison, picks): (&Comparison, &[Pick]),
+    comparison: &Comparison,
+    picks: &[Pick],
     merged: &Merged,
 ) -> Option<Asked> {
     let ctx = ui.ctx().clone();
@@ -86,15 +87,24 @@ fn every_change(
     ui.horizontal_wrapped(|ui| {
         ui.label(rich(ui, &taken, Weight::Plain, BODY, ui.tokens().secondary));
 
-        if pill_button(ui, &label("home-merges-keep-all"), ButtonKind::Soft).clicked() {
+        if PillButton::new(&label("home-merges-keep-all"), ButtonKind::Soft)
+            .show(ui)
+            .clicked()
+        {
             asked = Some(Asked::All(Pick::Keep));
         }
 
-        if pill_button(ui, &label("home-merges-take-all"), ButtonKind::Soft).clicked() {
+        if PillButton::new(&label("home-merges-take-all"), ButtonKind::Soft)
+            .show(ui)
+            .clicked()
+        {
             asked = Some(Asked::All(Pick::Take));
         }
 
-        if pill_button(ui, &label("home-merges-edit"), ButtonKind::Soft).clicked() {
+        if PillButton::new(&label("home-merges-edit"), ButtonKind::Soft)
+            .show(ui)
+            .clicked()
+        {
             asked = Some(Asked::Edit(edit_start(
                 merged.as_ref().ok(),
                 files.current,
@@ -134,7 +144,7 @@ fn columns(
             .id_salt(("toolbox_gui::home::merges::changes", copy.as_str()))
             .min_scrolled_height(least)
             .auto_shrink([false, false]),
-        |ui| Sides::show(ui, |sides| rows(sides, &ctx, copy, (comparison, picks))),
+        |ui| Sides::show(ui, |sides| rows(sides, &ctx, copy, comparison, picks)),
     )
     .inner
 }
@@ -143,7 +153,8 @@ fn rows(
     sides: &mut Sides<'_>,
     ctx: &egui::Context,
     copy: &MergeCopy,
-    (comparison, picks): (&Comparison, &[Pick]),
+    comparison: &Comparison,
+    picks: &[Pick],
 ) -> Option<Asked> {
     let keep = i18n::text(ctx, "home-merges-keep");
     let take = i18n::text(ctx, take_id(copy.kind()));

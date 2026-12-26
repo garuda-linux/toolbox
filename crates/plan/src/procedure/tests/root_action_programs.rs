@@ -1,7 +1,9 @@
 use strum::VariantArray as _;
 
 use super::root_actions::every_root_action;
-use crate::procedure::{Builtin, Command, Invocation, Program, initramfs_rebuilds, uki_rebuilds};
+use crate::procedure::{
+    Command, Invocation, Program, RootBuiltin, initramfs_rebuilds, uki_rebuilds,
+};
 use crate::sdboot::EspPlace;
 use crate::{Editor, InstalledLoader, boot_loader_steps};
 
@@ -29,6 +31,7 @@ fn programs(invocation: &Invocation) -> Vec<Program> {
             failure: _,
         }
         | Invocation::Always(command)
+        | Invocation::WatchStart(command)
         | Invocation::Cleanup {
             command,
             leftover: _,
@@ -59,54 +62,53 @@ fn programs(invocation: &Invocation) -> Vec<Program> {
     }
 }
 
-fn builtin_programs(builtin: &Builtin) -> Vec<Program> {
+fn builtin_programs(builtin: &RootBuiltin) -> Vec<Program> {
     match builtin {
-        Builtin::RebuildInitramfs { root: _ } => {
+        RootBuiltin::RebuildInitramfs { root: _ } => {
             initramfs_rebuilds().iter().map(Command::program).collect()
         }
-        Builtin::RebuildUkis { root: _ } => uki_rebuilds().iter().map(Command::program).collect(),
-        Builtin::WatchStart(show) => vec![show.program()],
-        Builtin::MoveHome(_, _) => vec![Program::Usermod],
-        Builtin::SnapshotBeforeMerges => vec![crate::merge::snapshot().program()],
-        Builtin::InstallBuilt {
+        RootBuiltin::RebuildUkis { root: _ } => {
+            uki_rebuilds().iter().map(Command::program).collect()
+        }
+        RootBuiltin::MoveHome(_, _) => vec![Program::Usermod],
+        RootBuiltin::SnapshotBeforeMerges => vec![crate::merge::snapshot().program()],
+        RootBuiltin::InstallBuilt {
             run: _,
             packages: _,
             reason: _,
         } => vec![Program::Pacman],
-        Builtin::BuildAur { base: _, run: _ } => vec![Program::Makepkg],
-        Builtin::ReviewAur { bases: _ } => vec![Program::Paru, Program::Git],
-        Builtin::ResolveMerge(merge) => merge.syntax_check().iter().map(Command::program).collect(),
-        Builtin::RepairBootLoader { system, work } => loaders()
+        RootBuiltin::ResolveMerge(merge) => {
+            merge.syntax_check().iter().map(Command::program).collect()
+        }
+        RootBuiltin::RepairBootLoader { system, work } => loaders()
             .into_iter()
             .flat_map(|loader| boot_loader_steps(system, work, loader).unwrap_or_default())
             .flat_map(|step| programs(&step))
             .collect(),
         // These run no program of their own. Listed without a wildcard, so
         // a new builtin must be decided here.
-        Builtin::RemoveDatabaseLock
-        | Builtin::RemovePartialDownloads
-        | Builtin::InstallMirrorlist(_)
-        | Builtin::RequireListedShell(_)
-        | Builtin::WriteDnsConfig(_)
-        | Builtin::WriteWifiBackend(_)
-        | Builtin::SetGarudaUpdateFlag { flag: _, on: _ }
-        | Builtin::EditUserConfig { edit: _, on: _ }
-        | Builtin::EditLocaleGen { entry: _, on: _ }
-        | Builtin::SetSystemLocale(_)
-        | Builtin::RequireOrdinaryUser(_)
-        | Builtin::CheckHomeMove(_, _)
-        | Builtin::RequireFreeHome(_, _)
-        | Builtin::RequireSafeHome(_)
-        | Builtin::CheckRemoval(_)
-        | Builtin::WriteConfigFile(_)
-        | Builtin::WriteHomeFile(_)
-        | Builtin::EditModprobeBlacklist { module: _, on: _ }
-        | Builtin::EditGrubDefaults(_)
-        | Builtin::EditLoaderConf(_)
-        | Builtin::WriteKernelCmdline(_)
-        | Builtin::PrepareRepairMount
-        | Builtin::RequireInstalledSystem(_)
-        | Builtin::RecheckRepairDevices { system: _, work: _ } => Vec::new(),
+        RootBuiltin::RemoveDatabaseLock
+        | RootBuiltin::RemovePartialDownloads
+        | RootBuiltin::InstallMirrorlist(_)
+        | RootBuiltin::RequireListedShell(_)
+        | RootBuiltin::WriteDnsConfig(_)
+        | RootBuiltin::WriteWifiBackend(_)
+        | RootBuiltin::SetGarudaUpdateFlag { flag: _, on: _ }
+        | RootBuiltin::EditLocaleGen { entry: _, on: _ }
+        | RootBuiltin::SetSystemLocale(_)
+        | RootBuiltin::RequireOrdinaryUser(_)
+        | RootBuiltin::CheckHomeMove(_, _)
+        | RootBuiltin::RequireFreeHome(_, _)
+        | RootBuiltin::RequireSafeHome(_)
+        | RootBuiltin::CheckRemoval(_)
+        | RootBuiltin::WriteConfigFile(_)
+        | RootBuiltin::EditModprobeBlacklist { module: _, on: _ }
+        | RootBuiltin::EditGrubDefaults(_)
+        | RootBuiltin::EditLoaderConf(_)
+        | RootBuiltin::WriteKernelCmdline(_)
+        | RootBuiltin::PrepareRepairMount
+        | RootBuiltin::RequireInstalledSystem(_)
+        | RootBuiltin::RecheckRepairDevices { system: _, work: _ } => Vec::new(),
     }
 }
 

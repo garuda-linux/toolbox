@@ -16,18 +16,20 @@ const PADDING_Y: i8 = FRAME_WIDTH;
 /// caller keeps the text, font and whether it can be changed.
 pub fn text_box(
     ui: &mut Ui,
-    (salt, name): (impl AsIdSalt, &str),
+    salt: impl AsIdSalt,
+    name: &str,
     edit: TextEdit<'_>,
     max_height: f32,
 ) -> Response {
-    text_box_at(ui, (salt, name), edit, max_height, None)
+    text_box_at(ui, salt, name, edit, max_height, None)
 }
 
 /// [`text_box`] that scrolls no further than it takes to show the character
 /// at `shown`, counted in characters.
 pub fn text_box_at(
     ui: &mut Ui,
-    (salt, name): (impl AsIdSalt, &str),
+    salt: impl AsIdSalt,
+    name: &str,
     edit: TextEdit<'_>,
     max_height: f32,
     shown: Option<usize>,

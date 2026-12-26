@@ -14,6 +14,7 @@ use crate::command::LocaleCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::locales::list::RowControl;
 use crate::pages::rows::Look;
 use crate::pages::toggles::control::Setting;
 
@@ -56,7 +57,8 @@ impl ListItem for PackItem {
 pub fn rows(
     ui: &Ui,
     context: &PageContext<'_>,
-    (order, search): (PackOrder, &str),
+    order: PackOrder,
+    search: &str,
     cache: &mut Rows,
 ) -> Arc<Packs> {
     let ctx = ui.ctx();
@@ -136,8 +138,13 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState
         Control::Install
     };
 
-    let shown = (control, Setting::Button, item.on);
-    control_row(ui, context, (state, &line), shown, || {
+    let shown = RowControl {
+        control,
+        setting: Setting::Button,
+        on: item.on,
+    };
+
+    control_row(ui, context, state, &line, shown, || {
         LocaleCommand::TogglePack {
             package: item.package.clone(),
             on: toolbox_plan::Toggle::from_on(!item.on),

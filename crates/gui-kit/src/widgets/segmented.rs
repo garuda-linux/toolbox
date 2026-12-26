@@ -94,7 +94,7 @@ pub fn segmented<T>(
 where
     T: PartialEq + Copy,
 {
-    segmented_within(ui, salt, (name, f32::INFINITY), options, current)
+    segmented_within(ui, salt, name, f32::INFINITY, options, current)
 }
 
 /// [`segmented`] called `name` in up to `room`. The longest labels are cut
@@ -102,7 +102,8 @@ where
 pub fn segmented_within<T>(
     ui: &mut Ui,
     salt: impl AsIdSalt,
-    (name, room): (&str, f32),
+    name: &str,
+    room: f32,
     options: &[(T, &str)],
     current: T,
 ) -> Choice<T>
@@ -124,7 +125,7 @@ where
         .accessibility_label(name);
 
     let group = ui.new_child(builder);
-    let value = segments(&group, outer, (galleys, widths), options, current);
+    let value = segments(&group, outer, &galleys, &widths, options, current);
     Choice { response, value }
 }
 
@@ -144,7 +145,8 @@ fn tab_rects(outer: Rect, widths: &[f32]) -> Vec<Rect> {
 fn segments<T>(
     ui: &Ui,
     outer: Rect,
-    (galleys, widths): (Vec<Arc<Galley>>, Vec<f32>),
+    galleys: &[Arc<Galley>],
+    widths: &[f32],
     options: &[(T, &str)],
     current: T,
 ) -> Option<T>
@@ -152,7 +154,7 @@ where
     T: PartialEq + Copy,
 {
     let tokens = tokens::current(ui.ctx());
-    let rects = tab_rects(outer, &widths);
+    let rects = tab_rects(outer, widths);
 
     let (shown, mut picked) = keyed(ui, options, current);
     let responses: Vec<Response> = options
@@ -194,7 +196,7 @@ where
             Lit::Pointer(Pointer::of(response))
         };
 
-        paint_tab(ui, &tokens, (*rect, corners), (chosen, lit));
+        paint_tab(ui, &tokens, *rect, corners, chosen, lit);
 
         // The label is laid out once in the text colour, so a focused tab
         // paints its own colour over it.
@@ -271,8 +273,10 @@ pub(super) fn segment(ui: &Ui, id: Id, rect: Rect, label: &str, chosen: bool) ->
 fn paint_tab(
     ui: &Ui,
     tokens: &Tokens,
-    (rect, corners): (Rect, CornerRadius),
-    (is_chosen, lit): (bool, Lit),
+    rect: Rect,
+    corners: CornerRadius,
+    is_chosen: bool,
+    lit: Lit,
 ) {
     let body = rect.shrink2(vec2(PILL_INSET, PILL_INSET_Y));
 

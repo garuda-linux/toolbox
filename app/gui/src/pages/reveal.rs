@@ -16,9 +16,9 @@ impl Pages {
 
     fn search_on(&mut self, page: PageId, search: &str) {
         match page {
-            PageId::Components => self.components.search_for(search),
-            PageId::Gaming => self.gaming.search_for(search),
-            PageId::SystemSettings => self.tweaks.search_for(search),
+            PageId::Components => self.catalogs.components.page.search_for(search),
+            PageId::Gaming => self.catalogs.gaming.page.search_for(search),
+            PageId::SystemSettings => self.tweaks.toggles.search_for(search),
             PageId::Services => self.services.search_for(search),
             PageId::Configs => self.configs.search_for(search),
             PageId::Home

@@ -19,6 +19,7 @@ use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use super::{ServicesPage, row};
 use crate::command::{Command, ServiceCommand};
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::testing::{
     PageFixture, assert_header, assert_rows_hold_their_content, assert_rows_wait_while_busy,
     body_font, measured, rect_of,
@@ -323,7 +324,6 @@ fn a_larger_desktop_font_makes_taller_rows_that_cut_no_text() {
 #[test]
 fn refresh_sits_beside_the_title_and_the_toolbar_holds_search_and_sort() {
     let mut harness = sshd_listed().harness(ServicesPage::default());
-
     harness.run();
 
     let refresh = harness
@@ -334,10 +334,10 @@ fn refresh_sits_beside_the_title_and_the_toolbar_holds_search_and_sort() {
         .get_by_role_and_label(Role::TextInput, "Search services")
         .rect();
 
-    let texts = (
-        "Services",
-        "Start, stop and enable the system's services and your own.",
-    );
+    let texts = Titled {
+        title: "Services",
+        detail: "Start, stop and enable the system's services and your own.",
+    };
 
     assert_header(&harness, texts, Some(refresh), Some(search));
     let system = rect_of(&harness, Role::RadioButton, "System");

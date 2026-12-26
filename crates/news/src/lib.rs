@@ -4,8 +4,8 @@
 //! keeps its posts in the cache folder, [`Feeds`] answers with the posts
 //! of both, newest first, so Home shows the last posts offline too.
 //!
-//! HTTP sits behind `Transport` and time behind `Clock`, so the rules
-//! are tested without a network. `NewsTransport` is the real transport.
+//! HTTP sits behind [`toolbox_https::Fetch`] and time behind `Clock`, so
+//! the rules are tested without a network.
 
 mod cache;
 mod feed;
@@ -24,7 +24,7 @@ use jiff::Timestamp;
 pub use merged::Feeds;
 use serde::{Deserialize, Serialize};
 pub use source::Source;
-use toolbox_https::{Clock, Conditional, RequestError, SystemClock, Validators};
+use toolbox_https::{Clock, RequestError, SystemClock, Validators};
 
 /// How long an attempt, failed or not, holds the next one back.
 pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(6);
@@ -42,9 +42,6 @@ pub struct News {
     pub stale: bool,
 }
 
-/// The server's answer to one GET, with the feed.
-pub(crate) type Answer = Conditional<Vec<u8>>;
-
 pub trait NewsSource: Send + Sync {
     /// The local copy, downloaded first when the last attempt is older
     /// than six hours. Blocks while it downloads, so call it off
@@ -54,14 +51,6 @@ pub trait NewsSource: Send + Sync {
     ///
     /// [`NewsError`] when there is no copy to answer with.
     fn news(&self) -> Result<News, NewsError>;
-}
-
-pub(crate) trait Transport: Send + Sync {
-    /// # Errors
-    ///
-    /// [`RequestError`] when the server gave no usable answer. Any status
-    /// but 200 and 304 is [`RequestError::Status`], a redirect too.
-    fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError>;
 }
 
 #[derive(Clone, Debug, thiserror::Error)]

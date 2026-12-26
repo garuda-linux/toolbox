@@ -4,7 +4,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 
 use super::run;
-use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program};
+use crate::procedure::{Command, InitramfsRoot, Invocation, Program, RootBuiltin};
 use crate::sdboot::LoaderChange;
 use crate::{GRUB_CONFIG, GrubSettings, ParametersChange, PlymouthTheme};
 
@@ -17,7 +17,7 @@ pub enum Initramfs {
 }
 
 pub(super) fn set_grub_settings(settings: &GrubSettings) -> Vec<Invocation> {
-    vec![Invocation::Builtin(Builtin::EditGrubDefaults(
+    vec![Invocation::Builtin(RootBuiltin::EditGrubDefaults(
         settings.clone(),
     ))]
 }
@@ -43,7 +43,7 @@ pub(super) fn plymouth_theme(theme: &PlymouthTheme) -> Invocation {
 }
 
 pub(super) fn set_kernel_cmdline(parameters: &ParametersChange) -> Vec<Invocation> {
-    vec![Invocation::Builtin(Builtin::WriteKernelCmdline(
+    vec![Invocation::Builtin(RootBuiltin::WriteKernelCmdline(
         parameters.clone(),
     ))]
 }
@@ -51,7 +51,7 @@ pub(super) fn set_kernel_cmdline(parameters: &ParametersChange) -> Vec<Invocatio
 /// Garuda's script hands kernel-install `/boot/initramfs-<kernel>.img`,
 /// so a new theme needs that file built first.
 pub(super) fn rebuild_ukis(initramfs: Initramfs) -> Vec<Invocation> {
-    let ukis = Invocation::Builtin(Builtin::RebuildUkis {
+    let ukis = Invocation::Builtin(RootBuiltin::RebuildUkis {
         root: InitramfsRoot::System,
     });
 
@@ -62,13 +62,13 @@ pub(super) fn rebuild_ukis(initramfs: Initramfs) -> Vec<Invocation> {
 }
 
 const fn system_initramfs() -> Invocation {
-    Invocation::Builtin(Builtin::RebuildInitramfs {
+    Invocation::Builtin(RootBuiltin::RebuildInitramfs {
         root: InitramfsRoot::System,
     })
 }
 
 pub(super) fn set_loader_settings(settings: &LoaderChange) -> Vec<Invocation> {
-    vec![Invocation::Builtin(Builtin::EditLoaderConf(
+    vec![Invocation::Builtin(RootBuiltin::EditLoaderConf(
         settings.clone(),
     ))]
 }

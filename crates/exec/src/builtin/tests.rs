@@ -7,7 +7,7 @@ use std::path::Path;
 
 use rustix::io::Errno;
 use toolbox_fs::{Backup, UnsyncedError};
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{GarudaUpdateFlag, Mirrorlist, ShellPath, StepId};
 
@@ -19,7 +19,7 @@ use crate::test_support::{assert_failed, printed, run_builtin};
 /// `/etc/pacman.d/chaotic-mirrorlist` as the package ships it in Lima.
 const SHIPPED_MIRRORLIST: &str = toolbox_plan::testing::mirrorlist::CHAOTIC_MIRRORLIST;
 
-fn outcome_of(root: &Path, builtin: &Builtin) -> Outcome {
+fn outcome_of(root: &Path, builtin: &RootBuiltin) -> Outcome {
     run_builtin(root, builtin).0
 }
 
@@ -193,9 +193,9 @@ fn root_with_shells() -> tempfile::TempDir {
 fn an_unlisted_shell_fails_the_step_with_a_reason() {
     let root = root_with_shells();
     let mut events = Vec::new();
-    let builtin = Builtin::RequireListedShell(ShellPath::new("/usr/bin/false").unwrap());
+    let builtin = RootBuiltin::RequireListedShell(ShellPath::new("/usr/bin/false").unwrap());
 
-    let outcome = execute(root.path(), None, StepId::new(1), &builtin, &mut events);
+    let outcome = execute(root.path(), StepId::new(1), &builtin, &mut events);
 
     assert_failed(outcome);
     assert_eq!(
@@ -211,7 +211,7 @@ fn an_unlisted_shell_fails_the_step_with_a_reason() {
 #[test]
 fn a_listed_shell_lets_the_step_go_on() {
     let root = root_with_shells();
-    let builtin = Builtin::RequireListedShell(ShellPath::new("/usr/bin/bash").unwrap());
+    let builtin = RootBuiltin::RequireListedShell(ShellPath::new("/usr/bin/bash").unwrap());
 
     assert_eq!(outcome_of(root.path(), &builtin), Outcome::Succeeded);
 }
@@ -219,7 +219,7 @@ fn a_listed_shell_lets_the_step_go_on() {
 #[test]
 fn a_file_already_as_wanted_skips() {
     let root = tempfile::tempdir().unwrap();
-    let builtin = Builtin::SetGarudaUpdateFlag {
+    let builtin = RootBuiltin::SetGarudaUpdateFlag {
         flag: GarudaUpdateFlag::UpdateAur,
         on: toolbox_plan::Toggle::Off,
     };
@@ -235,7 +235,7 @@ fn the_lock_below_the_root_is_found() {
     fs::write(root.path().join("var/lib/pacman/db.lck"), "").unwrap();
 
     assert_eq!(
-        outcome_of(root.path(), &Builtin::RemoveDatabaseLock),
+        outcome_of(root.path(), &RootBuiltin::RemoveDatabaseLock),
         Outcome::Succeeded
     );
     assert!(!root.path().join("var/lib/pacman/db.lck").exists());

@@ -19,7 +19,7 @@ fn reply(json: &str) -> serde_json::Value {
     serde_json::from_str(json).unwrap()
 }
 
-fn captured_units() -> Vec<ListUnitsRow> {
+pub(super) fn captured_units() -> Vec<ListUnitsRow> {
     serde_json::from_value(reply(LIST_UNITS_JSON)["data"][0].take()).unwrap()
 }
 
@@ -55,10 +55,6 @@ fn captured_file(name: &str) -> UnitFileRow {
         .unwrap()
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a row of the tests names every field of the unit"
-)]
 fn info(
     name: &str,
     description: &str,

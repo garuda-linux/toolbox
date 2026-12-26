@@ -20,16 +20,15 @@ use toolbox_commands::window::{self, Opening, opening};
 use toolbox_config::{Paths, Settings};
 use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui::catalogs::{Catalogs, catalog_dir_from_env};
-use toolbox_gui::desktop::files::DesktopFiles;
-use toolbox_gui::desktop::follow::CatalogApps;
-use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons, app_index};
-use toolbox_gui::desktop::{self, follow};
 use toolbox_gui::instance::{Single, claim};
 use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::units::{self, Systemd, UnitsHandle};
 use toolbox_gui::window_state::{self, WindowState};
-use toolbox_gui::{App, Setup, i18n, panics, reader, snapshot, system_files};
+use toolbox_gui::{
+    App, DesktopPorts, HomeReaders, PagePorts, SessionPorts, Setup, StartState, SystemPorts, i18n,
+    panics, reader, snapshot, system_files,
+};
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_log::subscriber;
 use toolbox_plan::Toggle;
@@ -40,8 +39,7 @@ use toolbox_services::programs::Programs;
 use toolbox_services::{log_folder, queue};
 use toolbox_system::systemd::{SystemUnitSignals, UnitSignals};
 use toolbox_system::{
-    DesktopNotifier, Dkms, FactSources, Facts, Status, SystemLookPortal, probe_facts,
-    probe_snapshot, probe_status,
+    DesktopNotifier, Dkms, FactSources, Facts, Status, probe_facts, probe_snapshot, probe_status,
 };
 use tracing::level_filters::LevelFilter;
 
@@ -51,6 +49,7 @@ use self::ports::{
 };
 use self::run_error::RunError;
 use self::start::{load_settings, preferences, profiler, skips_autostart};
+use crate::ports::look;
 
 /// The Wayland `app_id`, the desktop file's name and eframe's storage folder.
 const APP_ID: &str = "garuda-toolbox";
@@ -252,7 +251,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     let Start {
         handle,
         family,
-        saved,
+        saved: (saved, problems),
         changes_file,
         catalogs,
         desktops,
@@ -284,49 +283,61 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     toolbox_gui::selftest::install_from_env(&cc.egui_ctx, changes_file.as_deref())?;
 
     let homeless = changes_file.is_none();
-    let (queue, queue_problem) = kept_queue(saved, changes_file, &handle, &cc.egui_ctx);
+    let (queue, queue_problem) = kept_queue(saved, &problems, changes_file, &handle, &cc.egui_ctx);
     let setup = Setup {
-        look: Some(desktop_look),
         system_language,
         queue,
-        queue_problem: queue_problem.or(settings_problem),
-        homeless,
         apply: Some(helper.apply),
-        notifier: Some(Arc::new(DesktopNotifier::new(handle.clone()))),
-        snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs, mode)),
-        system_files: Some(system_files::spawn(
-            &handle,
-            toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-            Path::new("/"),
-        )),
-        dkms: Some(readers.dkms),
-        status: Some(readers.status),
-        facts: Some(readers.facts),
-        news: Some(news_reader(&handle, &cc.egui_ctx, mode)),
-        programs: Some(readers.programs),
-        units: Some(readers.units),
-        pictures: Some(pictures(&cc.egui_ctx, app_pictures)),
-        power: Some(power),
-        launcher: Some(starter),
-        maintenance: Some(maintenance(&handle, mode)),
-        menu_bar: Some(toolbox_gui::appmenu::on_session_bus(handle.clone())),
-        network: Some(network(&handle, mode)),
-        packages: Some(packages(&handle, mode)),
-        users: Some(helper.users),
-        configs: Some(helper.configs),
-        boot_repair: Some(repair(&handle, mode, boot_repair)),
-        open,
-        state,
-        commands: Some(instance.commands),
-        arrivals: instance.arrivals,
-        diagnostics: Some(helper.diagnostics),
         output_share: Some(helper.output_share),
-        boot: Some(helper.boot),
-        catalogs,
-        desktops,
         version: env!("CARGO_PKG_VERSION"),
         mode,
         preferences,
+        desktop: DesktopPorts {
+            look: Some(desktop_look),
+            pictures: Some(pictures(&cc.egui_ctx, app_pictures)),
+            desktops,
+        },
+        start: StartState {
+            queue_problem: queue_problem.or(settings_problem),
+            homeless,
+            open,
+            state,
+        },
+        session: SessionPorts {
+            notifier: Some(Arc::new(DesktopNotifier::new(handle.clone()))),
+            power: Some(power),
+            launcher: Some(starter),
+            menu_bar: Some(toolbox_gui::appmenu::on_session_bus(handle.clone())),
+            commands: Some(instance.commands),
+            arrivals: instance.arrivals,
+        },
+        system: SystemPorts {
+            snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs, mode)),
+            system_files: Some(system_files::spawn(
+                &handle,
+                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                Path::new("/"),
+            )),
+            dkms: Some(readers.dkms),
+            units: Some(readers.units),
+        },
+        home: HomeReaders {
+            status: Some(readers.status),
+            facts: Some(readers.facts),
+            news: Some(news_reader(&handle, &cc.egui_ctx, mode)),
+            programs: Some(readers.programs),
+        },
+        pages: PagePorts {
+            maintenance: Some(maintenance(&handle, mode)),
+            network: Some(network(&handle, mode)),
+            packages: Some(packages(&handle, mode)),
+            users: Some(helper.users),
+            configs: Some(helper.configs),
+            boot_repair: Some(repair(&handle, mode, boot_repair)),
+            diagnostics: Some(helper.diagnostics),
+            boot: Some(helper.boot),
+        },
+        catalogs,
     };
 
     Ok(Box::new(App::new(cc, setup)))
@@ -344,7 +355,7 @@ fn readers(handle: &Handle, ctx: &egui::Context, settings: &Settings) -> Readers
     status.every(settings.status.refresh().period());
 
     // One set of sources, so libalpm unpacks the sync databases once.
-    let fact_sources = FactSources::system();
+    let fact_sources = FactSources::system(handle.clone());
     let facts = reader::spawn(handle, repaint(), "the facts", move || {
         probe_facts(&fact_sources)
     });
@@ -370,31 +381,4 @@ fn refuse(message: &str, exit: Exit) -> ExitCode {
     // and the log line would only say it twice there.
     toolbox_log::quiet_terminal();
     window::refuse(message, exit).into()
-}
-
-/// The look the desktop sets, and the app pictures' lookup, which the
-/// catalogs' apps and the rows that ask as they show share.
-fn look(
-    handle: &Handle,
-    ctx: &egui::Context,
-    family: Family,
-    catalogs: &Catalogs,
-) -> (
-    tokio::sync::watch::Receiver<desktop::DesktopLook>,
-    Arc<Indexed<SystemIcons>>,
-) {
-    let files = DesktopFiles::from_process();
-    let pictures = app_index(files.icon_folders());
-    let look = follow::spawn(
-        handle,
-        ctx.clone(),
-        family,
-        (files, Arc::new(SystemLookPortal::default())),
-        CatalogApps {
-            names: catalogs.app_icon_names().into(),
-            pictures: Arc::clone(&pictures),
-        },
-    );
-
-    (look, pictures)
 }

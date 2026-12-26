@@ -2,7 +2,7 @@ use egui::accesskit::Role;
 use egui::{Key, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, Node};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_services::page::PageId;
 
 use crate::common::{HEIGHT, launch_in, window};
@@ -12,7 +12,10 @@ const WIDE: egui::Vec2 = egui::vec2(1440.0, 900.0);
 
 fn app_on(page: PageId) -> Harness<'static, App> {
     let setup = Setup {
-        open: Some(page),
+        start: StartState {
+            open: Some(page),
+            ..StartState::default()
+        },
         ..Setup::default()
     };
 

@@ -42,7 +42,8 @@ pub fn paint(
         let mut column = 0_usize;
 
         for run in row {
-            paint_run(painter, grid, look, run, (index, column));
+            let rect = grid.cells(index, column, run.columns);
+            paint_run(painter, rect, grid.cell.x, look, run);
             column = column.saturating_add(run.columns);
         }
 
@@ -57,14 +58,7 @@ pub fn paint(
     }
 }
 
-fn paint_run(
-    painter: &Painter,
-    grid: &Grid,
-    look: &Look<'_>,
-    run: &Run,
-    (row, column): (usize, usize),
-) {
-    let rect = grid.cells(row, column, run.columns);
+fn paint_run(painter: &Painter, rect: Rect, cell_width: f32, look: &Look<'_>, run: &Run) {
     if run.style.bg != Color::Background {
         let background = resolve(run.style.bg, look.ansi, look.palette);
         painter.rect_filled(rect, 0.0, background);
@@ -94,7 +88,7 @@ fn paint_run(
             );
         }
 
-        x = grid.cell.x.mul_add(float(cells), x);
+        x = cell_width.mul_add(float(cells), x);
     }
 
     let stroke = Stroke::new(1.0, colour);

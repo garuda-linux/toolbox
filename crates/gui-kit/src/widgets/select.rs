@@ -163,7 +163,7 @@ impl<'a> Select<'a> {
         let key = Popup::default_response_id(&response);
         let sunken = ui.is_enabled() && Popup::is_id_open(ui.ctx(), key);
         let text = shown.unwrap_or_default();
-        let cut = paint_pill(ui, &response, rect, text, (swatch, sunken));
+        let cut = paint_pill(ui, &response, rect, text, swatch, sunken);
         let response = match (detail, cut) {
             (Some(detail), _) => response.on_hover_ui(|tip| _ = tip.label(detail)),
             (None, true) => response.on_hover_ui(|tip| _ = tip.label(text)),

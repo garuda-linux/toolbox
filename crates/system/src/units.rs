@@ -10,7 +10,6 @@ use core::str::SplitWhitespace;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use instances::own_files;
 pub use instances::{dead_links, link_roots, linked_instances};
@@ -24,7 +23,7 @@ use toolbox_state::parts::{
 };
 
 use crate::command::{self, Finished};
-use crate::error::{ProbeError, SourceError, Subject};
+use crate::error::ProbeError;
 use crate::names;
 
 /// Only `enabled`, not `enabled-runtime`: runtime links live in `/run` and
@@ -40,18 +39,7 @@ const MASKED_RUNTIME: &str = "masked-runtime";
 /// A file that only names another unit.
 const ALIAS: &str = "alias";
 
-/// What `sd_booted(3)` looks at.
-const SYSTEMD_BOOTED: &str = "/run/systemd/system";
-
 const USER: [&str; 1] = ["--user"];
-
-const FAILED_ARGS: [&str; 5] = [
-    "list-units",
-    "--state=failed",
-    "--no-legend",
-    "--no-pager",
-    "--plain",
-];
 
 /// Answers which units start on their own and which can never start.
 pub trait UnitSource: Send + Sync {
@@ -98,24 +86,11 @@ struct UnitFileStates {
     limits: MaskLimits,
 }
 
-/// Answers which system units stopped with an error.
-pub trait FailedUnitSource: Send + Sync {
-    /// Units of the whole system in the `failed` state, sorted by name.
-    ///
-    /// # Errors
-    ///
-    /// As for [`UnitSource::system_unit_files`]. A missing systemctl fails
-    /// while systemd runs, as services may have failed unseen.
-    fn failed_units(&self) -> Result<Vec<UnitName>, ProbeError>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Systemctl {
     program: OsString,
     system_links: Vec<PathBuf>,
     user_links: Vec<PathBuf>,
-    /// The folder that is there while systemd runs the system.
-    booted: PathBuf,
 }
 
 impl Systemctl {
@@ -126,7 +101,6 @@ impl Systemctl {
             program: locate_program(Program::Systemctl, Environment::Inherited).into(),
             system_links: link_roots(UnitScope::System),
             user_links: link_roots(UnitScope::User),
-            booted: PathBuf::from(SYSTEMD_BOOTED),
         }
     }
 
@@ -139,7 +113,6 @@ impl Systemctl {
             program: program.into(),
             system_links: Vec::new(),
             user_links: Vec::new(),
-            booted: PathBuf::from(SYSTEMD_BOOTED),
         }
     }
 
@@ -205,27 +178,6 @@ impl UnitSource for Systemctl {
                 limits: UserMaskLimits(states.limits),
             })
     }
-}
-
-impl FailedUnitSource for Systemctl {
-    fn failed_units(&self) -> Result<Vec<UnitName>, ProbeError> {
-        match command::run_local(&self.program, &FAILED_ARGS).and_then(Finished::answer) {
-            Ok(output) => Ok(parse_failed(&output).into_iter().collect()),
-            Err(ProbeError::Unavailable) if self.booted.is_dir() => {
-                Err(ProbeError::Failed(SourceError::Io {
-                    what: Subject::Data(self.program.display().to_string()),
-                    error: Arc::new(rustix::io::Errno::NOENT.into()),
-                }))
-            }
-            Err(error) => Err(error),
-        }
-    }
-}
-
-/// Lines of `UNIT LOAD ACTIVE SUB DESCRIPTION`. The active state is
-/// checked again, so a summary line does not count as a unit.
-fn parse_failed(output: &str) -> BTreeSet<UnitName> {
-    units_where(output, |mut columns| columns.nth(1) == Some("failed"))
 }
 
 /// The arguments of the one listing per scope.

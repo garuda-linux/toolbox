@@ -12,7 +12,7 @@ use toolbox_gui::boot::BootSetup;
 use toolbox_gui::news::SampleNews;
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::users::UsersSetup;
-use toolbox_gui::{App, Setup, reader, snapshot};
+use toolbox_gui::{App, HomeReaders, PagePorts, Setup, SystemPorts, reader, snapshot};
 use toolbox_news::NewsSource as _;
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, GrubMenu, GrubPlatform, GrubState, LocaleEntry, LocaleName,
@@ -114,43 +114,52 @@ fn covered(mut setup: Setup, ctx: &egui::Context) -> Setup {
     let handle = shared_runtime().handle();
     let repaint = || toolbox_gui::waking::repaint(ctx.clone());
     let user = UserName::new("user").expect("a user name");
-    setup.snapshot = Some(sample_reader(ctx, &setup.catalogs, Some(user)));
+    setup.system.snapshot = Some(sample_reader(ctx, &setup.catalogs, Some(user)));
 
     Setup {
-        status: Some(reader::spawn(
-            handle,
-            repaint(),
-            "status",
-            crate::home::quiet,
-        )),
-        facts: Some(reader::spawn(
-            handle,
-            repaint(),
-            "facts",
-            crate::home::quiet_facts,
-        )),
-        news: Some(reader::spawn_fallible(handle, repaint(), "news", || {
-            SampleNews.news()
-        })),
-        dkms: Some(reader::spawn_fallible(handle, repaint(), "dkms", || {
-            Ok::<_, DkmsError>(Dkms::Modules(parse_status(INSTALLED_DKMS)))
-        })),
-        units: Some(units::spawn(
-            handle,
-            repaint(),
-            Arc::new(CapturedUnits),
-            Duration::ZERO,
-        )),
-        users: Some(UsersSetup {
-            runtime: handle.clone(),
-            locks: Arc::new(NoLocks),
-        }),
-        boot: Some(BootSetup {
-            runtime: handle.clone(),
-            menu: Arc::new(LimaMenu),
-            chooser: Arc::new(NoChooser),
-        }),
-        configs: Some(crate::configs::read_only(handle)),
+        home: HomeReaders {
+            status: Some(reader::spawn(
+                handle,
+                repaint(),
+                "status",
+                crate::home::quiet,
+            )),
+            facts: Some(reader::spawn(
+                handle,
+                repaint(),
+                "facts",
+                crate::home::quiet_facts,
+            )),
+            news: Some(reader::spawn_fallible(handle, repaint(), "news", || {
+                SampleNews.news()
+            })),
+            ..setup.home
+        },
+        system: SystemPorts {
+            dkms: Some(reader::spawn_fallible(handle, repaint(), "dkms", || {
+                Ok::<_, DkmsError>(Dkms::Modules(parse_status(INSTALLED_DKMS)))
+            })),
+            units: Some(units::spawn(
+                handle,
+                repaint(),
+                Arc::new(CapturedUnits),
+                Duration::ZERO,
+            )),
+            ..setup.system
+        },
+        pages: PagePorts {
+            users: Some(UsersSetup {
+                runtime: handle.clone(),
+                locks: Arc::new(NoLocks),
+            }),
+            boot: Some(BootSetup {
+                runtime: handle.clone(),
+                menu: Arc::new(LimaMenu),
+                chooser: Arc::new(NoChooser),
+            }),
+            configs: Some(crate::configs::read_only(handle)),
+            ..setup.pages
+        },
         ..setup
     }
 }

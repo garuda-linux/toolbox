@@ -1,6 +1,6 @@
 use egui::{Context, Id, PointerButton, Response, Ui, UiBuilder};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, icon_button, icon_button_width, pill_button, pill_width, split_row, trailing,
+    ButtonKind, PillButton, icon_button, icon_button_width, pill_width, split_row, trailing,
 };
 use toolbox_gui_kit::{icons, tokens};
 
@@ -106,7 +106,7 @@ impl Controls<'_> {
             let shown = ui
                 .scope_builder(own_scope("cancel"), |ui| {
                     let text = i18n::text(ui.ctx(), "console-cancel");
-                    pill_button(ui, &text, ButtonKind::Soft)
+                    PillButton::new(&text, ButtonKind::Soft).show(ui)
                 })
                 .inner;
 
@@ -173,7 +173,7 @@ pub(super) fn review_hint(ui: &mut Ui, console: &Console, commands: &CommandSend
         // and only a click on this button sends `y`.
         |ui| {
             ui.push_id("console-continue", |ui| {
-                pill_button(ui, &label, ButtonKind::Primary)
+                PillButton::new(&label, ButtonKind::Primary).show(ui)
             })
             .inner
         },

@@ -8,7 +8,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use toolbox_plan::procedure::{AccountRemoval, Builtin};
+use toolbox_plan::procedure::{AccountRemoval, RootBuiltin};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
     AccountMark, GroupMark, GroupName, HomeDirectory, HomeFolder, UserId, UserName, UserRemoval,
@@ -49,30 +49,30 @@ fn group(name: &str) -> GroupName {
     GroupName::new(name).unwrap()
 }
 
-fn user_removal(name: &str, home: HomeFolder) -> Builtin {
+fn user_removal(name: &str, home: HomeFolder) -> RootBuiltin {
     removal_of(name, home.into())
 }
 
-fn removal_of(name: &str, removal: UserRemoval) -> Builtin {
-    Builtin::CheckRemoval(AccountRemoval::User {
+fn removal_of(name: &str, removal: UserRemoval) -> RootBuiltin {
+    RootBuiltin::CheckRemoval(AccountRemoval::User {
         user: user(name),
         removal,
     })
 }
 
-fn group_removal(name: &str) -> Builtin {
+fn group_removal(name: &str) -> RootBuiltin {
     marked_group(name, None)
 }
 
-fn marked_group(name: &str, gid: Option<u32>) -> Builtin {
-    Builtin::CheckRemoval(AccountRemoval::Group {
+fn marked_group(name: &str, gid: Option<u32>) -> RootBuiltin {
+    RootBuiltin::CheckRemoval(AccountRemoval::Group {
         group: group(name),
         mark: GroupMark { gid },
     })
 }
 
-fn membership(member: &str, name: &str) -> Builtin {
-    Builtin::CheckRemoval(AccountRemoval::Membership {
+fn membership(member: &str, name: &str) -> RootBuiltin {
+    RootBuiltin::CheckRemoval(AccountRemoval::Membership {
         user: user(member),
         group: group(name),
     })
@@ -129,7 +129,7 @@ fn a_full_name_that_is_no_utf8_keeps_the_account() {
 
     assert_eq!(uid_of(dir.path(), &user("user")), Some(1000));
 
-    let (outcome, _) = run(dir.path(), &Builtin::RequireOrdinaryUser(user("user")));
+    let (outcome, _) = run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user("user")));
 
     assert_eq!(outcome, Outcome::Succeeded);
 }
@@ -145,7 +145,7 @@ fn every_account_with_user_id_zero_is_refused() {
     );
 
     for name in ["root", "toor"] {
-        let (outcome, text) = run(dir.path(), &Builtin::RequireOrdinaryUser(user(name)));
+        let (outcome, text) = run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user(name)));
 
         assert_failed(outcome);
         assert!(text.contains("user id 0"), "{text}");
@@ -158,7 +158,7 @@ fn system_accounts_and_nobody_are_refused() {
     etc(dir.path());
 
     for (name, id) in [("bin", "1"), ("nobody", "65534")] {
-        let (outcome, text) = run(dir.path(), &Builtin::RequireOrdinaryUser(user(name)));
+        let (outcome, text) = run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user(name)));
 
         assert_failed(outcome);
         assert!(text.contains(&format!("user id {id},")), "{text}");
@@ -172,12 +172,12 @@ fn other_listed_users_pass_and_unknown_ones_fail() {
     etc(dir.path());
 
     for name in ["user", "guest"] {
-        let (outcome, _) = run(dir.path(), &Builtin::RequireOrdinaryUser(user(name)));
+        let (outcome, _) = run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user(name)));
 
         assert_eq!(outcome, Outcome::Succeeded, "{name}");
     }
 
-    let (outcome, text) = run(dir.path(), &Builtin::RequireOrdinaryUser(user("ghost")));
+    let (outcome, text) = run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user("ghost")));
 
     assert_failed(outcome);
     assert!(text.contains("not listed"), "{text}");
@@ -206,7 +206,7 @@ fn system_groups_stay_and_user_groups_pass() {
 fn missing_account_files_fail_the_guard() {
     let dir = tempfile::tempdir().unwrap();
 
-    assert_failed(run(dir.path(), &Builtin::RequireOrdinaryUser(user("user"))).0);
+    assert_failed(run(dir.path(), &RootBuiltin::RequireOrdinaryUser(user("user"))).0);
     assert_failed(run(dir.path(), &group_removal("guest")).0);
     assert_failed(run(dir.path(), &user_removal("user", HomeFolder::Keep)).0);
     assert_failed(run(dir.path(), &membership("user", "wheel")).0);
@@ -217,9 +217,9 @@ fn a_home_move_needs_a_folder_that_does_not_exist_yet() {
     let dir = tempfile::tempdir().unwrap();
     etc(dir.path());
     let free =
-        Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/people/ada").unwrap());
+        RootBuiltin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/people/ada").unwrap());
 
-    let taken = Builtin::RequireFreeHome(
+    let taken = RootBuiltin::RequireFreeHome(
         user("ada"),
         HomeDirectory::new("/srv/people/taken").unwrap(),
     );
@@ -238,7 +238,7 @@ fn a_home_move_needs_a_folder_that_does_not_exist_yet() {
 fn a_home_move_without_a_readable_passwd_fails() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("srv")).unwrap();
-    let home = Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/ada").unwrap());
+    let home = RootBuiltin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/ada").unwrap());
 
     let (outcome, text) = run(dir.path(), &home);
 
@@ -253,7 +253,7 @@ fn a_home_move_below_a_folder_everyone_may_write_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     etc(dir.path());
     let home =
-        Builtin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/shared/ada").unwrap());
+        RootBuiltin::RequireFreeHome(user("ada"), HomeDirectory::new("/srv/shared/ada").unwrap());
 
     let shared = dir.path().join("srv/shared");
 
@@ -303,7 +303,10 @@ fn a_home_never_moves_into_itself() {
         fs::create_dir_all(dir.path().join("home/other")).unwrap();
         let home = HomeDirectory::new(target).unwrap();
 
-        let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+        let (outcome, text) = run(
+            dir.path(),
+            &RootBuiltin::RequireFreeHome(user("user"), home),
+        );
 
         if inside {
             assert_failed(outcome);
@@ -323,7 +326,10 @@ fn a_home_never_moves_into_itself_through_a_link() {
     std::os::unix::fs::symlink("../home/user", dir.path().join("srv/link")).unwrap();
     let home = HomeDirectory::new("/srv/link/sub").unwrap();
 
-    let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+    let (outcome, text) = run(
+        dir.path(),
+        &RootBuiltin::RequireFreeHome(user("user"), home),
+    );
 
     assert_failed(outcome);
     assert!(text.contains("inside the home folder of user"), "{text}");
@@ -340,7 +346,10 @@ fn a_home_that_cannot_be_looked_up_stops_the_move() {
     std::os::unix::fs::symlink("loop", dir.path().join("home/loop")).unwrap();
     let home = HomeDirectory::new("/srv/new").unwrap();
 
-    let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+    let (outcome, text) = run(
+        dir.path(),
+        &RootBuiltin::RequireFreeHome(user("user"), home),
+    );
 
     assert_failed(outcome);
     assert!(

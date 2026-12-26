@@ -18,7 +18,8 @@ const LOGO_SIZE: f32 = 64.0;
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (host, live): (Option<&Host>, bool),
+    host: Option<&Host>,
+    live: bool,
     overview: Option<&Overview<'_>>,
     rows: &[Row],
 ) {

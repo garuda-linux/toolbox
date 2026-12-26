@@ -123,7 +123,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, filter: &mut DriverFilter, r
     let name = text("network-drivers-list");
     let height = RowHeights::Fixed(height(ui));
     RowList::new("network-drivers", &name, height).show(ui, shown.as_slice(), |ui, item, state| {
-        row::show(ui, context, (&item.0, state));
+        row::show(ui, context, &item.0, state);
     });
 }
 
@@ -208,19 +208,9 @@ fn filters(ui: &mut Ui, filter: &mut DriverFilter) {
         .map(|name| caption(ui, name).size().x)
         .fold(0.0_f32, f32::max);
 
-    pick(
-        ui,
-        (&names[0], column),
-        (&STATES, &states),
-        &mut filter.state,
-    );
+    pick(ui, &names[0], column, &STATES, &states, &mut filter.state);
     ui.add_space(ui.tokens().sizes.control_gap);
-    pick(
-        ui,
-        (&names[1], column),
-        (&KINDS, &kinds),
-        &mut filter.category,
-    );
+    pick(ui, &names[1], column, &KINDS, &kinds, &mut filter.category);
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 
@@ -230,12 +220,8 @@ fn caption(ui: &Ui, name: &str) -> Arc<Galley> {
 
 /// One chip row behind its visible name, `column` wide. The group keeps the
 /// name too, so each row's "All" tells which row it belongs to.
-fn pick<T>(
-    ui: &mut Ui,
-    (name, column): (&str, f32),
-    (values, ids): (&[T], &[&str]),
-    current: &mut T,
-) where
+fn pick<T>(ui: &mut Ui, name: &str, column: f32, values: &[T], ids: &[&str], current: &mut T)
+where
     T: Copy + PartialEq,
 {
     let ctx = ui.ctx().clone();

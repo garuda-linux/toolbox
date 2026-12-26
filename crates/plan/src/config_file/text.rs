@@ -6,7 +6,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use super::{ConfigFilePath, UNCHANGED_WHY};
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, RootBuiltin};
 use crate::shown::Shown;
 
 /// Far above any config file a person edits. A larger file is neither
@@ -107,7 +107,7 @@ impl ConfigWrite {
     }
 
     pub fn invocation(&self) -> Invocation {
-        Invocation::Builtin(Builtin::WriteConfigFile(self.clone()))
+        Invocation::Builtin(RootBuiltin::WriteConfigFile(self.clone()))
     }
 
     /// The write as the Console shows it, without its note.

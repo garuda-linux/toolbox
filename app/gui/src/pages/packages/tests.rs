@@ -30,6 +30,7 @@ use super::{PackagesPage, row};
 use crate::command::{Command, PackagesCommand};
 use crate::packages::{Details, Packages};
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::read::Read;
 use crate::testing::{
     PageFixture, assert_header, assert_rows_hold_their_content, assert_text_beside_picture,
@@ -329,10 +330,10 @@ fn the_toolbar_sits_under_the_header() {
     harness.run();
 
     let search = rect_of(&harness, Role::TextInput, "Search packages");
-    let texts = (
-        "Packages",
-        "The packages of the repositories and every installed one. Installs and removals wait in the queue until you apply them.",
-    );
+    let texts = Titled {
+        title: "Packages",
+        detail: "The packages of the repositories and every installed one. Installs and removals wait in the queue until you apply them.",
+    };
 
     assert_header(&harness, texts, None, Some(search));
 }
@@ -358,5 +359,13 @@ fn a_rows_name_and_description_start_one_picture_gap_right_of_its_tile() {
     harness.run();
 
     let picture = picture_beside(&harness, "gimp");
-    assert_text_beside_picture(&harness, picture, ("gimp", "About gimp"), "gimp");
+    assert_text_beside_picture(
+        &harness,
+        picture,
+        Titled {
+            title: "gimp",
+            detail: "About gimp",
+        },
+        "gimp",
+    );
 }

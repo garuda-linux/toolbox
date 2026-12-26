@@ -1,6 +1,6 @@
 use toolbox_plan::StepId;
 
-use super::super::rebuilt;
+use super::super::builtins::rebuilt;
 use super::FakeRunner;
 use super::dependencies::said;
 use crate::test_support::assert_failed;

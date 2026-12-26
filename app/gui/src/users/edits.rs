@@ -151,7 +151,8 @@ impl Users {
         let locks = &self.locks;
         queue_or_refuse(
             &mut self.refusal,
-            (command, subject),
+            command,
+            subject,
             changes,
             |queued| match edit {
                 UserEdit::SetLocked { user, lock } => {

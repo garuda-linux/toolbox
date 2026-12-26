@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use toolbox_core::features::console::StepKind;
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::waking::{Wake, Waking};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, DesktopPorts, Setup};
 use toolbox_plan::protocol::Event;
 use toolbox_plan::{Area, StepId};
 use toolbox_services::apply::{ApplyHandle, Listed, PlanId, Report};
@@ -79,7 +79,10 @@ pub fn console_review_on(
             Setup {
                 apply: Some(apply),
                 queue: Queue::in_memory(installing(&["firefox"])),
-                look,
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
                 ..Setup::default()
             },
         )

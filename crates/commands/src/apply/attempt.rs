@@ -49,7 +49,8 @@ pub(super) struct Attempt<'a> {
 pub(super) fn run(
     plan: &Plan,
     first: &Attempt<'_>,
-    (sudo, agentless): (Option<Arc<dyn Launcher>>, Option<Arc<AgentError>>),
+    sudo: Option<Arc<dyn Launcher>>,
+    agentless: Option<Arc<AgentError>>,
     mut stopper: Stopper,
     out: &mut Out<'_>,
 ) -> Ended {

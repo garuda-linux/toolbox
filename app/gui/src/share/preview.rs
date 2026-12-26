@@ -13,7 +13,7 @@ use egui::{Frame, Id, Label, Margin, ScrollArea, Sense, TextStyle, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::CONTROL_RADIUS;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SearchTexts, highlighted, pill_button, search_field, show_paged_rows,
+    ButtonKind, PillButton, SearchTexts, highlighted, search_field, show_paged_rows,
 };
 use toolbox_state::diagnostics::Redacted;
 
@@ -91,7 +91,7 @@ pub(super) fn show(ui: &mut Ui, view: &ShareView<'_>, shareable: &Redacted) {
     let most = ctx.content_rect().height() * WINDOW_SHARE;
     let left = 2.0_f32.mul_add(-f32::from(PADDING_Y), ui.available_height());
     let height = left.min(most).max(LEAST_HEIGHT);
-    text_rows(ui, (view.subject, &name), &search, (height, shown), text);
+    text_rows(ui, view.subject, &name, &search, height, shown, text);
     ctx.data_mut(|data| data.insert_temp(id, search));
 }
 
@@ -109,9 +109,11 @@ fn search_id(subject: Subject) -> Id {
 /// the whole text, as from a read-only text box.
 fn text_rows(
     ui: &mut Ui,
-    (subject, name): (Subject, &str),
+    subject: Subject,
+    name: &str,
     search: &Search,
-    (height, shown): (f32, Option<usize>),
+    height: f32,
+    shown: Option<usize>,
     text: &str,
 ) {
     let tokens = ui.tokens();
@@ -199,7 +201,9 @@ fn search_row(ui: &mut Ui, search: &mut Search) -> bool {
         }
 
         let pressed = ui
-            .enabled_ui(found > 1, |ui| pill_button(ui, &next, ButtonKind::Soft))
+            .enabled_ui(found > 1, |ui| {
+                PillButton::new(&next, ButtonKind::Soft).show(ui)
+            })
             .inner
             .clicked();
 

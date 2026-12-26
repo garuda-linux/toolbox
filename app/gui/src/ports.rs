@@ -1,6 +1,7 @@
 //! The ports the app gets at start: the real ones, or the stand-ins of a
 //! dry run where a port would change the machine or leave it.
 
+mod look;
 mod samples;
 #[cfg(test)]
 mod tests;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fluent_templates::LanguageIdentifier;
+pub use look::look;
 use tokio::runtime::Handle;
 use toolbox_aur::Cache;
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem, SKEL_ROOT};
@@ -368,7 +370,8 @@ pub fn news_reader(
 /// the window keeps a queue of its own in memory until the run ends.
 /// Without a `file` the queue stays in memory and no writer starts.
 pub fn kept_queue(
-    (changes, problems): (ChangeSet, Vec<RestoreError>),
+    changes: ChangeSet,
+    problems: &[RestoreError],
     file: Option<PathBuf>,
     handle: &Handle,
     ctx: &egui::Context,
@@ -384,7 +387,7 @@ pub fn kept_queue(
         return (queue, Some(HomeProblem::QueueHeld));
     }
 
-    let queue = Queue::with_file(changes, file, handle, wake, Restored::of(&problems));
+    let queue = Queue::with_file(changes, file, handle, wake, Restored::of(problems));
 
-    (queue, HomeProblem::of_queue(&problems))
+    (queue, HomeProblem::of_queue(problems))
 }

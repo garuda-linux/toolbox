@@ -21,6 +21,13 @@ pub(super) struct Row<'a> {
     pub(super) trailing_gap: f32,
 }
 
+/// What stands around a title on its row.
+pub(super) struct RowActions<'a> {
+    pub(super) leading: Option<Actions<'a>>,
+    pub(super) toolbar: Option<Actions<'a>>,
+    pub(super) trailing: Option<Actions<'a>>,
+}
+
 /// The controls stacked under the title, in their order.
 pub(super) fn stacked(
     ui: &mut Ui,
@@ -59,8 +66,11 @@ pub(super) fn stacked(
 pub(super) fn beside(
     ui: &mut Ui,
     row: &Row<'_>,
-    leading: Option<Actions<'_>>,
-    (toolbar, trailing): (Option<Actions<'_>>, Option<Actions<'_>>),
+    RowActions {
+        leading,
+        toolbar,
+        trailing,
+    }: RowActions<'_>,
 ) {
     let tokens = tokens::current(ui.ctx());
     let row_height = tokens.sizes.toolbar_height;

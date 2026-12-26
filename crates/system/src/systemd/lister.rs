@@ -20,7 +20,8 @@ use zbus::fdo::PeerProxy;
 use zbus::proxy::CacheProperties;
 
 use super::{
-    MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, reload_asked, unit_infos, with_reloads,
+    ListUnitsRow, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, reload_asked, unit_infos,
+    with_reloads,
 };
 use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect, forget_shared, shared};
 use crate::units::{link_roots, linked_instances};
@@ -46,21 +47,36 @@ pub trait UnitLister: Send + Sync {
 
 impl UnitLister for Systemd {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
-        Box::pin(async move {
-            let listed = list(scope).await;
-
-            // The bus may have gone, so the next list connects again.
-            if listed.as_ref().is_err_and(CallError::of_the_connection) {
-                forget_shared(scope);
-            }
-
-            listed
-        })
+        Box::pin(forgetting(scope, list(scope)))
     }
 
     fn changed_on_disk(&self, scope: UnitScope, unit: UnitName) -> Boxed<bool> {
         Box::pin(changed_on_disk(scope, unit))
     }
+}
+
+/// Awaits `asked`, a read over the connection `scope` shares, and drops that
+/// connection when it failed. The bus may have gone, so the next read
+/// connects again.
+pub(super) async fn forgetting<T>(
+    scope: UnitScope,
+    asked: impl Future<Output = Result<T, CallError>>,
+) -> Result<T, CallError> {
+    let answer = asked.await;
+
+    if answer.as_ref().is_err_and(CallError::of_the_connection) {
+        forget_shared(scope);
+    }
+
+    answer
+}
+
+/// The units systemd has loaded, over the shared connection.
+pub(super) async fn loaded(scope: UnitScope) -> Result<Vec<ListUnitsRow>, CallError> {
+    let connection = shared(scope).await?;
+    let manager = ManagerProxy::new(&connection).await?;
+
+    bounded(CALL_TIMEOUT, manager.list_units()).await
 }
 
 /// Whether systemd's manager answers on the bus of `scope`, on a

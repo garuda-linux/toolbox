@@ -33,6 +33,7 @@ fn check(invocation: &Invocation) -> Check {
         }
         | Invocation::RunWithUnmetFrom { test: _, run: _ }
         | Invocation::Builtin(_)
+        | Invocation::WatchStart(_)
         | Invocation::Always(_)
         | Invocation::Cleanup {
             command: _,

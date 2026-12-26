@@ -34,7 +34,8 @@ pub(super) fn show(
     console: &Console,
     mode: Mode,
     commands: &CommandSender,
-    (queue_least, queue): (f32, impl FnOnce(&mut Ui)),
+    queue_least: f32,
+    queue: impl FnOnce(&mut Ui),
 ) {
     review_hint(ui, console, commands);
 

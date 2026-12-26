@@ -30,7 +30,7 @@ use crate::command::{AppCommand, BootCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
-use crate::pages::heading;
+use crate::pages::{Titled, heading};
 use crate::refused::Shown as _;
 
 /// Placeholder rows while the system is read, as many as the menu card has.
@@ -80,7 +80,11 @@ impl PageView for BootPage {
         };
 
         let reading = context.service::<Boot>().reading();
-        let titles = ("page-boot", subtitle);
+        let titles = Titled {
+            title: "page-boot",
+            detail: subtitle,
+        };
+
         if refresh_header_reading(ui, titles, reading, |_| {}) {
             context.commands.send(BootCommand::Refresh);
         }
@@ -184,8 +188,9 @@ impl BootPage {
             .filter(|refused| refused.subject == self.parameter.trim())
             .map(|refused| parameter_problem(ui.ctx(), refused));
 
-        let typed = (&mut self.parameter, problem.as_deref());
-        if let Some(added) = kernel::show(ui, context, page, typed) {
+        if let Some(added) =
+            kernel::show(ui, context, page, &mut self.parameter, problem.as_deref())
+        {
             self.tried = Some(added.clone());
             self.unanswered = true;
 

@@ -32,6 +32,13 @@ type Targets = BTreeMap<String, PackageName>;
 /// were resolved against.
 pub type TargetRows = RowCache<(Same<Details>, Option<Same<Catalog>>), Targets>;
 
+/// The ids of the button's text and of its name for screen readers.
+#[derive(Clone, Copy, Debug)]
+struct ShowAll<'a> {
+    text_id: &'a str,
+    name_id: &'a str,
+}
+
 /// Resolves every name the details show once, as a provides lookup scans
 /// the installed packages.
 pub fn resolve(catalog: Option<&Catalog>, info: &PackageDetails) -> Targets {
@@ -64,7 +71,8 @@ pub fn show(
 
     let required = names(
         ui,
-        ("packages-required-by", &info.name),
+        "packages-required-by",
+        &info.name,
         &info.required_by,
         &lookup,
         &mut unfolded.required_by,
@@ -124,7 +132,8 @@ where
 /// box that scrolls on its own.
 pub fn names<T>(
     ui: &mut Ui,
-    (id, package): (&str, &PackageName),
+    id: &str,
+    package: &PackageName,
     values: &[T],
     lookup: &dyn Fn(&str) -> Option<PackageName>,
     all: &mut bool,
@@ -136,7 +145,7 @@ where
         return None;
     }
     if *all && values.len() > NAMES_SHOWN {
-        return name_rows(ui, (id, package), values, lookup);
+        return name_rows(ui, id, package, values, lookup);
     }
 
     let part = shown(values, NAMES_SHOWN, *all);
@@ -153,7 +162,8 @@ where
 /// One name per line, only those in sight laid out.
 fn name_rows<T>(
     ui: &mut Ui,
-    (id, package): (&str, &PackageName),
+    id: &str,
+    package: &PackageName,
     values: &[T],
     lookup: &dyn Fn(&str) -> Option<PackageName>,
 ) -> Option<PackageName>
@@ -248,19 +258,30 @@ fn more(ui: &mut Ui, hidden: usize, all: &mut bool) {
         return;
     }
 
-    show_all(ui, ("packages-more", "packages-more-name"), hidden, all);
+    show_all(
+        ui,
+        ShowAll {
+            text_id: "packages-more",
+            name_id: "packages-more-name",
+        },
+        hidden,
+        all,
+    );
 }
 
 fn libraries(ui: &mut Ui, count: usize, all: &mut bool) {
     show_all(
         ui,
-        ("packages-libraries", "packages-libraries-name"),
+        ShowAll {
+            text_id: "packages-libraries",
+            name_id: "packages-libraries-name",
+        },
         count,
         all,
     );
 }
 
-fn show_all(ui: &mut Ui, (text_id, name_id): (&str, &str), count: usize, all: &mut bool) {
+fn show_all(ui: &mut Ui, ShowAll { text_id, name_id }: ShowAll<'_>, count: usize, all: &mut bool) {
     let ctx = ui.ctx().clone();
     let text = i18n::text_with(&ctx, text_id, &[("count", Arg::from(count))]);
     let name = i18n::text_with(&ctx, name_id, &[("count", Arg::from(count))]);

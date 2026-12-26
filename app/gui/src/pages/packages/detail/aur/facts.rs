@@ -99,7 +99,8 @@ pub fn relations(
     ui.add_space(space);
     let make = names(
         ui,
-        ("packages-aur-make-depends", &entry.name),
+        "packages-aur-make-depends",
+        &entry.name,
         &entry.make_depends,
         lookup,
         &mut unfolded.make_depends,
@@ -116,7 +117,8 @@ pub fn relations(
     let mut provides_all = true;
     _ = names(
         ui,
-        ("packages-info-provides", &entry.name),
+        "packages-info-provides",
+        &entry.name,
         &entry.provides,
         &nothing,
         &mut provides_all,
@@ -126,7 +128,8 @@ pub fn relations(
     let mut conflicts_all = true;
     _ = names(
         ui,
-        ("packages-info-conflicts", &entry.name),
+        "packages-info-conflicts",
+        &entry.name,
         &entry.conflicts,
         &nothing,
         &mut conflicts_all,

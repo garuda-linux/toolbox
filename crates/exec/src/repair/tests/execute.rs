@@ -1,6 +1,6 @@
 use std::fs;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::{Failure, Outcome};
 use toolbox_plan::{
     BootloaderId, InstalledSystem, PartitionDevice, REPAIR_ROOT, RepairNeed, RepairRoot,
@@ -14,7 +14,7 @@ use crate::repair::{Lacking, installed_system};
 #[test]
 fn preparing_the_mount_is_one_step() {
     let machine = Machine::new();
-    let (outcome, text) = run(machine.root(), &Builtin::PrepareRepairMount);
+    let (outcome, text) = run(machine.root(), &RootBuiltin::PrepareRepairMount);
 
     assert_eq!(outcome, Outcome::Succeeded);
     assert!(text.contains("is ready"), "{text}");
@@ -28,7 +28,7 @@ fn a_mount_left_from_an_earlier_repair_fails_its_step() {
 
     machine.mount_as("/", "/dev/vda2", &format!("/{REPAIR_ROOT}"));
 
-    let (outcome, text) = run(machine.root(), &Builtin::PrepareRepairMount);
+    let (outcome, text) = run(machine.root(), &RootBuiltin::PrepareRepairMount);
 
     assert_eq!(
         outcome,
@@ -46,7 +46,7 @@ fn requiring_a_system_names_what_it_lacks() {
 
     let (outcome, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert_eq!(
@@ -62,7 +62,7 @@ fn requiring_a_system_names_what_it_lacks() {
 
     let (installed, _) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert_eq!(installed, Outcome::Succeeded);
@@ -81,7 +81,7 @@ fn an_efi_system_elsewhere_is_no_uefi_repair() {
 
     let (outcome, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::InstallerWithEsp),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::InstallerWithEsp),
     );
 
     assert_eq!(
@@ -104,7 +104,7 @@ fn an_unreadable_system_is_no_answer() {
 
     let (outcome, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert_eq!(
@@ -132,7 +132,10 @@ fn rechecking_without_the_devices_fails() {
         id: BootloaderId::new("Garuda").unwrap(),
     };
 
-    let (rechecked, _) = run(root.path(), &Builtin::RecheckRepairDevices { system, work });
+    let (rechecked, _) = run(
+        root.path(),
+        &RootBuiltin::RecheckRepairDevices { system, work },
+    );
 
     assert_eq!(
         rechecked,
@@ -169,7 +172,7 @@ fn a_system_in_the_subvolume_names_its_layout() {
 
     let (outcome, text) = run(
         machine.root(),
-        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+        &RootBuiltin::RequireInstalledSystem(RepairNeed::Menu),
     );
 
     assert_eq!(

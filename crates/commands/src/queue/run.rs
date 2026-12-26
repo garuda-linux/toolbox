@@ -157,7 +157,8 @@ pub(super) fn apply_queue(confirm: Confirm, context: &Context<'_>, out: &mut Out
     let settling = settle(
         store,
         &ready::after(snapshot(catalogs), &changes, &reads),
-        (&owners, &earlier),
+        &owners,
+        &earlier,
         |step| ended.end_of(step),
         &done,
     );
@@ -274,7 +275,7 @@ fn runnable(
     let sudo = root::through_sudo(out.settings());
     let route = SystemRoute::system().route();
     let paru = Paru::default();
-    ready::prepared(&mut changes, (context.system, reads), sudo, route, &paru)
+    ready::prepared(&mut changes, context.system, reads, sudo, route, &paru)
         .map_err(|refused| Failed::Refused(refused).say(out))?;
 
     // The run counts signals from its own start, so one that came during

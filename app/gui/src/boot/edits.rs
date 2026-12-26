@@ -125,7 +125,7 @@ impl Boot {
     pub fn edit(&mut self, change: Edit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {
         let value = change.value();
         let command = AppCommand::Boot(BootCommand::Edit(change.clone()));
-        queue_or_refuse(&mut self.refusal, (command, value), changes, |changes| {
+        queue_or_refuse(&mut self.refusal, command, value, changes, |changes| {
             edit(change, changes, snapshot).map_err(|problem| problem.code())
         })
     }
@@ -138,7 +138,7 @@ impl Boot {
     ) -> Handled {
         let command = AppCommand::Boot(BootCommand::Loader(setting.clone()));
         let subject = setting.loader_key().into_str().to_owned();
-        queue_or_refuse(&mut self.refusal, (command, subject), changes, |changes| {
+        queue_or_refuse(&mut self.refusal, command, subject, changes, |changes| {
             set_loader(setting.clone(), changes, snapshot).map_err(EditCode::Refused)
         })
     }

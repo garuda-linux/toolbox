@@ -9,8 +9,8 @@ use toolbox_plan::procedure::AccountRemoval;
 use toolbox_plan::testing::accounts::PASSWD;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, DefaultEntry, Fingerprint, GroupMark, GroupName,
-    GrubSetting, GrubSettings, GrubTimeout, HomeDirectory, HomePath, KernelModule, UserConfigEdit,
-    UserName, WritableConfigPath,
+    GrubSetting, GrubSettings, GrubTimeout, HomeDirectory, KernelModule, UserName,
+    WritableConfigPath,
 };
 
 use super::*;
@@ -21,7 +21,7 @@ use crate::secure::DIR_FLAGS;
 fn installing_the_mirrorlist_is_one_step() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("etc/pacman.d")).unwrap();
-    let builtin = Builtin::InstallMirrorlist(mirrorlist());
+    let builtin = RootBuiltin::InstallMirrorlist(mirrorlist());
     assert_eq!(outcome_of(root.path(), &builtin), Outcome::Succeeded);
     assert_eq!(
         fs::read_to_string(root.path().join("etc/pacman.d/chaotic-mirrorlist")).unwrap(),
@@ -29,7 +29,7 @@ fn installing_the_mirrorlist_is_one_step() {
     );
 
     // A second install keeps the first one as the backup.
-    let again = execute(root.path(), None, StepId::new(2), &builtin, &mut Vec::new());
+    let again = execute(root.path(), StepId::new(2), &builtin, &mut Vec::new());
 
     assert_eq!(again, Outcome::Succeeded);
     assert_eq!(
@@ -41,7 +41,7 @@ fn installing_the_mirrorlist_is_one_step() {
 #[test]
 fn a_missing_mirrorlist_folder_fails_the_step() {
     let root = tempfile::tempdir().unwrap();
-    let builtin = Builtin::InstallMirrorlist(mirrorlist());
+    let builtin = RootBuiltin::InstallMirrorlist(mirrorlist());
 
     assert_failed(outcome_of(root.path(), &builtin));
 }
@@ -57,11 +57,11 @@ fn accounts_and_homes_are_checked_as_steps() {
     )
     .unwrap();
 
-    let ordinary = Builtin::RequireOrdinaryUser(UserName::new("user").unwrap());
+    let ordinary = RootBuiltin::RequireOrdinaryUser(UserName::new("user").unwrap());
 
     assert_eq!(outcome_of(root.path(), &ordinary), Outcome::Succeeded);
 
-    let member = Builtin::CheckRemoval(AccountRemoval::Group {
+    let member = RootBuiltin::CheckRemoval(AccountRemoval::Group {
         group: GroupName::new("guest").unwrap(),
         mark: GroupMark::default(),
     });
@@ -69,7 +69,7 @@ fn accounts_and_homes_are_checked_as_steps() {
     assert_eq!(outcome_of(root.path(), &member), Outcome::Succeeded);
 
     fs::create_dir_all(root.path().join("home/user.guest")).unwrap();
-    let free = Builtin::RequireFreeHome(
+    let free = RootBuiltin::RequireFreeHome(
         UserName::new("user").unwrap(),
         HomeDirectory::new("/home/fresh").unwrap(),
     );
@@ -78,27 +78,9 @@ fn accounts_and_homes_are_checked_as_steps() {
 }
 
 #[test]
-fn a_user_file_is_not_the_helpers_to_change() {
-    let edit = Builtin::EditUserConfig {
-        edit: UserConfigEdit::File {
-            path: HomePath::new(".config/app.conf").unwrap(),
-            content: "on = true\n".parse().unwrap(),
-        },
-        on: toolbox_plan::Toggle::On,
-    };
-
-    let root = tempfile::tempdir().unwrap();
-    let (outcome, said) = run_builtin(root.path(), &edit);
-
-    assert_failed(outcome);
-    assert!(said.contains("only the app may change it"), "{said}");
-    assert!(!root.path().join(".config").exists());
-}
-
-#[test]
 fn blacklisting_a_module_is_one_step() {
     let root = tempfile::tempdir().unwrap();
-    let builtin = Builtin::EditModprobeBlacklist {
+    let builtin = RootBuiltin::EditModprobeBlacklist {
         module: KernelModule::new("nouveau").unwrap(),
         on: toolbox_plan::Toggle::On,
     };
@@ -116,7 +98,7 @@ fn blacklisting_a_module_is_one_step() {
     let blocked = tempfile::tempdir().unwrap();
     fs::create_dir_all(blocked.path().join("etc")).unwrap();
     fs::write(blocked.path().join("etc/modprobe.d"), "").unwrap();
-    let blocked_builtin = Builtin::EditModprobeBlacklist {
+    let blocked_builtin = RootBuiltin::EditModprobeBlacklist {
         module: KernelModule::new("nouveau").unwrap(),
         on: toolbox_plan::Toggle::Off,
     };
@@ -133,7 +115,7 @@ fn grub_settings_are_one_step() {
         toolbox_plan::testing::grub::INSTALLED_DEFAULT_GRUB,
     )
     .unwrap();
-    let builtin = Builtin::EditGrubDefaults(
+    let builtin = RootBuiltin::EditGrubDefaults(
         GrubSettings::new(vec![
             GrubSetting::Default(DefaultEntry::Saved),
             GrubSetting::Timeout(GrubTimeout::new(10).unwrap()),
@@ -158,7 +140,7 @@ fn writing_a_config_file_is_one_step() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("etc")).unwrap();
     fs::write(root.path().join("etc/hosts"), old).unwrap();
-    let builtin = Builtin::WriteConfigFile(ConfigWrite::new(
+    let builtin = RootBuiltin::WriteConfigFile(ConfigWrite::new(
         WritableConfigPath::try_from(ConfigFilePath::new("/etc/hosts").unwrap()).unwrap(),
         ConfigText::new(new).unwrap(),
         Fingerprint::of(old.as_bytes()),
@@ -251,7 +233,7 @@ fn a_held_lock_fails_its_step_with_the_holder() {
 
     process(&root.join("proc"), "778", &[&lock]);
 
-    assert_failed(outcome_of(&root, &Builtin::RemoveDatabaseLock));
+    assert_failed(outcome_of(&root, &RootBuiltin::RemoveDatabaseLock));
     assert!(lock.exists());
 }
 
@@ -261,7 +243,7 @@ fn an_uncheckable_home_fails_its_step() {
     fs::write(root.path().join("srv"), "").unwrap();
     fs::create_dir_all(root.path().join("etc")).unwrap();
     fs::write(root.path().join("etc/passwd"), PASSWD).unwrap();
-    let builtin = Builtin::RequireFreeHome(
+    let builtin = RootBuiltin::RequireFreeHome(
         UserName::new("user").unwrap(),
         HomeDirectory::new("/srv/taken").unwrap(),
     );
@@ -275,7 +257,7 @@ fn an_uncheckable_home_fails_its_step() {
 #[test]
 fn taking_a_module_off_a_missing_folder_changes_nothing() {
     let root = tempfile::tempdir().unwrap();
-    let builtin = Builtin::EditModprobeBlacklist {
+    let builtin = RootBuiltin::EditModprobeBlacklist {
         module: KernelModule::new("nouveau").unwrap(),
         on: toolbox_plan::Toggle::Off,
     };

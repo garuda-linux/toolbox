@@ -22,7 +22,7 @@ use tokio::runtime::{Handle, Runtime};
 use toolbox_core::ChangeSet;
 use toolbox_gui::snapshot::{self, SnapshotHandle};
 use toolbox_gui::testing::PATIENCE;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, SessionPorts, Setup, SystemPorts};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Mode, Outcome, encode};
 use toolbox_services::apply::{self, Launcher};
@@ -170,14 +170,21 @@ fn launch_queued(
     let mut harness = window(HEIGHT).build_eframe(move |cc| {
         let launcher = Arc::new(FakeLauncher(script));
         let setup = Setup {
-            snapshot: installed.map(|names| installed_after_the_run(&handle, &cc.egui_ctx, names)),
             queue: Queue::in_memory(changes),
             apply: Some(apply::spawn(
                 &handle,
                 toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                 launcher,
             )),
-            notifier,
+            system: SystemPorts {
+                snapshot: installed
+                    .map(|names| installed_after_the_run(&handle, &cc.egui_ctx, names)),
+                ..SystemPorts::default()
+            },
+            session: SessionPorts {
+                notifier,
+                ..SessionPorts::default()
+            },
             ..Setup::default()
         };
 

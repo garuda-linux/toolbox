@@ -1,7 +1,7 @@
 use strum::VariantArray as _;
 
 use crate::action::testing::shown;
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Command, Invocation, Program, RootBuiltin};
 use crate::{DnsProvider, GarudaUpdateFlag, RootAction, ShellPath, UserName, WifiBackend};
 
 #[test]
@@ -14,8 +14,10 @@ fn set_shell_checks_the_account_and_the_list_then_runs_chsh_with_a_separator() {
     assert_eq!(
         action.procedure(),
         [
-            Invocation::Builtin(Builtin::RequireOrdinaryUser(UserName::new("ada").unwrap())),
-            Invocation::Builtin(Builtin::RequireListedShell(
+            Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(
+                UserName::new("ada").unwrap()
+            )),
+            Invocation::Builtin(RootBuiltin::RequireListedShell(
                 ShellPath::new("/usr/bin/fish").unwrap()
             )),
             Invocation::Run(Command::new(Program::Chsh).args(["-s", "/usr/bin/fish", "--", "ada"])),

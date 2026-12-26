@@ -4,8 +4,8 @@ use std::borrow::Cow;
 
 use egui::{Align, Id, Label, Layout, Ui};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, CheckRowTexts, Confirmation, Modal, Place, Tone, banner, card, card_row,
-    check_row_with_line, confirm_buttons, empty_state, loading_label, no_banner, pill_button,
+    ButtonKind, CheckRowTexts, Confirmation, Modal, PillButton, Place, Tone, banner, card,
+    card_row, check_row_with_line, confirm_buttons, empty_state, loading_label, no_banner,
     pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -60,8 +60,9 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
             |ui| {
                 ui.set_min_width(width);
                 let chosen = shelf.chosen_count() > 0;
-                let button =
-                    ui.enabled_ui(chosen, |ui| pill_button(ui, &text, ButtonKind::Primary));
+                let button = ui.enabled_ui(chosen, |ui| {
+                    PillButton::new(&text, ButtonKind::Primary).show(ui)
+                });
 
                 if button.inner.clicked() {
                     context.commands.send(MaintenanceCommand::Look);

@@ -8,7 +8,7 @@ use super::{
     RootAction, accounts, boot, enable_now, garuda_health, network, on_each_unit, on_units, repair,
     run, settings,
 };
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Command, Invocation, Program, RootBuiltin};
 
 impl RootAction {
     #[expect(
@@ -32,21 +32,21 @@ impl RootAction {
             Self::CleanPackageCache => vec![
                 run(Command::new(Program::Paccache).arg("-ruk0")),
                 run(Command::new(Program::Paccache).arg("-rk1")),
-                Invocation::Builtin(Builtin::RemovePartialDownloads),
+                Invocation::Builtin(RootBuiltin::RemovePartialDownloads),
             ],
             Self::RemoveOrphans => vec![remove_orphans()],
             Self::RemoveMakeDependencies { packages } => {
                 vec![remove_make_dependencies(packages)]
             }
             Self::RefreshKeyring => vec![run(refresh_keyring())],
-            Self::RemoveDatabaseLock => vec![Invocation::Builtin(Builtin::RemoveDatabaseLock)],
+            Self::RemoveDatabaseLock => vec![Invocation::Builtin(RootBuiltin::RemoveDatabaseLock)],
             Self::GarudaUpdateRemote { action, questions } => {
                 vec![remote(*action, *questions)]
             }
             Self::GarudaHealthFix => vec![garuda_health(["--fix"])],
             Self::ChrootInstallation => vec![run(Command::new(Program::GarudaChroot).arg("-a"))],
             Self::InstallMirrorlist { mirrorlist } => {
-                vec![Invocation::Builtin(Builtin::InstallMirrorlist(
+                vec![Invocation::Builtin(RootBuiltin::InstallMirrorlist(
                     mirrorlist.clone(),
                 ))]
             }
@@ -80,9 +80,13 @@ impl RootAction {
             Self::DeleteGroup { group, mark } => accounts::delete_group(group, *mark),
             Self::WriteConfigFile { write } => vec![write.invocation()],
             Self::ResolveMerge { merge } => {
-                vec![Invocation::Builtin(Builtin::ResolveMerge(merge.clone()))]
+                vec![Invocation::Builtin(RootBuiltin::ResolveMerge(
+                    merge.clone(),
+                ))]
             }
-            Self::SnapshotBeforeMerges => vec![Invocation::Builtin(Builtin::SnapshotBeforeMerges)],
+            Self::SnapshotBeforeMerges => {
+                vec![Invocation::Builtin(RootBuiltin::SnapshotBeforeMerges)]
+            }
             Self::LoadModule { module, driver } => network::load_module(module, *driver),
             Self::UnloadModule { module } => network::unload_module(module),
             Self::SetModuleBlacklisted {

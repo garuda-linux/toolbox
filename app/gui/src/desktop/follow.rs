@@ -66,14 +66,15 @@ pub fn spawn(
     runtime: &Handle,
     ctx: Context,
     family: Family,
-    sources: (DesktopFiles, Arc<dyn LookPortal>),
+    files: DesktopFiles,
+    look_portal: Arc<dyn LookPortal>,
     apps: CatalogApps,
 ) -> watch::Receiver<DesktopLook> {
     let (sender, receiver) = watch::channel(DesktopLook::default());
     spawn_logged(
         runtime,
         "desktop look",
-        follow(sender, ctx, family, sources, apps),
+        follow(sender, ctx, family, files, look_portal, apps),
     );
     receiver
 }
@@ -82,7 +83,8 @@ async fn follow(
     sender: watch::Sender<DesktopLook>,
     ctx: Context,
     family: Family,
-    (files, look_portal): (DesktopFiles, Arc<dyn LookPortal>),
+    files: DesktopFiles,
+    look_portal: Arc<dyn LookPortal>,
     apps: CatalogApps,
 ) {
     let mut portal_changes = look_portal.changes().await;

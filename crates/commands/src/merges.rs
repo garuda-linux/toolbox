@@ -129,7 +129,7 @@ pub fn command(command: &MergesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
             );
 
             let change = Queueable::Merge(args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
     }
 }

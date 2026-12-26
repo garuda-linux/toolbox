@@ -9,11 +9,10 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use parking_lot::Mutex;
-use toolbox_https::{Clock, RequestError, Validators};
+use toolbox_https::{Clock, Conditional, Fetch, RequestError, Streamed, Validators};
 
 use super::Cache;
 use crate::dump::tests::{DUMP, gzipped, unpacked};
-use crate::transport::{Answer, Transport};
 use crate::{AurError, AurSource as _, DUMP_URL, DownloadError, DumpError};
 
 const DAY: i64 = 24 * 60 * 60;
@@ -61,17 +60,21 @@ impl Fake {
     }
 }
 
-impl Transport for Fake {
-    fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
+impl Fetch<Streamed> for Fake {
+    fn fetch(
+        &self,
+        url: &str,
+        validators: &Validators,
+    ) -> Result<Conditional<Streamed>, RequestError> {
         self.sent.lock().push((url.to_owned(), validators.clone()));
 
         let next = self.script.lock().pop();
         match next {
-            Some(Scripted::Fresh(dump, answered)) => Ok(Answer::Fresh {
+            Some(Scripted::Fresh(dump, answered)) => Ok(Conditional::Fresh {
                 body: Box::new(Cursor::new(dump)),
                 validators: answered,
             }),
-            Some(Scripted::NotModified) => Ok(Answer::NotModified),
+            Some(Scripted::NotModified) => Ok(Conditional::NotModified),
             Some(Scripted::Fails) | None => Err(offline()),
         }
     }

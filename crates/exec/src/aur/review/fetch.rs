@@ -12,11 +12,18 @@ use crate::apply::EventSink;
 use crate::capture::{CaptureError, Policy};
 use crate::report::{ending, failure, output};
 
+/// What fetches the bases, and the home that holds the clones.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Fetching<'a> {
+    pub(super) paru: &'a Path,
+    pub(super) home: &'a Path,
+}
+
 /// `paru -G` of every base, captured. Its lines name AUR packages and
 /// versions, which is outside text, so they are cleaned before they show.
 pub(super) fn fetch(
     console: &mut dyn Console,
-    (paru, home): (&Path, &Path),
+    Fetching { paru, home }: Fetching<'_>,
     bases: &TargetList<PackageName>,
     step: StepId,
     sink: &mut dyn EventSink,

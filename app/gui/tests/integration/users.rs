@@ -15,7 +15,7 @@ use toolbox_core::ChangeSet;
 use toolbox_core::domains::AccountLocks;
 use toolbox_core::testing::Queue as _;
 use toolbox_gui::users::UsersSetup;
-use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui::{App, DesktopPorts, PagePorts, Setup, SystemPorts, snapshot};
 use toolbox_plan::{GroupName, HomeDirectory, ShellPath, Toggle, UserName};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
@@ -149,17 +149,26 @@ fn restored_on(
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::restored_in_memory(changes),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
-                users: Some(UsersSetup {
-                    runtime: handle.clone(),
-                    locks,
-                }),
+                desktop: DesktopPorts {
+                    look,
+                    ..DesktopPorts::default()
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    ..SystemPorts::default()
+                },
+                pages: PagePorts {
+                    users: Some(UsersSetup {
+                        runtime: handle.clone(),
+                        locks,
+                    }),
+                    ..PagePorts::default()
+                },
                 ..Setup::default()
             },
         )

@@ -63,7 +63,8 @@ fn a_program_that_echoes_its_input_is_scrubbed() {
 
     let outcome = report(
         step,
-        (&chpasswd(), FEED_DEADLINE),
+        &chpasswd(),
+        FEED_DEADLINE,
         Ok(output),
         &input(),
         &mut events,
@@ -93,7 +94,8 @@ fn a_quiet_success_reports_nothing() {
     assert_eq!(
         report(
             StepId::new(1),
-            (&chpasswd(), FEED_DEADLINE),
+            &chpasswd(),
+            FEED_DEADLINE,
             Ok(output),
             &input(),
             &mut events
@@ -118,7 +120,8 @@ fn a_missing_program_fails_the_step_without_the_secret() {
     assert!(matches!(
         report(
             StepId::new(1),
-            (&chpasswd(), FEED_DEADLINE),
+            &chpasswd(),
+            FEED_DEADLINE,
             result,
             &input(),
             &mut events
@@ -155,7 +158,8 @@ fn a_program_that_never_ends_is_killed_at_the_deadline() {
     assert_eq!(
         report(
             step,
-            (&chpasswd(), Duration::from_secs(1)),
+            &chpasswd(),
+            Duration::from_secs(1),
             result,
             &input(),
             &mut events

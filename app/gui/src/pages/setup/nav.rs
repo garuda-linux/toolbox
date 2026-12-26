@@ -11,7 +11,7 @@ use egui::accesskit::Role;
 use egui::{Align, Layout, Sense, Ui, WidgetInfo};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Select, Tone, meter, pill_button, pill_width, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, PillButton, Select, Tone, meter, pill_width, rich};
 
 use super::{SetupPage, Stage};
 use crate::command::UiCommand;
@@ -21,6 +21,13 @@ use crate::pages::PageContext;
 use crate::pages::toggles::Steps;
 
 const NARROW_CONTROL: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.setting_control_narrow;
+
+/// The keys that change the step, as pressed this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct StepKeys {
+    pub next: bool,
+    pub back: bool,
+}
 
 pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, Cow<'static, str>)> {
     let numbered = steps.pairs().enumerate().map(|(index, (id, title))| {
@@ -59,7 +66,8 @@ pub fn bar(
     ui.horizontal(|ui| {
         let back = ui
             .enabled_ui(current.unwrap_or_default() > 0, |ui| {
-                pill_button(ui, &text("setup-back"), ButtonKind::Soft)
+                PillButton::new(&text("setup-back"), ButtonKind::Soft)
+                    .show(ui)
                     .on_hover_text(text("setup-back-key"))
             })
             .inner;
@@ -95,8 +103,9 @@ pub fn bar(
         }
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let pressed =
-                pill_button(ui, &next, ButtonKind::Primary).on_hover_text(text("setup-next-key"));
+            let pressed = PillButton::new(&next, ButtonKind::Primary)
+                .show(ui)
+                .on_hover_text(text("setup-next-key"));
 
             if pressed.clicked() {
                 moved |= forward(ui, context, page, stages, current);
@@ -166,7 +175,7 @@ pub fn keys(
     context: &PageContext<'_>,
     page: &mut SetupPage,
     stages: &[(Stage, Cow<'static, str>)],
-    (next, back): (bool, bool),
+    StepKeys { next, back }: StepKeys,
 ) {
     let current = stages.iter().position(|(stage, _)| *stage == page.stage);
     match (next, back) {

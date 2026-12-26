@@ -10,8 +10,8 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Question, Tone, banner, card, card_row, no_banner, question, rich,
-    run_now_button,
+    ButtonKind, PillButton, Place, Question, Tone, banner, card, card_row, no_banner, question,
+    rich,
 };
 use toolbox_plan::{PackageName, RemoteAction};
 
@@ -164,10 +164,12 @@ fn repair_row(ui: &mut Ui, context: &PageContext<'_>, repair: &RepairRow) -> boo
 
                 // Inside the greyed row a second disable would fade it twice.
                 let button = if repair.available && context.busy {
-                    ui.enabled_ui(false, |ui| run_now_button(ui, &text, ButtonKind::Soft))
-                        .inner
+                    ui.enabled_ui(false, |ui| {
+                        PillButton::new(&text, ButtonKind::Soft).runs_now().show(ui)
+                    })
+                    .inner
                 } else {
-                    run_now_button(ui, &text, ButtonKind::Soft)
+                    PillButton::new(&text, ButtonKind::Soft).runs_now().show(ui)
                 };
 
                 clicked = button

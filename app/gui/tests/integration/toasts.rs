@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::testing::PATIENCE;
-use toolbox_gui::{App, Setup, reader, snapshot};
+use toolbox_gui::{App, Setup, SystemPorts, reader, snapshot};
 use toolbox_services::dkms::{Dkms, DkmsError, dkms_answer};
 use toolbox_system::ProbeError;
 
@@ -36,12 +36,15 @@ fn app() -> (Harness<'static, App>, Runtime, Sender<Answer>) {
         let probe = || (crate::kernels::system(true), Vec::new());
 
         let setup = Setup {
-            dkms: Some(dkms),
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
+            system: SystemPorts {
+                dkms: Some(dkms),
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

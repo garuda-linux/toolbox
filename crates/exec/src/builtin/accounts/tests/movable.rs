@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use toolbox_plan::HomeDirectory;
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::Outcome;
 
 use super::super::movable::used;
@@ -13,7 +13,7 @@ use crate::test_support::assert_failed;
 
 fn free(root: &Path, home: &str) -> (Outcome, String) {
     let home = HomeDirectory::new(home).unwrap();
-    run(root, &Builtin::RequireFreeHome(user("user"), home))
+    run(root, &RootBuiltin::RequireFreeHome(user("user"), home))
 }
 
 #[test]

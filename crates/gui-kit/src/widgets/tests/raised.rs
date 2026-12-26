@@ -3,7 +3,7 @@ use egui::{Id, Theme};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::list::ListItem;
-use super::super::{ButtonKind, Modal, Place, RowHeights, RowList, card, card_row, pill_button};
+use super::super::{ButtonKind, Modal, PillButton, Place, RowHeights, RowList, card, card_row};
 use crate::testing::{fill_under, filled_rect, harness, rim_colours_around};
 use crate::tokens;
 
@@ -24,7 +24,7 @@ fn accounts() -> egui_kittest::Harness<'static> {
     let rows = [Item("ada"), Item("grace")];
     let mut harness = harness(800.0, 300.0).build_ui(move |ui| {
         RowList::new("rows", "Accounts", RowHeights::Fixed(56.0)).show(ui, &rows, |ui, item, _| {
-            _ = pill_button(ui, &format!("Edit {}", item.0), ButtonKind::Soft);
+            _ = PillButton::new(&format!("Edit {}", item.0), ButtonKind::Soft).show(ui);
         });
     });
 
@@ -77,7 +77,7 @@ fn a_soft_button_on_a_hovered_card_row_takes_the_hover_fill_and_no_outline() {
         card(ui, |ui| {
             for (index, name) in ["ada", "grace"].into_iter().enumerate() {
                 card_row(ui, Place::at(index), |ui| {
-                    _ = pill_button(ui, &format!("Edit {name}"), ButtonKind::Soft);
+                    _ = PillButton::new(&format!("Edit {name}"), ButtonKind::Soft).show(ui);
                 });
             }
         });
@@ -122,7 +122,9 @@ fn dialog_with_keep(theme: Theme) -> egui_kittest::Harness<'static> {
     let mut harness = harness(600.0, 400.0).build_ui(|ui| {
         Modal::new(Id::unique("keep"), "Discard edits")
             .instant()
-            .show(ui.ctx(), |ui| _ = pill_button(ui, "Keep", ButtonKind::Soft));
+            .show(ui.ctx(), |ui| {
+                _ = PillButton::new("Keep", ButtonKind::Soft).show(ui);
+            });
     });
 
     harness.ctx.set_theme(theme);

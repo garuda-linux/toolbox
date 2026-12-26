@@ -25,7 +25,8 @@ pub fn handle(
     response: &Response,
     grid: &Grid,
     terminal: &mut Terminal,
-    (events, modifiers): (&[Event], Modifiers),
+    events: &[Event],
+    modifiers: Modifiers,
 ) -> Vec<u8> {
     let id = response.id;
     let mut state = load(ui, id);
@@ -37,7 +38,7 @@ pub fn handle(
     if report {
         // The events are the window's, also those on a dialog above.
         if response.contains_pointer() {
-            report_buttons(ui, grid, (events, held), mode, &mut out);
+            report_buttons(ui, grid, events, held, mode, &mut out);
         }
     } else {
         select(response, grid, terminal);
@@ -46,7 +47,7 @@ pub fn handle(
     if response.hovered() {
         let lines = wheel_lines(events, grid, &mut state);
         if lines != 0_i32 {
-            scroll(ui, grid, terminal, (lines, report, held), &mut out);
+            scroll(ui, grid, terminal, lines, report, held, &mut out);
         }
     }
 
@@ -97,7 +98,8 @@ fn select(response: &Response, grid: &Grid, terminal: &mut Terminal) {
 fn report_buttons(
     ui: &Ui,
     grid: &Grid,
-    (events, modifiers): (&[Event], KeyModifiers),
+    events: &[Event],
+    modifiers: KeyModifiers,
     mode: toolbox_terminal::MouseMode,
     out: &mut Vec<u8>,
 ) {
@@ -163,7 +165,9 @@ fn scroll(
     ui: &Ui,
     grid: &Grid,
     terminal: &mut Terminal,
-    (lines, report, modifiers): (i32, bool, KeyModifiers),
+    lines: i32,
+    report: bool,
+    modifiers: KeyModifiers,
     out: &mut Vec<u8>,
 ) {
     let mode = terminal.mouse_mode();

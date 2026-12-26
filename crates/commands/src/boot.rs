@@ -111,23 +111,17 @@ pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Ex
         BootCommand::Set(args) => {
             let queued = set(&args, &snapshot, || read_menu(out.settings()));
             let change = Queueable::BootSet(&args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
         BootCommand::Param(ParamCommand::Add(args)) => {
             let queued = boot_edit(added(&args), &snapshot);
             let change = Queueable::AddParameter(&args);
-            run_change(
-                &change,
-                queued,
-                (&snapshot, args.param.confirm),
-                runtime,
-                out,
-            )
+            run_change(&change, queued, &snapshot, args.param.confirm, runtime, out)
         }
         BootCommand::Param(ParamCommand::Remove(args)) => {
             let queued = boot_edit(removed(&args), &snapshot);
             let change = Queueable::RemoveParameter(&args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
     }
 }
@@ -143,7 +137,7 @@ pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -
 
     let queued = default_kernel(&args.kernel, &menu, &snapshot);
     let change = Queueable::DefaultKernel(args);
-    run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+    run_change(&change, queued, &snapshot, args.confirm, runtime, out)
 }
 
 pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -175,7 +169,7 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
             let snapshot = system();
             let queued = build(&args, &entries, &snapshot);
             let change = Queueable::Dkms(&args);
-            run_change(&change, queued, (&snapshot, args.confirm), runtime, out)
+            run_change(&change, queued, &snapshot, args.confirm, runtime, out)
         }
     }
 }

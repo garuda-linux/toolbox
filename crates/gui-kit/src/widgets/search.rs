@@ -52,10 +52,6 @@ pub fn search_field_unrequested(
     search_in(ui, salt, text, texts, width, false)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the two public wrappers differ by one flag, the rest is the field"
-)]
 fn search_in(
     ui: &mut Ui,
     salt: impl AsIdSalt,

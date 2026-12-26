@@ -10,12 +10,11 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use toolbox_cache::{CacheError, Kept, Throttled};
-use toolbox_https::{Clock, Conditional, SystemClock, Validators};
+use toolbox_https::{Clock, Conditional, Fetch, Streamed, SystemClock, Validators};
 use toolbox_state::aur::AurIndex;
 
 use crate::dump::parse;
-use crate::https::AurTransport;
-use crate::transport::Transport;
+use crate::https::aur_https;
 use crate::{AurError, AurSource, DUMP_URL, DownloadError, REFRESH_EVERY};
 
 const INDEX_FILE: &str = "index.json";
@@ -28,21 +27,21 @@ const MAX_UNPACKED_BYTES: u64 = 256 << 20;
 /// day.
 pub struct Cache {
     copy: Throttled<AurIndex>,
-    transport: Arc<dyn Transport>,
+    server: Arc<dyn Fetch<Streamed>>,
 }
 
 impl Cache {
     #[must_use = "the cache does nothing until asked"]
-    pub fn new(folder: PathBuf, transport: Arc<dyn Transport>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(folder: PathBuf, server: Arc<dyn Fetch<Streamed>>, clock: Arc<dyn Clock>) -> Self {
         Self {
             copy: Throttled::new(folder, INDEX_FILE, META_FILE, REFRESH_EVERY, clock),
-            transport,
+            server,
         }
     }
 
     #[must_use = "the cache does nothing until asked"]
     pub fn system(folder: PathBuf) -> Self {
-        Self::new(folder, Arc::new(AurTransport::new()), Arc::new(SystemClock))
+        Self::new(folder, Arc::new(aur_https()), Arc::new(SystemClock))
     }
 
     /// When the copy was last written, `None` without a copy. It shows a
@@ -61,8 +60,8 @@ impl Cache {
         sent: &Validators,
         now: Timestamp,
     ) -> Result<Conditional<AurIndex>, DownloadError> {
-        self.transport
-            .get(DUMP_URL, sent)
+        self.server
+            .fetch(DUMP_URL, sent)
             .map_err(DownloadError::Request)?
             .try_map(|body| {
                 Ok(AurIndex {

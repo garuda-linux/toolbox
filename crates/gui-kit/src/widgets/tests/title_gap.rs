@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui, vec2};
 
 use super::super::list::text_line_height;
 use super::super::{
-    ButtonKind, Place, Wrap, card, card_row, pill_button, push_height, rich, split_row,
+    ButtonKind, PillButton, Place, Wrap, card, card_row, push_height, rich, split_row,
     text_block_height, text_block_height_with, title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
@@ -51,7 +51,8 @@ fn row(with_button: bool) -> Placed {
                     };
                     let width = if with_button { 120.0 } else { 0.0 };
                     split_row(ui, width, words, |ui| {
-                        with_button.then(|| pill_button(ui, "Change", ButtonKind::Soft).rect)
+                        with_button
+                            .then(|| PillButton::new("Change", ButtonKind::Soft).show(ui).rect)
                     })
                 });
 

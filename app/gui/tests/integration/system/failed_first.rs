@@ -4,6 +4,7 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT as _;
 use toolbox_core::ChangeSet;
+use toolbox_gui::SystemPorts;
 
 use super::*;
 
@@ -26,11 +27,14 @@ fn failing_first(changes: ChangeSet) -> (Harness<'static, App>, Runtime) {
 
         let setup = Setup {
             queue: Queue::restored_in_memory(changes),
-            snapshot: Some(snapshot::spawn(
-                &handle,
-                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                probe,
-            )),
+            system: SystemPorts {
+                snapshot: Some(snapshot::spawn(
+                    &handle,
+                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                    probe,
+                )),
+                ..SystemPorts::default()
+            },
             ..Setup::default()
         };
 

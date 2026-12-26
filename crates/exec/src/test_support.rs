@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use tempfile::TempDir;
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::{Answer, Event, Failure, Outcome};
 use toolbox_plan::{AUR_CLONE, ConfigFilePath, ConfigText, StepId};
 
@@ -42,11 +42,10 @@ pub fn printed(events: &[Event]) -> String {
         .collect()
 }
 
-/// Runs `builtin` below `root` without a home, as the helper does, and
-/// returns how it ended and what it printed.
-pub fn run_builtin(root: &Path, builtin: &Builtin) -> (Outcome, String) {
+/// Runs `builtin` below `root`, as the helper does, and returns how it ended and what it printed.
+pub fn run_builtin(root: &Path, builtin: &RootBuiltin) -> (Outcome, String) {
     let mut events = Vec::new();
-    let outcome = crate::builtin::execute(root, None, StepId::new(1), builtin, &mut events);
+    let outcome = crate::builtin::execute(root, StepId::new(1), builtin, &mut events);
 
     (outcome, printed(&events))
 }

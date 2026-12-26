@@ -5,6 +5,7 @@ use toolbox_core::features::kernels::Refusal;
 use toolbox_core::features::toggles::Subject;
 
 use super::{App, Setup, launch, send};
+use crate::app::StartState;
 use crate::command::AppCommand;
 use crate::kernels::KernelRefusal;
 use crate::page::PageId;
@@ -26,7 +27,10 @@ fn refuse(harness: &mut Harness<'_, App>) {
 #[test]
 fn a_refusal_goes_when_its_page_is_left() {
     let mut harness = launch(Setup {
-        open: Some(PageId::Kernels),
+        start: StartState {
+            open: Some(PageId::Kernels),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 
@@ -48,7 +52,10 @@ fn a_refusal_goes_when_its_page_is_left() {
 #[test]
 fn a_refusal_waits_on_the_page_that_opens() {
     let mut harness = launch(Setup {
-        open: Some(PageId::Home),
+        start: StartState {
+            open: Some(PageId::Home),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

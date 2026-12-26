@@ -24,7 +24,9 @@ mod test_support;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use apply::{EventSink, Procedure, Runner, apply, apply_gated, step_span};
+pub use apply::{
+    BuiltinRunner, EventSink, Procedure, RunBuiltin, Runner, apply, apply_gated, step_span,
+};
 pub use aur::build::remove_installed;
 pub use aur::route::{Route, RouteProblemError, home_below, route, route_user_id};
 pub use capture::{CaptureError, Captured, Exited, Policy, capture, run_captured};

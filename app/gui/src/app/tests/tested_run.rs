@@ -7,7 +7,7 @@ use toolbox_plan::{Plan, RootAction, StepId};
 use toolbox_system::testing::notify::Recorder;
 
 use super::{failed, finished, launch, package_step};
-use crate::app::Setup;
+use crate::app::{SessionPorts, Setup};
 use crate::apply::{ApplyHandle, PlanId, Report};
 use crate::waking::Wake;
 
@@ -19,7 +19,10 @@ fn told(mode: Mode, outcomes: &[Outcome], words: &str) -> (bool, String, String)
     let mut harness = launch(Setup {
         apply: Some(apply),
         mode,
-        notifier: Some(notifier),
+        session: SessionPorts {
+            notifier: Some(notifier),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

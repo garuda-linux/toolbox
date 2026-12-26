@@ -1,5 +1,7 @@
 use super::{Questions, RemoteAction, TargetList, Upgrader, names};
-use crate::procedure::{Builtin, Command, Invocation, PrintedFailure, Program, STAYING_PACKAGES};
+use crate::procedure::{
+    Command, Invocation, PrintedFailure, Program, RootBuiltin, STAYING_PACKAGES,
+};
 use crate::{BuildRun, InstallReason, PackageName};
 
 pub(super) fn install(packages: &TargetList<PackageName>) -> Command {
@@ -19,7 +21,7 @@ pub(super) fn install_built(
     packages: &TargetList<PackageName>,
     reason: InstallReason,
 ) -> Invocation {
-    Invocation::Builtin(Builtin::InstallBuilt {
+    Invocation::Builtin(RootBuiltin::InstallBuilt {
         run: run.clone(),
         packages: packages.clone(),
         reason,

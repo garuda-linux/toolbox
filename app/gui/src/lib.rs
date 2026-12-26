@@ -62,5 +62,9 @@ pub mod waking;
 pub mod window_state;
 pub mod zoom;
 
-pub use app::{App, FIXED_VERSION, PreferencesSetup, Setup};
+pub use app::{
+    App, DesktopPorts, FIXED_VERSION, PagePorts, PreferencesSetup, SessionPorts, Setup, StartState,
+    SystemPorts,
+};
+pub use home::HomeReaders;
 use toolbox_services::{apply, diagnostics, log_folder, page, programs, queue};

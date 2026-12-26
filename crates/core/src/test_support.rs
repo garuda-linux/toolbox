@@ -136,18 +136,21 @@ pub fn actions(changes: &ChangeSet) -> Vec<PlannedAction> {
         .collect()
 }
 
-fn procedure(action: &PlannedAction) -> Vec<Invocation> {
-    match action {
-        PlannedAction::Root(action) => action.procedure(),
-        PlannedAction::User(action) => action.procedure(),
-    }
-}
-
 pub fn commands(plan: &Plan) -> Vec<String> {
     plan.steps()
         .iter()
-        .flat_map(|step| procedure(&step.action))
-        .map(|invocation| invocation.to_string())
+        .flat_map(|step| step.action.command_lines())
+        .collect()
+}
+
+fn unwatched<B>(procedure: &[Invocation<B>]) -> Vec<String>
+where
+    B: Builtin,
+{
+    procedure
+        .iter()
+        .filter(|invocation| !matches!(invocation, Invocation::WatchStart(_)))
+        .map(Invocation::to_string)
         .collect()
 }
 
@@ -157,18 +160,10 @@ pub fn sided(changes: &ChangeSet) -> Vec<String> {
         .steps()
         .iter()
         .map(|step| {
-            let side = match step.action {
-                PlannedAction::Root(_) => "root",
-                PlannedAction::User(_) => "user",
+            let (side, commands) = match &step.action {
+                PlannedAction::Root(action) => ("root", unwatched(&action.procedure())),
+                PlannedAction::User(action) => ("user", unwatched(&action.procedure())),
             };
-
-            let commands: Vec<String> = procedure(&step.action)
-                .iter()
-                .filter(|invocation| {
-                    !matches!(invocation, Invocation::Builtin(Builtin::WatchStart(_)))
-                })
-                .map(Invocation::to_string)
-                .collect();
 
             format!("{side}: {}", commands.join(" && "))
         })

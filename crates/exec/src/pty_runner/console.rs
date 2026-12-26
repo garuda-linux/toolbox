@@ -15,6 +15,7 @@ use zeroize::{Zeroize as _, Zeroizing};
 
 use super::{Ending, POLL_INTERVAL, PtyRunner};
 use crate::apply::EventSink;
+use crate::aur::build::BuildTools;
 use crate::aur::review::Console;
 use crate::capture::{CaptureError, Captured, Policy, capture};
 use crate::report::failure;
@@ -29,8 +30,9 @@ impl PtyRunner {
     pub(super) fn build_aur(
         &mut self,
         step: StepId,
-        (makepkg, git): (&Path, &Path),
-        (base, run): (&PackageName, &BuildRun),
+        BuildTools { makepkg, git }: BuildTools<'_>,
+        base: &PackageName,
+        run: &BuildRun,
         sink: &mut dyn EventSink,
     ) -> Outcome {
         if self.cancelled_before() {
@@ -47,8 +49,9 @@ impl PtyRunner {
         let cancel = self.stops.cancel_flag();
         match aur::build::prepare(
             home,
-            (makepkg, git),
-            (base, run),
+            BuildTools { makepkg, git },
+            base,
+            run,
             SystemTime::now(),
             &cancel,
         ) {

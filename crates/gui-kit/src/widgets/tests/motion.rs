@@ -7,12 +7,11 @@ use egui::{Color32, Key, ScrollArea, Theme, Ui, ViewportId};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::buttons::ButtonKind;
+use super::super::buttons::{ButtonKind, PillButton};
 use super::super::chip::{ChipLook, chip_look};
 use super::super::press::Pointer;
 use super::super::{
-    ListItem, RowHeights, RowList, after_skeleton, dimmed, hold_content, pill_button,
-    skeleton_rows, switch,
+    ListItem, RowHeights, RowList, after_skeleton, dimmed, hold_content, skeleton_rows, switch,
 };
 use crate::palette::Palette;
 use crate::testing::harness;
@@ -93,7 +92,7 @@ fn pill(less_motion: bool) -> Harness<'static> {
         .with_step_dt(FRAME)
         .with_max_steps(60)
         .build_ui(|ui| {
-            pill_button(ui, "Apply", ButtonKind::Soft);
+            PillButton::new("Apply", ButtonKind::Soft).show(ui);
         });
 
     theme::set_reduced_motion(&harness.ctx, less_motion);
@@ -285,7 +284,12 @@ fn a_pill_is_as_wide_as_its_layout_reserves() {
         let (drawn, reserved) = (core::cell::Cell::new(0.0), core::cell::Cell::new(0.0));
         let mut harness = harness(400.0, 80.0).build_ui(|ui| {
             reserved.set(super::super::buttons::pill_width(ui, label));
-            drawn.set(pill_button(ui, label, ButtonKind::Soft).rect.width());
+            drawn.set(
+                PillButton::new(label, ButtonKind::Soft)
+                    .show(ui)
+                    .rect
+                    .width(),
+            );
         });
 
         harness.run();

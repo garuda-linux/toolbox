@@ -4,12 +4,12 @@
 use egui::{Key, Modifiers, Theme};
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::buttons::ButtonKind;
 use super::super::buttons::look::{
     accent_fill, press_overlay, push_blur, push_fill, push_width, tool_fill,
 };
+use super::super::buttons::{ButtonKind, PillButton};
 use super::super::press::Pointer;
-use super::super::{pill_button, sidebar_button};
+use super::super::sidebar_button;
 use crate::desktop::kde::parse;
 use crate::icons;
 use crate::palette::Palette;
@@ -94,7 +94,7 @@ fn the_text_of_an_accent_button_reads_at_4_5_in_every_state() {
 #[test]
 fn a_focused_accent_button_keeps_its_fill_and_shows_a_ring() {
     let mut harness = harness(300.0, 100.0).build_ui(|ui| {
-        _ = pill_button(ui, "Apply", ButtonKind::Accent);
+        _ = PillButton::new("Apply", ButtonKind::Accent).show(ui);
     });
 
     harness.run();
@@ -193,8 +193,8 @@ fn a_flat_button_is_a_28_pixel_square_round_a_16_pixel_icon() {
 /// Two push buttons and two flat ones, for the focus fill of each kind.
 fn focus_pair() -> egui_kittest::Harness<'static> {
     harness(300.0, 200.0).build_ui(|ui| {
-        _ = pill_button(ui, "First push", ButtonKind::Soft);
-        _ = pill_button(ui, "Second push", ButtonKind::Soft);
+        _ = PillButton::new("First push", ButtonKind::Soft).show(ui);
+        _ = PillButton::new("Second push", ButtonKind::Soft).show(ui);
         sidebar_button(ui, icons::VIEW_REFRESH, "First flat");
         sidebar_button(ui, icons::VIEW_REFRESH, "Second flat");
     })

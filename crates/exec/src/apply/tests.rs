@@ -22,11 +22,11 @@ mod wifi;
 
 use std::collections::VecDeque;
 
-use toolbox_plan::procedure::{Builtin, Command};
+use toolbox_plan::procedure::{Command, RootBuiltin};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, Request};
 use toolbox_plan::{ConfigText, RootAction, SecretInput, Step, StepId};
 
-use super::{EventSink, Runner, apply_gated};
+use super::{BuiltinRunner, EventSink, Runner, apply_gated};
 use crate::{QueryError, QueryKind};
 
 #[derive(Default)]
@@ -109,11 +109,6 @@ impl Runner for FakeRunner {
         Ok(self.queries.pop_front().unwrap_or_default())
     }
 
-    fn builtin(&mut self, _step: StepId, builtin: &Builtin, _sink: &mut dyn EventSink) -> Outcome {
-        self.ran.push(format!("builtin: {builtin:?}"));
-        self.found.pop_front().unwrap_or(Outcome::Succeeded)
-    }
-
     fn feed(
         &mut self,
         _step: StepId,
@@ -136,6 +131,18 @@ impl Runner for FakeRunner {
         self.ran.push(format!("check: {command}"));
         self.fed.push(text.as_str().as_bytes().to_vec());
         self.outcomes.pop_front().unwrap_or(Outcome::Succeeded)
+    }
+}
+
+impl BuiltinRunner<RootBuiltin> for FakeRunner {
+    fn builtin(
+        &mut self,
+        _step: StepId,
+        builtin: &RootBuiltin,
+        _sink: &mut dyn EventSink,
+    ) -> Outcome {
+        self.ran.push(format!("builtin: {builtin:?}"));
+        self.found.pop_front().unwrap_or(Outcome::Succeeded)
     }
 }
 

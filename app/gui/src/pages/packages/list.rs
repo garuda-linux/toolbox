@@ -24,9 +24,9 @@ use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::packages::Packages;
-use crate::pages::PageContext;
 use crate::pages::header::{refresh_header_reading, search};
 use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
+use crate::pages::{PageContext, Titled};
 use crate::read::Read;
 
 /// The rows of `places` in `entries`, each built only when the list draws
@@ -66,7 +66,10 @@ pub fn header(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
 
     if refresh_header_reading(
         ui,
-        ("page-packages", "page-packages-subtitle"),
+        Titled {
+            title: "page-packages",
+            detail: "page-packages-subtitle",
+        },
         reading,
         |ui| {
             // Open while the list is read, so what is typed right after the
@@ -247,7 +250,9 @@ fn rows(
         ui,
         context,
         &shown,
-        ("packages", &list, Side::Repositories),
+        "packages",
+        &list,
+        Side::Repositories,
     ) {
         page.open(&package, Side::Repositories, context);
     }
@@ -262,7 +267,9 @@ pub(super) fn shown_rows<'rows, S>(
     ui: &mut Ui,
     context: &PageContext<'_>,
     shown: &'rows S,
-    (salt, list, side): (&'static str, &str, Side),
+    salt: &'static str,
+    list: &str,
+    side: Side,
 ) -> Option<PackageName>
 where
     S: Rows,
@@ -349,7 +356,14 @@ fn hidden_matches(page: &mut PackagesPage, ui: &mut Ui, matches: usize) {
     );
 
     let detail = i18n::text(&ctx, "packages-nothing-in-filter-detail");
-    if hidden_matches_state(ui, (&title, &detail), matches) {
+    if hidden_matches_state(
+        ui,
+        Titled {
+            title: &title,
+            detail: &detail,
+        },
+        matches,
+    ) {
         page.filter = Filter::All;
     }
 }

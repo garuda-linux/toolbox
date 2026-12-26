@@ -29,10 +29,8 @@ fn move_home(root: &Path, runner: &mut FakeRunner) -> (Outcome, String) {
     let outcome = moved(
         root,
         StepId::new(1),
-        (
-            &UserName::new("user").unwrap(),
-            &HomeDirectory::new(NEW).unwrap(),
-        ),
+        &UserName::new("user").unwrap(),
+        &HomeDirectory::new(NEW).unwrap(),
         runner,
         &mut events,
     );

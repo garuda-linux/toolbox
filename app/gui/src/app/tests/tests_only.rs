@@ -8,7 +8,7 @@ use toolbox_plan::{Area, HostName, PingCount, PingTimeout};
 use super::closing::ask_to_close;
 use super::finished;
 use super::named_runs::{STEP, cancel, one_step};
-use crate::app::{App, Setup};
+use crate::app::{App, Setup, StartState};
 use crate::apply::{ApplyHandle, Report};
 use crate::command::{AppCommand, NetworkCommand};
 use crate::page::PageId;
@@ -21,8 +21,11 @@ const APPLYING: &str = "Changes are being applied. You can go on once they are d
 pub(super) fn pinging() -> (Harness<'static, App>, Waking<Report>) {
     let (reports, apply) = ApplyHandle::feeding(Wake::none());
     let mut harness = super::launch(Setup {
-        open: Some(PageId::Network),
         apply: Some(apply),
+        start: StartState {
+            open: Some(PageId::Network),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

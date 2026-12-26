@@ -17,7 +17,7 @@ use egui::{Label, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    BodyShape, ButtonKind, Tone, banner, break_before_pill, card, loading_label, pill_button, rich,
+    BodyShape, ButtonKind, PillButton, Tone, banner, break_before_pill, card, loading_label, rich,
 };
 use toolbox_plan::VariantArray as _;
 use toolbox_services::diagnostics::page::{State, step_of};
@@ -96,7 +96,10 @@ impl DiagnosticsPage {
             ButtonKind::Primary
         };
 
-        if pill_button(ui, &i18n::text(&ctx, "diagnostics-copy"), kind).clicked() {
+        if PillButton::new(&i18n::text(&ctx, "diagnostics-copy"), kind)
+            .show(ui)
+            .clicked()
+        {
             share::copy(
                 &ctx,
                 context.commands,
@@ -112,7 +115,9 @@ impl DiagnosticsPage {
 
         break_before_pill(ui, &share);
         let shared = ui
-            .enabled_ui(ready, |ui| pill_button(ui, &share, ButtonKind::Soft))
+            .enabled_ui(ready, |ui| {
+                PillButton::new(&share, ButtonKind::Soft).show(ui)
+            })
             .inner
             .on_hover_text(i18n::text(&ctx, "diagnostics-share-tooltip"));
 

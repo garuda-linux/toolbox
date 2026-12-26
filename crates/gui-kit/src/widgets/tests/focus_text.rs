@@ -6,8 +6,8 @@ use egui::{Color32, Theme, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::buttons::ButtonKind;
-use super::super::{counted_disclosure, pill_button, text_button};
+use super::super::buttons::{ButtonKind, PillButton};
+use super::super::{counted_disclosure, text_button};
 use crate::testing::{fill_under, harness, painted_text, tab_into, tinted_rects};
 use crate::tokens::{self, Tokens, contrast};
 
@@ -17,8 +17,8 @@ const RATIO: f32 = 4.5;
 /// The label's colour, the fill under it and the tokens, with `kind`
 /// reached by Tab.
 fn focused(kind: ButtonKind, theme: Theme) -> (Color32, Color32, Tokens) {
-    let mut harness: Harness<'static> =
-        harness(300.0, 120.0).build_ui(move |ui: &mut Ui| _ = pill_button(ui, LABEL, kind));
+    let mut harness: Harness<'static> = harness(300.0, 120.0)
+        .build_ui(move |ui: &mut Ui| _ = PillButton::new(LABEL, kind).show(ui));
 
     harness.ctx.set_theme(theme);
     harness.run();

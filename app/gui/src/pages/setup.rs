@@ -146,11 +146,9 @@ impl PageView for SetupPage {
         let rest = (steps.identity(), Look::of(ui));
         let stages = self.stages.get(&[], rest, || nav::stages(ui.ctx(), &steps));
         let moved = nav::bar(ui, context, self, &stages);
-        let keys = ui.input_mut(|input| {
-            (
-                input.consume_key(Modifiers::ALT, Key::ArrowRight),
-                input.consume_key(Modifiers::ALT, Key::ArrowLeft),
-            )
+        let keys = ui.input_mut(|input| nav::StepKeys {
+            next: input.consume_key(Modifiers::ALT, Key::ArrowRight),
+            back: input.consume_key(Modifiers::ALT, Key::ArrowLeft),
         });
 
         if !moved {

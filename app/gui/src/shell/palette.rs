@@ -122,8 +122,10 @@ impl Palette {
                 }
 
                 let area = self.list_area(ui);
-                let list = (context, &*rows);
-                let shown = show_scroll(ui, area, |ui| self.list(ui, list, moved, rows_width));
+                let shown = show_scroll(ui, area, |ui| {
+                    self.list(ui, context, &rows, moved, rows_width)
+                });
+
                 let Listed {
                     chosen: clicked,
                     pointed,
@@ -222,7 +224,8 @@ impl Palette {
     fn list(
         &self,
         ui: &mut egui::Ui,
-        (context, rows): (&PageContext<'_>, &[Row]),
+        context: &PageContext<'_>,
+        rows: &[Row],
         moved: bool,
         width: f32,
     ) -> Listed {

@@ -69,7 +69,8 @@ pub const fn ended(exit: Exit) -> Outcome {
 /// told.
 pub fn captured(
     step: StepId,
-    (command, deadline): (&Command, Duration),
+    command: &Command,
+    deadline: Duration,
     result: Result<Exited, CaptureError>,
     shown: impl FnOnce(&str) -> String,
     sink: &mut dyn EventSink,

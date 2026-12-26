@@ -152,8 +152,8 @@ fn a_member_who_left_already_counts_as_removed() {
 
 /// A removal of `user` that was asked for while the account had `uid` and
 /// the folder `at`.
-fn marked(home: HomeFolder, uid: u32, at: &str) -> Builtin {
-    Builtin::CheckRemoval(AccountRemoval::User {
+fn marked(home: HomeFolder, uid: u32, at: &str) -> RootBuiltin {
+    RootBuiltin::CheckRemoval(AccountRemoval::User {
         user: user("user"),
         removal: UserRemoval {
             home,
@@ -202,7 +202,8 @@ fn an_account_that_could_not_be_compared_stays() {
     let outcome = check_user(
         dir.path(),
         StepId::new(1),
-        (&user("user"), HomeFolder::Delete),
+        &user("user"),
+        HomeFolder::Delete,
         Err(io::Error::other("too many open files")),
         &mut events,
     );

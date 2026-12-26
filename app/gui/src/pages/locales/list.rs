@@ -62,6 +62,14 @@ impl ListItem for LocaleItem {
     }
 }
 
+/// The control at the end of a row and what it shows.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct RowControl {
+    pub(super) control: Control,
+    pub(super) setting: Setting,
+    pub(super) on: bool,
+}
+
 pub fn rows(ui: &Ui, context: &PageContext<'_>, filter: &Filter, cache: &mut Rows) -> Arc<Listed> {
     let rest = (
         filter.utf8_only,
@@ -175,8 +183,13 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowSta
     control_row(
         ui,
         context,
-        (state, &line),
-        (Control::Switch, Setting::Switch, item.on),
+        state,
+        &line,
+        RowControl {
+            control: Control::Switch,
+            setting: Setting::Switch,
+            on: item.on,
+        },
         || LocaleCommand::Toggle {
             entry: item.entry.clone(),
             on: toolbox_plan::Toggle::from_on(!item.on),
@@ -189,8 +202,13 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowSta
 pub(super) fn control_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (state, line): (&RowState, &Line<'_>),
-    (control, setting, on): (Control, Setting, bool),
+    state: &RowState,
+    line: &Line<'_>,
+    RowControl {
+        control,
+        setting,
+        on,
+    }: RowControl,
     flip: impl FnOnce() -> LocaleCommand,
 ) {
     let takes_back = line.queued.is_some() && setting == Setting::Button;

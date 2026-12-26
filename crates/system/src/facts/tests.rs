@@ -10,16 +10,14 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use super::{DiskSpace, FactSources, MachineSource, PackageCount, SystemMachine, probe_facts};
 use crate::ProbeError;
 use crate::packages::{OrphanSource, PackageScan, PackageSource, SyncSource};
+use crate::systemd::FailedUnitSource;
 use crate::test_support::write;
-use crate::units::FailedUnitSource;
 
 /// The Lima VM's running kernel and its `/proc/stat`, whose `btime` is
 /// [`BOOTED`].
 const OSRELEASE: &str = include_str!("../kernels/fixtures/image/osrelease");
 const STAT: &str = include_str!("../host/fixtures/proc-stat");
 const BOOTED: i64 = 1_794_155_377;
-/// `systemctl list-units --state=failed` in the VM.
-const FAILED: &str = include_str!("../units/fixtures/failed");
 
 struct FakeInstalled(Result<InstalledPackages, ProbeError>);
 
@@ -112,11 +110,8 @@ fn packages(names: &[&str]) -> BTreeSet<PackageName> {
 }
 
 /// The packages of the VM's local database fixture plus `cbonsai`, which
-/// `paru -Qua` there listed from the AUR. The unit is the VM's first
-/// failed one.
+/// `paru -Qua` there listed from the AUR. The unit is the VM's failed one.
 fn sources(offered: Result<SyncPackages, ProbeError>) -> FactSources {
-    let failed = FAILED.split_whitespace().next().unwrap();
-
     FactSources {
         installed: Arc::new(FakeInstalled(Ok(InstalledPackages(packages(&[
             "cbonsai", "gegl", "gimp", "mpv", "yt-dlp",
@@ -124,7 +119,9 @@ fn sources(offered: Result<SyncPackages, ProbeError>) -> FactSources {
         offered: Arc::new(FakeOffered(offered)),
         orphans: Arc::new(FakeOrphans(vec![PackageName::new("gegl").unwrap()])),
         machine: Arc::new(FakeMachine),
-        units: Arc::new(FakeUnits(vec![UnitName::new(failed).unwrap()])),
+        units: Arc::new(FakeUnits(vec![
+            UnitName::new("toolbox-fixture-failed.service").unwrap(),
+        ])),
     }
 }
 

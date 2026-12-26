@@ -7,7 +7,7 @@ use super::{
     TargetList, UnitOperation, UnitScope, enable_now, garuda_health, network, on_each_unit,
     on_units, run,
 };
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Command, Invocation, Program, UserBuiltin};
 use crate::{
     BuildRun, ConfigReload, EditCopy, Editor, HomeWrite, HopLimit, HostName, PackageName,
     PingCount, PingTimeout, Toggle, UnitName, UserConfigEdit,
@@ -133,7 +133,7 @@ impl UserAction {
         }
     }
 
-    pub fn procedure(&self) -> Vec<Invocation> {
+    pub fn procedure(&self) -> Vec<Invocation<UserBuiltin>> {
         match self {
             Self::UpgradeAur => vec![run(
                 Command::new(Program::Paru).args(["--sudo", "pkexec", "-Sua"])
@@ -141,11 +141,11 @@ impl UserAction {
             Self::InstallAur { packages } => vec![run(Command::new(Program::Paru)
                 .args(["--sudo", "pkexec", "-S", "--aur", "--"])
                 .args(packages.iter().map(PackageName::as_str)))],
-            Self::BuildAur { base, run } => vec![Invocation::Builtin(Builtin::BuildAur {
+            Self::BuildAur { base, run } => vec![Invocation::Builtin(UserBuiltin::BuildAur {
                 base: base.clone(),
                 run: run.clone(),
             })],
-            Self::ReviewAur { bases } => vec![Invocation::Builtin(Builtin::ReviewAur {
+            Self::ReviewAur { bases } => vec![Invocation::Builtin(UserBuiltin::ReviewAur {
                 bases: bases.clone(),
             })],
             Self::EnableUserUnits { units } => enable_now(["--user"], units),
@@ -169,7 +169,7 @@ impl UserAction {
             } => network::ping(host, *count, *timeout),
             Self::Traceroute { host, max_hops } => network::traceroute(host, *max_hops),
             Self::EditUserConfig { edit, on } => {
-                vec![Invocation::Builtin(Builtin::EditUserConfig {
+                vec![Invocation::Builtin(UserBuiltin::EditUserConfig {
                     edit: edit.clone(),
                     on: *on,
                 })]

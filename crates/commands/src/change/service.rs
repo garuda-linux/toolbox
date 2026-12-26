@@ -85,10 +85,6 @@ pub fn service(
 ///
 /// [`Refused`] for a unit systemd lacks, a change that runs at once, or
 /// an At boot change of a unit masked once `changes` is applied.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the arguments of `service` and the queue the change joins"
-)]
 pub fn service_onto(
     change: UnitChange,
     scope: UnitScope,

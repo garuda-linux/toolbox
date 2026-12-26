@@ -63,6 +63,7 @@ fn cause(ctx: &Context, failure: &SourceError) -> Cow<'static, str> {
         }
         SourceError::Alpm { what, error: cause } => what_error(ctx, what, &cause.to_string()),
         SourceError::Syscall { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        SourceError::Bus { what, error: cause } => what_error(ctx, what, &cause.to_string()),
         SourceError::Io { what, error: cause } => what_error(ctx, what, &cause.to_string()),
         SourceError::NotUtf8 { what, raw } => {
             let what = subject(ctx, what);

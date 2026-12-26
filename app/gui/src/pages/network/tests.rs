@@ -33,6 +33,7 @@ use crate::command::{AppCommand, Command, NetworkCommand};
 use crate::network::{Address, Hardware, Network, StatusRead};
 use crate::page::PageId;
 use crate::page_service::Services;
+use crate::pages::Titled;
 use crate::read::Read;
 use crate::refused::Refused;
 use crate::testing::{PageFixture, PageState, assert_header, button_kind, rect_of};
@@ -331,10 +332,10 @@ fn a_refused_blacklist_names_the_driver_until_dismissed() {
 #[test]
 fn the_header_stays_beside_the_title_and_drivers_get_a_toolbar() {
     let mut harness = page();
-    let texts = (
-        "Network",
-        "Your connection, Wi-Fi and Bluetooth, network drivers and connection tests.",
-    );
+    let texts = Titled {
+        title: "Network",
+        detail: "Your connection, Wi-Fi and Bluetooth, network drivers and connection tests.",
+    };
 
     let status = rect_of(&harness, Role::RadioButton, "Status");
     assert_header(&harness, texts, Some(status), None);

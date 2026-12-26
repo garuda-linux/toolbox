@@ -7,8 +7,8 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page};
 use toolbox_core::features::boot::{Flag, PictureSource, plymouth_queued};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Select, Tone, banner, card, icon_button, icon_button_width, no_banner,
-    pill_button, pill_width,
+    ButtonKind, PillButton, Place, Select, Tone, banner, card, icon_button, icon_button_width,
+    no_banner, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::GrubKey;
@@ -188,7 +188,9 @@ fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, place: Pl
             &[("name", Arg::from(&title))],
         );
 
-        let chosen = pill_button(ui, &choose, ButtonKind::Soft).accessible_name(choose_name);
+        let chosen = PillButton::new(&choose, ButtonKind::Soft)
+            .show(ui)
+            .accessible_name(choose_name);
 
         if chosen.clicked() {
             context.commands.send(BootCommand::Choose {

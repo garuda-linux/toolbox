@@ -168,7 +168,7 @@ impl Sides<'_> {
                 node.set_description(shown(side.text));
             });
 
-            paint_side(&group, &tokens, rect, &galley, (is_chosen, &response));
+            paint_side(&group, &tokens, rect, &galley, is_chosen, &response);
 
             if response.has_focus() {
                 lock_arrows(&group, &response);
@@ -232,7 +232,8 @@ fn paint_side(
     tokens: &Tokens,
     rect: Rect,
     galley: &Arc<Galley>,
-    (chosen, response): (bool, &Response),
+    chosen: bool,
+    response: &Response,
 ) {
     let focused = focus_from_keyboard(ui, response);
     let pointer = Pointer::of(response);

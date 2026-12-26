@@ -10,6 +10,7 @@ use super::super::{check_with_note, field, group_search, title};
 use super::{AddUser, Problems};
 use crate::i18n;
 use crate::pages::PageContext;
+use crate::pages::users::dialogs::FieldTexts;
 
 impl AddUser {
     pub(super) fn place(&mut self, ui: &mut Ui, ctx: &Context, problems: &Problems) {
@@ -18,7 +19,10 @@ impl AddUser {
             let labels = (text("users-field-home"), text("users-field-home-hint"));
             field(
                 ui,
-                (&labels.0, &labels.1),
+                FieldTexts {
+                    label: &labels.0,
+                    hint: &labels.1,
+                },
                 &mut self.home,
                 problems.home.as_deref(),
             );
@@ -27,7 +31,10 @@ impl AddUser {
         let labels = (text("users-field-uid"), text("users-field-uid-hint"));
         field(
             ui,
-            (&labels.0, &labels.1),
+            FieldTexts {
+                label: &labels.0,
+                hint: &labels.1,
+            },
             &mut self.uid,
             problems.uid.as_deref(),
         );

@@ -8,8 +8,8 @@ pub use text::repository;
 use text::{Width, optional_tag, origin_line, tags, text};
 use toolbox_core::features::packages::list::{self, Catalog, Filter, row_state};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowState, Tone, Wrap, named_pill_button, pill_width, push_height,
-    row_height, split_row_height, split_row_in, text_block_height, text_block_height_with,
+    ButtonKind, ListItem, PillButton, RowState, Tone, Wrap, pill_width, push_height, row_height,
+    split_row_height, split_row_in, text_block_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::{PackageName, Toggle};
@@ -324,7 +324,7 @@ where
     );
 
     ui.enabled_ui(context.probed && !context.busy, |ui| {
-        named_pill_button(ui, text, kind, &name)
+        PillButton::new(text, kind).named(&name).show(ui)
     })
     .inner
     .clicked()

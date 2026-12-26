@@ -52,7 +52,8 @@ impl TerminalView<'_> {
         &mut self,
         ui: &Ui,
         id: Id,
-        (events, held): (&[Event], Modifiers),
+        events: &[Event],
+        held: Modifiers,
         focused: bool,
     ) -> Vec<u8> {
         let mut bytes = Vec::new();

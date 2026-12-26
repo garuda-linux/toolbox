@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui};
 
 use super::super::layout::title_line_height;
 use super::super::{
-    ButtonKind, Place, Wrap, card, card_row, pill_button, rich, split_row, title_line,
+    ButtonKind, PillButton, Place, Wrap, card, card_row, rich, split_row, title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::testing::harness;
@@ -38,7 +38,7 @@ fn row(width: f32) -> Placed {
                 card_row(ui, Place::First, |ui| {
                     placed.line = title_line_height(ui);
                     let ((title, kind), ()) = split_row(ui, 150.0, words, |ui| {
-                        pill_button(ui, "Copy this line", ButtonKind::Soft);
+                        PillButton::new("Copy this line", ButtonKind::Soft).show(ui);
                     });
 
                     placed.title = title;

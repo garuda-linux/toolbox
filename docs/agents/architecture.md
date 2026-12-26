@@ -336,8 +336,9 @@ passed on or logged. The rules `lost-read-error`, `discarded-result` and
    read changes or leaves the machine. It implements `PageService`
    (`app/gui/src/page_service.rs`) and answers with `AppCommand`s. Its
    line in `services!` there and its field in `App::new` are all `App`
-   needs. The page reads it with
-   `context.service::<Name>()`.
+   needs. A port joins its group in `Setup` (`app/gui/src/app/setup.rs`,
+   `PagePorts` for a page), so tests that leave it out keep the default.
+   The page reads it with `context.service::<Name>()`.
    - `PageService::handle` gets every command with the queue and the
      snapshot. It returns `Handled::Passed`, or `Handled::Taken { edit,
 answers }` when the service ran the command, so `App` leaves it, also
@@ -631,6 +632,9 @@ mirrors) run at once or join the queue, never both.
   `SetPassword`, `ControlUnits`, `WriteConfigFile`, `LoadModule`,
   `RepairBoot`). See [security.md](security.md#config-files) for configuration
   files.
+- A procedure's own steps are `RootBuiltin` for the helper and `UserBuiltin`
+  for the app. `Invocation<B>` carries one of the two, and a runner names
+  what it can run with `BuiltinRunner<B>`.
 - `Invocation::Always` runs after an earlier failure or cancel of the same
   step and cannot be cancelled. It undoes a temporary state (starting
   NetworkManager again). `Invocation::Cleanup` does the same for a part

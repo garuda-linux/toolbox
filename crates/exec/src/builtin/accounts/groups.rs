@@ -68,7 +68,8 @@ fn is_member(root: &Path, user: &UserName, group: &GroupName) -> io::Result<bool
 pub(super) fn require_user_group(
     root: &Path,
     step: StepId,
-    (group, mark): (&GroupName, GroupMark),
+    group: &GroupName,
+    mark: GroupMark,
     sink: &mut dyn EventSink,
 ) -> Outcome {
     match group_id(root, group) {

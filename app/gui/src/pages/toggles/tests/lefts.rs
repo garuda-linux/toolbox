@@ -10,6 +10,7 @@ use toolbox_plan::{PackageName, Toggle};
 use super::super::TogglePage;
 use super::{Plain, shipped};
 use crate::catalogs::CatalogId;
+use crate::pages::Titled;
 use crate::pages::rows::PICTURE_SIZE;
 use crate::testing::{PageFixture, PageState, assert_text_beside_picture};
 
@@ -46,7 +47,15 @@ fn tile_of(harness: &Page) -> Rect {
 
 fn assert_lefts(harness: &Page, row: &Row, state: &str) {
     let picture = tile_of(harness);
-    assert_text_beside_picture(harness, picture, (row.title, row.description), state);
+    assert_text_beside_picture(
+        harness,
+        picture,
+        Titled {
+            title: row.title,
+            detail: row.description,
+        },
+        state,
+    );
 }
 
 fn assert_in_every_state(mut harness: Page, row: &Row) {

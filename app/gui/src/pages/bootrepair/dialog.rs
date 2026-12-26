@@ -109,11 +109,19 @@ impl Dialog {
                     ui.add_space(ui.tokens().sizes.card_gap);
                 }
 
-                let waits = (why.as_deref(), why.is_none());
                 let ((), answer) = above_answers(
                     ui,
                     |ui| self.body(ui, facts, system),
-                    |ui| run_now_buttons(ui, &cancel, &confirm, ButtonKind::Danger, waits),
+                    |ui| {
+                        run_now_buttons(
+                            ui,
+                            &cancel,
+                            &confirm,
+                            ButtonKind::Danger,
+                            why.as_deref(),
+                            why.is_none(),
+                        )
+                    },
                 );
 
                 answer

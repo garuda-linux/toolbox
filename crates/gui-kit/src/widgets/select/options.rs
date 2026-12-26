@@ -36,7 +36,7 @@ pub(super) fn options_in(
     let reached = reached(list, pill, options.len(), |index| group.with(index));
     for (index, &(option, swatch)) in options.iter().enumerate() {
         let chosen = Some(index) == selected;
-        let row = option_row(list, group.with(index), option, chosen, (swatch, before));
+        let row = option_row(list, group.with(index), option, chosen, swatch, before);
         if reached == Some(index) {
             row.request_focus();
             row.scroll_to_me_animation(None, ScrollAnimation::none());
@@ -141,7 +141,8 @@ fn option_row(
     id: Id,
     text: &str,
     chosen: bool,
-    (swatch, before): (Option<[Color32; 3]>, f32),
+    swatch: Option<[Color32; 3]>,
+    before: f32,
 ) -> Response {
     let tokens = tokens::current(ui.ctx());
     let width = ui.available_width();

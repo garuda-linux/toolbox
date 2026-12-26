@@ -7,7 +7,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_config::{Language, RefreshInterval, SettingChange, Settings};
 use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::settings::{MotionChoice, ThemeChoice};
-use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_gui::{App, DesktopPorts, PreferencesSetup, Setup};
 use toolbox_plan::Toggle;
 
 use crate::common::{TALL, shared_runtime, window};
@@ -33,11 +33,14 @@ pub fn settings_on_with(
     let look = look_for(shared_runtime(), theme);
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let setup = Setup {
-            look,
             preferences: PreferencesSetup {
                 desktop_blur,
                 store: Some(kept),
                 ..PreferencesSetup::default()
+            },
+            desktop: DesktopPorts {
+                look,
+                ..DesktopPorts::default()
             },
             ..Setup::default()
         };

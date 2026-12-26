@@ -11,6 +11,7 @@ use egui::{
 use super::line;
 use super::mark_word::mark_and_word;
 use crate::fonts::{BODY, Weight};
+use crate::widgets::mark_word::LeadMark;
 use crate::{motion, theme, tokens};
 
 const DOTS: u8 = 3;
@@ -42,9 +43,14 @@ pub fn loading_label(ui: &mut Ui, text: &str) -> Response {
     let galley = line(ui, text, Weight::Plain, BODY, tokens.secondary);
     mark_and_word(
         ui,
-        (dots_size(height), tokens.sizes.text_to_icon),
-        (galley, None),
-        (Role::ProgressIndicator, text),
+        LeadMark {
+            mark: dots_size(height),
+            gap: tokens.sizes.text_to_icon,
+        },
+        galley,
+        None,
+        Role::ProgressIndicator,
+        text,
         paint_dots,
     )
 }

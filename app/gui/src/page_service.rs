@@ -322,7 +322,7 @@ impl Services {
     }
 
     /// Asks every refused click again after the queue or the system changed.
-    pub fn recheck(&mut self, (changes, revision): (&ChangeSet, u64), snapshot: &Arc<Snapshot>) {
+    pub fn recheck(&mut self, changes: &ChangeSet, revision: u64, snapshot: &Arc<Snapshot>) {
         let seen = Some((revision, Same::of(snapshot)));
         if self.rechecked == seen {
             return;

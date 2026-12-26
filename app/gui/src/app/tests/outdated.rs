@@ -11,6 +11,7 @@ use toolbox_state::boot::CurrentGrub;
 use toolbox_state::packages::PackageGraph;
 
 use super::{App, Setup, launch, send};
+use crate::app::StartState;
 use crate::command::{AppCommand, Command, KernelCommand, KernelEdit, UiCommand};
 use crate::page::PageId;
 use crate::queue::Queue;
@@ -29,7 +30,10 @@ fn after_remove(kernel: &str) -> Harness<'static, App> {
 
     let mut harness = launch(Setup {
         queue: Queue::in_memory(changes),
-        open: Some(PageId::Kernels),
+        start: StartState {
+            open: Some(PageId::Kernels),
+            ..StartState::default()
+        },
         ..Setup::default()
     });
 

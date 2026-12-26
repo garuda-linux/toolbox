@@ -14,6 +14,7 @@ mod modules;
 mod network;
 mod packages;
 mod shells;
+mod sides;
 mod units;
 mod user_configs;
 mod users;
@@ -219,26 +220,6 @@ where
     T: Ord,
 {
     on.contains(item) == wish.is_on()
-}
-
-/// The batches of a toggle domain: what goes off, then what comes on,
-/// each as one action at its own stage.
-fn on_off<T, Off, On>(
-    changes: &[(&T, &Toggle)],
-    (off_stage, off): (Stage, Off),
-    (on_stage, on): (Stage, On),
-) -> Vec<Staged>
-where
-    T: Clone + Ord,
-    Off: FnOnce(TargetList<T>) -> PlannedAction,
-    On: FnOnce(TargetList<T>) -> PlannedAction,
-{
-    let (switched_on, switched_off) = split(changes);
-
-    staged([
-        batch(off_stage, switched_off, off),
-        batch(on_stage, switched_on, on),
-    ])
 }
 
 /// The key of a domain whose items name themselves, such as packages.

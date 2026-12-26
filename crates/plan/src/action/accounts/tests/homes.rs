@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{checked, group, new_user, plain, shown, user};
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Invocation, RootBuiltin};
 use crate::{
     AccountKind, HomeChange, HomeDirectory, HomeFiles, InvalidNewUserError, NewHome, NewUser,
     NewUserParts, RootAction, UserId,
@@ -100,7 +100,7 @@ fn a_system_account_without_a_home() {
 
 #[test]
 fn the_home_of_an_account_changes_with_or_without_its_files() {
-    let guard = Invocation::Builtin(Builtin::RequireOrdinaryUser(user("ada")));
+    let guard = Invocation::Builtin(RootBuiltin::RequireOrdinaryUser(user("ada")));
     let moved = change("/srv/people/ada", HomeFiles::Move);
 
     assert_eq!(moved.procedure().first(), Some(&guard));

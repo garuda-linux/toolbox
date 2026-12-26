@@ -5,7 +5,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::RootBuiltin;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{HomeDirectory, UserName};
 
@@ -33,7 +33,7 @@ fn a_shared_folder_two_levels_up_refuses_the_move() {
 
     let (outcome, text) = run(
         dir.path(),
-        &Builtin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
+        &RootBuiltin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
     );
 
     assert_failed(outcome);
@@ -51,7 +51,7 @@ fn a_group_writable_folder_two_levels_up_refuses_the_move() {
 
     let (outcome, text) = run(
         dir.path(),
-        &Builtin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
+        &RootBuiltin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
     );
 
     assert_failed(outcome);
@@ -67,7 +67,7 @@ fn a_new_account_s_home_is_checked_up_to_the_nearest_folder_that_exists() {
 
     fs::create_dir_all(&srv).unwrap();
 
-    let safe = Builtin::RequireSafeHome(home());
+    let safe = RootBuiltin::RequireSafeHome(home());
 
     assert_eq!(run(dir.path(), &safe).0, Outcome::Succeeded);
 
@@ -86,7 +86,7 @@ fn a_new_account_s_existing_home_is_no_reason_to_refuse() {
     fs::create_dir_all(dir.path().join("srv/shared/people/ada")).unwrap();
 
     assert_eq!(
-        run(dir.path(), &Builtin::RequireSafeHome(home())).0,
+        run(dir.path(), &RootBuiltin::RequireSafeHome(home())).0,
         Outcome::Succeeded
     );
 }
@@ -106,7 +106,7 @@ fn a_shared_folder_behind_a_link_refuses_the_move() {
 
     let (outcome, text) = run(
         dir.path(),
-        &Builtin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
+        &RootBuiltin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
     );
 
     assert_failed(outcome);

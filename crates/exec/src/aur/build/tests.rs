@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName};
 
 use super::{BuildError, prepare, remove_installed};
+use crate::aur::build::BuildTools;
 use crate::aur::built_folder;
 use crate::aur::review::UnreviewedError;
 use crate::aur::route::RouteProblemError;
@@ -30,8 +31,12 @@ fn prepare_now(home: &Path) -> Result<toolbox_pty::PtyCommand, BuildError> {
 
     prepare(
         home,
-        (Path::new("/usr/bin/makepkg"), git.as_path()),
-        (&octopi, &run()),
+        BuildTools {
+            makepkg: Path::new("/usr/bin/makepkg"),
+            git: git.as_path(),
+        },
+        &octopi,
+        &run(),
         SystemTime::now(),
         &Arc::default(),
     )

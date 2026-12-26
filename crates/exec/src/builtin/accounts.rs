@@ -289,16 +289,8 @@ pub(super) fn check_removal(
         AccountRemoval::User {
             user,
             removal: asked,
-        } => check_user(
-            root,
-            step,
-            (user, asked.home),
-            find(root, user, asked),
-            sink,
-        ),
-        AccountRemoval::Group { group, mark } => {
-            require_user_group(root, step, (group, *mark), sink)
-        }
+        } => check_user(root, step, user, asked.home, find(root, user, asked), sink),
+        AccountRemoval::Group { group, mark } => require_user_group(root, step, group, *mark, sink),
         AccountRemoval::Membership { user, group } => require_member(root, step, user, group, sink),
     }
 }
@@ -306,7 +298,8 @@ pub(super) fn check_removal(
 fn check_user(
     root: &Path,
     step: StepId,
-    (user, home): (&UserName, HomeFolder),
+    user: &UserName,
+    home: HomeFolder,
     found: io::Result<Found>,
     sink: &mut dyn EventSink,
 ) -> Outcome {

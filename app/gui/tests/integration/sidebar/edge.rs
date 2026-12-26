@@ -1,7 +1,7 @@
 use egui::{Pos2, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::{App, Setup};
+use toolbox_gui::{App, Setup, StartState};
 use toolbox_gui_kit::testing::lines_in;
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
@@ -16,7 +16,10 @@ fn app(theme: Theme, pixels_per_point: f32) -> Harness<'static, App> {
         .with_pixels_per_point(pixels_per_point);
 
     let setup = Setup {
-        open: Some(PageId::Users),
+        start: StartState {
+            open: Some(PageId::Users),
+            ..StartState::default()
+        },
         ..Setup::default()
     };
 

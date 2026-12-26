@@ -3,7 +3,7 @@ use std::path::Path;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::ComponentsPage;
+use super::CatalogPages;
 use crate::catalogs::Catalogs;
 use crate::testing::{PLAN_RUNNING, PageFixture};
 
@@ -19,7 +19,9 @@ fn shipped() -> PageFixture {
 #[test]
 fn while_a_plan_runs_the_entries_wait_and_a_banner_says_why() {
     for busy in [true, false] {
-        let mut harness = PageFixture { busy, ..shipped() }.harness(ComponentsPage::default());
+        let mut harness =
+            PageFixture { busy, ..shipped() }.harness(CatalogPages::default().components);
+
         harness.run();
 
         let disabled: Vec<bool> = harness

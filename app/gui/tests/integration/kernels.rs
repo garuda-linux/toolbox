@@ -14,7 +14,7 @@ use toolbox_gui::kernels::{DkmsReading, Kernels};
 use toolbox_gui::page_service::Services;
 use toolbox_gui::pages::kernels::KernelsPage;
 use toolbox_gui::testing::{PageFixture, PageState};
-use toolbox_gui::{App, Setup, reader, snapshot};
+use toolbox_gui::{App, DesktopPorts, Setup, SystemPorts, reader, snapshot};
 use toolbox_gui_kit::tokens;
 use toolbox_plan::KernelRelease;
 use toolbox_services::dkms::{Dkms, DkmsError};
@@ -107,19 +107,25 @@ pub fn kernels_with(
         App::new(
             cc,
             Setup {
-                look,
                 queue: Queue::in_memory(ChangeSet::default()),
-                snapshot: Some(snapshot::spawn(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
-                dkms: Some(reader::spawn_fallible(
-                    &handle,
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    "dkms",
-                    dkms,
-                )),
+                desktop: DesktopPorts {
+                    look,
+                    ..setup.desktop
+                },
+                system: SystemPorts {
+                    snapshot: Some(snapshot::spawn(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        probe,
+                    )),
+                    dkms: Some(reader::spawn_fallible(
+                        &handle,
+                        toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                        "dkms",
+                        dkms,
+                    )),
+                    ..setup.system
+                },
                 ..setup
             },
         )

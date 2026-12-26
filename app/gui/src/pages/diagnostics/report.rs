@@ -92,7 +92,7 @@ impl DiagnosticsPage {
             show_scroll_rows(ui, area, row_height, rows.len(), |ui, shown| {
                 for row in rows.get(shown).unwrap_or_default() {
                     let runs = lines.get(row.line).map_or(&[][..], Vec::as_slice);
-                    let job = layout(runs, *row, &font, (&ansi, &palette));
+                    let job = layout(runs, *row, &font, &ansi, &palette);
                     ui.add(Label::new(job).extend());
                 }
             });

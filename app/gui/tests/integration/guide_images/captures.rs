@@ -139,10 +139,9 @@ pub struct Capture {
 /// The app's setup with the desktop look of `theme`, for a fixture that has
 /// no runtime of its own.
 fn launch_setup(theme: Theme) -> Setup {
-    Setup {
-        look: look_for(shared_runtime(), theme),
-        ..Setup::default()
-    }
+    let mut setup = Setup::default();
+    setup.desktop.look = look_for(shared_runtime(), theme);
+    setup
 }
 
 /// The frame's part around `rect` and its margin, in the window's own pixels.
@@ -304,10 +303,8 @@ fn gaming(theme: Theme) -> RgbaImage {
 }
 
 fn guide(theme: Theme) -> RgbaImage {
-    let setup = Setup {
-        open: Some(PageId::Kernels),
-        ..launch_setup(theme)
-    };
+    let mut setup = launch_setup(theme);
+    setup.start.open = Some(PageId::Kernels);
 
     let mut harness = launch_in(window(HEIGHT).with_theme(theme), setup);
     harness.key_press(Key::F1);

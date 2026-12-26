@@ -6,8 +6,7 @@ use toolbox_core::features::maintenance::page::{OperationRow, PageTool, ToolRow,
 use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, card, card_row, loading_label, pill_button,
-    pill_button_at_least, pill_width, run_now_button,
+    ActionRow, ButtonKind, PillButton, Place, Tone, card, card_row, loading_label, pill_width,
 };
 use toolbox_gui_kit::{Loadable, UiExt as _};
 use toolbox_plan::VariantArray as _;
@@ -23,10 +22,18 @@ use crate::pages::merges::{self, MergeDialog};
 use crate::pages::rows::more::{item, more};
 use crate::pages::rows::{action_name, intro};
 
+/// The id of the text and the title of the row it belongs to.
+#[derive(Clone, Copy, Debug)]
+struct ToolButton<'a> {
+    id: &'a str,
+    row: &'a str,
+}
+
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (asking, merges): (&mut Option<Asked>, &mut Option<MergeDialog>),
+    asking: &mut Option<Asked>,
+    merges: &mut Option<MergeDialog>,
 ) {
     intro(
         ui,
@@ -58,9 +65,9 @@ pub fn show(
         for (index, tool) in programs.tools.iter().enumerate() {
             card_row(ui, Place::at(index), |ui| {
                 if tool.tool == PageTool::Program(Tool::MergePacdiff) {
-                    merge_row(ui, context, (tool, tool_width), merges);
+                    merge_row(ui, context, tool, tool_width, merges);
                 } else {
-                    tool_row(ui, context, (tool, tool_width));
+                    tool_row(ui, context, tool, tool_width);
                 }
             });
         }
@@ -115,7 +122,7 @@ fn operation_row(
 
             let text = i18n::text(&ctx, "maintenance-run-now");
             let ready = !context.busy && needless.is_none();
-            let run = ui.enabled_ui(ready, |ui| run_now_button(ui, &text, kind));
+            let run = ui.enabled_ui(ready, |ui| PillButton::new(&text, kind).runs_now().show(ui));
             let button = run.inner.accessible_name(action_name(&ctx, &text, &title));
             if let Some(why) = &needless {
                 ctx.accesskit_node_builder(button.id, |node| node.set_description(&**why));
@@ -148,7 +155,8 @@ fn needless(
 fn merge_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (tool, button_width): (&ToolRow, f32),
+    tool: &ToolRow,
+    button_width: f32,
     merges: &mut Option<MergeDialog>,
 ) {
     let ctx = ui.ctx().clone();
@@ -171,7 +179,10 @@ fn merge_row(
             let open = i18n::text(&ctx, "maintenance-open");
             let name = action_name(&ctx, &open, &title);
 
-            let button = pill_button_at_least(ui, &open, button_width);
+            let button = PillButton::new(&open, ButtonKind::Soft)
+                .at_least(button_width)
+                .show(ui);
+
             if button.accessible_name(name).clicked() {
                 merges::open(merges, context);
             }
@@ -180,7 +191,7 @@ fn merge_row(
 
 /// A missing tool says so below its own detail, and its button installs
 /// it first.
-fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&ToolRow, f32)) {
+fn tool_row(ui: &mut Ui, context: &PageContext<'_>, tool: &ToolRow, button_width: f32) {
     let ctx = ui.ctx().clone();
     let id = tool.tool.text_id();
     let mut detail = i18n::text(&ctx, &format!("{id}-detail"));
@@ -201,13 +212,16 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
         detail.to_mut().push_str(&i18n::text(&ctx, note));
     }
 
-    let button = if tool.installed {
-        "maintenance-open"
-    } else {
-        "maintenance-install-open"
+    let title = i18n::text(&ctx, id);
+    let button = ToolButton {
+        id: if tool.installed {
+            "maintenance-open"
+        } else {
+            "maintenance-install-open"
+        },
+        row: &title,
     };
 
-    let title = i18n::text(&ctx, id);
     let words = ActionRow::new(tool_icon(tool.tool), &title).detail(&detail);
     let not_installed = i18n::text(&ctx, "maintenance-not-installed");
     let words = if tool.installed {
@@ -229,14 +243,14 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
                     &i18n::text_with(&ctx, "maintenance-ranking-progress", &time),
                 );
                 let stop = i18n::text(&ctx, "maintenance-ranking-cancel");
-                if pill_button(ui, &stop, ButtonKind::Soft).clicked() {
+                if PillButton::new(&stop, ButtonKind::Soft).show(ui).clicked() {
                     context.commands.send(MaintenanceCommand::CancelRanking);
                 }
             });
             return;
         }
 
-        if tool_button(ui, context, (button, &title), button_width) {
+        if tool_button(ui, context, button, button_width) {
             context
                 .commands
                 .send(MaintenanceCommand::OpenTool(tool.tool));
@@ -247,15 +261,19 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
 fn tool_button(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (id, row): (&str, &str),
+    ToolButton { id, row }: ToolButton<'_>,
     width: f32,
 ) -> bool {
     let text = i18n::text(ui.ctx(), id);
     let name = action_name(ui.ctx(), &text, row);
-    ui.enabled_ui(!context.busy, |ui| pill_button_at_least(ui, &text, width))
-        .inner
-        .accessible_name(name)
-        .clicked()
+    ui.enabled_ui(!context.busy, |ui| {
+        PillButton::new(&text, ButtonKind::Soft)
+            .at_least(width)
+            .show(ui)
+    })
+    .inner
+    .accessible_name(name)
+    .clicked()
 }
 
 /// How long the ranking has run, as "m:ss". The clock asks for the frame

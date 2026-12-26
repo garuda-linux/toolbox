@@ -1,7 +1,7 @@
 use egui::{Context, Id, Label};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Modal, pill_button, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Modal, PillButton, rich};
 
 use super::{BUGS, FORUM};
 use crate::{i18n, links};
@@ -24,11 +24,14 @@ pub fn show(ctx: &Context) -> bool {
 
             let mut opened = None;
             ui.horizontal(|ui| {
-                if pill_button(ui, &forum, ButtonKind::Soft).clicked() {
+                if PillButton::new(&forum, ButtonKind::Soft).show(ui).clicked() {
                     opened = Some(FORUM);
                 }
 
-                if pill_button(ui, &tracker, ButtonKind::Soft).clicked() {
+                if PillButton::new(&tracker, ButtonKind::Soft)
+                    .show(ui)
+                    .clicked()
+                {
                     opened = Some(BUGS);
                 }
             });

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use toolbox_plan::procedure::{Builtin, Command, Program};
+use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Failure, Outcome};
 use toolbox_plan::{ConfigText, EditCopy, Editor, SecretInput, StepId, UserAction};
 use toolbox_pty::Exit;
@@ -39,10 +39,6 @@ impl Runner for QueryFails {
 
     fn wait_to_proceed(&mut self, _step: StepId, _sink: &mut dyn EventSink) -> bool {
         true
-    }
-
-    fn builtin(&mut self, _step: StepId, _builtin: &Builtin, _sink: &mut dyn EventSink) -> Outcome {
-        Outcome::Succeeded
     }
 
     fn feed(

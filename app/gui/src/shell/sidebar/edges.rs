@@ -21,6 +21,17 @@ const FADE_FROM: f32 = 3.5;
 /// The steps the cut's fill takes between its clear edge and its whole one.
 const COVER_STEPS: usize = 32;
 
+/// How an entry of the list shows.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Shown {
+    /// The open page's entry, kept in sight.
+    pub open: bool,
+    /// Where the entries end above something hidden.
+    pub ends: Option<f32>,
+    /// The sidebar is the narrow rail.
+    pub rail: bool,
+}
+
 /// The offset the list scrolls to for its `entry` in sight, `None` when
 /// it is in place. The list then starts at the first of its `stops` that
 /// still shows the entry whole. A stop is a group or an entry with the
@@ -187,7 +198,7 @@ pub(super) fn strength(
     ui: &Ui,
     fade: &EdgeFade,
     rows: egui::Rangef,
-    (open, ends, rail): (bool, Option<f32>, bool),
+    Shown { open, ends, rail }: Shown,
 ) -> f32 {
     if open && !fade.cuts(rows.min, rows.max) {
         return 1.0;
@@ -251,17 +262,23 @@ pub(super) fn cut_edges(ui: &Ui, list: &ScrollAreaOutput<Listed>, reach: f32, ga
 
         let whole = whole.max(clear);
         if !cut {
-            ui.painter().add(cover_mesh(ui, rect, (clear, whole), open));
+            ui.painter()
+                .add(cover_mesh(ui, rect, egui::Rangef::new(clear, whole), open));
         }
 
         ui.painter().hline(span, rect.bottom() - 0.5, hairline);
     }
 }
 
-/// The cut's fill over `rect` from `clear` down to `whole`, then solid to the
+/// The cut's fill over `rect`, growing down the `fade`, then solid to the
 /// bottom of `rect`. The open entry's edges are stops of their own, so the
 /// fill is clear over the open entry and it never fades.
-fn cover_mesh(ui: &Ui, rect: Rect, (clear, whole): (f32, f32), open: Option<Rect>) -> Mesh {
+fn cover_mesh(ui: &Ui, rect: Rect, fade: egui::Rangef, open: Option<Rect>) -> Mesh {
+    let egui::Rangef {
+        min: clear,
+        max: whole,
+    } = fade;
+
     let mut levels: Vec<(f32, f32)> = (0..=COVER_STEPS)
         .map(share_of)
         .map(|share| (egui::lerp(clear..=whole, share), share))

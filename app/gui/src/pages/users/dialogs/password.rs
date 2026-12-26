@@ -7,7 +7,10 @@ use egui::{Context, Id, TextBuffer, Ui};
 use toolbox_gui_kit::widgets::{ButtonKind, SecretText, forget_text};
 use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, Password, Toggle, UserName};
 
-use super::{DialogKind, Next, busy_why, dialog, first_password_field, note, password_field};
+use super::{
+    DialogKind, FieldTexts, Next, Prompt, busy_why, dialog, first_password_field, note,
+    password_field,
+};
 use crate::command::UsersCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -54,8 +57,13 @@ impl PasswordForm {
         let (next, confirmed) = dialog(
             ctx,
             DialogKind::Password,
-            (&title, &confirm, ButtonKind::Primary),
-            (why.as_deref(), ready),
+            Prompt {
+                title: &title,
+                confirm: &confirm,
+                kind: ButtonKind::Primary,
+                why: why.as_deref(),
+                ready,
+            },
             |ui| {
                 note(ui, &i18n::text(ctx, "users-password-note"));
                 if locked {
@@ -117,9 +125,13 @@ impl PasswordPair {
 
         let first = first_password_field(
             ui,
-            (&first_label, &short),
+            FieldTexts {
+                label: &first_label,
+                hint: &short,
+            },
             &mut self.first,
-            (first_problem.as_deref(), self.fields.last().copied()),
+            first_problem.as_deref(),
+            self.fields.last().copied(),
         );
 
         let second = password_field(

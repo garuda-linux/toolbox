@@ -62,6 +62,9 @@
   as [architecture.md](architecture.md#errors) says.
 - A function takes one `bool` parameter at most (`max-fn-params-bools` in
   `clippy.toml`), tests too. Two become enums or a struct.
+- A function takes seven arguments at most (`too-many-arguments-threshold`).
+  Never a tuple as a parameter to stay under it: a struct where two values
+  share a type or a group recurs, plain arguments otherwise.
 - `let_underscore_drop` stays off: every ignored egui `Response` and
   `PathBuf` counts as a value with a destructor. rustc refuses `let _ =`
   on a lock guard by default.

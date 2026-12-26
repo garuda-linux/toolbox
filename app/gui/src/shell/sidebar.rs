@@ -8,22 +8,19 @@ mod edges;
 mod head;
 mod reading;
 mod reveal;
+mod section;
 
-use egui::{Frame, Margin, Panel, Rect, Ui, UiBuilder, pos2};
+use egui::{Frame, Margin, Panel, Rect, Response, Ui, UiBuilder, pos2};
 use toolbox_gui_kit::theme::{SIDEBAR_WIDTH, show_scroll, show_scroll_hidden};
-use toolbox_gui_kit::widgets::{
-    EdgeFade, HIGHLIGHT_TOP, NAV_ICON, NavDensity, NavGroup, group_label, group_label_height,
-    nav_divider, nav_divider_height,
-};
+use toolbox_gui_kit::widgets::{EdgeFade, HIGHLIGHT_TOP, NAV_ICON, NavGroup, group_label_height};
 use toolbox_gui_kit::{UiExt as _, motion};
 use toolbox_plan::VariantArray as _;
 
 use self::density::Density;
-use self::edges::{
-    cut_edges, entries_end, list_area, reveal_due, scroll_to, section_hides, side_edge, strength,
-};
+use self::edges::{cut_edges, entries_end, list_area, reveal_due, scroll_to, side_edge, strength};
 use self::head::{keep_entries_right, rail_toggle, search};
 use self::reveal::{scroll_to_stop, start_reveal};
+use self::section::section_stop;
 use crate::command::{CommandSender, UiCommand};
 use crate::i18n;
 use crate::page::{Group, PageId};
@@ -48,6 +45,16 @@ struct Listed {
     /// The collapsed rail draws an entry cut by the bottom edge. No fade
     /// covers it there, its own keeps the cut icon in sight.
     cut: bool,
+}
+
+/// What the sidebar shows in this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct Now {
+    pub current: PageId,
+    /// A read runs that no status bar shows.
+    pub reading: bool,
+    /// The shortcut opened or closed the sidebar, so it jumps.
+    pub instant: bool,
 }
 
 /// The pages in the order they show, the list's and then the foot's, as one
@@ -83,13 +90,14 @@ impl Entries {
     }
 }
 
-/// `instant`: the shortcut changed `expanded`, so the sidebar jumps.
-/// `reading`: a read runs that no status bar shows.
 pub fn show(
     ui: &mut Ui,
-    (current, reading): (PageId, bool),
+    Now {
+        current,
+        reading,
+        instant,
+    }: Now,
     expanded: &mut bool,
-    instant: bool,
     commands: &CommandSender,
 ) {
     let tokens = ui.tokens();
@@ -139,7 +147,7 @@ pub fn show(
             search(ui, density, show_labels, commands);
             ui.add_space(density.top_gap);
 
-            pages_and_foot(ui, density, (current, reading), commands);
+            pages_and_foot(ui, density, current, reading, commands);
         },
     );
     side_edge(ui);
@@ -150,7 +158,8 @@ pub fn show(
 fn pages_and_foot(
     ui: &mut Ui,
     density: Density,
-    (current, reading): (PageId, bool),
+    current: PageId,
+    reading: bool,
     commands: &CommandSender,
 ) {
     // The foot keeps its room first and draws after the list, so the
@@ -183,7 +192,7 @@ fn pages_and_foot(
     let content = |inside: &mut Ui| {
         keep_entries_right(inside, inside.max_rect().right());
         let fade = EdgeFade::of(inside, height, density.row);
-        pages(inside, (&entries, current), density, commands, Some(fade))
+        pages(inside, &entries, current, density, commands, Some(fade))
     };
 
     // In the shortest windows the foot takes all the room there is, and the
@@ -208,7 +217,7 @@ fn pages_and_foot(
     // expanded, so the foot ends where the list's entries end.
     let foot = Rect::from_min_max(foot.min, pos2(list.inner_rect.right(), foot.max.y));
     ui.scope_builder(UiBuilder::new().max_rect(foot), |ui| {
-        _ = pages(ui, (&entries, current), density, commands, None);
+        _ = pages(ui, &entries, current, density, commands, None);
     });
 }
 
@@ -216,7 +225,8 @@ fn pages_and_foot(
 /// the app's own pages at the foot without one.
 fn pages(
     ui: &mut Ui,
-    (entries, current): (&Entries, PageId),
+    entries: &Entries,
+    current: PageId,
     density: Density,
     commands: &CommandSender,
     list: Option<EdgeFade>,
@@ -242,10 +252,8 @@ fn pages(
     for (at, &(index, page)) in listed.iter().enumerate() {
         if group != Some(page.group()) {
             group = Some(page.group());
-            let hidden = section_hides(ui, &fade, ui.cursor().top(), page.group(), density);
-            let shown = section_start(ui, &fade, page.group(), density, hidden);
-
-            tops.extend(shown.and_then(|middle| heading_stop(middle, above.zip(room), density)));
+            let before = above.zip(room);
+            tops.extend(section_stop(ui, &fade, page.group(), density, before));
         }
 
         // The open page's entry keeps its strength, it names the page in
@@ -259,15 +267,14 @@ fn pages(
         end = end.or(ends);
 
         let rows = highlight_rows(ui.cursor().top(), density.row);
-        let name = i18n::text(ui.ctx(), page.text_id());
+        let shown = edges::Shown {
+            open: in_sight,
+            ends,
+            rail,
+        };
 
-        let opacity = rail_strength(ui, &fade, rows, rail, (in_sight, ends, &mut cut));
-        let row = ui.faded(opacity, |ui| {
-            let shown = (index, page.icon(), &*name);
-            entries
-                .group
-                .row(ui, shown, page == current, density.look())
-        });
+        let opacity = rail_strength(ui, &fade, rows, shown, &mut cut);
+        let row = entry(ui, entries, density, index, page, page == current, opacity);
 
         if row.clicked() {
             commands.send(UiCommand::Navigate(page));
@@ -286,7 +293,7 @@ fn pages(
     }
 
     let open = open.filter(|_| !foot);
-    let scroll = scroll_to_stop(ui, &fade, (tops, room), open);
+    let scroll = scroll_to_stop(ui, &fade, tops, room, open);
 
     Listed {
         scroll,
@@ -297,13 +304,22 @@ fn pages(
     }
 }
 
-/// Where the list stops for a heading or divider with its middle at `middle`.
-/// It stands where an entry's middle would, so it keeps the room the entries
-/// keep. In a packed list that would cut the entry `above`, given as its
-/// bottom and that room, so it is no stop.
-fn heading_stop(middle: f32, above: Option<(f32, f32)>, density: Density) -> Option<f32> {
-    let floor = above.map_or(f32::MIN, |(bottom, gap)| bottom + gap - 1.5);
-    Some(middle - density.row / 2.0).filter(|top| *top >= floor)
+fn entry(
+    ui: &mut Ui,
+    entries: &Entries,
+    density: Density,
+    index: usize,
+    page: PageId,
+    selected: bool,
+    opacity: f32,
+) -> Response {
+    let name = i18n::text(ui.ctx(), page.text_id());
+    let look = density.look();
+    ui.faded(opacity, |ui| {
+        entries
+            .group
+            .row(ui, index, page.icon(), &name, selected, look)
+    })
 }
 
 /// The span of an entry's highlight in a row `top` down and `row` tall. The
@@ -320,64 +336,15 @@ fn rail_strength(
     ui: &Ui,
     fade: &EdgeFade,
     rows: egui::Rangef,
-    rail: bool,
-    (open, ends, cut): (bool, Option<f32>, &mut bool),
+    shown: edges::Shown,
+    cut: &mut bool,
 ) -> f32 {
     let bottom = ui.clip_rect().bottom();
     let icon_top = rows.min + (rows.span() - NAV_ICON) / 2.0;
-    if rail && bottom - icon_top < NAV_ICON / 4.0 {
+    if shown.rail && bottom - icon_top < NAV_ICON / 4.0 {
         return 0.0;
     }
 
-    *cut |= rail && rows.max > bottom + 0.5;
-    strength(ui, fade, rows, (open, ends, rail))
-}
-
-/// A heading above a named group, or a little room while collapsed, at
-/// its opacity in the `fade`, or not at all when `hidden`. Returns the
-/// middle of the heading or divider it drew.
-fn section_start(
-    ui: &mut Ui,
-    fade: &EdgeFade,
-    group: Group,
-    density: Density,
-    hidden: bool,
-) -> Option<f32> {
-    let opacity = |at: &Ui, height: f32| {
-        let top = at.cursor().top();
-        if hidden {
-            0.0
-        } else {
-            fade.opacity(top, top + height)
-        }
-    };
-
-    match group.heading_id() {
-        Some(heading) if density.expanded => {
-            ui.add_space(density.label_room);
-            let height = group_label_height(ui, density.nav);
-            let middle = ui.faded(opacity(ui, height), |ui| {
-                group_label(ui, &i18n::text(ui.ctx(), heading), density.nav);
-
-                // Only a packed list scrolls, and packed the heading's row
-                // is its text alone.
-                let text = group_label_height(ui, NavDensity::Compact);
-                Some(ui.min_rect().bottom() - text / 2.0)
-            });
-
-            ui.add_space(density.label_below);
-            middle
-        }
-        Some(_) => {
-            let height = nav_divider_height(density.divider);
-            ui.faded(opacity(ui, height), |ui| {
-                nav_divider(ui, density.divider);
-                Some(ui.min_rect().center().y)
-            })
-        }
-        None => fade.show(ui, density.group_gap, |ui| {
-            ui.add_space(density.group_gap);
-            None
-        }),
-    }
+    *cut |= shown.rail && rows.max > bottom + 0.5;
+    strength(ui, fade, rows, shown)
 }

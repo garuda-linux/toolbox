@@ -7,8 +7,8 @@ use toolbox_core::features::configs::{Action, ConfigKey, EntryKind, EntryRow, Ro
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, RowState, SectionHeading, Wrap, card, empty_state,
-    lock_mark, named_pill_button, push_height, rich, row_height, skeleton_rows, split_row_in,
+    ButtonKind, ListItem, PillButton, RowHeights, RowList, RowState, SectionHeading, Wrap, card,
+    empty_state, lock_mark, push_height, rich, row_height, skeleton_rows, split_row_in,
     text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -65,7 +65,8 @@ pub type Rows = RowCache<(u64, Look), Vec<Section>>;
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (search, expanded): (&mut String, &mut BTreeSet<EntryId>),
+    search: &mut String,
+    expanded: &mut BTreeSet<EntryId>,
     cache: &mut Rows,
 ) {
     let ctx = ui.ctx().clone();
@@ -119,7 +120,7 @@ pub fn show(
         RowList::new(("configs", &section.icon, &section.title), &name, heights).show(
             ui,
             &section.items,
-            |ui, item, state| row(ui, context, (item, state), expanded),
+            |ui, item, state| row(ui, context, item, state, expanded),
         );
 
         ui.add_space(ui.tokens().sizes.section_gap);
@@ -178,7 +179,8 @@ fn sections(ctx: &egui::Context, rows: Vec<Row>) -> Vec<Section> {
 fn row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (item, state): (&Item, &RowState),
+    item: &Item,
+    state: &RowState,
     expanded: &mut BTreeSet<EntryId>,
 ) {
     let row = &item.row;
@@ -195,7 +197,7 @@ fn row(
         CONTROLS_WIDTH,
         |ui| words(ui, item),
         |ui| {
-            controls(ui, context, (row, &item.name), activated, expanded);
+            controls(ui, context, row, &item.name, activated, expanded);
         },
     );
 }
@@ -260,7 +262,8 @@ fn lines(ui: &mut Ui, item: &Item) {
 fn controls(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (row, name): (&EntryRow, &str),
+    row: &EntryRow,
+    name: &str,
     activated: bool,
     expanded: &mut BTreeSet<EntryId>,
 ) {
@@ -300,7 +303,7 @@ fn controls(
 
         row_button(ui, id, name).clicked()
     } else {
-        action(ui, context, (row, name))
+        action(ui, context, row, name)
     };
 
     if !(clicked || activated) {
@@ -329,7 +332,7 @@ fn controls(
     context.commands.send(command);
 }
 
-fn action(ui: &mut Ui, context: &PageContext<'_>, (row, name): (&EntryRow, &str)) -> bool {
+fn action(ui: &mut Ui, context: &PageContext<'_>, row: &EntryRow, name: &str) -> bool {
     let (id, enabled) = match row.action() {
         Some(Action::Edit) => ("configs-edit", editable(context, &row.key)),
         Some(Action::View) => ("configs-view", true),
@@ -344,7 +347,9 @@ fn action(ui: &mut Ui, context: &PageContext<'_>, (row, name): (&EntryRow, &str)
 fn row_button(ui: &mut Ui, id: &str, name: &str) -> Response {
     let label = i18n::text(ui.ctx(), id);
     let spoken = action_name(ui.ctx(), &label, name);
-    named_pill_button(ui, &label, ButtonKind::Soft, &spoken)
+    PillButton::new(&label, ButtonKind::Soft)
+        .named(&spoken)
+        .show(ui)
 }
 
 /// Not while another plan runs.

@@ -21,7 +21,7 @@ use toolbox_state::Snapshot;
 use super::launch;
 use super::orders::{click_apply, plan_sent, queued};
 use super::settle::{cowsay, gated, land_first_read, system};
-use crate::app::{App, Setup};
+use crate::app::{App, SessionPorts, Setup, SystemPorts};
 use crate::instance::Arrivals;
 use crate::queue::{Flushed, Queue, Restored, store};
 use crate::waking::Wake;
@@ -91,8 +91,14 @@ fn window() -> Window {
     let (release, snapshot) = gated(&runtime, move || probed.lock().clone());
     let arrivals = Arc::new(Arrivals::new(crate::command::channel().0));
     let mut harness = launch(Setup {
-        snapshot: Some(snapshot),
-        arrivals: Some(Arc::clone(&arrivals)),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
+        session: SessionPorts {
+            arrivals: Some(Arc::clone(&arrivals)),
+            ..SessionPorts::default()
+        },
         ..Setup::default()
     });
 

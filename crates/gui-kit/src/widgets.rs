@@ -66,10 +66,9 @@ mod top_light;
 pub use action_row::{ActionRow, actions_stacked};
 pub use banner::{banner, no_banner};
 pub use buttons::{
-    ButtonKind, ICON_PADDING, break_before_pill, icon_button, icon_button_width, named_pill_button,
-    pill_button, pill_button_at_least, pill_button_with_icon, pill_button_with_icon_at_least,
+    ButtonKind, ICON_PADDING, PillButton, break_before_pill, icon_button, icon_button_width,
     pill_width, pill_width_with_icon, push_height, refresh_button_busy, right_buttons,
-    run_now_button, sidebar_button,
+    sidebar_button,
 };
 pub use card::{Place, card, card_row, padded_card};
 pub use check_row::{CHECK_ROW_HEIGHT, CheckRowTexts, check_row, check_row_with_line};

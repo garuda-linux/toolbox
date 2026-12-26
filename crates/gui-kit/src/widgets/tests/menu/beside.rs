@@ -4,7 +4,7 @@ use egui::{Sense, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::super::{ButtonKind, Select, menu_button, menu_item, pill_button};
+use super::super::super::{ButtonKind, PillButton, Select, menu_button, menu_item};
 use crate::testing::{click_at, harness};
 
 /// `opener` above a button far below what it opens, whose clicks count.
@@ -13,7 +13,10 @@ fn over_a_button(opener: fn(&mut Ui)) -> Harness<'static, u8> {
         move |ui, clicks: &mut u8| {
             opener(ui);
             ui.add_space(250.0);
-            if pill_button(ui, "Install", ButtonKind::Soft).clicked() {
+            if PillButton::new("Install", ButtonKind::Soft)
+                .show(ui)
+                .clicked()
+            {
                 *clicks += 1;
             }
         },

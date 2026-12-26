@@ -23,7 +23,8 @@ fn a_taken_click_is_an_edit_and_clears_the_refusal() {
 
     let handled = queue_or_refuse(
         &mut slot,
-        (AppCommand::ReadSystem, firefox()),
+        AppCommand::ReadSystem,
+        firefox(),
         &ChangeSet::default(),
         |changes| {
             changes.want::<Packages>(firefox(), Toggle::On, &Snapshot::default());
@@ -41,7 +42,8 @@ fn a_refused_click_keeps_the_queue_and_names_why() {
 
     let handled = queue_or_refuse(
         &mut slot,
-        (AppCommand::ReadSystem, firefox()),
+        AppCommand::ReadSystem,
+        firefox(),
         &ChangeSet::default(),
         |changes| {
             changes.want::<Packages>(firefox(), Toggle::On, &Snapshot::default());

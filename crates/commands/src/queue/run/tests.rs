@@ -178,12 +178,12 @@ fn a_run_whose_steps_never_ran_leaves_the_queue_as_it_was() {
     let never = |_| StepEnd::NeverRan;
 
     let earlier = mark(&kept, &owners, OutputSettings::default());
-    settle(&kept, &after, (&owners, &earlier), never, &[]).unwrap();
+    settle(&kept, &after, &owners, &earlier, never, &[]).unwrap();
     assert!(outcomes(&kept)[0].is_unsaved());
 
     mark(&kept, &owners, OutputSettings::default());
     let cut = mark(&kept, &owners, OutputSettings::default());
-    settle(&kept, &after, (&owners, &cut), never, &[]).unwrap();
+    settle(&kept, &after, &owners, &cut, never, &[]).unwrap();
     assert_eq!(outcomes(&kept), [Outcome::Started]);
 }
 
@@ -263,14 +263,7 @@ fn an_update_that_ran_with_another_program_leaves_the_file() {
         .map(|step| step.action.clone())
         .collect();
 
-    settle(
-        &store,
-        &system,
-        (&owners, &earlier),
-        |_| StepEnd::Well,
-        &done,
-    )
-    .unwrap();
+    settle(&store, &system, &owners, &earlier, |_| StepEnd::Well, &done).unwrap();
 
     assert_eq!(store.saved().unwrap().changes, []);
 }

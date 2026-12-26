@@ -12,6 +12,13 @@ pub(super) struct MinutesField {
     held: Option<Minutes>,
 }
 
+/// The name of the field and the unit shown inside it.
+#[derive(Clone, Copy, Debug)]
+pub struct FieldWords<'a> {
+    pub name: &'a str,
+    pub unit: &'a str,
+}
+
 impl MinutesField {
     pub const fn held(&self) -> Option<Minutes> {
         self.held
@@ -24,7 +31,7 @@ impl MinutesField {
         &mut self,
         ui: &mut Ui,
         minutes: Minutes,
-        (name, unit): (&str, &str),
+        FieldWords { name, unit }: FieldWords<'_>,
         width: f32,
     ) -> Option<RefreshInterval> {
         let mut value = minutes.get();

@@ -14,9 +14,8 @@ use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::theme::shows_new_subject;
 use toolbox_gui_kit::tokens::Tokens;
 use toolbox_gui_kit::widgets::{
-    Asked, ButtonKind, DialogWidth, Modal, Pending, Question, Tone, banner, mono_small,
-    pill_button, pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
-    show_paged_rows,
+    Asked, ButtonKind, DialogWidth, Modal, Pending, PillButton, Question, Tone, banner, mono_small,
+    pill_width, pill_width_with_icon, question, right_buttons, show_paged_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -58,7 +57,8 @@ enum Choice {
 pub fn show(
     ctx: &Context,
     context: &PageContext<'_>,
-    (edited, problem): (&Edited, Option<&Problem>),
+    edited: &Edited,
+    problem: Option<&Problem>,
     measured: &mut Measured,
 ) -> bool {
     let path = edited.edit.path.to_string();
@@ -347,7 +347,9 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&Problem>) ->
         let mut chosen = None;
         let saved = ui
             .enabled_ui(!context.busy, |ui| {
-                pill_button_with_icon(ui, &save, ButtonKind::Primary, icons::SYSTEM_RUN)
+                PillButton::new(&save, ButtonKind::Primary)
+                    .icon(icons::SYSTEM_RUN)
+                    .show(ui)
             })
             .inner;
 
@@ -355,15 +357,27 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&Problem>) ->
             chosen = Some(Choice::Command(ConfigsCommand::Apply));
         }
 
-        if problem.is_some() && pill_button(ui, &compare_again, ButtonKind::Soft).clicked() {
+        if problem.is_some()
+            && PillButton::new(&compare_again, ButtonKind::Soft)
+                .show(ui)
+                .clicked()
+        {
             chosen = Some(Choice::Command(ConfigsCommand::Reread));
         }
 
-        if pill_button_with_icon(ui, &discard, ButtonKind::Soft, icons::EDIT_DELETE).clicked() {
+        if PillButton::new(&discard, ButtonKind::Soft)
+            .icon(icons::EDIT_DELETE)
+            .show(ui)
+            .clicked()
+        {
             discard_question().hold(ui.ctx(), ());
         }
 
-        if pill_button_with_icon(ui, &cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked() {
+        if PillButton::new(&cancel, ButtonKind::Soft)
+            .icon(icons::DIALOG_CANCEL)
+            .show(ui)
+            .clicked()
+        {
             chosen = Some(Choice::Cancel);
         }
 

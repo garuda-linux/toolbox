@@ -104,6 +104,24 @@ impl Dialog {
     }
 }
 
+/// What a dialog says, and the button that confirms it.
+#[derive(Clone, Copy, Debug)]
+struct Prompt<'a> {
+    title: &'a str,
+    confirm: &'a str,
+    kind: ButtonKind,
+    /// Why it cannot be confirmed yet.
+    why: Option<&'a str>,
+    ready: bool,
+}
+
+/// The name of a field and the note under it.
+#[derive(Clone, Copy, Debug)]
+pub struct FieldTexts<'a> {
+    pub label: &'a str,
+    pub hint: &'a str,
+}
+
 /// Why the page would refuse the click that `confirm` sends, so the dialog
 /// says it before it closes.
 fn click_refused(
@@ -120,8 +138,13 @@ fn click_refused(
 fn dialog(
     ctx: &Context,
     dialog: DialogKind,
-    (title, confirm, kind): (&str, &str, ButtonKind),
-    (why, ready): (Option<&str>, bool),
+    Prompt {
+        title,
+        confirm,
+        kind,
+        why,
+        ready,
+    }: Prompt<'_>,
     body: impl FnOnce(&mut Ui),
 ) -> (Next, bool) {
     let close = i18n::text(ctx, "dialog-close");
@@ -139,7 +162,7 @@ fn dialog(
 
     let outcome = modal.show_answered(ctx, body, |ui| {
         if dialog.runs_now() {
-            return run_now_buttons(ui, &cancel, confirm, kind, (why, ready));
+            return run_now_buttons(ui, &cancel, confirm, kind, why, ready);
         }
 
         match why.filter(|_| !ready) {
@@ -155,11 +178,11 @@ fn dialog(
 
 pub fn field(
     ui: &mut Ui,
-    (label, hint): (&str, &str),
+    FieldTexts { label, hint }: FieldTexts<'_>,
     text: &mut String,
     problem: Option<&str>,
 ) -> Response {
-    field_with(ui, (label, hint), problem, |ui| {
+    field_with(ui, FieldTexts { label, hint }, problem, |ui| {
         let edit = TextEdit::singleline(text).desired_width(f32::INFINITY);
         value_field(ui, edit, label)
     })
@@ -179,25 +202,28 @@ fn password_field(
         hide: &hide,
     };
 
-    field_with(ui, (label, ""), problem, |ui| secret_field(ui, text, texts))
+    field_with(ui, FieldTexts { label, hint: "" }, problem, |ui| {
+        secret_field(ui, text, texts)
+    })
 }
 
 /// The first of two password fields, shown by the button of the second,
 /// `beside`.
 fn first_password_field(
     ui: &mut Ui,
-    (label, hint): (&str, &str),
+    FieldTexts { label, hint }: FieldTexts<'_>,
     text: &mut SecretText,
-    (problem, beside): (Option<&str>, Option<Id>),
+    problem: Option<&str>,
+    beside: Option<Id>,
 ) -> Response {
-    field_with(ui, (label, hint), problem, |ui| {
+    field_with(ui, FieldTexts { label, hint }, problem, |ui| {
         secret_field_before(ui, text, label, beside)
     })
 }
 
 fn field_with(
     ui: &mut Ui,
-    (label, hint): (&str, &str),
+    FieldTexts { label, hint }: FieldTexts<'_>,
     problem: Option<&str>,
     edit: impl FnOnce(&mut Ui) -> Response,
 ) -> Response {

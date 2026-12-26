@@ -42,7 +42,8 @@ fn checked(script: &str, text: &ConfigText, deadline: Duration) -> (Outcome, Str
     let mut events: Vec<Event> = Vec::new();
     let outcome = captured(
         StepId::new(2),
-        (&command, deadline),
+        &command,
+        deadline,
         result,
         str::to_owned,
         &mut events,
@@ -141,7 +142,8 @@ fn a_missing_checker_fails_the_step() {
     let mut events: Vec<Event> = Vec::new();
     let outcome = captured(
         StepId::new(2),
-        (&command, CHECK_DEADLINE),
+        &command,
+        CHECK_DEADLINE,
         result,
         str::to_owned,
         &mut events,
@@ -173,7 +175,8 @@ fn a_stop_before_the_start_cancels_the_check() {
     assert_eq!(
         captured(
             StepId::new(2),
-            (&command, CHECK_DEADLINE),
+            &command,
+            CHECK_DEADLINE,
             result,
             str::to_owned,
             &mut events

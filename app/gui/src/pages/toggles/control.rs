@@ -10,7 +10,7 @@ use egui::text::{LayoutJob, TextWrapping};
 use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    RowState, icon_button_width, pill_button_at_least, pill_width, switch,
+    ButtonKind, PillButton, RowState, icon_button_width, pill_width, switch,
 };
 use toolbox_plan::Toggle;
 
@@ -173,9 +173,13 @@ fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {
     );
 
     let width = button_width(ui);
-    ui.enabled_ui(shown.enabled, |ui| pill_button_at_least(ui, &text, width))
-        .inner
-        .accessible_name(name)
+    ui.enabled_ui(shown.enabled, |ui| {
+        PillButton::new(&text, ButtonKind::Soft)
+            .at_least(width)
+            .show(ui)
+    })
+    .inner
+    .accessible_name(name)
 }
 
 /// The width of the widest button text, which every row button takes.

@@ -7,7 +7,7 @@ use std::path::Path;
 use strum::VariantArray as _;
 
 use super::notes::SET_LOCALE_WHY;
-use super::{Builtin, Command, DATABASE_LOCK, Invocation, Program};
+use super::{Command, DATABASE_LOCK, Invocation, Program, RootBuiltin, UserBuiltin};
 use crate::{HomePath, UserConfigEdit};
 
 #[test]
@@ -46,7 +46,7 @@ fn programs_run_from_absolute_paths() {
 
 #[test]
 fn targets_from_a_query_show_as_command_substitution() {
-    let invocation = Invocation::RunWithTargetsFrom {
+    let invocation: Invocation = Invocation::RunWithTargetsFrom {
         query: Command::new(Program::Pacman).arg("-Qtdq"),
         run: Command::new(Program::Pacman).arg("-Rns"),
     };
@@ -64,12 +64,12 @@ fn an_edit_user_config_describes_itself() {
         content: "on = true\n".parse().unwrap(),
     };
 
-    let builtin = Builtin::EditUserConfig {
+    let step = Invocation::Builtin(UserBuiltin::EditUserConfig {
         edit,
         on: crate::Toggle::On,
-    };
+    });
 
-    assert!(builtin.to_string().contains("app.conf"));
+    assert!(step.to_string().contains("app.conf"));
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn the_locale_note_names_the_locale_gen_file() {
 
 #[test]
 fn a_command_leaves_out_the_note_its_display_keeps() {
-    let step = Invocation::Builtin(Builtin::RemoveDatabaseLock);
+    let step = Invocation::Builtin(RootBuiltin::RemoveDatabaseLock);
 
     assert_eq!(step.command(), format!("rm /{DATABASE_LOCK}"));
     assert_eq!(
@@ -93,7 +93,7 @@ fn a_command_leaves_out_the_note_its_display_keeps() {
 
 #[test]
 fn unmet_targets_from_a_test_show_as_command_substitution() {
-    let invocation = Invocation::RunWithUnmetFrom {
+    let invocation: Invocation = Invocation::RunWithUnmetFrom {
         test: Command::new(Program::Pacman).args(["-T", "--", "cmake"]),
         run: Command::new(Program::Pacman).arg("-S"),
     };

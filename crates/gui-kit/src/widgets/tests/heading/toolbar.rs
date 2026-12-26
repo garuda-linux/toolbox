@@ -4,11 +4,10 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::super::{
-    SEARCH_LEAST, SearchTexts, page_header, page_toolbar, pill_button_at_least, search_field,
-};
+use super::super::super::{SEARCH_LEAST, SearchTexts, page_header, page_toolbar, search_field};
 use super::super::page_layout;
 use crate::testing::harness;
+use crate::widgets::{ButtonKind, PillButton};
 
 const SORT: f32 = 200.0;
 const TEXTS: SearchTexts<'_> = SearchTexts {
@@ -30,7 +29,11 @@ fn a_search_too_narrow_beside_the_title_moves_to_its_own_row() {
                         let room = ui.available_width();
                         _ = search_field(ui, "users", text, TEXTS, room.max(SEARCH_LEAST));
                     },
-                    |_, ui| _ = pill_button_at_least(ui, "Sort", SORT),
+                    |_, ui| {
+                        _ = PillButton::new("Sort", ButtonKind::Soft)
+                            .at_least(SORT)
+                            .show(ui);
+                    },
                 );
             },
             String::new(),
@@ -64,7 +67,11 @@ fn beside_the_title(width: f32, rows: u8) -> bool {
                         ui,
                         text,
                         |text, ui| _ = search_field(ui, "users", text, TEXTS, SEARCH_LEAST),
-                        |_, ui| _ = pill_button_at_least(ui, "Sort", SORT),
+                        |_, ui| {
+                            _ = PillButton::new("Sort", ButtonKind::Soft)
+                                .at_least(SORT)
+                                .show(ui);
+                        },
                     );
                     true
                 },

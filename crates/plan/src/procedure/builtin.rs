@@ -1,10 +1,13 @@
+mod user;
+
 use std::fmt;
+
+pub use user::UserBuiltin;
 
 use super::{
     AccountRemoval, CHAOTIC_MIRRORLIST, Command, DATABASE_LOCK, FIRST_USER_ID, InitramfsRoot,
-    PACKAGE_CACHE, SHELLS, Shown, home_folder, in_root, initramfs_rebuilds, uki_rebuilds,
+    PACKAGE_CACHE, SHELLS, Shown, home_folder, in_root, initramfs_rebuilds, root_why, uki_rebuilds,
 };
-use crate::aur::REVIEW_TAIL;
 use crate::garuda_update::GARUDA_UPDATE_CONFIG;
 use crate::grub::GRUB_DEFAULTS;
 use crate::locale::{LOCALE_CONF, LOCALE_GEN};
@@ -16,17 +19,35 @@ use crate::settings::{
     DNS_CONFIG, NETWORKMANAGER_CONF_D, OLD_WIFI_BACKEND_CONFIG, WIFI_BACKEND_CONFIG,
 };
 use crate::{
-    AUR_BUILT, AUR_CLONE, AUR_STORE, BuildRun, ConfigWrite, DnsProvider, GarudaUpdateFlag,
-    GrubSettings, HomeChange, HomeDirectory, HomeFiles, HomeWrite, InstallReason, InstalledSystem,
-    KernelModule, LocaleEntry, LocaleName, MAKEPKG_ARGS, MergeResolve, Mirrorlist, PackageName,
-    ParametersChange, RepairWork, ShellPath, TargetList, Toggle, UserConfigEdit, UserName,
-    WifiBackend,
+    AUR_BUILT, AUR_STORE, BuildRun, ConfigWrite, DnsProvider, GarudaUpdateFlag, GrubSettings,
+    HomeChange, HomeDirectory, HomeFiles, InstallReason, InstalledSystem, KernelModule,
+    LocaleEntry, LocaleName, MergeResolve, Mirrorlist, PackageName, ParametersChange, RepairWork,
+    ShellPath, TargetList, Toggle, UserName, WifiBackend,
 };
 
-/// Work done in code, because it needs a check no single program offers. The
-/// helper does it, or the app as the user where the variant says so.
+/// Work a step does in code, because it needs a check no single program
+/// offers. Each side has its own, so neither can be handed the other's.
+pub trait Builtin: 'static {
+    /// The part's command as the Console shows it.
+    ///
+    /// # Errors
+    ///
+    /// When `out` takes no more text.
+    fn write_command(&self, out: &mut fmt::Formatter<'_>, shown: Shown) -> fmt::Result;
+
+    /// Why the part runs, after `#` in the output of `queue show`.
+    fn why(&self) -> Option<&'static str>;
+
+    /// Whether a skip means that the work of the whole step is done, so
+    /// the rest of its procedure has nothing to run on.
+    fn ends_step_when_skipped(&self) -> bool {
+        false
+    }
+}
+
+/// Work the helper does itself, as root and without a user's home.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Builtin {
+pub enum RootBuiltin {
     /// Deletes `/var/lib/pacman/db.lck`, but only when no pacman process
     /// runs (a live transaction holds the lock for a reason).
     RemoveDatabaseLock,
@@ -49,9 +70,6 @@ pub enum Builtin {
     /// Sets one switch in garuda-update's config, creating the file when
     /// it is missing.
     SetGarudaUpdateFlag { flag: GarudaUpdateFlag, on: Toggle },
-    /// Turns one edit of a config file in the user's home on or off. Runs
-    /// only in the app, as the user: the helper has no home to edit.
-    EditUserConfig { edit: UserConfigEdit, on: Toggle },
     /// Switches one line of `/etc/locale.gen` on or off, every other byte
     /// kept.
     EditLocaleGen { entry: LocaleEntry, on: Toggle },
@@ -71,7 +89,7 @@ pub enum Builtin {
     CheckHomeMove(UserName, HomeChange),
     /// Fails when the folder exists or lies in the home the account has now,
     /// when the folder above it or the old home is missing, or when another
-    /// file system has no room for the files. [`Builtin::MoveHome`] writes
+    /// file system has no room for the files. [`Self::MoveHome`] writes
     /// `/etc/passwd` before it moves, so what it would refuse is refused
     /// here. A folder on the way may belong to the account of the user.
     RequireFreeHome(UserName, HomeDirectory),
@@ -96,9 +114,6 @@ pub enum Builtin {
     /// Runs [`crate::merge::snapshot`] where snapper has a configuration of
     /// the root file system, else does nothing.
     SnapshotBeforeMerges,
-    /// [`Builtin::WriteConfigFile`] for a file in the user's home. Runs only
-    /// in the app, as the user: the helper has no home to write.
-    WriteHomeFile(HomeWrite),
     /// Copies the built files of `packages` from the caller's [`AUR_BUILT`]
     /// folder to [`AUR_STORE`], then `pacman -U`s the copies. Fails unless
     /// every folder on the way belongs to the caller alone and each package
@@ -108,13 +123,6 @@ pub enum Builtin {
         packages: TargetList<PackageName>,
         reason: InstallReason,
     },
-    /// `makepkg` without `-s` in the app's clone of `base`, with `PKGDEST` at
-    /// the run's folder. Runs only in the app, as the user.
-    BuildAur { base: PackageName, run: BuildRun },
-    /// `paru -G` of every base into the app's clone folder, then the
-    /// changes to each build file, and one question before anything is
-    /// built. Runs only in the app, as the user, never as root.
-    ReviewAur { bases: TargetList<PackageName> },
     /// Adds a module to the app's own modprobe file or takes it out again.
     /// No other modprobe file is ever written.
     EditModprobeBlacklist { module: KernelModule, on: Toggle },
@@ -141,11 +149,6 @@ pub enum Builtin {
         system: InstalledSystem,
         work: RepairWork,
     },
-    /// Runs the `systemctl show` again and again, for about a second at
-    /// most, and fails when a unit it names failed. systemd starts most
-    /// services without waiting for what they do next, so `systemctl start`
-    /// ends with 0 for one that ends with an error at once.
-    WatchStart(Command),
     /// Runs the first of [`initramfs_rebuilds`] whose program is
     /// installed below `root`. Fails when none is.
     RebuildInitramfs { root: InitramfsRoot },
@@ -160,20 +163,12 @@ pub enum Builtin {
     },
 }
 
-impl fmt::Display for Builtin {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.write_command(f, Shown::WithNotes)?;
-        self.why().map_or(Ok(()), |why| write!(f, "  # {why}"))
-    }
-}
-
-impl Builtin {
-    /// The part's command as the Console shows it.
+impl Builtin for RootBuiltin {
     #[expect(
         clippy::too_many_lines,
         reason = "one arm per builtin, a new builtin fails to compile until it names its command"
     )]
-    pub(super) fn write_command(&self, out: &mut fmt::Formatter<'_>, shown: Shown) -> fmt::Result {
+    fn write_command(&self, out: &mut fmt::Formatter<'_>, shown: Shown) -> fmt::Result {
         match self {
             Self::RemoveDatabaseLock => write!(out, "rm /{DATABASE_LOCK}"),
             Self::RemovePartialDownloads => {
@@ -205,7 +200,6 @@ impl Builtin {
                     write!(out, "comment out {name} in /{GARUDA_UPDATE_CONFIG}")
                 }
             }
-            Self::EditUserConfig { edit, on } => out.write_str(&edit.describe(*on)),
             Self::EditLocaleGen { entry, on } => {
                 let verb = if on.is_on() { "enable" } else { "comment out" };
                 write!(out, "{verb} `{entry}` in /{LOCALE_GEN}")
@@ -231,7 +225,6 @@ impl Builtin {
                 "{}, where snapper has a configuration of /",
                 crate::merge::snapshot()
             ),
-            Self::WriteHomeFile(write) => out.write_str(&write.command()),
             Self::InstallBuilt {
                 run,
                 packages,
@@ -245,22 +238,6 @@ impl Builtin {
                 write!(
                     out,
                     "copy {} from ~/{AUR_BUILT}/{run} to /{AUR_STORE}, then pacman -U {flag}--noconfirm --",
-                    names.join(" "),
-                )
-            }
-            Self::BuildAur { base, run } => {
-                write!(
-                    out,
-                    "PKGDEST=~/{AUR_BUILT}/{run} makepkg {}, in ~/{AUR_CLONE}/{base}",
-                    MAKEPKG_ARGS.join(" "),
-                )
-            }
-            Self::ReviewAur { bases } => {
-                let names: Vec<&str> = bases.iter().map(PackageName::as_str).collect();
-
-                write!(
-                    out,
-                    "paru -G -- {} in ~/{AUR_CLONE}{REVIEW_TAIL}",
                     names.join(" "),
                 )
             }
@@ -283,11 +260,18 @@ impl Builtin {
             Self::RebuildUkis { root } => {
                 rebuild(out, uki_rebuilds(), |command| in_root(command, *root))
             }
-            Self::WatchStart(show) => fmt::Display::fmt(show, out),
             Self::RepairBootLoader { system, work } => {
                 crate::action::describe_loader(out, system, work, shown)
             }
         }
+    }
+
+    fn why(&self) -> Option<&'static str> {
+        root_why(self)
+    }
+
+    fn ends_step_when_skipped(&self) -> bool {
+        matches!(self, Self::CheckRemoval(_) | Self::CheckHomeMove(_, _))
     }
 }
 

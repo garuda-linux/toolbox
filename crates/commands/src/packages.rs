@@ -56,7 +56,7 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
                 .and_then(|queued| none_needed(packages, &system).map(|()| queued));
 
             let change = Queueable::Package(&args, Toggle::Off);
-            run_change(&change, queued, (&system, args.confirm), runtime, out)
+            run_change(&change, queued, &system, args.confirm, runtime, out)
         }
     }
 }
@@ -84,7 +84,7 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
     };
 
     let change = Queueable::Install(args);
-    run_change(&change, queued, (&system, args.confirm), runtime, out)
+    run_change(&change, queued, &system, args.confirm, runtime, out)
 }
 
 /// The rows of the picked chip whose name or description holds the text,

@@ -9,14 +9,23 @@ use super::text::{cut, line, rich};
 use crate::fonts::{SMALL, Weight};
 use crate::tokens;
 
+/// The size of a mark and the room after it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LeadMark {
+    pub(super) mark: Vec2,
+    pub(super) gap: f32,
+}
+
 /// `mark` sized, `gap` before `text`, on the middle of its first line, named
 /// `label` with `role`. The text takes `ink`, or the secondary colour
 /// without one. `paint` draws the mark into its rect.
 pub(super) fn mark_and_word(
     ui: &mut Ui,
-    (mark, gap): (Vec2, f32),
-    (text, ink): (Arc<Galley>, Option<Color32>),
-    (role, label): (Role, &str),
+    LeadMark { mark, gap }: LeadMark,
+    text: Arc<Galley>,
+    ink: Option<Color32>,
+    role: Role,
+    label: &str,
     paint: impl FnOnce(&Ui, Rect),
 ) -> Response {
     let size = vec2(mark.x + gap + text.size().x, text.size().y.max(mark.y));
@@ -42,8 +51,9 @@ pub(super) fn mark_and_word(
 /// the whole word on hover.
 pub(super) fn mark_and_state(
     ui: &mut Ui,
-    (mark, gap): (Vec2, f32),
-    (label, ink): (&str, Option<Color32>),
+    LeadMark { mark, gap }: LeadMark,
+    label: &str,
+    ink: Option<Color32>,
     paint: impl FnOnce(&Ui, Rect),
 ) -> Response {
     let secondary = tokens::current(ui.ctx()).secondary;
@@ -56,7 +66,16 @@ pub(super) fn mark_and_state(
         cut(ui, rich(ui, label, Weight::Medium, SMALL, secondary), room)
     };
 
-    let response = mark_and_word(ui, (mark, gap), (text, ink), (Role::Label, label), paint);
+    let response = mark_and_word(
+        ui,
+        LeadMark { mark, gap },
+        text,
+        ink,
+        Role::Label,
+        label,
+        paint,
+    );
+
     if fits {
         response
     } else {

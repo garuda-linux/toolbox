@@ -16,7 +16,7 @@ use toolbox_state::probes::{FailedProbes, Probe};
 
 use super::settle::{gated, land_first_read};
 use super::{launch, send};
-use crate::app::Setup;
+use crate::app::{Setup, SystemPorts};
 use crate::command::AppCommand;
 use crate::queue::Queue;
 use crate::shell::HoldReason;
@@ -51,8 +51,11 @@ fn unread_accounts_hold_apply_until_read_again_checks_the_change() {
     let probed = Arc::clone(&state);
     let (release, snapshot) = gated(&runtime, move || probed.lock().clone());
     let mut harness = launch(Setup {
-        snapshot: Some(snapshot),
         queue: Queue::restored_in_memory(changes),
+        system: SystemPorts {
+            snapshot: Some(snapshot),
+            ..SystemPorts::default()
+        },
         ..Setup::default()
     });
 

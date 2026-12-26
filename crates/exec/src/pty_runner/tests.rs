@@ -10,14 +10,14 @@ use core::time::Duration;
 use std::path::Path;
 use std::time::Instant;
 
-use toolbox_plan::procedure::{Builtin, Command, Program};
+use toolbox_plan::procedure::{Command, Program, UserBuiltin};
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize};
 use toolbox_plan::{HomePath, Password, StepId, UserConfigEdit, UserName};
 use toolbox_pty::{DEFAULT_SIZE, Exit, PtyCommand, Session};
 
 use super::program::pty_command;
 use super::{Ending, Environment, Guard, PtyRunner, QueryKind};
-use crate::apply::Runner as _;
+use crate::apply::{BuiltinRunner as _, Runner as _};
 use crate::test_support::{answer_after, printed};
 
 /// Nanoseconds this thread spent on a CPU so far.
@@ -276,7 +276,7 @@ fn run_always_resets_its_guard() {
 #[test]
 fn builtins_and_feeds_go_through_the_runner() {
     let (mut runner, _app) = runner_with(Vec::new());
-    let builtin = Builtin::EditUserConfig {
+    let builtin = UserBuiltin::EditUserConfig {
         edit: UserConfigEdit::File {
             path: HomePath::new(".config/app.conf").unwrap(),
             content: "on = true\n".parse().unwrap(),

@@ -4,6 +4,7 @@
 //! real programs.
 
 mod accepting;
+mod builtins;
 mod download;
 mod home;
 mod name;
@@ -19,23 +20,21 @@ mod watch;
 
 use core::panic::AssertUnwindSafe;
 use std::panic;
-use std::path::Path;
 
-use toolbox_plan::procedure::{Builtin, Command, Invocation};
+use toolbox_plan::procedure::Invocation;
 use toolbox_plan::protocol::{Event, Failure, Leftover, Mode, Outcome};
 use toolbox_plan::{Step, StepId};
 
+pub use self::builtins::RunBuiltin;
 use self::name::program_name;
-pub use self::runner::{EventSink, Procedure, Runner};
+pub use self::runner::{BuiltinRunner, EventSink, Procedure, Runner};
 use self::swap::{Part, Unstopped};
-use crate::builtin::SYSTEM_ROOT;
 use crate::report::failure;
-use crate::{aur, merge, rebuild, repair};
 
 pub fn apply<A>(
     mode: Mode,
     steps: &[Step<A>],
-    runner: &mut dyn Runner,
+    runner: &mut dyn BuiltinRunner<A::Builtin>,
     sink: &mut dyn EventSink,
 ) -> bool
 where
@@ -50,7 +49,7 @@ pub fn apply_gated<A>(
     mode: Mode,
     steps: &[Step<A>],
     gates: &[StepId],
-    runner: &mut dyn Runner,
+    runner: &mut dyn BuiltinRunner<A::Builtin>,
     sink: &mut dyn EventSink,
 ) -> bool
 where
@@ -111,7 +110,7 @@ where
     span(step, &step.action.procedure())
 }
 
-fn span<A>(step: &Step<A>, procedure: &[Invocation]) -> tracing::Span {
+fn span<A, B>(step: &Step<A>, procedure: &[Invocation<B>]) -> tracing::Span {
     tracing::debug_span!("step", index = %step.id, program = program_name(procedure))
 }
 
@@ -119,12 +118,15 @@ fn span<A>(step: &Step<A>, procedure: &[Invocation]) -> tracing::Span {
 /// each [`Invocation::Cleanup`] whose set-up succeeded. A failure alone
 /// lets each [`Invocation::RunRegardless`] run too. The step reports
 /// that first failure, or the always part's own one.
-fn run_procedure(
+fn run_procedure<B>(
     step: StepId,
-    procedure: &[Invocation],
-    runner: &mut dyn Runner,
+    procedure: &[Invocation<B>],
+    runner: &mut dyn BuiltinRunner<B>,
     sink: &mut dyn EventSink,
-) -> Outcome {
+) -> Outcome
+where
+    B: RunBuiltin,
+{
     let mut result = Outcome::Skipped;
     let mut failed = None;
     let mut left = Vec::new();
@@ -184,7 +186,7 @@ fn run_procedure(
 
 /// `succeeded` holds one entry per invocation before this one. `over` is
 /// set by a failure, a cancel, or a check that found the work done.
-fn runs(invocation: &Invocation, succeeded: &[bool], over: bool) -> bool {
+fn runs<B>(invocation: &Invocation<B>, succeeded: &[bool], over: bool) -> bool {
     match invocation {
         Invocation::Always(_) => true,
         Invocation::Cleanup {
@@ -208,6 +210,7 @@ fn runs(invocation: &Invocation, succeeded: &[bool], over: bool) -> bool {
         | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
         | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
         | Invocation::Builtin(_)
+        | Invocation::WatchStart(_)
         | Invocation::Feed {
             command: _,
             input: _,
@@ -244,12 +247,15 @@ fn with_leftovers(outcome: Outcome, left: Vec<Leftover>) -> Outcome {
 /// one command still leaves the step's [`Invocation::Always`] part and the
 /// final [`Event::Done`] to come. A panicking cleanup fails alone, the
 /// cleanups after it still run.
-fn guarded(
+fn guarded<B>(
     step: StepId,
-    invocation: &Invocation,
-    runner: &mut dyn Runner,
+    invocation: &Invocation<B>,
+    runner: &mut dyn BuiltinRunner<B>,
     sink: &mut dyn EventSink,
-) -> Outcome {
+) -> Outcome
+where
+    B: RunBuiltin,
+{
     // What a panic left half done in the runner or the sink is not relied
     // on: after it only cleanup commands start, each from scratch.
     // toolbox-lint: allow(catch-unwind) The cleanup steps after a bug must still run.
@@ -266,16 +272,15 @@ fn guarded(
     })
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one arm per invocation, a new one fails to compile until it has its executor"
-)]
-fn run_once(
+fn run_once<B>(
     step: StepId,
-    invocation: &Invocation,
-    runner: &mut dyn Runner,
+    invocation: &Invocation<B>,
+    runner: &mut dyn BuiltinRunner<B>,
     sink: &mut dyn EventSink,
-) -> Outcome {
+) -> Outcome
+where
+    B: RunBuiltin,
+{
     match invocation {
         Invocation::Always(command)
         | Invocation::Cleanup {
@@ -305,34 +310,8 @@ fn run_once(
         Invocation::DownloadBeforeRemoval { preview, run } => {
             targets::before_removal(step, preview, run, runner, sink)
         }
-        Invocation::Builtin(Builtin::RebuildInitramfs { root }) => rebuilt(
-            step,
-            rebuild::initramfs(Path::new(SYSTEM_ROOT), *root),
-            "neither dracut-rebuild nor mkinitcpio is installed, so the initramfs was not built again",
-            runner,
-            sink,
-        ),
-        Invocation::Builtin(Builtin::RebuildUkis { root }) => rebuilt(
-            step,
-            rebuild::ukis(Path::new(SYSTEM_ROOT), *root),
-            "neither kernel-install-uki nor kernel-install is installed, so the UKIs were not built again",
-            runner,
-            sink,
-        ),
-        Invocation::Builtin(Builtin::SnapshotBeforeMerges) => {
-            snapshot::before_merges(Path::new(SYSTEM_ROOT), step, runner, sink)
-        }
-        Invocation::Builtin(Builtin::MoveHome(user, folder)) => {
-            home::moved(Path::new(SYSTEM_ROOT), step, (user, folder), runner, sink)
-        }
-        Invocation::Builtin(Builtin::WatchStart(show)) => started::watch(step, show, runner, sink),
-        Invocation::Builtin(Builtin::RepairBootLoader { system, work }) => {
-            match repair::boot_loader_steps(Path::new(SYSTEM_ROOT), system, work) {
-                Ok(steps) => run_procedure(step, &steps, runner, sink),
-                Err(error) => failure(step, sink, error),
-            }
-        }
-        Invocation::Builtin(builtin) => builtin_step(step, builtin, runner, sink),
+        Invocation::Builtin(builtin) => builtin.run(step, runner, sink),
+        Invocation::WatchStart(show) => started::watch(step, show, runner, sink),
         Invocation::Feed {
             command,
             input: Some(input),
@@ -345,54 +324,5 @@ fn run_once(
             sink,
             format!("the secret for {} did not arrive", command.program().name()),
         ),
-    }
-}
-
-fn builtin_step(
-    step: StepId,
-    builtin: &Builtin,
-    runner: &mut dyn Runner,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    if let Builtin::ResolveMerge(resolve) = builtin {
-        return merge::execute(
-            Path::new(SYSTEM_ROOT),
-            step,
-            resolve,
-            sink,
-            |command, text, sink| runner.check(step, command, text, sink),
-        );
-    }
-    let Builtin::InstallBuilt {
-        run,
-        packages,
-        reason,
-    } = builtin
-    else {
-        return runner.builtin(step, builtin, sink);
-    };
-
-    let built = aur::Install {
-        run,
-        packages,
-        reason: *reason,
-    };
-
-    aur::install(Path::new(SYSTEM_ROOT), runner.caller(), built, |command| {
-        runner.run(step, command, sink)
-    })
-    .unwrap_or_else(|error| failure(step, sink, error))
-}
-
-fn rebuilt(
-    step: StepId,
-    command: Option<Command>,
-    missing: &str,
-    runner: &mut dyn Runner,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    match command {
-        Some(command) => runner.run(step, &command, sink),
-        None => failure(step, sink, missing),
     }
 }
