@@ -16,7 +16,7 @@ pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;
 use toolbox_state::packages::template_of;
 use toolbox_state::services::{
-    ActiveState, FileState, Reload, USER_UNIT_FOLDER, UnitInfo, unit_description,
+    ActiveState, FileState, Reload, USER_UNIT_FOLDER, UnitInfo, is_listed_type, unit_description,
 };
 use toolbox_text::OutsideText;
 use zbus::OwnedObjectPath;
@@ -24,9 +24,6 @@ use zbus::OwnedObjectPath;
 const SYSTEMD_DESTINATION: &str = "org.freedesktop.systemd1";
 const MANAGER_PATH: &str = "/org/freedesktop/systemd1";
 const MANAGER_INTERFACE: &str = "org.freedesktop.systemd1.Manager";
-
-/// Services, sockets and timers, the units a user starts and stops.
-const LISTED_TYPES: [&str; 3] = [".service", ".socket", ".timer"];
 
 /// systemd's "loaded" state for a unit only referenced, without a file.
 const NOT_FOUND: &str = "not-found";
@@ -227,10 +224,6 @@ fn precedence(path: &str) -> u8 {
     } else {
         3
     }
-}
-
-fn is_listed_type(unit: &str) -> bool {
-    LISTED_TYPES.iter().any(|suffix| unit.ends_with(suffix))
 }
 
 /// The unit, when the list has it: a valid name of a listed type.

@@ -32,6 +32,16 @@ pub fn link_roots(scope: UnitScope) -> Vec<PathBuf> {
     }
 }
 
+/// The units whose own file lies in `folder`. A link there is the mask or the
+/// file of another folder.
+pub fn own_files(folder: &Path) -> BTreeSet<UnitName> {
+    entries(folder)
+        .into_iter()
+        .filter(|path| path.is_file() && !path.is_symlink())
+        .filter_map(|path| names::one(path.file_name()?.to_str()?))
+        .collect()
+}
+
 /// The instances another unit starts through a link below `roots`.
 pub fn linked_instances(roots: &[PathBuf]) -> BTreeSet<UnitName> {
     links(roots)

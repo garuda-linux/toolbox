@@ -1,7 +1,6 @@
 //! What the Network page reads: the default route, the radio switches and
-//! the device lists. `rfkill` turns the switches, as the user. Kernel
-//! modules are in [`modules`], the messages for NetworkManager in
-//! [`connectivity`].
+//! the device lists. Kernel modules are in [`modules`], what acts on the
+//! machine in [`actions`].
 
 mod actions;
 mod interfaces;
@@ -24,15 +23,13 @@ pub use modules::{ModuleSource, SystemModules};
 pub use online::{ConnectivityCheck, connectivity};
 use serde::Deserialize;
 use toolbox_state::network::{
-    DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget, pci_devices,
-    rfkill_arguments, usb_devices,
+    DefaultRoute, Device, Radio, RadioAccess, RadioKind, pci_devices, usb_devices,
 };
 
 use crate::error::{ProbeError, SourceError, Subject};
 use crate::{command, files};
 
 const IP: &str = "/usr/bin/ip";
-const RFKILL: &str = "/usr/bin/rfkill";
 const LSPCI: &str = "/usr/bin/lspci";
 const LSUSB: &str = "/usr/bin/lsusb";
 
@@ -56,14 +53,6 @@ pub trait NetworkSource: Send + Sync {
 
     fn radio_access(&self) -> RadioAccess;
 
-    /// Blocks or unblocks radios with `rfkill`, as the user.
-    ///
-    /// # Errors
-    ///
-    /// [`ProbeError::Unavailable`] without `rfkill`,
-    /// a failed [`ProbeError`] with its first complaint when it refuses.
-    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
-
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `lspci`,
@@ -80,7 +69,6 @@ pub trait NetworkSource: Send + Sync {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NetworkPrograms {
     pub ip: OsString,
-    pub rfkill: OsString,
     pub lspci: OsString,
     pub lsusb: OsString,
 }
@@ -101,7 +89,6 @@ impl Default for NetworkPrograms {
     fn default() -> Self {
         Self {
             ip: IP.into(),
-            rfkill: RFKILL.into(),
             lspci: LSPCI.into(),
             lsusb: LSUSB.into(),
         }
@@ -170,10 +157,6 @@ impl NetworkSource for SystemNetwork {
                 RadioAccess::Denied
             }
         }
-    }
-
-    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
-        command::output(&self.programs.rfkill, &rfkill_arguments(target, switch)).map(drop)
     }
 
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {

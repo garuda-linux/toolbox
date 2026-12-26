@@ -8,14 +8,14 @@ use std::path::Path;
 use tempfile::TempDir;
 use toolbox_fs::testing::as_person;
 use toolbox_state::network::{
-    Connectivity, DefaultRoute, DeviceKind, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
+    Connectivity, DefaultRoute, DeviceKind, Radio, RadioAccess, RadioKind,
 };
 use zbus::OwnedVariant;
 
 use super::network_manager::connectivity_from_value;
 use super::{NetworkPrograms, NetworkSource as _, SystemNetwork, parse_default_route};
+use crate::ProbeError;
 use crate::test_support::{fake_program, write};
-use crate::{ProbeError, SourceError};
 
 /// The Lima VM with a `wg0` link added after its DHCP route.
 const ROUTES: &str = include_str!("fixtures/ip-route-default-two.json");
@@ -30,13 +30,9 @@ const VM_LSUSB: &str = crate::testing::network::LSUSB_STDOUT;
 /// answer of a machine without a default route.
 const NO_ROUTE: &str = "[]\n";
 
-/// What `rfkill list` printed in a sandbox without `/dev/rfkill`.
-const RFKILL_REFUSAL: &str = "rfkill: cannot open /dev/rfkill: No such file or directory\n";
-
 fn missing() -> NetworkPrograms {
     NetworkPrograms {
         ip: "/nonexistent/ip".into(),
-        rfkill: "/nonexistent/rfkill".into(),
         lspci: "/nonexistent/lspci".into(),
         lsusb: "/nonexistent/lsusb".into(),
     }
@@ -219,52 +215,6 @@ fn access_follows_the_rfkill_device() {
     fs::write(root.path().join("dev/rfkill"), "").unwrap();
     assert_eq!(network.radio_access(), RadioAccess::Allowed);
     assert_eq!(fs::read(root.path().join("dev/rfkill")).unwrap(), b"");
-}
-
-#[test]
-fn a_refusing_rfkill_reports_its_complaint() {
-    let (_folder, rfkill) = fake_program("", RFKILL_REFUSAL, 1);
-
-    let network = SystemNetwork::new(
-        "/",
-        NetworkPrograms {
-            rfkill: rfkill.into(),
-            ..missing()
-        },
-    );
-
-    let Err(ProbeError::Failed(SourceError::Command {
-        command_line: _,
-        status: _,
-        stderr: reason,
-    })) = network.set_radio(RadioTarget::Wifi, RadioSwitch::Block)
-    else {
-        panic!("a refused switch counts as done");
-    };
-
-    assert!(reason.contains("cannot open /dev/rfkill"), "{reason}");
-}
-
-#[test]
-fn a_willing_rfkill_switches_and_a_missing_one_is_unavailable() {
-    let (_folder, rfkill) = fake_program("", "", 0);
-    let willing = SystemNetwork::new(
-        "/",
-        NetworkPrograms {
-            rfkill: rfkill.into(),
-            ..missing()
-        },
-    );
-
-    let (_root, without) = system();
-
-    willing
-        .set_radio(RadioTarget::All, RadioSwitch::Unblock)
-        .unwrap();
-    assert_eq!(
-        without.set_radio(RadioTarget::All, RadioSwitch::Unblock),
-        Err(ProbeError::Unavailable)
-    );
 }
 
 /// A root whose `/sys/bus/usb/devices` is the laptop's capture, linked

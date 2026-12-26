@@ -1,49 +1,44 @@
-use core::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::path::Path;
 
-use toolbox_state::network::{DefaultRoute, Device, Radio, RadioAccess, RadioSwitch, RadioTarget};
+use toolbox_plan::protocol::Mode;
+use toolbox_state::network::{RadioSwitch, RadioTarget};
 
 use super::{NetworkActions as _, SystemActions};
-use crate::{NetworkSource, ProbeError};
+use crate::test_support::fake_program;
+use crate::{ProbeError, SourceError};
 
-#[derive(Default)]
-struct Switches(AtomicUsize);
+/// What `rfkill list` printed in a sandbox without `/dev/rfkill`.
+const RFKILL_REFUSAL: &str = "rfkill: cannot open /dev/rfkill: No such file or directory\n";
 
-impl NetworkSource for Switches {
-    fn default_route(&self) -> Result<DefaultRoute, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
-    fn radios(&self) -> Result<Vec<Radio>, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
-    fn radio_access(&self) -> RadioAccess {
-        RadioAccess::Missing
-    }
-
-    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        self.0.fetch_add(1, Ordering::SeqCst);
-        Err(ProbeError::Unavailable)
-    }
-
-    fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
-
-    fn usb_devices(&self) -> Result<Vec<Device>, ProbeError> {
-        Err(ProbeError::Unavailable)
-    }
+fn actions(rfkill: &Path) -> SystemActions {
+    SystemActions::new(rfkill, Mode::Run.real_run().unwrap())
 }
 
 #[test]
-fn the_system_switches_through_rfkill() {
-    let switches = Arc::new(Switches::default());
-    let actions = SystemActions::new(Arc::<Switches>::clone(&switches));
+fn a_refusing_rfkill_reports_its_complaint() {
+    let (_folder, rfkill) = fake_program("", RFKILL_REFUSAL, 1);
 
+    let Err(ProbeError::Failed(SourceError::Command {
+        command_line: _,
+        status: _,
+        stderr: reason,
+    })) = actions(&rfkill).set_radio(RadioTarget::Wifi, RadioSwitch::Block)
+    else {
+        panic!("a refused switch counts as done");
+    };
+
+    assert!(reason.contains("cannot open /dev/rfkill"), "{reason}");
+}
+
+#[test]
+fn a_willing_rfkill_switches_and_a_missing_one_is_unavailable() {
+    let (_folder, rfkill) = fake_program("", "", 0);
+
+    actions(&rfkill)
+        .set_radio(RadioTarget::All, RadioSwitch::Unblock)
+        .unwrap();
     assert_eq!(
-        actions.set_radio(RadioTarget::Wifi, RadioSwitch::Block),
+        actions(Path::new("/nonexistent/rfkill")).set_radio(RadioTarget::All, RadioSwitch::Unblock),
         Err(ProbeError::Unavailable)
     );
-    assert_eq!(switches.0.load(Ordering::SeqCst), 1);
 }

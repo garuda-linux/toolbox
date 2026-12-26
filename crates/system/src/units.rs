@@ -12,13 +12,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use instances::own_files;
 pub use instances::{dead_links, link_roots, linked_instances};
 use toolbox_exec::{Environment, locate_program};
 use toolbox_plan::procedure::Program;
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_state::packages::template_of;
 use toolbox_state::parts::{
-    EnabledUnits, EnabledUserUnits, ListedUnits, ListedUserUnits, MaskedUnits, MaskedUserUnits,
+    EnabledUnits, EnabledUserUnits, ListedUnits, ListedUserUnits, MaskLimits, MaskedUnits,
+    MaskedUserUnits, SystemMaskLimits, UserMaskLimits,
 };
 
 use crate::command::{self, Finished};
@@ -32,6 +34,11 @@ const ENABLED: &str = "enabled";
 
 /// Only `masked`, not `masked-runtime`, for the same reason as [`ENABLED`].
 const MASKED: &str = "masked";
+
+const MASKED_RUNTIME: &str = "masked-runtime";
+
+/// A file that only names another unit.
+const ALIAS: &str = "alias";
 
 /// What `sd_booted(3)` looks at.
 const SYSTEMD_BOOTED: &str = "/run/systemd/system";
@@ -70,6 +77,7 @@ pub struct SystemUnitFiles {
     pub enabled: EnabledUnits,
     pub masked: MaskedUnits,
     pub listed: ListedUnits,
+    pub limits: SystemMaskLimits,
 }
 
 /// The unit files of the user's own service manager, from one listing.
@@ -78,6 +86,7 @@ pub struct UserUnitFiles {
     pub enabled: EnabledUserUnits,
     pub masked: MaskedUserUnits,
     pub listed: ListedUserUnits,
+    pub limits: UserMaskLimits,
 }
 
 /// What one `list-unit-files` run answers.
@@ -86,6 +95,7 @@ struct UnitFileStates {
     enabled: BTreeSet<UnitName>,
     masked: BTreeSet<UnitName>,
     listed: BTreeSet<UnitName>,
+    limits: MaskLimits,
 }
 
 /// Answers which system units stopped with an error.
@@ -138,7 +148,14 @@ impl Systemctl {
         let finished = command::run_local(&self.program, &args)?;
 
         if finished.status.success() || nothing_listed(&finished) {
-            return Ok(parse_listed(&finished.stdout).with_instances(linked_instances(links)));
+            let mut states = parse_listed(&finished.stdout).with_instances(linked_instances(links));
+
+            // systemctl puts its links in the first folder.
+            if let Some(folder) = links.first() {
+                states.limits.own_files = own_files(folder);
+            }
+
+            return Ok(states);
         }
 
         Err(finished.failure())
@@ -175,6 +192,7 @@ impl UnitSource for Systemctl {
                 enabled: EnabledUnits(states.enabled),
                 masked: MaskedUnits(states.masked),
                 listed: ListedUnits(states.listed),
+                limits: SystemMaskLimits(states.limits),
             })
     }
 
@@ -184,6 +202,7 @@ impl UnitSource for Systemctl {
                 enabled: EnabledUserUnits(states.enabled),
                 masked: MaskedUserUnits(states.masked),
                 listed: ListedUserUnits(states.listed),
+                limits: UserMaskLimits(states.limits),
             })
     }
 }
@@ -234,6 +253,11 @@ fn parse_listed(output: &str) -> UnitFileStates {
         enabled: units_where(output, |mut columns| columns.next() == Some(ENABLED)),
         masked: units_where(output, |mut columns| columns.next() == Some(MASKED)),
         listed: units_where(output, |mut columns| columns.next().is_some()),
+        limits: MaskLimits {
+            at_runtime: units_where(output, |mut columns| columns.next() == Some(MASKED_RUNTIME)),
+            own_files: BTreeSet::new(),
+            aliases: units_where(output, |mut columns| columns.next() == Some(ALIAS)),
+        },
     }
 }
 

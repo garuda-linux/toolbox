@@ -8,10 +8,11 @@ mod tests;
 use futures_lite::StreamExt as _;
 use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;
+use toolbox_state::services::is_listed_type;
 use zbus::names::MemberName;
 use zbus::{Connection, MatchRule, Message, MessageStream, OwnedObjectPath};
 
-use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, is_listed_type};
+use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION};
 use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared, subscribe};
 
 /// The manager's signals that change what the lists show.

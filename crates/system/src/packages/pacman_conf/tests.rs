@@ -62,33 +62,23 @@ fn the_lima_conf_has_its_repositories_in_file_order_and_the_defaults() {
     assert_eq!(conf.root, PathBuf::from("/"));
 }
 
-/// The Lima conf with its `DBPath` line uncommented and comments added
-/// behind it and behind `[core]`.
+/// The Lima conf with comments behind `DBPath` and `[core]`, and a whole
+/// line of one behind blanks. `pacman-conf` 7.1.0 keeps the `#` in a value
+/// and takes such a section line for an unknown directive.
 #[test]
-fn trailing_comments_are_cut_like_libalpm_cuts_them() {
+fn only_a_line_that_starts_with_a_hash_is_a_comment() {
     let conf = parse(&lima_with(&[
         (
             "#DBPath      = /var/lib/pacman/",
-            "DBPath      = /var/lib/pacman/   # where the databases live",
+            "DBPath      = /var/lib/pacman#here",
         ),
+        ("#RootDir     = /", "  # RootDir = /mnt"),
         ("[core]\n", "[core] # the base system\n"),
     ]));
 
-    assert_eq!(repos(&conf), LIMA_REPOS);
-    assert_eq!(conf.db_path, PathBuf::from("/var/lib/pacman/"));
+    assert_eq!(repos(&conf), ["garuda", "extra", "multilib", "chaotic-aur"]);
+    assert_eq!(conf.db_path, PathBuf::from("/var/lib/pacman#here"));
     assert_eq!(conf.root, PathBuf::from("/"));
-}
-
-/// The Lima conf with `RootDir = /mnt#chroot` and `[garuda]#ours`.
-#[test]
-fn a_value_with_a_comment_keeps_only_what_comes_before_it() {
-    let conf = parse(&lima_with(&[
-        ("#RootDir     = /", "RootDir = /mnt#chroot"),
-        ("[garuda]\n", "[garuda]#ours\n"),
-    ]));
-
-    assert_eq!(conf.root, PathBuf::from("/mnt"));
-    assert_eq!(repos(&conf), LIMA_REPOS);
 }
 
 /// Garuda's `pacman.conf` may keep its own repositories in an included

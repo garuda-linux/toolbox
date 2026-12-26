@@ -1,14 +1,19 @@
 use std::fs;
 
+use toolbox_plan::protocol::Mode;
 use toolbox_plan::{ConfigText, Editor};
 
 use super::{DryRunEditor, Editing as _, SystemEditor};
 use crate::EditFolder;
 
+fn real() -> SystemEditor {
+    SystemEditor::new(Mode::Run.real_run().unwrap())
+}
+
 #[test]
 fn the_system_needs_an_installed_editor() {
-    assert_eq!(SystemEditor.editor(Some(Editor::Nano)), Some(Editor::Nano));
-    assert_eq!(SystemEditor.editor(None), None);
+    assert_eq!(real().editor(Some(Editor::Nano)), Some(Editor::Nano));
+    assert_eq!(real().editor(None), None);
 }
 
 #[test]
@@ -18,7 +23,7 @@ fn the_system_leaves_the_copy_to_the_editor() {
     let text = ConfigText::new("first\n").unwrap();
     let copy = copies.create("fstab", &text).unwrap();
 
-    SystemEditor.after_edit(&copies, &copy).unwrap();
+    real().after_edit(&copies, &copy).unwrap();
     assert_eq!(fs::read_to_string(copy.as_str()).unwrap(), "first\n");
 }
 

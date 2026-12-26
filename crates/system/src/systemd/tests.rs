@@ -6,12 +6,12 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use toolbox_plan::UnitName;
-use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo, is_listed_type};
 use toolbox_state::testing::services::IMAGE_SSHD_SERVICE;
 use toolbox_text::OutsideText;
 use zbus::zvariant::Type as _;
 
-use super::{LISTED_TYPES, ListUnitsRow, UnitFileRow, unit_infos};
+use super::{ListUnitsRow, UnitFileRow, unit_infos};
 use crate::testing::systemd::{LIST_UNIT_FILES_JSON, LIST_UNITS_JSON};
 
 /// The captures are `{"type": <signature>, "data": [<the one array>]}`.
@@ -142,9 +142,7 @@ fn only_services_sockets_and_timers_are_listed() {
     let infos = captured_infos();
 
     assert!(
-        names(&infos)
-            .iter()
-            .all(|name| LISTED_TYPES.iter().any(|suffix| name.ends_with(suffix))),
+        names(&infos).iter().all(|name| is_listed_type(name)),
         "{:?}",
         names(&infos)
     );

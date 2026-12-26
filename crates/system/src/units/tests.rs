@@ -106,6 +106,27 @@ fn every_unit_with_a_file_is_listed() {
 }
 
 #[test]
+fn a_mask_of_this_boot_is_listed_apart() {
+    let states = parse_listed(INSTALLED);
+    let initrd = units(&["NetworkManager-initrd.service"]);
+
+    assert!(states.limits.at_runtime.is_superset(&initrd));
+    assert!(states.masked.is_disjoint(&initrd));
+}
+
+#[test]
+fn another_name_of_a_unit_is_listed_as_an_alias() {
+    let aliases = parse_listed(INSTALLED).limits.aliases;
+
+    assert!(aliases.is_superset(&units(&[
+        "dbus-org.freedesktop.login1.service",
+        "autovt@.service",
+        "default.target",
+    ])));
+    assert!(aliases.is_disjoint(&units(&["systemd-logind.service", "getty@.service"])));
+}
+
+#[test]
 fn a_missing_program_is_unavailable() {
     let systemctl = Systemctl::with_program("toolbox-system-no-such-program");
 
@@ -167,21 +188,6 @@ fn masked_units_are_read_the_same_way() {
         parse_listed(LISTED_USER_MASKED).masked,
         units(&["toolbox-fixture-user.service"])
     );
-}
-
-#[test]
-fn unit_files_need_a_working_systemctl_too() {
-    let (_folder, program) = fake_program("", "Failed to connect to bus", 1);
-    let missing = Systemctl::with_program("toolbox-system-no-such-program");
-    let failing = Systemctl::with_program(program);
-
-    assert_eq!(missing.system_unit_files(), Err(ProbeError::Unavailable));
-    assert_eq!(missing.user_unit_files(), Err(ProbeError::Unavailable));
-    assert!(matches!(failing.system_unit_files(), Err(error) if error.is_failure()));
-    assert!(matches!(
-        failing.user_unit_files(),
-        Err(error) if error.is_failure()
-    ));
 }
 
 #[test]

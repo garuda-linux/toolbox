@@ -2,6 +2,7 @@
 //! holding a shutdown back while an apply runs. No root helper is
 //! involved.
 
+use toolbox_plan::protocol::RealRun;
 use zbus::OwnedFd;
 
 use crate::bus::{Bus, CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, connect};
@@ -59,7 +60,7 @@ pub async fn inhibit_shutdown(why: &str) -> Result<ShutdownLock, CallError> {
 /// # Errors
 ///
 /// The failure to reach logind or its refusal.
-pub async fn reboot() -> Result<(), CallError> {
+pub async fn reboot(_real: RealRun) -> Result<(), CallError> {
     let connection = connect(Bus::System).await?;
 
     bounded(INTERACTIVE_TIMEOUT, async {

@@ -3,8 +3,8 @@
 //!
 //! Read with an own small parser instead of `pacman-conf`, as the probes
 //! need no servers, mirrors or signature settings. Lines are read the way
-//! libalpm's ini parser reads them: a `#` starts a comment anywhere, and an
-//! `Include` is read in place.
+//! libalpm's ini parser reads them: a `#` starts a comment only at the
+//! start of a line, and an `Include` is read in place.
 
 #[cfg(test)]
 mod tests;
@@ -45,12 +45,9 @@ struct Parser {
 impl Parser {
     fn feed(&mut self, text: &str, depth: usize, includes: &mut Includes<'_>) {
         for raw in text.lines() {
-            let line = raw
-                .split_once('#')
-                .map_or(raw, |(kept, _comment)| kept)
-                .trim();
+            let line = raw.trim();
 
-            if line.is_empty() {
+            if line.is_empty() || line.starts_with('#') {
                 continue;
             }
 

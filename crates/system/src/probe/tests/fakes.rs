@@ -16,8 +16,8 @@ use toolbox_state::locales::{
 use toolbox_state::network::ModuleFacts;
 use toolbox_state::packages::{InstalledRivals, OfferedLinks, PackageGraph, UnitOwners};
 use toolbox_state::parts::{
-    AvailableShells, CurrentShells, InstalledPackages, ListedUnits, ListedUserUnits, OwnBlacklist,
-    SyncPackages, UserConfigStates,
+    AvailableShells, CurrentShells, InstalledPackages, ListedUnits, ListedUserUnits,
+    OfferedConfigs, OwnBlacklist, SyncPackages, SystemMaskLimits, UserConfigStates, UserMaskLimits,
 };
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
@@ -299,7 +299,7 @@ pub fn sources(packages: FakePackages, host: FakeHost) -> Sources {
         modules: Arc::new(FakeModules(Ok(ModuleFacts::default()))),
         merges: Arc::new(FakeMerges),
         route: Arc::new(FakeRoute::accepted()),
-        config_edits: Arc::from([]),
+        configs: OfferedConfigs::default(),
     }
 }
 
@@ -309,11 +309,13 @@ pub fn units() -> FakeUnits {
             enabled: enabled(),
             masked: masked(),
             listed: listed(),
+            limits: SystemMaskLimits::default(),
         }),
         user: Ok(UserUnitFiles {
             enabled: enabled_user(),
             masked: masked_user(),
             listed: ListedUserUnits(enabled_user().0),
+            limits: UserMaskLimits::default(),
         }),
     }
 }

@@ -9,10 +9,10 @@ mod tests;
 use std::fmt;
 use std::sync::Arc;
 
-use toolbox_plan::UserConfigEdit;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::CurrentUser;
 use toolbox_state::boot::{BootLoader, SdBootKernel};
+use toolbox_state::parts::OfferedConfigs;
 pub use toolbox_state::probes::{FailedProbes, Probe};
 
 use self::programs::{Answers, UnitFiles};
@@ -50,14 +50,14 @@ pub struct Sources {
     pub merges: Arc<dyn MergeSource>,
     /// The helper's check of the user's way to the build folder.
     pub route: Arc<dyn RouteSource>,
-    /// The edits the catalogs offer, so the probe reads only their files.
-    pub config_edits: Arc<[UserConfigEdit]>,
+    /// What the catalogs offer, so the probe reads only its files.
+    pub configs: OfferedConfigs,
 }
 
 impl fmt::Debug for Sources {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Sources")
-            .field("config_edits", &self.config_edits)
+            .field("configs", &self.configs)
             .finish_non_exhaustive()
     }
 }
@@ -84,13 +84,13 @@ impl Sources {
             modules: Arc::new(SystemModules::system()),
             merges: Arc::new(Pacdiff::new()),
             route: Arc::new(SystemRoute::system()),
-            config_edits: Arc::from([]),
+            configs: OfferedConfigs::default(),
         }
     }
 
     #[must_use = "builder methods return the changed sources"]
-    pub fn with_config_edits(mut self, edits: Vec<UserConfigEdit>) -> Self {
-        self.config_edits = Arc::from(edits);
+    pub fn with_configs(mut self, configs: OfferedConfigs) -> Self {
+        self.configs = configs;
         self
     }
 }
@@ -197,6 +197,7 @@ fn probe_parts(sources: &Sources, answers: Answers) -> (Snapshot, Vec<ProbeIssue
 fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, user): UnitFiles) {
     let system = system.map(|files| {
         snapshot.insert(files.listed);
+        snapshot.insert(files.limits);
         (files.enabled, files.masked)
     });
 
@@ -204,6 +205,7 @@ fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, 
 
     let user = user.map(|files| {
         snapshot.insert(files.listed);
+        snapshot.insert(files.limits);
         (files.enabled, files.masked)
     });
 
@@ -279,12 +281,14 @@ fn probe_settings(sources: &Sources, snapshot: &mut Snapshot, issues: &mut Vec<P
         Probe::ModuleBlacklist,
         settings.module_blacklist(),
     );
+
     insert(
         snapshot,
         issues,
         Probe::UserConfigs,
-        sources.user_configs.states(&sources.config_edits),
+        sources.user_configs.states(&sources.configs.edits()),
     );
+    snapshot.insert(sources.configs.clone());
 }
 
 /// The page says itself when the drivers could not be read, so a failure

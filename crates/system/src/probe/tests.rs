@@ -1,4 +1,5 @@
 mod boot;
+mod configs;
 mod fakes;
 mod graph;
 mod modules;
@@ -10,8 +11,7 @@ use std::sync::Arc;
 
 use fakes::{FakeHost, FakeLocales, FakePackages, FakeSettings, FakeUnits, listed, sources, units};
 use toolbox_plan::{
-    ConfigWord, GroupName, HomeDirectory, HomePath, PackageName, ShellPath, Toggle, UnitName,
-    UserConfigEdit, UserName, WifiBackend,
+    GroupName, HomeDirectory, PackageName, ShellPath, Toggle, UnitName, UserName, WifiBackend,
 };
 use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
 use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel};
@@ -19,7 +19,7 @@ use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, SupportedLocal
 use toolbox_state::packages::{PackageGraph, UnitOwners};
 use toolbox_state::parts::{
     AvailableShells, CurrentShells, EnabledUnits, EnabledUserUnits, InstalledPackages, ListedUnits,
-    ListedUserUnits, MaskedUnits, MaskedUserUnits, SyncPackages, UserConfigStates,
+    ListedUserUnits, MaskedUnits, MaskedUserUnits, SyncPackages,
 };
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
@@ -303,27 +303,6 @@ fn settings_parts_are_filled_or_reported_one_by_one() {
     assert_eq!(
         snapshot.part::<AvailableShells>(),
         Some(&AvailableShells::default())
-    );
-}
-
-#[test]
-fn the_config_edits_of_the_catalogs_are_probed() {
-    let edit = UserConfigEdit::JsonFlag {
-        path: HomePath::new(".config/discord/settings.json").unwrap(),
-        key: ConfigWord::new("SKIP_HOST_UPDATE").unwrap(),
-    };
-
-    let sources =
-        sources(FakePackages::new(Ok(installed())), host()).with_config_edits(vec![edit.clone()]);
-
-    let (snapshot, issues) = probe_snapshot(&sources);
-
-    assert_eq!(issues, Vec::new());
-    assert_eq!(
-        snapshot.part::<UserConfigStates>(),
-        Some(&UserConfigStates(
-            core::iter::once((edit, Toggle::On)).collect()
-        ))
     );
 }
 

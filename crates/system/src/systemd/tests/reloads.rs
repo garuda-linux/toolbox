@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use toolbox_plan::UnitName;
-use toolbox_state::services::Reload;
+use toolbox_state::services::{Reload, is_listed_type};
 
-use super::super::{LISTED_TYPES, reload_asked, with_reloads};
+use super::super::{reload_asked, with_reloads};
 use super::{captured_infos, captured_units, found};
 
 /// Only a running unit reloads, so only the Lima's running ones are asked.
@@ -19,11 +19,7 @@ fn only_running_listed_units_are_asked_whether_they_reload() {
     assert_eq!(sshd, Some("/org/freedesktop/systemd1/unit/sshd_2eservice"));
     assert!(!names.contains(&"toolbox-fixture-failed.service"));
     assert!(!names.contains(&"systemd-firstboot.service"));
-    assert!(
-        names
-            .iter()
-            .all(|name| LISTED_TYPES.iter().any(|suffix| name.ends_with(suffix)))
-    );
+    assert!(names.iter().all(|name| is_listed_type(name)));
 }
 
 #[test]

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use toolbox_plan::UnitName;
 
-use super::{dead_links, linked_instances};
+use super::{dead_links, linked_instances, own_files};
 
 fn unit(name: &str) -> UnitName {
     UnitName::new(name).unwrap()
@@ -81,4 +81,18 @@ fn a_folder_that_is_not_there_enables_nothing() {
     let gone = PathBuf::from("/toolbox-no-such-folder");
 
     assert_eq!(linked_instances(&[gone]), BTreeSet::new());
+}
+
+/// `systemctl mask` fails where a file lies, and replaces a link of its own.
+#[test]
+fn only_a_file_of_the_folder_itself_is_the_units_own() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("backup.service"), "").unwrap();
+    std::fs::create_dir_all(root.path().join("sshd.service.d")).unwrap();
+    symlink("/dev/null", root.path().join("cups.service")).unwrap();
+
+    assert_eq!(
+        own_files(root.path()),
+        BTreeSet::from([unit("backup.service")])
+    );
 }

@@ -6,14 +6,18 @@
 mod tests;
 
 use core::pin::Pin;
-use std::fmt;
-use std::sync::Arc;
+use std::ffi::OsString;
 
-use toolbox_state::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
+use toolbox_plan::protocol::RealRun;
+use toolbox_state::network::{
+    Connectivity, InterfaceCard, RadioSwitch, RadioTarget, rfkill_arguments,
+};
 
 use super::interfaces::system_cards;
 use super::online::{ConnectivityCheck, connectivity};
-use crate::{CallError, NetworkSource, ProbeError};
+use crate::{CallError, ProbeError, command};
+
+const RFKILL: &str = "/usr/bin/rfkill";
 
 pub type Checked = Pin<Box<dyn Future<Output = Connectivity> + Send>>;
 
@@ -26,27 +30,30 @@ pub trait NetworkActions: Send + Sync {
     /// The interface cards, read from NetworkManager over D-Bus.
     fn interface_cards(&self) -> Cards;
 
-    /// Blocks or unblocks a radio. Blocks, so call it off the GUI thread.
+    /// Blocks or unblocks radios with `rfkill`, as the user. Blocks, so call
+    /// it off the GUI thread.
     ///
     /// # Errors
     ///
-    /// When rfkill cannot run or fails.
+    /// [`ProbeError::Unavailable`] without `rfkill`, a failed [`ProbeError`]
+    /// with its first complaint when it refuses.
     fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
 }
 
+#[derive(Debug)]
 pub struct SystemActions {
-    network: Arc<dyn NetworkSource>,
-}
-
-impl fmt::Debug for SystemActions {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SystemActions").finish_non_exhaustive()
-    }
+    rfkill: OsString,
 }
 
 impl SystemActions {
-    pub fn new(network: Arc<dyn NetworkSource>) -> Self {
-        Self { network }
+    pub fn system(real: RealRun) -> Self {
+        Self::new(RFKILL, real)
+    }
+
+    fn new(rfkill: impl Into<OsString>, _real: RealRun) -> Self {
+        Self {
+            rfkill: rfkill.into(),
+        }
     }
 }
 
@@ -60,6 +67,6 @@ impl NetworkActions for SystemActions {
     }
 
     fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
-        self.network.set_radio(target, switch)
+        command::output(&self.rfkill, &rfkill_arguments(target, switch)).map(drop)
     }
 }

@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_plan::protocol::RealRun;
 use toolbox_plan::{EditCopy, Editor};
 
 use super::{EditFolder, EditFolderError};
@@ -23,7 +24,13 @@ pub trait Editing: Send + Sync {
 }
 
 #[derive(Debug)]
-pub struct SystemEditor;
+pub struct SystemEditor(());
+
+impl SystemEditor {
+    pub const fn new(_real: RealRun) -> Self {
+        Self(())
+    }
+}
 
 impl Editing for SystemEditor {
     fn editor(&self, chosen: Option<Editor>) -> Option<Editor> {

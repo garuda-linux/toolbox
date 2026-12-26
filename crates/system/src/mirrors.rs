@@ -13,6 +13,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use toolbox_exec::{CaptureError, Environment, Policy, run_captured};
+use toolbox_plan::protocol::RealRun;
 use toolbox_plan::{InvalidMirrorlistError, Mirrorlist};
 
 const PROGRAM: &str = "/usr/bin/rate-mirrors";
@@ -79,7 +80,7 @@ pub struct RateMirrors {
 
 impl RateMirrors {
     #[must_use = "the ranking does nothing until it is asked"]
-    pub fn system() -> Self {
+    pub fn system(_real: RealRun) -> Self {
         Self::new(PathBuf::from(PROGRAM))
     }
 
