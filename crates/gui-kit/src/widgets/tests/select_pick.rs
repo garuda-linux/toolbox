@@ -1,5 +1,5 @@
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::super::Select;
 use crate::testing::harness;
@@ -61,4 +61,21 @@ fn a_pick_without_the_pointer_closes_the_list_too() {
 
     assert_eq!(*harness.state(), Some(2));
     assert!(harness.query_by_label("Fish").is_none(), "the list closed");
+}
+
+/// AT-SPI carries numbers as values only, so Orca would read no choice.
+#[test]
+fn a_screen_reader_hears_the_choice_as_the_description() {
+    let options = [("Bash", None), ("Zsh", None)];
+    let harness = harness(400.0, 300.0).build_ui(|ui| {
+        Select::new("Login shell", &options)
+            .selected(Some(1))
+            .show(ui);
+        Select::new("Sort", &options).placeholder("None").show(ui);
+    });
+
+    for (label, choice) in [("Login shell", "Zsh"), ("Sort", "None")] {
+        let pill = harness.get_by_role_and_label(Role::ComboBox, label);
+        assert_eq!(pill.accesskit_node().description().as_deref(), Some(choice));
+    }
 }

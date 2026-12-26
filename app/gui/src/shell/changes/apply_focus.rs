@@ -4,7 +4,8 @@
 //! egui takes the focus from a disabled button, so an Apply that waits for
 //! a read gets it once it is free, unless the keyboard moved on by then.
 
-use egui::{Context, Id, Memory, Response, Sense, Ui};
+use egui::accesskit::Role;
+use egui::{Context, Id, Memory, Response, Sense, Ui, WidgetInfo};
 use toolbox_gui_kit::widgets::{focus_as_keyboard, keyboard_focus, wait_for_release};
 
 use super::Hold;
@@ -50,7 +51,7 @@ pub(super) fn focus_inside(ctx: &Context) {
 
 /// `title` holds the focus of a list a key just opened. It is a stop for Tab
 /// only while the focus comes in or stays on it.
-pub(super) fn hold(ui: &Ui, title: &Response) {
+pub(super) fn hold(ui: &Ui, title: &Response, name: &str) {
     let ctx = ui.ctx();
     let id = title.id.with("focus");
     let asked = ctx
@@ -58,7 +59,8 @@ pub(super) fn hold(ui: &Ui, title: &Response) {
         .is_some();
 
     if asked || ctx.memory(|memory| memory.has_focus(id)) {
-        ui.interact(title.rect, id, Sense::focusable_noninteractive());
+        ui.interact(title.rect, id, Sense::focusable_noninteractive())
+            .widget_info(|| WidgetInfo::labeled(Role::Heading, true, name));
     }
 
     if asked {

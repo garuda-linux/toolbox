@@ -151,9 +151,10 @@ impl<'a> Select<'a> {
             info
         });
 
-        if let Some(detail) = detail {
+        // AT-SPI has no text value, so Orca reads the choice as the description.
+        if let Some(said) = detail.or(shown) {
             ui.ctx()
-                .accesskit_node_builder(response.id, |node| node.set_description(detail));
+                .accesskit_node_builder(response.id, |node| node.set_description(said));
         }
 
         // The value is whole for screen readers already, a tooltip shows

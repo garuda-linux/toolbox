@@ -102,7 +102,7 @@ url = "https://wiki.gnome.org/Apps/Notes"
 [[section.entry]]
 id = "bookworm"
 title = "Bookworm"
-description = "Simple, focused e-book reader desinged for Pantheon with EPUB, PDF, Mobipocket and Comicbook support."
+description = "Simple, focused e-book reader designed for Pantheon with EPUB, PDF, Mobipocket and Comicbook support."
 check = { package = "bookworm" }
 url = "https://babluboy.github.io/bookworm/"
 

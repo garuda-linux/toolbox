@@ -86,8 +86,8 @@ impl HomeFacts<'_> {
 }
 
 impl HomePage {
-    pub(super) fn typed_merges(&self) -> impl Iterator<Item = &str> {
-        self.merges.iter().flat_map(MergeDialog::typed)
+    pub(super) fn undecided_merges(&self) -> impl Iterator<Item = &str> {
+        self.merges.iter().flat_map(MergeDialog::undecided)
     }
 }
 

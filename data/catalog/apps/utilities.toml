@@ -118,7 +118,7 @@ url = "https://github.com/tsujan/Arqiver"
 [[section.entry]]
 id = "asdf-vm"
 title = "asdf"
-description = "Extendable version manager with support for Ruby, Node.js, Elixir, Erlang & more."
+description = "Extensible version manager with support for Ruby, Node.js, Elixir, Erlang & more."
 check = { package = "asdf-vm" }
 url = "https://asdf-vm.com"
 

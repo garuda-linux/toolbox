@@ -2555,7 +2555,7 @@
       "string": "Jenkins"
     },
     "catalog-setup-jenkins-description": {
-      "string": "Extendable continuous integration server."
+      "string": "Extensible continuous integration server."
     },
     "catalog-setup-puppet": {
       "string": "Puppet"

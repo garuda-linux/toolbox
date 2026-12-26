@@ -8,6 +8,7 @@ use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::top;
 use toolbox_gui_kit::icons;
 use toolbox_plan::VariantArray as _;
+use toolbox_services::i18n::{FALLBACK, text_in};
 
 use super::{Look, Part, Pick, Row, Section, queue_shown};
 use crate::command::{Command, MaintenanceCommand, Reveal, UiCommand};
@@ -108,17 +109,17 @@ pub fn found(ctx: &Context, context: &PageContext<'_>, needle: &Needle) -> [Opti
 }
 
 /// The guide's pages, but not one named as the page of the app it is about,
-/// which leads there with its Help.
-pub fn guide(ctx: &Context, needle: &Needle) -> Option<Part> {
-    let named: Vec<String> = PageId::VARIANTS
+/// which leads there with its Help. The guide's titles are English.
+pub fn guide(needle: &Needle) -> Option<Part> {
+    let named: Vec<_> = PageId::VARIANTS
         .iter()
-        .map(|page| i18n::text(ctx, page.text_id()).into_owned())
+        .map(|page| text_in(&FALLBACK, page.text_id()))
         .collect();
 
     let rows = toolbox_guide::embedded()
         .pages()
         .iter()
-        .filter(|page| !named.contains(&page.title))
+        .filter(|page| !named.iter().any(|name| *name == page.title))
         .map(|page| Row {
             name: page.title.clone(),
             detail: String::new(),

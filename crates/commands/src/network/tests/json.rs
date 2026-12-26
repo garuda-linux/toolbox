@@ -38,7 +38,7 @@ fn the_radios_keep_their_boolean_or_null_json() {
 
     assert_eq!(
         serde_json::to_string(&view).unwrap(),
-        r#"{"gateway":null,"interface":null,"interfaces":[],"wifi":true,"bluetooth":null,"flight_mode":false,"services":[],"unread":[]}"#
+        r#"{"gateway":null,"interface":null,"interfaces":[],"wifi":true,"bluetooth":null,"flight_mode":false,"radios_unknown":false,"services":[],"unread":[]}"#
     );
 }
 

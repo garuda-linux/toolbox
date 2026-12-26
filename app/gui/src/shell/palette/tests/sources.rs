@@ -13,7 +13,7 @@ use crate::command::{Command, Reveal, UiCommand};
 use crate::configs::Configs;
 use crate::page::PageId;
 use crate::page_service::Services;
-use crate::shell::palette::found::{Pick, cached};
+use crate::shell::palette::found::{Pick, Section, cached};
 use crate::testing::PageFixture;
 use crate::units::{UnitListing, UnitLists, Units};
 
@@ -126,4 +126,19 @@ fn the_apps_own_settings_are_found() {
             .any(|(_, pick)| *pick == opens(PageId::Settings)),
         "{found:?}"
     );
+}
+
+/// The guide is English in every language.
+#[test]
+fn a_guide_page_named_as_its_app_page_is_left_out_in_german_too() {
+    for language in ["en-US", "de-DE"] {
+        let ctx = egui::Context::default();
+        crate::i18n::set_language(&ctx, &language.parse().unwrap());
+        let found = cached(&mut None, &ctx, &fixture().context(), "kernels", &[]);
+
+        assert!(
+            found.iter().all(|row| row.section != Section::Guide),
+            "{language}"
+        );
+    }
 }

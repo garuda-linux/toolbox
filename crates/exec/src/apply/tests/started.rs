@@ -2,9 +2,11 @@ use core::time::Duration;
 use std::collections::VecDeque;
 use std::time::Instant;
 
+use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 use toolbox_plan::{RootAction, StepId, TargetList, UnitName, UnitOperation};
 
+use super::super::started::watch;
 use super::dependencies::said;
 use super::{FakeRunner, finished, request, run};
 use crate::test_support::assert_failed;
@@ -87,4 +89,24 @@ fn a_service_that_keeps_running_is_started_after_about_a_second() {
     assert_eq!(outcome, Outcome::Succeeded);
     assert_eq!(looks, 10);
     assert!(took < Duration::from_secs(3), "{took:?}");
+}
+
+#[test]
+fn the_hint_names_the_journal_of_the_units_manager_on_a_line_of_its_own() {
+    for (flags, journal) in [
+        (&[][..], "journalctl -b"),
+        (&["--user"], "journalctl -b --user"),
+    ] {
+        let show = Command::new(Program::Systemctl).args(flags.iter().copied());
+        let mut runner = FakeRunner {
+            queries: VecDeque::from([with_simple("failed")]),
+            ..FakeRunner::default()
+        };
+
+        let mut events = Vec::new();
+        assert_failed(watch(StepId::new(1), &show, &mut runner, &mut events));
+
+        let hint = format!("\r\nThe log says why: {journal} -u qemu-guest-agent.service");
+        assert!(said(&events, &hint), "{events:?}");
+    }
 }

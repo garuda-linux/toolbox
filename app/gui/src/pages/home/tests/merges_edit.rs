@@ -243,3 +243,30 @@ fn the_dialog_stays_in_place_as_the_banner_comes() {
     harness.step();
     assert_eq!(harness.get_by_label("Back").rect(), back);
 }
+
+/// The queue still holds the merge that took everything.
+#[test]
+fn picks_set_back_to_keep_after_queueing_ask_before_they_go() {
+    let mut harness = three();
+    click(&mut harness, Role::Button, "Take All");
+    click(&mut harness, Role::Button, "Queue the Merge");
+    click(&mut harness, Role::Button, "Keep All");
+
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    assert!(dialog(&harness, QUESTION));
+}
+
+#[test]
+fn picks_set_back_to_keep_before_queueing_close_without_a_question() {
+    let mut harness = three();
+    click(&mut harness, Role::Button, "Take All");
+    click(&mut harness, Role::Button, "Keep All");
+
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    assert!(!dialog(&harness, QUESTION));
+    assert!(!dialog(&harness, DIALOG));
+}

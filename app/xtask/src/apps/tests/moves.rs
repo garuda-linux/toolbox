@@ -49,6 +49,28 @@ fn a_second_app_under_a_shipped_title_is_no_move() {
     assert_eq!(moves(&shipped_firsts(), &lists), Vec::<String>::new());
 }
 
+/// Two apps of one title are written with their package behind it.
+#[test]
+fn a_move_is_seen_under_a_title_two_apps_share() {
+    let title = "first package moved: documents: \"MkDocs\"";
+    let lists = documents(vec![
+        app("MkDocs", &["mkdocs-git"]),
+        app("MkDocs", &["mkdocs-material"]),
+    ]);
+
+    assert_eq!(
+        moves(&shipped_firsts(), &lists),
+        [format!("{title} from mkdocs to mkdocs-git")]
+    );
+
+    let newly_shared = documents(vec![
+        app("AbiWord", &["abiword-gtk2"]),
+        app("AbiWord", &["abiword-qt"]),
+    ]);
+
+    assert_eq!(moves(&shipped_firsts(), &newly_shared).len(), 2);
+}
+
 #[test]
 fn a_write_with_moves_needs_their_acceptance() {
     let found = ["first package moved: documents: \"AbiWord\"".to_owned()];

@@ -368,7 +368,7 @@ also = [{ package = "podman-compose" }, { package = "crun" }, { service = "podma
 [[section.entry]]
 id = "jenkins"
 title = "Jenkins"
-description = "Extendable continuous integration server."
+description = "Extensible continuous integration server."
 check = { package = "jenkins" }
 
 [[section.entry]]

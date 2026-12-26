@@ -50,7 +50,7 @@ pub(super) fn show(
 
     standing(ui, dialog, context, pair, words);
     if taken_back {
-        dialog.by_hand.remove(copy);
+        dialog.taken_back(copy);
     }
 }
 

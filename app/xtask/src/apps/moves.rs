@@ -19,8 +19,13 @@ pub fn firsts(shipped: &[(Category, ToggleCatalog)]) -> Firsts {
     for (category, catalog) in shipped {
         for entry in catalog.entries() {
             if let Check::Package(name) = entry.check() {
+                let title = entry.title();
+
+                // A title two apps share was written with the package.
+                let listed = title.strip_suffix(&format!(" ({name})")).unwrap_or(title);
+
                 firsts
-                    .entry((category.id.to_owned(), entry.title().to_owned()))
+                    .entry((category.id.to_owned(), listed.to_owned()))
                     .or_default()
                     .insert(name.as_str().to_owned());
             }

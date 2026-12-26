@@ -46,6 +46,20 @@ fn a_removal_of_a_needed_package_is_refused() {
 }
 
 #[test]
+fn two_refusals_are_one_error_without_a_hint() {
+    let mut system = snapshot();
+    system.insert(PackageGraph(vec![
+        node("gimp", InstallReason::Explicit, &[]),
+        node("babl", InstallReason::Explicit, &[]),
+        node("krita", InstallReason::Explicit, &["gimp", "babl"]),
+    ]));
+
+    let refused = none_needed(&args("gimp babl").packages, &system).unwrap_err();
+    assert_eq!(refused.message().matches("still needed").count(), 2);
+    assert!(!refused.message().contains('\n'), "{}", refused.message());
+}
+
+#[test]
 fn a_package_that_goes_too_needs_nothing_anymore() {
     let both = args("gimp krita");
     assert_eq!(

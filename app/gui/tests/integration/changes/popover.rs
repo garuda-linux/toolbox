@@ -3,7 +3,7 @@
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::focused;
 use toolbox_gui_kit::toasts;
@@ -285,4 +285,16 @@ fn a_closed_clear_question_gives_the_focus_back_to_its_button() {
             "after {key:?}"
         );
     }
+}
+
+#[test]
+fn a_key_on_review_gives_the_focus_to_the_lists_title() {
+    let mut harness = app_with(&["firefox"]);
+    harness.get_by_label("Review").focus();
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+
+    let title = harness.get_by_role_and_label(Role::Heading, "Queued Changes");
+    assert!(title.accesskit_node().is_focused());
 }

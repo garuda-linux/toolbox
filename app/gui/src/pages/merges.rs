@@ -45,6 +45,8 @@ pub(super) struct MergeDialog {
     unqueued: BTreeSet<MergeCopy>,
     /// The copies whose queued text was edited by hand, which no pick shows.
     by_hand: BTreeSet<MergeCopy>,
+    /// The copies this dialog queued and did not take back.
+    merged: BTreeSet<MergeCopy>,
     edits: BTreeMap<MergeCopy, Edit>,
     /// The user closed the dialog while it holds choices not queued yet.
     asks_to_discard: bool,
@@ -87,11 +89,17 @@ impl MergeDialog {
     /// The choice for `copy` went into the queue, `by_hand` from the editor.
     fn queued(&mut self, copy: &MergeCopy, by_hand: bool) {
         self.unqueued.remove(copy);
+        self.merged.insert(copy.clone());
         if by_hand {
             self.by_hand.insert(copy.clone());
         } else {
             self.by_hand.remove(copy);
         }
+    }
+
+    fn taken_back(&mut self, copy: &MergeCopy) {
+        self.merged.remove(copy);
+        self.by_hand.remove(copy);
     }
 
     /// Opens the editor on the text typed before, or else on `start`.
@@ -113,18 +121,19 @@ impl MergeDialog {
     }
 
     /// The files whose text the user typed and did not queue.
-    pub(super) fn typed(&self) -> impl Iterator<Item = &str> {
+    fn typed(&self) -> impl Iterator<Item = &str> {
         self.edits
             .iter()
             .filter(|(_, edit)| edit.is_changed())
             .map(|(copy, _)| copy.original().as_str())
     }
 
-    /// The files with a typed text or picks that are not in the queue.
-    fn undecided(&self) -> BTreeSet<&str> {
+    /// The files with a typed text or picks that are not in the queue. Picks
+    /// that all keep the file count once the queue holds another merge.
+    pub(super) fn undecided(&self) -> BTreeSet<&str> {
         let picked = self.unqueued.iter().filter(|copy| {
             let picks = self.picks.get(*copy);
-            picks.is_some_and(|picks| picks.contains(&Pick::Take))
+            self.merged.contains(*copy) || picks.is_some_and(|picks| picks.contains(&Pick::Take))
         });
 
         self.typed()

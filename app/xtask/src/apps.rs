@@ -104,7 +104,6 @@ impl Lists {
                 }
             }
 
-            name_packages(&mut kept);
             lists.push((category, kept));
         }
 
@@ -161,8 +160,10 @@ impl Lists {
 
         for (category, apps) in &self.lists {
             let path = dir.join(category.file_name());
+            let mut named = apps.clone();
+            name_packages(&mut named);
 
-            write_file(&path, writer::render(*category, apps))
+            write_file(&path, writer::render(*category, &named))
                 .with_context(|| format!("cannot write {}", path.display()))?;
 
             // Writing to a String cannot fail.

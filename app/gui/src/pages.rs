@@ -291,11 +291,11 @@ impl Pages {
         self.guide.show(file, anchor);
     }
 
-    /// The files whose merged text the user typed and did not queue.
-    pub fn typed_merges(&self) -> impl Iterator<Item = &str> {
+    /// The files whose merge the user picked or typed and did not queue.
+    pub fn undecided_merges(&self) -> impl Iterator<Item = &str> {
         self.home
-            .typed_merges()
-            .chain(self.maintenance.typed_merges())
+            .undecided_merges()
+            .chain(self.maintenance.undecided_merges())
     }
 
     /// Opens Maintenance on `tab`, for an entry picked in the palette.

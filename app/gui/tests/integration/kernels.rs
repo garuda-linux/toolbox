@@ -200,7 +200,11 @@ fn a_click_queues_a_kernel_with_its_headers_and_takes_it_back() {
     harness.run();
     button(&harness, "Unqueue linux-zen").click();
     harness.run();
-    assert!(harness.query_by_label("Queued: install").is_none());
+    assert!(
+        harness
+            .query_by_label("Queued: install with headers")
+            .is_none()
+    );
 }
 
 #[test]

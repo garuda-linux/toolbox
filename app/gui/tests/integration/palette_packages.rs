@@ -16,7 +16,7 @@ use crate::system::step_until;
 
 fn row(harness: &Harness<'static, App>, name: &str) -> bool {
     harness
-        .query_all_by_role(Role::Button)
+        .query_all_by_role(Role::ListBoxOption)
         .filter_map(|node| node.accesskit_node().label())
         .any(|label| label.starts_with(name))
 }
@@ -73,11 +73,11 @@ fn more_than_five_packages_end_with_a_row_that_lists_them_all() {
     palette(&mut harness, "a");
     step_until(&mut harness, "the Packages row", |harness| {
         harness
-            .query_all_by_role(Role::Button)
+            .query_all_by_role(Role::ListBoxOption)
             .any(|node| packages_row(&node))
     });
     harness
-        .query_all_by_role(Role::Button)
+        .query_all_by_role(Role::ListBoxOption)
         .find(packages_row)
         .expect("the row")
         .click_accesskit();

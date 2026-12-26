@@ -146,5 +146,5 @@ fn quick_typing_in_the_search_reaches_the_palette_whole() {
 
     let palette = harness.get_by_role_and_label(Role::TextInput, "Command Palette");
     assert_eq!(palette.accesskit_node().value(), Some("kern".to_owned()));
-    assert!(palette.is_focused());
+    assert!(palette.accesskit_node().is_focused_in_tree());
 }

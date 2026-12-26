@@ -378,6 +378,11 @@ Rules for pages, gui-kit widgets and the command line's output.
   In a window narrower than 720 px the list of the files is a dropdown
   above the columns (`LEAST_LIST_WINDOW`).
 - Cut text ends in "…" and shows whole in a tooltip and to screen readers.
+- Orca reads no text value of a dropdown, so `widgets::Select` gives its
+  choice as the description.
+- A list that a search field moves through (the palette) keeps the focus in
+  the field. Its marked row is the field's active descendant, so Orca reads
+  each row the mark reaches.
 - Copy buttons only on technical values (versions, addresses, device
   paths, UUIDs).
 - A guide code block's copy button is the small button over its top right

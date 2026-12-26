@@ -116,7 +116,7 @@ fn a_long_detail_gives_way_before_the_name() {
 
     harness.run();
 
-    let button = harness.get_by_role(Role::Button).rect();
+    let button = harness.get_by_role(Role::ListBoxOption).rect();
     assert!(button.right() <= 500.0, "{button:?}");
     assert!(button.height() < 40.0, "{button:?}");
     let shown = painted_text(&harness, name).expect("the name");

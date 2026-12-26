@@ -2,7 +2,7 @@ mod dialog;
 mod terminal;
 
 use egui::Key;
-use egui::accesskit::{Role, Toggled};
+use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui::{App, Setup};
@@ -124,7 +124,8 @@ fn arrow_keys_move_the_palette_row_that_enter_takes() {
     assert!(
         harness
             .get_by_role_and_label(Role::TextInput, PALETTE)
-            .is_focused(),
+            .accesskit_node()
+            .is_focused_in_tree(),
         "the typing goes on"
     );
 
@@ -157,7 +158,7 @@ fn clearing_the_palette_search_marks_the_first_row_again() {
 
 fn row_top(harness: &Harness<'_, App>, name: &str) -> f32 {
     harness
-        .get_by_role_and_label(Role::Button, name)
+        .get_by_role_and_label(Role::ListBoxOption, name)
         .rect()
         .top()
 }
@@ -197,8 +198,8 @@ fn the_palette_list_starts_at_the_top_when_the_text_changes() {
 fn marked_rows(harness: &Harness<'_, App>) -> Vec<String> {
     harness
         .get_by_role_and_label(Role::Dialog, PALETTE)
-        .query_all_by_role(Role::Button)
-        .filter(|row| row.accesskit_node().toggled() == Some(Toggled::True))
+        .query_all_by_role(Role::ListBoxOption)
+        .filter(|row| row.accesskit_node().is_selected() == Some(true))
         .filter_map(|row| row.accesskit_node().label())
         .collect()
 }
@@ -264,7 +265,7 @@ fn a_hovered_palette_row_is_the_one_marked_until_a_key_moves_the_mark() {
 
     harness
         .get_by_role_and_label(Role::Dialog, PALETTE)
-        .get_by_role_and_label(Role::Button, "Users and Groups")
+        .get_by_role_and_label(Role::ListBoxOption, "Users and Groups")
         .hover();
     harness.run();
     assert_eq!(marked_rows(&harness), ["Users and Groups"]);

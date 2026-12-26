@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use egui::accesskit::Role;
 use egui::{
     Atom, AtomExt as _, Atoms, Button, Color32, CornerRadius, Response, Stroke, StrokeKind, Ui,
     vec2,
@@ -61,6 +62,13 @@ pub fn show(
     }
 
     let response = ui.add(button);
+
+    // An option of the field's list, not a button that stays pressed.
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_role(Role::ListBoxOption);
+        node.clear_toggled();
+        node.set_selected(marked);
+    });
 
     // The caps are painted, so the accessible name carries the shortcut.
     match &row.shortcut {

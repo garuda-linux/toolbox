@@ -11,7 +11,7 @@ mod tests;
 use std::rc::Rc;
 
 use egui::scroll_area::ScrollBarVisibility;
-use egui::{Context, Id, Key, Modifiers, ScrollArea};
+use egui::{Context, EventFilter, Id, Key, Modifiers, Response, ScrollArea};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     DialogWidth, Modal, SearchTexts, empty_state, loading_label, menu_heading, search_field,
@@ -37,6 +37,17 @@ pub struct Palette {
     expanded: Vec<Section>,
     /// The list starts at its top again, on opening and on new text.
     to_top: bool,
+}
+
+/// What a frame of the list came to.
+#[derive(Debug, Default)]
+struct Listed {
+    /// The clicked row's command and whether the click came from the keyboard.
+    chosen: Option<(Pick, bool)>,
+    /// The row the pointer moved onto.
+    pointed: Option<usize>,
+    /// The marked row's widget.
+    marked: Option<Id>,
 }
 
 impl Palette {
@@ -90,26 +101,11 @@ impl Palette {
             .width(DialogWidth::Small)
             .show(ctx, |ui| {
                 let width = ui.available_width();
-                let texts = SearchTexts {
-                    name: &title,
-                    hint: &i18n::text(ctx, "palette-search"),
-                    clear: &i18n::text(ctx, "search-clear"),
-                };
 
                 // Taken before the field sees them, which would move its
                 // cursor with them.
                 let moved = self.move_mark(ui, rows.len());
-                let search = search_field(ui, texts.name, &mut self.query, texts, width);
-                if search.changed() {
-                    self.marked = 0;
-                    self.expanded.clear();
-                    self.to_top = true;
-                }
-
-                ui.add_space(ui.tokens().sizes.control_gap);
-
-                // toolbox-lint: allow(raw-focus) The field keeps the focus as long as the palette is open, and shows its cursor.
-                search.request_focus();
+                let search = self.field(ui, &title);
 
                 let entered = ui
                     .input(|input| input.key_pressed(Key::Enter))
@@ -127,8 +123,20 @@ impl Palette {
 
                 let area = self.list_area(ui);
                 let list = (context, &*rows);
-                let (clicked, pointed) =
-                    show_scroll(ui, area, |ui| self.list(ui, list, moved, rows_width)).inner;
+                let shown = show_scroll(ui, area, |ui| self.list(ui, list, moved, rows_width));
+                let Listed {
+                    chosen: clicked,
+                    pointed,
+                    marked,
+                } = shown.inner;
+
+                // A screen reader follows the mark while the field keeps the
+                // focus. On opening it reads the field first.
+                if let Some(row) = marked.filter(|_| self.marked > 0 || !self.query.is_empty()) {
+                    ui.ctx().accesskit_node_builder(search.id, |node| {
+                        node.set_active_descendant(row.accesskit_id());
+                    });
+                }
 
                 if let Some(index) = pointed {
                     self.marked = index;
@@ -149,6 +157,40 @@ impl Palette {
             Some((Pick::Expand(section), _)) => self.expanded.push(section),
             None => {}
         }
+    }
+
+    /// The search field, which keeps the focus.
+    fn field(&mut self, ui: &mut egui::Ui, title: &str) -> Response {
+        let width = ui.available_width();
+        let texts = SearchTexts {
+            name: title,
+            hint: &i18n::text(ui, "palette-search"),
+            clear: &i18n::text(ui, "search-clear"),
+        };
+
+        let search = search_field(ui, texts.name, &mut self.query, texts, width);
+        if search.changed() {
+            self.marked = 0;
+            self.expanded.clear();
+            self.to_top = true;
+        }
+
+        ui.add_space(ui.tokens().sizes.control_gap);
+
+        // toolbox-lint: allow(raw-focus) The field keeps the focus as long as the palette is open, and shows its cursor.
+        search.request_focus();
+
+        // Up and Down move the mark, so the focus stays out of the
+        // rows. Escape is left out, as it closes the palette.
+        let filter = EventFilter {
+            horizontal_arrows: true,
+            vertical_arrows: true,
+            ..EventFilter::default()
+        };
+
+        ui.memory_mut(|memory| memory.set_focus_lock_filter(search.id, filter));
+
+        search
     }
 
     /// Text typed into the sidebar's search goes on as this palette's query.
@@ -173,9 +215,7 @@ impl Palette {
     }
 
     /// The rows under their group labels, the marked one shown as selected
-    /// and scrolled to after a key `moved` it. Returns a clicked row's
-    /// command and whether the click came from the keyboard, and the row
-    /// the pointer moved onto.
+    /// and scrolled to after a key `moved` it.
     ///
     /// Only a moving pointer takes the mark, so a list scrolled by the
     /// keys under a resting one keeps the key's mark.
@@ -185,7 +225,7 @@ impl Palette {
         (context, rows): (&PageContext<'_>, &[Row]),
         moved: bool,
         width: f32,
-    ) -> (Option<(Pick, bool)>, Option<usize>) {
+    ) -> Listed {
         let pictures = context.service::<Artwork>().pictures();
         let pointer_moved = ui.input(|input| {
             input
@@ -194,8 +234,7 @@ impl Palette {
                 .any(|event| matches!(event, egui::Event::PointerMoved(_)))
         });
 
-        let mut chosen = None;
-        let mut pointed = None;
+        let mut listed = Listed::default();
         let mut section = None;
         for (index, row) in rows.iter().enumerate() {
             if section != Some(row.section) {
@@ -205,21 +244,24 @@ impl Palette {
 
             let marked = index == self.marked;
             let response = row::show(ui, pictures, row, marked, width);
-            if marked && moved {
-                response.scroll_to_me(None);
+            if marked {
+                listed.marked = Some(response.id);
+                if moved {
+                    response.scroll_to_me(None);
+                }
             }
 
             if pointer_moved && response.hovered() {
-                pointed = Some(index);
+                listed.pointed = Some(index);
             }
 
             if response.clicked() {
                 let by_key = !response.clicked_by(egui::PointerButton::Primary);
-                chosen = Some((row.pick.clone(), by_key));
+                listed.chosen = Some((row.pick.clone(), by_key));
             }
         }
 
-        (chosen, pointed)
+        listed
     }
 
     /// Moves the mark by the Up and Down pressed this frame, wrapping at

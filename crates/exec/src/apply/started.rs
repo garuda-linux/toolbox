@@ -60,11 +60,17 @@ pub(super) fn watch(
             return Outcome::Succeeded;
         }
 
+        let journal = if show.arguments().iter().any(|argument| argument == "--user") {
+            "journalctl -b --user"
+        } else {
+            "journalctl -b"
+        };
+
         return failure(
             step,
             sink,
             format!(
-                "failed right after the start: {}\nThe log says why: journalctl -b -u {}",
+                "failed right after the start: {}\r\nThe log says why: {journal} -u {}",
                 failed.join(" "),
                 failed.join(" -u ")
             ),

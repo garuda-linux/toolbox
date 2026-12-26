@@ -1177,7 +1177,7 @@ url = "https://apps.kde.org/kamoso/"
 [[section.entry]]
 id = "kcolorchooser"
 title = "KColorChooser"
-description = "Simple application to select the color from the screen or from a pallete."
+description = "Simple application to select the color from the screen or from a palette."
 check = { package = "kcolorchooser" }
 url = "https://apps.kde.org/kcolorchooser/"
 

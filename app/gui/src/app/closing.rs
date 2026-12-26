@@ -192,7 +192,7 @@ impl App {
 
         let mut files: Vec<String> = config
             .into_iter()
-            .chain(self.pages.typed_merges().map(str::to_owned))
+            .chain(self.pages.undecided_merges().map(str::to_owned))
             .collect();
 
         files.sort();
@@ -218,7 +218,7 @@ impl App {
         }
 
         let edits = self.services.configs.unapplied().is_some()
-            || self.pages.typed_merges().next().is_some();
+            || self.pages.undecided_merges().next().is_some();
 
         (edits && !self.closing.edit_dropped).then_some(Question::Edit)
     }

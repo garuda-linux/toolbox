@@ -320,7 +320,7 @@ url = "https://wiki.gnome.org/Apps/Reversi"
 [[section.entry]]
 id = "gnome-robots"
 title = "GNOME Robots"
-description = "The classic Chase game where you have to avoid a hoard of robots who are trying to kill you."
+description = "The classic Chase game where you have to avoid a horde of robots who are trying to kill you."
 check = { package = "gnome-robots" }
 url = "https://wiki.gnome.org/Apps/Robots"
 

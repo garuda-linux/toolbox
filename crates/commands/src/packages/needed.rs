@@ -23,7 +23,8 @@ pub fn none_needed(packages: &[PackageName], snapshot: &Snapshot) -> Result<(), 
         return Ok(());
     }
 
-    Err(Refused::Rule(notes.join("\n")))
+    // One line, as what follows the first is printed as a hint.
+    Err(Refused::Rule(notes.join(". ")))
 }
 
 /// A note for each of `packages` that an installed package needs, as the

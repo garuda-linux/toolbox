@@ -293,7 +293,7 @@ fn matches(
         shell::maintenance(ctx, &needle),
         files::services(context, &needle, query),
         files::config_files(ctx, context, &needle),
-        shell::guide(ctx, &needle),
+        shell::guide(&needle),
         apps::found(ctx, context, &needle, query),
         repositories,
         aur,

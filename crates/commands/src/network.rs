@@ -59,8 +59,8 @@ pub struct StatusView {
     #[serde(with = "toolbox_plan::option_as_bool")]
     pub flight_mode: Option<Toggle>,
     /// Radios are there and their switches cannot be read, as in a
-    /// container without `/dev/rfkill`.
-    #[serde(skip)]
+    /// container without `/dev/rfkill`. Tells a script their `null` from
+    /// that of a computer without the radio.
     pub radios_unknown: bool,
     pub services: Vec<ServiceView>,
     /// The reads that failed with their reasons, so a script tells "no

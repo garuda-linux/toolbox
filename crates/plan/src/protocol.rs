@@ -9,6 +9,7 @@ mod read;
 mod tests;
 mod validate;
 
+use core::fmt;
 use std::sync::Arc;
 
 use serde::de::{DeserializeOwned, Error as _};
@@ -243,7 +244,7 @@ impl From<(u16, u16)> for TerminalSize {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Answer {
     Input {
@@ -261,6 +262,19 @@ pub enum Answer {
     Proceed {
         step: StepId,
     },
+}
+
+/// Typed text can be a password, so it is left out.
+impl fmt::Debug for Answer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Input { data: _ } => f.debug_struct("Input").finish_non_exhaustive(),
+            Self::Resize { size } => f.debug_struct("Resize").field("size", size).finish(),
+            Self::Cancel => f.write_str("Cancel"),
+            Self::Finish => f.write_str("Finish"),
+            Self::Proceed { step } => f.debug_struct("Proceed").field("step", step).finish(),
+        }
+    }
 }
 
 impl Answer {
