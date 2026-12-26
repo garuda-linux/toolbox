@@ -132,6 +132,8 @@ in
 
   manifests = xtaskCheck "check-manifests" workspace "cargo xtask manifests-check";
 
+  text-ids = xtaskCheck "check-text-ids" workspace "cargo xtask text-ids";
+
   # wayland for the appmenu's wayland-sys.
   rustdoc = cargoCheck {
     name = "check-rustdoc";

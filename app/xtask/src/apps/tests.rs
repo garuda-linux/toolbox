@@ -4,7 +4,7 @@ mod protected;
 mod wiki;
 
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::{EntryId, PackageName};
+use toolbox_plan::{EntryId, PackageName, WebUrl};
 
 use super::tasks::{WikiArgs, finish, package_diff, shipped, shipped_packages};
 use super::writer::{entry_id, quoted, render};
@@ -82,7 +82,10 @@ fn the_written_catalog_is_a_valid_toggle_catalog() {
 
     assert_eq!(firefox.title(), "Fire\"fox\\");
     assert_eq!(firefox.description(), "Web \"browser\".");
-    assert_eq!(firefox.url(), Some("https://www.mozilla.org/firefox/"));
+    assert_eq!(
+        firefox.url(),
+        Some(&WebUrl::from_static("https://www.mozilla.org/firefox/"))
+    );
     assert_eq!(
         firefox.check(),
         &Check::Package(PackageName::new("firefox").unwrap())

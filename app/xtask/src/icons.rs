@@ -46,7 +46,7 @@ fn theme_only<'n>(names: impl Iterator<Item = &'n str>) -> Vec<String> {
         .collect()
 }
 
-fn files_below(dir: &Path) -> io::Result<Vec<PathBuf>> {
+pub fn files_below(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut folders = vec![dir.to_path_buf()];
 

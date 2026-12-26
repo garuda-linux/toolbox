@@ -5,7 +5,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use toolbox_catalog::is_web_url;
+use toolbox_catalog::entry_url;
 
 use crate::regex;
 
@@ -89,6 +89,6 @@ pub fn sentence(text: &str, title: &str) -> String {
 pub fn https_url(raw: &str) -> Option<String> {
     raw.split_whitespace()
         .next()
-        .filter(|link| is_web_url(link))
-        .map(ToOwned::to_owned)
+        .and_then(entry_url)
+        .map(|url| url.to_string())
 }

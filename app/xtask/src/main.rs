@@ -11,6 +11,7 @@ mod icons;
 mod manifests;
 #[cfg(test)]
 mod tests;
+mod text_ids;
 mod translations;
 
 use std::io::{self, Write as _};
@@ -62,6 +63,8 @@ enum Task {
     },
     /// Checks where the dependencies of every Cargo.toml come from
     ManifestsCheck,
+    /// Checks that every text id written out in the code has an English text
+    TextIds,
     /// Writes the Discover catalogs from the Arch wiki's lists
     WikiSync(apps::tasks::WikiArgs),
 }
@@ -146,6 +149,7 @@ impl Task {
             Self::I18nImport(import) => translations::i18n_import(import.mode()),
             Self::IconsCheck { theme } => icons::icons_check(theme),
             Self::ManifestsCheck => manifests::manifests_check(),
+            Self::TextIds => text_ids::text_ids(),
             Self::WikiSync(args) => apps::tasks::wiki_sync(args),
         }
     }

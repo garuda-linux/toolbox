@@ -20,7 +20,8 @@ use anyhow::Context as _;
 use ftl::Edit;
 pub use ftl::{plain_message, unmarked_values};
 use incoming::translation;
-use model::{Choice, InvalidFluentError, Message, Value, messages};
+pub use model::messages;
+use model::{Choice, InvalidFluentError, Message, Value};
 use serde_json::{Map, Value as Json};
 pub use task::{folders, i18n_export, i18n_import};
 
