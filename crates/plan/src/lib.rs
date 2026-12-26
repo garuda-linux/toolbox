@@ -38,6 +38,7 @@ mod shown;
 pub mod testing;
 mod toggle;
 mod user_config;
+mod web_url;
 
 pub use account::{
     AccountId, AccountKind, AccountLock, AccountMark, Caller, FullName, GroupEntry, GroupMark,
@@ -47,8 +48,9 @@ pub use account::{
     group_entries, passwd_entries,
 };
 pub use action::{
-    Area, EmptyTargetListError, Initramfs, LoaderRefusalError, Questions, RemoteAction, RootAction,
-    TargetList, UnitOperation, UnitScope, Upgrader, UserAction, boot_loader_steps,
+    Area, Asks, EmptyTargetListError, Fetched, Initramfs, LoaderRefusalError, Questions,
+    RemoteAction, RootAction, TargetList, UnitOperation, UnitScope, Upgrader, UserAction,
+    boot_loader_steps,
 };
 pub use aur::{AUR_BUILT, AUR_CLONE, AUR_STORE, InstallReason, MAKEPKG_ARGS};
 pub use bounded::{Bounded, OutOfRangeError};
@@ -117,3 +119,4 @@ pub use user_config::{
     ConfigReload, ConfigWord, EditError, HomePath, InvalidConfigWordError, InvalidHomePathError,
     Rewrite, UserConfigEdit, ini,
 };
+pub use web_url::{InvalidWebUrlError, WebUrl};

@@ -63,3 +63,14 @@ fn nothing_is_named_that_was_unset_or_stays() {
         [""; 0]
     );
 }
+
+#[test]
+fn an_extended_value_is_named_with_every_line_of_it() {
+    assert_eq!(
+        replaced(
+            "GRUB_TIMEOUT=3\nGRUB_TIMEOUT=5\nGRUB_TIMEOUT+=0\n",
+            vec![timeout(7)]
+        ),
+        ["GRUB_TIMEOUT=7 replaces GRUB_TIMEOUT=5 GRUB_TIMEOUT+=0"]
+    );
+}

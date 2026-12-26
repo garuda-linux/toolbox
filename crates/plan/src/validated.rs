@@ -1,16 +1,12 @@
 //! The shared half of a checked string type: `as_str`, `Debug`,
-//! `Display`, `AsRef<str>`, `FromStr`, `TryFrom<String>` and serde through the type's own
-//! `new`, which keeps its own error enum. `redacted` hides the text from
-//! `Debug`. `no_display` leaves `Display` to the type.
+//! `Display`, `AsRef<str>`, `FromStr`, `TryFrom<String>` and serde through
+//! the type's own `new`, which keeps its own error enum. `redacted` hides
+//! the text from `Debug`. `no_debug` and `no_display` leave that impl to
+//! the type.
 
 macro_rules! validated_string {
     ($type:ty, $error:ty) => {
-        impl core::fmt::Debug for $type {
-            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-                core::fmt::Debug::fmt(&self.0, f)
-            }
-        }
-
+        validated_string!(@debug $type);
         validated_string!(@display $type);
         validated_string!(@common $type, $error);
     };
@@ -27,13 +23,19 @@ macro_rules! validated_string {
         validated_string!(@common $type, $error);
     };
     ($type:ty, $error:ty, no_display) => {
+        validated_string!(@debug $type);
+        validated_string!(@common $type, $error);
+    };
+    ($type:ty, $error:ty, no_debug) => {
+        validated_string!(@display $type);
+        validated_string!(@common $type, $error);
+    };
+    (@debug $type:ty) => {
         impl core::fmt::Debug for $type {
             fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
                 core::fmt::Debug::fmt(&self.0, f)
             }
         }
-
-        validated_string!(@common $type, $error);
     };
     (@display $type:ty) => {
         impl core::fmt::Display for $type {

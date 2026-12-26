@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName};
+use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName, WebUrl};
 
 use super::{Check, RawCheck, RawEntry, Requires, ToggleEntry, conflicts, extras, user_config};
 use crate::{EntryProblem, RuleError, source};
@@ -110,10 +110,9 @@ impl ToggleEntry {
         self.glyph.as_deref()
     }
 
-    /// The website of what the entry installs: an `https` URL with a host,
-    /// no blanks or control characters, at most 2048 bytes.
-    pub fn url(&self) -> Option<&str> {
-        self.url.as_deref()
+    /// The website of what the entry installs, an `https` address.
+    pub const fn url(&self) -> Option<&WebUrl> {
+        self.url.as_ref()
     }
 
     /// Ids of the entries this one depends on. Each is another entry of the

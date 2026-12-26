@@ -16,11 +16,11 @@ use std::path::Path;
 use serde::Deserialize;
 use toolbox_plan::{
     ConfigEntryLocation, ConfigFilePath, EntryId, HomePath, WRITABLE_CONFIG_FILES,
-    WRITABLE_CONFIG_FOLDERS,
+    WRITABLE_CONFIG_FOLDERS, WebUrl,
 };
 
 use crate::source::RawCatalog;
-use crate::{CatalogError, EntryProblem, RuleError, SectionId, is_web_url, source};
+use crate::{CatalogError, EntryProblem, RuleError, SectionId, source};
 
 pub const CONFIG_FILES: &str = "config-files.toml";
 
@@ -48,7 +48,7 @@ pub struct ConfigEntry {
     location: ConfigEntryLocation,
     directory: bool,
     access: Access,
-    url: Option<String>,
+    url: Option<WebUrl>,
 }
 
 /// Only a root-owned entry is ever [`Access::ReadOnly`].
@@ -209,9 +209,7 @@ impl ConfigEntry {
             .as_deref()
             .map_or(Ok(()), source::hides_nothing)?;
 
-        if let Some(url) = raw.url.as_ref().filter(|url| !is_web_url(url)) {
-            return Err(RuleError::BadUrl(url.clone()));
-        }
+        let url = crate::toggles::url(raw.url)?;
 
         let location = match raw.path.strip_prefix(HOME_PREFIX) {
             Some(below_home) => ConfigEntryLocation::Home(HomePath::new(below_home)?),
@@ -247,7 +245,7 @@ impl ConfigEntry {
             location,
             directory: raw.directory,
             access,
-            url: raw.url,
+            url,
         })
     }
 
@@ -281,8 +279,8 @@ impl ConfigEntry {
     }
 
     /// The page about the file, an `https` link.
-    pub fn url(&self) -> Option<&str> {
-        self.url.as_deref()
+    pub const fn url(&self) -> Option<&WebUrl> {
+        self.url.as_ref()
     }
 }
 

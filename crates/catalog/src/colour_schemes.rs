@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Deserialize;
 use toolbox_plan::{Rgb, SchemeId};
 
-use crate::{CatalogError, EntryProblem, RuleError, is_web_url, source};
+use crate::{CatalogError, EntryProblem, RuleError, entry_url, source};
 
 pub const COLOUR_SCHEMES: &str = "colour-schemes.toml";
 
@@ -183,7 +183,7 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
 
     source::hides_nothing(&entry.name)?;
 
-    if !is_web_url(&entry.source) {
+    if entry_url(&entry.source).is_none() {
         return Err(RuleError::BadUrl(entry.source));
     }
 

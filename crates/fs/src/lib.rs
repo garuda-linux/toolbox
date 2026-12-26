@@ -12,6 +12,8 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 
+use core::error::Error;
+use core::fmt::{self, Display};
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::fs::File;
 use std::io::{self, Write as _};
@@ -92,8 +94,21 @@ pub struct Replaced {
     pub backup: Backup,
     /// The sync of the folder after the rename. Without it a crash may
     /// still bring back the old file.
-    pub folder_sync: io::Result<()>,
+    pub folder_sync: Result<(), UnsyncedError>,
 }
+
+/// The change is in place, but a crash may still undo it. It never turns
+/// into an [`io::Error`] by itself, so no `?` reports it as a failed write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnsyncedError(pub Errno);
+
+impl Display for UnsyncedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl Error for UnsyncedError {}
 
 impl<'name> Replace<'name> {
     #[must_use = "a replace is only described, nothing is written"]
@@ -135,7 +150,7 @@ impl Replaced {
     /// # Errors
     ///
     /// When the folder could not be synced. The new file is in place.
-    pub fn synced(self) -> io::Result<Backup> {
+    pub fn synced(self) -> Result<Backup, UnsyncedError> {
         self.folder_sync.map(|()| self.backup)
     }
 }
@@ -191,7 +206,7 @@ where
 
     Ok(Replaced {
         backup,
-        folder_sync: rustix::fs::fsync(dir).map_err(io::Error::from),
+        folder_sync: rustix::fs::fsync(dir).map_err(UnsyncedError),
     })
 }
 

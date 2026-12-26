@@ -17,7 +17,7 @@ impl Builtin {
     /// Whether a skip means that the work of the whole step is done, so
     /// the rest of its procedure has nothing to run on.
     pub const fn ends_step_when_skipped(&self) -> bool {
-        matches!(self, Self::CheckRemoval(_))
+        matches!(self, Self::CheckRemoval(_) | Self::CheckHomeMove(_, _))
     }
 
     /// Why the part runs, after `#` in the output of `queue show`.
@@ -45,6 +45,7 @@ impl Builtin {
             | Self::EditUserConfig { edit: _, on: _ }
             | Self::EditLocaleGen { entry: _, on: _ }
             | Self::RequireOrdinaryUser(_)
+            | Self::CheckHomeMove(_, _)
             | Self::RequireFreeHome(_, _)
             | Self::RequireSafeHome(_)
             | Self::CheckRemoval(_)

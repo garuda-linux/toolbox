@@ -280,6 +280,7 @@ pub fn every_root_action() -> Vec<RootAction> {
             change: HomeChange {
                 home: HomeDirectory::new("/home/ada/moved").unwrap(),
                 files: HomeFiles::Move,
+                from: Some(HomeDirectory::new("/home/ada").unwrap()),
             },
         },
         RootAction::CreateGroup { group: group() },

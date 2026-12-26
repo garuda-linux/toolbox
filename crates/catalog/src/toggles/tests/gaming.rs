@@ -1,4 +1,4 @@
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, WebUrl};
 
 use crate::{Check, GAMING, ToggleCatalog, source_dir};
 
@@ -41,7 +41,7 @@ fn the_shipped_gaming_catalog_has_its_seven_sections() {
     );
     assert_eq!(
         catalog.entry(&crate::id("0ad")).unwrap().url(),
-        Some("https://play0ad.com/")
+        Some(&WebUrl::from_static("https://play0ad.com/"))
     );
 
     let linked = catalog

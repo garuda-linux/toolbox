@@ -17,6 +17,7 @@ fn change(path: &str, files: HomeFiles) -> RootAction {
         change: HomeChange {
             home: home(path),
             files,
+            from: None,
         },
     }
 }
@@ -107,6 +108,7 @@ fn the_home_of_an_account_changes_with_or_without_its_files() {
         shown(&moved),
         [
             "check that ada is an ordinary account (id 1000 to 60000)",
+            "check that the files of ada are not in /srv/people/ada yet",
             "check that /srv/people/ada does not exist yet",
             "usermod -d /srv/people/ada -m -- ada  # runs to its end, also after a stop"
         ]
@@ -192,4 +194,24 @@ fn a_user_id_outside_the_range_of_its_kind_makes_no_new_user() {
         Err(InvalidNewUserError::IdOfTheSystem(service))
     );
     assert_eq!(NewUser::new(plain()).map(NewUserParts::from), Ok(plain()));
+}
+
+/// The helper looks at that folder as root, so it is as narrow as a new home.
+#[test]
+fn the_folder_a_move_starts_from_obeys_the_rules_of_a_home() {
+    let line = |from: &str| format!(r#"{{"home":"/srv/ada","files":"move","from":"{from}"}}"#);
+
+    let read = serde_json::from_str::<HomeChange>(&line("/home/ada")).unwrap();
+    assert_eq!(read.from, Some(HomeDirectory::new("/home/ada").unwrap()));
+
+    for from in [
+        "/etc",
+        "/home/../etc",
+        "/home",
+        "home/ada",
+        "/home/a\\nb",
+        "",
+    ] {
+        serde_json::from_str::<HomeChange>(&line(from)).unwrap_err();
+    }
 }

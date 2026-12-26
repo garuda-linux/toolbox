@@ -55,7 +55,7 @@ fn replaced(setting: &GrubSetting, config: &str) -> Option<ReplacedValue> {
 
     Some(ReplacedValue {
         variable,
-        old: toolbox_text::plain(if old.is_empty() { "\"\"" } else { old }),
+        old: toolbox_text::plain(if old.is_empty() { "\"\"" } else { &old }),
         new: new.map(|value| written(&value, false)),
     })
 }

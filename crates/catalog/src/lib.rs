@@ -24,7 +24,7 @@ pub use section_id::{SectionId, SectionIdError};
 pub use skel::{SKEL, SKEL_ROOT, SkelCatalog, SkelEntry};
 pub use toggles::{
     COMPONENTS, Check, GAMING, Requires, SETTINGS, SETUP, ToggleCatalog, ToggleEntry,
-    ToggleSection, is_web_url,
+    ToggleSection, entry_url,
 };
 
 /// The catalog folder of an installed copy, below the prefix `build.rs`

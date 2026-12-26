@@ -1,6 +1,6 @@
-37
-{"version":37,"mode":"run","steps":[{"id":1,"action":{"kind":"refresh-keyring"}},{"id":2,"action":{"kind":"clean-package-cache"}}],"gates":[2]}
-{"version":37,"mode":"dry-run","steps":[{"id":1,"action":{"kind":"refresh-keyring"}},{"id":2,"action":{"kind":"clean-package-cache"}}]}
+38
+{"version":38,"mode":"run","steps":[{"id":1,"action":{"kind":"refresh-keyring"}},{"id":2,"action":{"kind":"clean-package-cache"}}],"gates":[2]}
+{"version":38,"mode":"dry-run","steps":[{"id":1,"action":{"kind":"refresh-keyring"}},{"id":2,"action":{"kind":"clean-package-cache"}}]}
 {"kind":"install-packages","packages":["mpv"]}
 {"kind":"remove-packages","packages":["mpv"]}
 {"kind":"download-packages","packages":["mpv"],"removed":["mpv"]}
@@ -40,7 +40,7 @@
 {"kind":"delete-user","user":"ada","removal":{"home":"delete","account":null}}
 {"kind":"set-user-locked","user":"ada","locked":true}
 {"kind":"set-full-name","user":"ada","full_name":"Ada"}
-{"kind":"set-home-folder","user":"ada","change":{"home":"/home/ada/moved","files":"move"}}
+{"kind":"set-home-folder","user":"ada","change":{"home":"/home/ada/moved","files":"move","from":"/home/ada"}}
 {"kind":"create-group","group":"docker"}
 {"kind":"delete-group","group":"docker","mark":null}
 {"kind":"write-config-file","write":{"path":"/etc/fstab","content":"a = 1\n","original":{"bytes":3,"hash":1877909893089886326}}}

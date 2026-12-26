@@ -11,7 +11,7 @@ impl RootAction {
         clippy::too_many_lines,
         reason = "one arm per action, a new action fails to compile until it says what it removes"
     )]
-    pub(crate) const fn removed_packages(&self) -> Option<&TargetList<PackageName>> {
+    pub const fn removed_packages(&self) -> Option<&TargetList<PackageName>> {
         match self {
             Self::RemovePackages { packages }
             | Self::DownloadPackages {

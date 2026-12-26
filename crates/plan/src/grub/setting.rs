@@ -110,7 +110,7 @@ pub struct GrubState {
     pub timeout: Option<GrubTimeout>,
     /// `GRUB_CMDLINE_LINUX_DEFAULT` as words. Outside text as written when
     /// one of them is no [`KernelParameter`] or only a shell can tell (a
-    /// `$`), which the page then leaves alone.
+    /// `$` or a `+=`), which the page then leaves alone.
     pub kernel_parameters: Result<KernelParameters, OutsideText>,
     pub submenus: Toggle,
     pub save_default: Toggle,
@@ -361,7 +361,7 @@ fn command_line(config: &str) -> Result<KernelParameters, OutsideText> {
     value
         .as_deref()
         .and_then(KernelParameters::parse)
-        .ok_or_else(|| toolbox_text::plain(value.as_deref().unwrap_or(written)))
+        .ok_or_else(|| toolbox_text::plain(value.as_deref().unwrap_or(&written)))
 }
 
 /// `GRUB_DEFAULT` names `saved` or a menu entry. A position or anything

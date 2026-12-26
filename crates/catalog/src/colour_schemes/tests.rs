@@ -97,7 +97,11 @@ fn the_shipped_schemes_are_the_owners_lists_in_order() {
 #[test]
 fn every_shipped_scheme_names_its_source_and_licence() {
     for scheme in shipped().schemes() {
-        assert!(crate::is_web_url(scheme.source()), "{:?}", scheme.id());
+        assert!(
+            crate::entry_url(scheme.source()).is_some(),
+            "{:?}",
+            scheme.id()
+        );
         assert!(!scheme.licence().trim().is_empty(), "{:?}", scheme.id());
         assert!(!scheme.name().trim().is_empty(), "{:?}", scheme.id());
     }

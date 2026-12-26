@@ -25,7 +25,7 @@ use crate::{Password, RootAction, Step, StepId};
 ///
 /// `messages.txt` holds the messages of this version. A test fails when
 /// they change without it.
-pub const PROTOCOL_VERSION: u32 = 37;
+pub const PROTOCOL_VERSION: u32 = 38;
 
 /// The most text one [`Answer::Input`] carries. The sender splits a
 /// longer paste.
@@ -79,7 +79,23 @@ struct Head {
     version: u32,
 }
 
+/// Proof that this is no dry run, which an adapter that acts or leaves the
+/// machine takes. Only [`Mode::real_run`] makes one.
+///
+/// The few adapters without it are named in `docs/agents/architecture.md`,
+/// "Dry run".
+#[derive(Clone, Copy, Debug)]
+pub struct RealRun(());
+
 impl Mode {
+    /// `None` in a dry run.
+    pub const fn real_run(self) -> Option<RealRun> {
+        match self {
+            Self::Run => Some(RealRun(())),
+            Self::DryRun => None,
+        }
+    }
+
     pub const fn is_dry_run(self) -> bool {
         matches!(self, Self::DryRun)
     }

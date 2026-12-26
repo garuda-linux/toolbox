@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 
 const APP_DIR: &str = "garuda-toolbox";
 
+/// The name of [`Paths::run_lock_file`], beside the queue's file.
+pub const RUN_LOCK: &str = "run.lock";
+
 const CONFIG_DIRS: [&str; 1] = ["/etc/xdg"];
 const DATA_DIRS: [&str; 2] = ["/usr/local/share", "/usr/share"];
 
@@ -172,7 +175,7 @@ impl Paths {
     /// [`Self::own_state_dir`], `None` without it.
     #[must_use = "the path is only computed, nothing is created"]
     pub fn run_lock_file(&self) -> Option<PathBuf> {
-        self.own_state_dir().map(|dir| dir.join("run.lock"))
+        self.own_state_dir().map(|dir| dir.join(RUN_LOCK))
     }
 
     /// The window's own state: page, sidebar, Console, theme, motion and

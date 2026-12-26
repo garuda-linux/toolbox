@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use toolbox_plan::{PackageName, UnitName};
+use toolbox_plan::{PackageName, UnitName, WebUrl};
 
 use super::{SECTION, entry, problem_of};
-use crate::{CatalogError, RuleError, ToggleCatalog, is_web_url};
+use crate::{CatalogError, RuleError, ToggleCatalog, entry_url};
 
 fn gamemode(extra: &str) -> String {
     format!(
@@ -213,7 +213,7 @@ fn a_url_is_a_plain_https_link() {
 
         assert_eq!(
             catalog.entry(&crate::id("gamemode")).unwrap().url(),
-            Some(url)
+            WebUrl::new(url).ok().as_ref()
         );
     }
 
@@ -257,7 +257,7 @@ fn a_url_without_https_or_host_or_with_blanks_is_refused() {
 
 #[test]
 fn a_host_is_ascii_with_a_port_up_to_65535() {
-    assert!(is_web_url("https://example.org:65535/"));
+    assert!(entry_url("https://example.org:65535/").is_some());
 
     for url in [
         // A Cyrillic а in place of the Latin a.
@@ -270,7 +270,7 @@ fn a_host_is_ascii_with_a_port_up_to_65535() {
         "https://example..org/",
         "https://example.org./",
     ] {
-        assert!(!is_web_url(url), "{url}");
+        assert!(entry_url(url).is_none(), "{url}");
     }
 }
 
@@ -295,6 +295,6 @@ fn conflicts_names_no_entry_the_entry_needs() {
 /// read as a port that is valid.
 #[test]
 fn a_port_is_at_most_five_digits_so_padding_is_refused() {
-    assert!(is_web_url("https://example.org:00080/"));
-    assert!(!is_web_url("https://example.org:000080/"));
+    assert!(entry_url("https://example.org:00080/").is_some());
+    assert!(entry_url("https://example.org:000080/").is_none());
 }

@@ -1,4 +1,5 @@
-//! The probe and the helper share these pure text functions, so both read a blacklist line the same way.
+//! The probe and the helper share these pure text functions, so both read a
+//! blacklist line the same way.
 
 #[cfg(test)]
 mod tests;
@@ -93,7 +94,8 @@ pub fn blacklisted_modules(config: &str) -> BTreeSet<KernelModule> {
 }
 
 /// `config` with `module` blacklisted or not. Every other line stays. A
-/// new file starts with a line that says who wrote it.
+/// new file starts with a line that says who wrote it, and the text is
+/// empty once that line alone would be left.
 pub fn set_blacklisted(config: &str, module: &KernelModule, wish: Toggle) -> String {
     let on = wish.is_on();
     let listed = blacklisted_modules(config).contains(module);
@@ -103,10 +105,16 @@ pub fn set_blacklisted(config: &str, module: &KernelModule, wish: Toggle) -> Str
     }
 
     if !on {
-        return config
+        let kept: String = config
             .split_inclusive('\n')
             .filter(|line| blacklist_entry(line).as_ref() != Some(module))
             .collect();
+
+        return if kept.replacen(HEADER, "", 1).trim().is_empty() {
+            String::new()
+        } else {
+            kept
+        };
     }
 
     let mut result = if config.is_empty() {

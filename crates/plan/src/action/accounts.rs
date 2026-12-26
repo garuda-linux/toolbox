@@ -108,6 +108,7 @@ pub(super) fn set_home_folder(user: &UserName, change: &HomeChange) -> Vec<Invoc
 
     match change.files {
         HomeFiles::Move => procedure.extend([
+            Invocation::Builtin(Builtin::CheckHomeMove(user.clone(), change.clone())),
             Invocation::Builtin(Builtin::RequireFreeHome(user.clone(), change.home.clone())),
             Invocation::Builtin(Builtin::MoveHome(user.clone(), change.home.clone())),
         ]),

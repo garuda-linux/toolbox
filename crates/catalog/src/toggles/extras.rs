@@ -3,12 +3,10 @@
 //! website.
 
 use serde::Deserialize;
-use toolbox_plan::{PackageName, UnitName};
+use toolbox_plan::{PackageName, UnitName, WebUrl};
 
 use super::Check;
 use crate::{RuleError, source};
-
-const MAX_URL: usize = 2048;
 
 /// One more thing changed together with the entry: a package installed
 /// with it, or a unit enabled once the packages are there.
@@ -132,32 +130,19 @@ pub fn glyph(name: Option<String>) -> Result<Option<String>, RuleError> {
     }
 }
 
-/// The app hands this link to the browser, so only plain `https` links
-/// with a host pass: no other scheme, no credentials before the host, no
-/// blank or control character that could hide what is opened.
-pub fn url(link: Option<String>) -> Result<Option<String>, RuleError> {
-    let Some(link) = link else {
-        return Ok(None);
-    };
-
-    if is_web_url(&link) {
-        Ok(Some(link))
-    } else {
-        Err(RuleError::BadUrl(link))
-    }
+/// Stricter than a [`WebUrl`]: only `https`, and a host in ASCII.
+pub fn url(link: Option<String>) -> Result<Option<WebUrl>, RuleError> {
+    link.map(|link| entry_url(&link).ok_or(RuleError::BadUrl(link)))
+        .transpose()
 }
 
-pub fn is_web_url(link: &str) -> bool {
-    let clean = link.len() <= MAX_URL
-        && !link
-            .chars()
-            .any(|letter| letter.is_whitespace() || letter.is_control());
-
-    clean
-        && link
+pub fn entry_url(link: &str) -> Option<WebUrl> {
+    WebUrl::new(link).ok().filter(|url| {
+        url.as_str()
             .strip_prefix("https://")
             .and_then(|rest| rest.split(['/', '?', '#']).next())
             .is_some_and(is_host)
+    })
 }
 
 /// ASCII only, so a look-alike letter of another script or a fullwidth

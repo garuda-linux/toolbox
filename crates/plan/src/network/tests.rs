@@ -197,3 +197,18 @@ fn taking_a_module_off_removes_each_of_its_lines_only() {
     );
     assert_eq!(set_blacklisted(before, &module("ssb"), Toggle::Off), before);
 }
+
+#[test]
+fn a_file_without_an_entry_is_empty_unless_someone_else_wrote_in_it() {
+    let own = set_blacklisted("", &module("wl"), Toggle::On);
+
+    assert_eq!(set_blacklisted(&own, &module("wl"), Toggle::Off), "");
+    assert_eq!(
+        set_blacklisted("\nblacklist wl\n", &module("wl"), Toggle::Off),
+        ""
+    );
+    assert_eq!(
+        set_blacklisted(&format!("{own}# mine\n"), &module("wl"), Toggle::Off),
+        "# Written by Garuda Toolbox (Network, Drivers). Edit it there.\n# mine\n"
+    );
+}

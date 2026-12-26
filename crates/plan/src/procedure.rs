@@ -49,6 +49,11 @@ pub const GROUP: &str = "etc/group";
 /// system.
 pub const FIRST_USER_ID: u32 = 1000;
 
+/// An argument as a shown command holds it, in single quotes when a shell
+/// would treat anything in it specially.
+#[derive(Clone, Copy, Debug)]
+pub struct Quoted<'a>(pub &'a str);
+
 /// One program run: argv plus the variables it gets on top of the
 /// helper's clean environment.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,34 +154,34 @@ impl fmt::Display for Command {
 
         f.write_str(self.program.name())?;
         for arg in &self.args {
-            f.write_char(' ')?;
-            quoted(f, arg)?;
+            write!(f, " {}", Quoted(arg))?;
         }
 
         Ok(())
     }
 }
 
-/// Single quotes for display when an argument holds anything a shell would
-/// treat specially.
-fn quoted(out: &mut fmt::Formatter<'_>, arg: &str) -> fmt::Result {
-    let plain = !arg.is_empty()
-        && arg
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || "-_./=:@+,".contains(character));
+impl fmt::Display for Quoted<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(arg) = *self;
+        let plain = !arg.is_empty()
+            && arg.chars().all(|character| {
+                character.is_ascii_alphanumeric() || "-_./=:@+,".contains(character)
+            });
 
-    if plain {
-        return out.write_str(arg);
-    }
-
-    out.write_char('\'')?;
-    for (index, part) in arg.split('\'').enumerate() {
-        if index > 0 {
-            out.write_str(r"'\''")?;
+        if plain {
+            return f.write_str(arg);
         }
 
-        out.write_str(part)?;
-    }
+        f.write_char('\'')?;
+        for (index, part) in arg.split('\'').enumerate() {
+            if index > 0 {
+                f.write_str(r"'\''")?;
+            }
 
-    out.write_char('\'')
+            f.write_str(part)?;
+        }
+
+        f.write_char('\'')
+    }
 }

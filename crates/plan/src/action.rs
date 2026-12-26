@@ -3,13 +3,16 @@
 
 mod accounts;
 mod area;
+mod asks;
 mod boot;
+mod fetched;
 mod label;
 mod network;
 mod packages;
 mod procedure;
 mod removed;
 mod repair;
+mod secret;
 mod settings;
 mod targets;
 #[cfg(test)]
@@ -21,7 +24,9 @@ mod update;
 mod user;
 
 pub use area::Area;
+pub use asks::Asks;
 pub use boot::Initramfs;
+pub use fetched::Fetched;
 pub use repair::{LoaderRefusalError, boot_loader_steps, describe_loader, loader_why};
 use serde::{Deserialize, Serialize};
 pub use targets::{EmptyTargetListError, TargetList};
@@ -269,66 +274,6 @@ pub enum RootAction {
         #[serde(skip)]
         passphrase: Option<Password>,
     },
-}
-
-impl RootAction {
-    pub const fn needs_secret(&self) -> bool {
-        if let Self::RepairBoot {
-            system,
-            work: _,
-            passphrase: _,
-        } = self
-        {
-            return system.is_locked();
-        }
-
-        matches!(
-            self,
-            Self::SetPassword {
-                user: _,
-                password: _
-            }
-        )
-    }
-
-    /// The secret the action carries, `None` when it needs none or when it
-    /// was decoded from a request and its secret line is still to come.
-    pub const fn secret(&self) -> Option<&Password> {
-        if self.needs_secret()
-            && let Self::SetPassword {
-                user: _,
-                password: secret,
-            }
-            | Self::RepairBoot {
-                system: _,
-                work: _,
-                passphrase: secret,
-            } = self
-        {
-            secret.as_ref()
-        } else {
-            None
-        }
-    }
-
-    pub fn attach_secret(&mut self, secret: Password) -> bool {
-        if self.needs_secret()
-            && let Self::SetPassword {
-                user: _,
-                password: slot,
-            }
-            | Self::RepairBoot {
-                system: _,
-                work: _,
-                passphrase: slot,
-            } = self
-        {
-            *slot = Some(secret);
-            true
-        } else {
-            false
-        }
-    }
 }
 
 fn names<T>(targets: &TargetList<T>) -> impl Iterator<Item = String> + '_

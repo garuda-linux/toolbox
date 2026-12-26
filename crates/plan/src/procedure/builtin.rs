@@ -17,7 +17,7 @@ use crate::settings::{
 };
 use crate::{
     AUR_BUILT, AUR_CLONE, AUR_STORE, BuildRun, ConfigWrite, DnsProvider, GarudaUpdateFlag,
-    GrubSettings, HomeDirectory, HomeFiles, HomeWrite, InstallReason, InstalledSystem,
+    GrubSettings, HomeChange, HomeDirectory, HomeFiles, HomeWrite, InstallReason, InstalledSystem,
     KernelModule, LocaleEntry, LocaleName, MAKEPKG_ARGS, MergeResolve, Mirrorlist, PackageName,
     ParametersChange, RepairWork, ShellPath, TargetList, Toggle, UserConfigEdit, UserName,
     WifiBackend,
@@ -64,6 +64,11 @@ pub enum Builtin {
     /// account `/etc/passwd` does not list. The app's own guard is no
     /// protection once a request is on the wire.
     RequireOrdinaryUser(UserName),
+    /// Skips the rest of the step when the account has the new home already
+    /// and its old folder is gone, as after a run that was cut off behind the
+    /// move. Fails, with both folders left as they are, when an earlier move
+    /// stopped halfway, or when the account got another home since.
+    CheckHomeMove(UserName, HomeChange),
     /// Fails when the folder exists or lies in the home the account has now,
     /// when the folder above it or the old home is missing, or when another
     /// file system has no room for the files. [`Builtin::MoveHome`] writes
@@ -206,6 +211,13 @@ impl Builtin {
                 write!(out, "{verb} `{entry}` in /{LOCALE_GEN}")
             }
             Self::RequireOrdinaryUser(user) => ordinary_user_check(out, user),
+            Self::CheckHomeMove(user, change) => {
+                write!(
+                    out,
+                    "check that the files of {user} are not in {} yet",
+                    change.home
+                )
+            }
             Self::RequireFreeHome(_, home) => write!(out, "check that {home} does not exist yet"),
             Self::MoveHome(user, home) => {
                 write!(out, "{}", home_folder(user, home.as_str(), HomeFiles::Move))

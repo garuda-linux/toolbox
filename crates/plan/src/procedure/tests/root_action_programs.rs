@@ -94,6 +94,7 @@ fn builtin_programs(builtin: &Builtin) -> Vec<Program> {
         | Builtin::EditLocaleGen { entry: _, on: _ }
         | Builtin::SetSystemLocale(_)
         | Builtin::RequireOrdinaryUser(_)
+        | Builtin::CheckHomeMove(_, _)
         | Builtin::RequireFreeHome(_, _)
         | Builtin::RequireSafeHome(_)
         | Builtin::CheckRemoval(_)

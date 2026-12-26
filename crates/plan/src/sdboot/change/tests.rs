@@ -142,3 +142,57 @@ fn a_switch_keeps_its_boolean_or_null_wire_form() {
         settings
     );
 }
+
+/// Edit: comments put before the image's `#timeout 3`.
+#[test]
+fn a_comment_sentence_that_starts_with_a_setting_stays() {
+    let prose = "# default entry, see loader.conf(5)\n# timeout 3 is too short\n# editor settings\n#auto-entries\n";
+    let file = format!("{prose}{IMAGE}");
+    let wanted = change(vec![
+        LoaderSetting::Default(Some(LoaderDefault::new("arch.conf").unwrap())),
+        LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(5))),
+        LoaderSetting::Editor(Some(Toggle::Off)),
+        LoaderSetting::AutoEntries(Some(Toggle::Off)),
+    ]);
+
+    assert_eq!(
+        wanted.apply(&file),
+        format!(
+            "{prose}timeout 5\n#console-mode keep\ndefault arch.conf\neditor no\nauto-entries no\n"
+        )
+    );
+}
+
+#[test]
+fn a_setting_commented_out_with_a_note_is_switched_on_in_its_place() {
+    let wanted = change(vec![LoaderSetting::Editor(Some(Toggle::Off))]);
+
+    assert_eq!(
+        wanted.apply("  # editor yes  # why\n#console-mode keep\n"),
+        "editor no\n#console-mode keep\n"
+    );
+}
+
+#[test]
+fn a_setting_the_app_commented_out_is_found_again() {
+    for on in [
+        LoaderSetting::Timeout(Some(LoaderTimeout::MenuForce)),
+        LoaderSetting::Default(Some(LoaderDefault::new("@saved").unwrap())),
+        LoaderSetting::Default(Some(LoaderDefault::new("garuda-*-garuda.efi").unwrap())),
+        LoaderSetting::AutoEntries(Some(Toggle::On)),
+    ] {
+        let off = match &on {
+            LoaderSetting::Timeout(_) => LoaderSetting::Timeout(None),
+            LoaderSetting::Default(_) => LoaderSetting::Default(None),
+            LoaderSetting::Editor(_) => LoaderSetting::Editor(None),
+            LoaderSetting::AutoEntries(_) => LoaderSetting::AutoEntries(None),
+            LoaderSetting::AutoFirmware(_) => LoaderSetting::AutoFirmware(None),
+        };
+
+        let written = change(vec![on.clone()]).apply(COMMON_SETTINGS);
+        let commented = change(vec![off]).apply(&written);
+
+        assert_ne!(commented, written);
+        assert_eq!(change(vec![on]).apply(&commented), written);
+    }
+}

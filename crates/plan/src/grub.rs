@@ -12,6 +12,7 @@ mod setting;
 mod timeout;
 
 pub use change::{ParametersChange, ParametersChangeError};
+pub use defaults::is_whole_value;
 pub use menu::{GrubMenu, GrubPlatform, MenuEntry, MenuPosition};
 pub use parameters::{InvalidKernelParametersError, KernelParameters};
 pub use replaced::ReplacedValue;

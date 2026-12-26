@@ -373,6 +373,7 @@ fn a_home_change_names_what_happens_to_the_files_by_word() {
     let change = |files| HomeChange {
         home: HomeDirectory::new("/srv/ada").unwrap(),
         files,
+        from: None,
     };
 
     for (files, line) in [

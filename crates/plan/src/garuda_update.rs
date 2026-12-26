@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use strum::VariantArray as _;
 
 use crate::Toggle;
+use crate::grub::is_whole_value;
 use crate::lines::{ending, push_line, replace_lines};
 
 /// Relative to `/`, like every path the helper writes below its root.
@@ -153,7 +154,9 @@ fn classify(line: &str, key: &str) -> Line {
     }
 
     match trimmed.strip_prefix('#') {
-        Some(comment) if assignment(comment.trim_start(), key).is_some() => Line::Commented,
+        Some(comment) if assignment(comment.trim_start(), key).is_some_and(is_whole_value) => {
+            Line::Commented
+        }
         Some(_) | None => Line::Unrelated,
     }
 }

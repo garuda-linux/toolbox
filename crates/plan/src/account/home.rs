@@ -182,6 +182,12 @@ pub enum NewHome {
 pub struct HomeChange {
     pub home: HomeDirectory,
     pub files: HomeFiles,
+    /// Where the files were when the move was asked for. A move that was cut
+    /// off has replaced it in `/etc/passwd`. The helper only looks at it.
+    /// `None` without a move, for a folder no [`HomeDirectory`] fits, and in
+    /// a queue saved before the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<HomeDirectory>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

@@ -15,11 +15,13 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use extras::is_web_url;
 use extras::{Also, RawAlso};
+pub use extras::{entry_url, url};
 pub use requires::Requires;
 use serde::Deserialize;
-use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName, UserConfigEdit};
+use toolbox_plan::{
+    ConfigReload, EntryId, GroupName, PackageName, UnitName, UserConfigEdit, WebUrl,
+};
 use user_config::{RawUserFile, RawUserIni, RawUserJson};
 
 use crate::source::{RawCatalog, RawSection};
@@ -61,7 +63,7 @@ pub struct ToggleEntry {
     desktops: Vec<String>,
     icon: Option<String>,
     glyph: Option<String>,
-    url: Option<String>,
+    url: Option<WebUrl>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -183,10 +185,10 @@ impl ToggleCatalog {
         self.entries().find(|entry| &entry.id == id)
     }
 
-    /// The user config edits of all entries, the files the probe reads.
-    pub fn config_edits(&self) -> impl Iterator<Item = &UserConfigEdit> {
+    /// The entries that edit a user config, each with its edit.
+    pub fn config_edits(&self) -> impl Iterator<Item = (&ToggleEntry, &UserConfigEdit)> {
         self.entries().filter_map(|entry| match &entry.check {
-            Check::UserConfig(edit) => Some(edit),
+            Check::UserConfig(edit) => Some((entry, edit)),
             Check::Package(_) | Check::Service(_) | Check::UserService(_) | Check::Group(_) => None,
         })
     }

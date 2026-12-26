@@ -204,10 +204,22 @@ fn names(line: &str, key: &str) -> bool {
     first_word(line.trim_start()) == Some(key)
 }
 
+/// Whether `line` is a setting of `key` that was switched off. A sentence
+/// that starts with the key has no value systemd-boot takes, or more words
+/// behind it.
 fn commented(line: &str, key: &str) -> bool {
-    line.trim_start()
-        .strip_prefix('#')
-        .is_some_and(|rest| first_word(rest.trim_start()) == Some(key))
+    let Some(rest) = line.trim_start().strip_prefix('#') else {
+        return false;
+    };
+
+    let mut words = rest.split_whitespace();
+    let (Some(first), Some(value)) = (words.next(), words.next()) else {
+        return false;
+    };
+
+    first == key
+        && words.next().is_none_or(|word| word.starts_with('#'))
+        && LoaderSettings::parse(&format!("{key} {value}")) != LoaderSettings::default()
 }
 
 fn first_word(line: &str) -> Option<&str> {

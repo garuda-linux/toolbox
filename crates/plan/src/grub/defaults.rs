@@ -18,9 +18,16 @@ const ESCAPED_IN_QUOTES: [char; 4] = ['\\', '"', '$', '`'];
 
 /// One `NAME=value` line, cut where a new value goes in.
 struct Assignment<'line> {
-    /// Up to and with the `=`.
+    /// Up to and with the `=` or `+=`.
     head: &'line str,
-    token: Token,
+    /// Written with `+=`. The value then needs the lines before it, so it
+    /// counts as one only a shell can tell.
+    extends: bool,
+    /// The value as written, with its quotes.
+    text: &'line str,
+    /// `None` when only a shell can tell.
+    value: Option<String>,
+    quoted: bool,
     /// After the value: blanks, a comment, the line ending.
     tail: &'line str,
 }
@@ -33,26 +40,44 @@ struct Token {
 }
 
 /// What the last line that sets `variable` gives it. `None` when no line
-/// sets it, or when its value needs a shell to work out.
+/// sets it, or when its value needs a shell to work out, as one that a
+/// `+=` extends does.
 pub(super) fn grub_value(config: &str, variable: &str) -> Option<String> {
-    last_assignment(config, variable)?.1.token.value
+    assignments(config, variable).next_back()?.value
 }
 
-/// The same value as the file writes it, with its quotes.
-pub(super) fn grub_text<'config>(config: &'config str, variable: &str) -> Option<&'config str> {
-    let (line, found) = last_assignment(config, variable)?;
+/// The same value as the file writes it, with its quotes. An extended one
+/// names every assignment it is made of.
+pub(super) fn grub_text(config: &str, variable: &str) -> Option<String> {
+    let mut parts = Vec::new();
 
-    line.get(found.head.len()..)?.get(..found.token.length)
+    for found in assignments(config, variable).rev() {
+        if found.extends {
+            parts.push(found);
+        } else if parts.is_empty() {
+            return Some(found.text.to_owned());
+        } else {
+            parts.push(found);
+            break;
+        }
+    }
+
+    let written: Vec<String> = parts
+        .iter()
+        .rev()
+        .map(|found| format!("{}{}", found.head.trim_start(), found.text))
+        .collect();
+
+    (!written.is_empty()).then(|| written.join(" "))
 }
 
-fn last_assignment<'config>(
+fn assignments<'config>(
     config: &'config str,
     variable: &str,
-) -> Option<(&'config str, Assignment<'config>)> {
+) -> impl DoubleEndedIterator<Item = Assignment<'config>> {
     config
         .split_inclusive('\n')
-        .filter_map(|line| assignment(line, variable).map(|found| (line, found)))
-        .next_back()
+        .filter_map(move |line| assignment(line, variable))
 }
 
 /// `config` with `variable` set to `value`. No other byte changes.
@@ -134,10 +159,15 @@ fn rewritten(line: &str, variable: &str, value: &str) -> String {
         return line.to_owned();
     };
 
+    // The new value is the whole one.
+    let head = found
+        .head
+        .strip_suffix("+=")
+        .map_or_else(|| found.head.to_owned(), |extended| format!("{extended}="));
+
     format!(
-        "{indent}{}{}{}",
-        found.head,
-        written(value, found.token.quoted),
+        "{indent}{head}{}{}",
+        written(value, found.quoted),
         found.tail
     )
 }
@@ -176,13 +206,35 @@ fn assignment<'line>(line: &'line str, variable: &str) -> Option<Assignment<'lin
         .filter(|rest| rest.starts_with(BLANKS))
         .map_or(body, |rest| rest.trim_start_matches(BLANKS));
 
-    let rest = named.strip_prefix(variable)?.strip_prefix('=')?;
+    let operator = named.strip_prefix(variable)?;
+    let extends = operator.starts_with('+');
+    let rest = operator.strip_prefix(if extends { "+=" } else { "=" })?;
     let head = line.strip_suffix(rest)?;
+    let (token, text, tail) = whole_value(rest)?;
+
+    Some(Assignment {
+        head,
+        extends,
+        text,
+        value: token.value.filter(|_| !extends),
+        quoted: token.quoted,
+        tail,
+    })
+}
+
+/// Whether a shell takes `rest`, what stands behind a `NAME=`, as one value
+/// with nothing but a comment after it.
+pub fn is_whole_value(rest: &str) -> bool {
+    whole_value(rest).is_some()
+}
+
+/// The value at the start of `rest`, as written, and what comes after it.
+fn whole_value(rest: &str) -> Option<(Token, &str, &str)> {
     let token = token(rest)?;
-    let (_, tail) = rest.split_at_checked(token.length)?;
+    let (text, tail) = rest.split_at_checked(token.length)?;
     let after = tail.trim_start();
 
-    (after.is_empty() || after.starts_with('#')).then_some(Assignment { head, token, tail })
+    (after.is_empty() || after.starts_with('#')).then_some((token, text, tail))
 }
 
 fn commented<'line>(line: &'line str, variable: &str) -> Option<(&'line str, Assignment<'line>)> {

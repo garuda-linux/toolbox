@@ -3,7 +3,7 @@ mod read_only;
 use std::path::Path;
 
 use toolbox_plan::{
-    CONFIG_ROOTS, ConfigEntryLocation, WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS,
+    CONFIG_ROOTS, ConfigEntryLocation, WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS, WebUrl,
 };
 
 use super::ConfigFileCatalog;
@@ -88,7 +88,12 @@ fn sections_and_entries_keep_their_order_and_fields() {
 
     assert_eq!(grub.name(), "GRUB default");
     assert_eq!(grub.description(), Some("GRUB configuration variables"));
-    assert_eq!(grub.url(), Some("https://wiki.archlinux.org/title/GRUB"));
+    assert_eq!(
+        grub.url(),
+        Some(&WebUrl::from_static(
+            "https://wiki.archlinux.org/title/GRUB"
+        ))
+    );
     assert!(!grub.is_directory());
     assert!(
         matches!(grub.location(), ConfigEntryLocation::Root(path) if path.as_str() == "/etc/default/grub")

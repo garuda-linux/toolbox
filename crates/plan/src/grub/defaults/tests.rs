@@ -337,6 +337,16 @@ fn a_hostile_value_runs_nothing_when_sourced() {
 }
 
 #[test]
-fn unrelated_lines_pass_through_a_change() {
-    assert_eq!(set_grub_value("# hello\nX=0\n", "X", "1"), "# hello\nX=1\n");
+fn an_extended_value_is_unknown_until_a_whole_one_replaces_it() {
+    let config = "X=1\nexport X+=0 # more\n";
+
+    assert_eq!(grub_value(config, "X"), None);
+
+    let after = set_grub_value(config, "X", "5");
+
+    assert_eq!(after, "X=1\nexport X=5 # more\n");
+    assert_eq!(grub_value(&after, "X").as_deref(), Some("5"));
+    assert_eq!(unset_grub_value(config, "X"), "#X=1\n#export X+=0 # more\n");
+    assert_eq!(set_grub_value("#X+=0\n", "X", "5"), "X=5\n");
+    assert_eq!(grub_value("X+=0\nX=2\n", "X").as_deref(), Some("2"));
 }

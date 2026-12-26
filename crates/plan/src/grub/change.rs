@@ -21,7 +21,8 @@ pub struct ParametersChange {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ParametersChangeError {
     #[error(
-        "the kernel command line holds quotes or other characters that are only changed by hand"
+        "the kernel command line holds quotes, other characters or a second line with += \
+         that are only changed by hand"
     )]
     Custom,
     #[error(transparent)]

@@ -192,3 +192,22 @@ fn a_written_switch_reads_back() {
         }
     }
 }
+
+/// Edit: comments put before the shipped file.
+#[test]
+fn a_comment_sentence_that_starts_with_an_assignment_stays() {
+    let config = format!("# UPDATE_AUR=1 also updates AUR packages\n# UPDATE_AUR=\"\n{SHIPPED}");
+
+    assert_eq!(
+        GarudaUpdateFlag::UpdateAur.set(&config, Toggle::On),
+        config.replace("\n# UPDATE_AUR=1\n", "\nUPDATE_AUR=1\n")
+    );
+}
+
+#[test]
+fn a_commented_assignment_with_a_note_is_revived() {
+    assert_eq!(
+        GarudaUpdateFlag::UpdateAur.set("#UPDATE_AUR='0' # why\n", Toggle::On),
+        "UPDATE_AUR=1\n"
+    );
+}
