@@ -51,6 +51,19 @@ pub fn moved(name: &str, folder: &str, files: HomeFiles) -> Result<RootAction, B
         change: HomeChange {
             home: at(folder)?,
             files,
+            from: None,
+        },
+    })
+}
+
+/// A move as the app queued it while the account still had its home at `from`.
+pub fn moved_from(name: &str, from: &str, folder: &str) -> Result<RootAction, Box<dyn Error>> {
+    Ok(RootAction::SetHomeFolder {
+        user: user(name)?,
+        change: HomeChange {
+            home: at(folder)?,
+            files: HomeFiles::Move,
+            from: Some(HomeDirectory::new(from)?),
         },
     })
 }

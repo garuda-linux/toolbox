@@ -33,21 +33,16 @@ pub fn write_kernel_cmdline(
     parameters: &ParametersChange,
 ) -> Result<FileChange, CmdlineError> {
     let (dir, name) = secure::open_parent(root, KERNEL_CMDLINE)?;
-    let current = secure::read_text(&dir, name)?;
+    let current = secure::read_text(dir, name)?;
 
-    let now = match &current {
+    let now = match current.text() {
         Some(text) => KernelParameters::parse(text),
         None => KernelParameters::parse(&std::fs::read_to_string(root.join(RUNNING))?),
     };
 
     let wanted = parameters.on(now.as_ref())?;
 
-    super::rewritten(
-        &dir,
-        name,
-        current.as_deref().unwrap_or_default(),
-        &format!("{wanted}\n"),
-        current.is_some().then_some(BACKUP),
-    )
-    .map_err(Into::into)
+    let backup = current.text().is_some().then_some(BACKUP);
+
+    super::rewritten(current, &format!("{wanted}\n"), backup).map_err(Into::into)
 }

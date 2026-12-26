@@ -362,3 +362,36 @@ fn a_snapshot_needs_snapper_and_its_root_configuration() {
         "snapper --no-dbus -c root create --cleanup-algorithm number --description 'Garuda Toolbox: before merging configuration files'"
     );
 }
+
+/// The run ended between the write and the removal of the copy.
+#[test]
+fn a_merge_that_was_cut_behind_its_write_only_removes_the_copy() {
+    let merged = "Color\nParallelDownloads = 9\n";
+
+    for (resolution, written) in [(Picked::Take, NEW), (Picked::Merged(text(merged)), merged)] {
+        let root = system();
+        fs::write(root.path().join("etc/pacman.conf"), written).unwrap();
+
+        let done = unchecked(root.path(), &pacnew(resolution)).unwrap();
+
+        assert_eq!(done, Resolved::Removed);
+        assert_eq!(read(&root, "etc/pacman.conf").as_deref(), Some(written));
+        assert_eq!(read(&root, "etc/pacman.conf.pacnew"), None);
+    }
+}
+
+/// Edit: the copy is a newer one than the user saw.
+#[test]
+fn a_newer_copy_beside_the_wanted_text_stays() {
+    let root = system();
+    fs::write(root.path().join("etc/pacman.conf"), NEW).unwrap();
+    fs::write(root.path().join("etc/pacman.conf.pacnew"), "newer\n").unwrap();
+
+    let refused = unchecked(root.path(), &pacnew(Picked::Merged(text(NEW)))).unwrap_err();
+
+    assert!(matches!(refused, MergeError::Write(WriteError::Changed)));
+    assert_eq!(
+        read(&root, "etc/pacman.conf.pacnew").as_deref(),
+        Some("newer\n")
+    );
+}

@@ -7,12 +7,13 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
-use toolbox_plan::protocol::Outcome;
+use toolbox_plan::HomeFiles;
+use toolbox_plan::protocol::{Mode, Outcome};
 
-use super::apply;
-use super::common::TestResult;
-use super::homes::{HOMES, fresh_homes, home_of, refused};
+use super::common::{TestResult, helper, outcomes, request};
+use super::homes::{HOMES, fresh_homes, home_of, moved, moved_from, refused};
 use super::users::{forget, new_user};
+use super::{apply, printed};
 
 #[test]
 #[ignore = "needs the Arch container"]
@@ -98,4 +99,55 @@ fn available(folder: &Path) -> Result<u64, Box<dyn Error>> {
 
     let text = String::from_utf8(output.stdout)?;
     Ok(text.lines().nth(1).ok_or("no free space")?.trim().parse()?)
+}
+
+/// `/etc/passwd` names the new home and the files are at one of the two, as
+/// a run leaves them that ended after usermod wrote the entry.
+#[test]
+#[ignore = "needs the Arch container"]
+fn a_move_after_a_cut_run_is_skipped_or_fails_and_touches_nothing() -> TestResult {
+    let name = "toolbox-test-user-cut";
+    forget(&[name], &[]);
+    fresh_homes()?;
+
+    assert_eq!(apply(vec![new_user(name, &[])?])?, [Outcome::Succeeded]);
+
+    let old = Path::new("/home").join(name);
+    let new = Path::new(HOMES).join("cut");
+    fs::write(old.join("note.txt"), "kept\n")?;
+
+    let again = || moved_from(name, &format!("/home/{name}"), "cut");
+    assert_eq!(
+        apply(vec![moved(name, "cut", HomeFiles::Leave)?])?,
+        [Outcome::Succeeded]
+    );
+
+    let run = helper(&["apply"], &request(Mode::Run, vec![again()?])?)?;
+    let said = printed(&run)?;
+    assert!(
+        matches!(
+            outcomes(&run)?.as_slice(),
+            [Outcome::Failed {
+                cause: _,
+                cleanup_failed: _
+            }]
+        ),
+        "{said}"
+    );
+    assert!(said.contains("the files are still in"), "{said}");
+    assert_eq!(fs::read_to_string(old.join("note.txt"))?, "kept\n");
+    assert!(!new.exists());
+
+    let moved_on = std::process::Command::new("mv")
+        .args([&old, &new])
+        .status()?;
+
+    assert!(moved_on.success());
+    assert_eq!(apply(vec![again()?])?, [Outcome::Skipped]);
+    assert_eq!(fs::read_to_string(new.join("note.txt"))?, "kept\n");
+    assert_eq!(home_of(name)?, format!("{HOMES}/cut"));
+
+    forget(&[name], &[]);
+    fs::remove_dir_all(HOMES).ok();
+    Ok(())
 }

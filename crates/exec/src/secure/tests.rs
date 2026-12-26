@@ -11,7 +11,7 @@ use toolbox_plan::MAX_CONFIG_BYTES;
 
 use super::{
     Attributes, UnreadableError, create_dirs, is_regular, open_dir, read_file, read_regular,
-    regular_files, remove_file, replace_system_file,
+    regular_files, remove_unread, replace_unread,
 };
 
 fn names(dir: &Path) -> Vec<String> {
@@ -36,7 +36,7 @@ fn a_file_is_replaced_with_mode_0644() {
     .unwrap();
 
     let dir = open_dir(root.path(), Path::new("etc/conf")).unwrap();
-    replace_system_file(&dir, "list", b"new", None).unwrap();
+    replace_unread(&dir, "list", b"new", None).unwrap();
 
     let target = root.path().join("etc/conf/list");
     assert_eq!(fs::read_to_string(&target).unwrap(), "new");
@@ -55,7 +55,7 @@ fn the_old_file_becomes_the_backup() {
     fs::write(root.path().join("etc/list.bak"), "older").unwrap();
 
     let dir = open_dir(root.path(), Path::new("etc")).unwrap();
-    let backed_up = replace_system_file(&dir, "list", b"new", Some("list.bak")).unwrap();
+    let backed_up = replace_unread(&dir, "list", b"new", Some("list.bak")).unwrap();
 
     assert_eq!(backed_up, Backup::Kept);
     assert_eq!(
@@ -75,7 +75,7 @@ fn a_first_install_has_no_backup() {
     fs::create_dir_all(root.path().join("etc")).unwrap();
 
     let dir = open_dir(root.path(), Path::new("etc")).unwrap();
-    let backed_up = replace_system_file(&dir, "list", b"new", Some("list.bak")).unwrap();
+    let backed_up = replace_unread(&dir, "list", b"new", Some("list.bak")).unwrap();
 
     assert_eq!(backed_up, Backup::None);
     assert_eq!(names(&root.path().join("etc")), ["list"]);
@@ -102,7 +102,7 @@ fn a_symlink_as_the_file_is_replaced_not_followed() {
     std::os::unix::fs::symlink(&victim, root.path().join("etc/list")).unwrap();
 
     let dir = open_dir(root.path(), Path::new("etc")).unwrap();
-    replace_system_file(&dir, "list", b"new", Some("list.bak")).unwrap();
+    replace_unread(&dir, "list", b"new", Some("list.bak")).unwrap();
 
     assert_eq!(fs::read_to_string(&victim).unwrap(), "secret");
     let target = root.path().join("etc/list");
@@ -149,7 +149,7 @@ fn missing_folders_are_created_with_mode_0755() {
     let root = tempfile::tempdir().unwrap();
 
     let dir = create_dirs(root.path(), Path::new("etc/garuda/garuda-update")).unwrap();
-    replace_system_file(&dir, "config", b"A=1\n", None).unwrap();
+    replace_unread(&dir, "config", b"A=1\n", None).unwrap();
 
     let folder = root.path().join("etc/garuda/garuda-update");
     assert_eq!(
@@ -237,8 +237,8 @@ fn removing_reports_whether_there_was_a_file() {
     fs::write(root.path().join("drop-in.conf"), "x").unwrap();
     let dir = open_dir(root.path(), Path::new("")).unwrap();
 
-    assert!(remove_file(&dir, "drop-in.conf").unwrap());
-    assert!(!remove_file(&dir, "drop-in.conf").unwrap());
+    assert!(remove_unread(&dir, &["drop-in.conf"]).unwrap());
+    assert!(!remove_unread(&dir, &["drop-in.conf"]).unwrap());
     assert_eq!(names(root.path()), Vec::<String>::new());
 }
 
@@ -296,11 +296,11 @@ fn a_name_that_leaves_its_folder_is_refused() {
             Err(UnreadableError::Failed(_))
         ));
         assert!(!is_regular(&dir, name), "{name}");
-        remove_file(&dir, name).unwrap_err();
-        replace_system_file(&dir, name, b"y", None).unwrap_err();
+        remove_unread(&dir, &[name]).unwrap_err();
+        replace_unread(&dir, name, b"y", None).unwrap_err();
     }
 
-    replace_system_file(&dir, "new", b"y", Some("../above")).unwrap_err();
+    replace_unread(&dir, "new", b"y", Some("../above")).unwrap_err();
 
     assert_eq!(fs::read_to_string(root.path().join("above")).unwrap(), "x");
     assert_eq!(
@@ -316,7 +316,7 @@ fn removing_through_a_file_is_an_error() {
 
     fs::write(root.path().join("file"), "").unwrap();
 
-    remove_file(&dir, "file/below").unwrap_err();
+    remove_unread(&dir, &["file/below"]).unwrap_err();
 }
 
 #[test]
@@ -330,8 +330,8 @@ fn a_failed_replace_leaves_no_temporary_file() {
     fs::create_dir_all(root.path().join("taken/filled")).unwrap();
     fs::write(root.path().join("taken/filled/file"), "").unwrap();
 
-    replace_system_file(&dir, "kept", b"new", None).unwrap_err();
-    replace_system_file(&dir, "plain", b"new", Some("taken")).unwrap_err();
+    replace_unread(&dir, "kept", b"new", None).unwrap_err();
+    replace_unread(&dir, "plain", b"new", Some("taken")).unwrap_err();
 
     assert!(
         !names(root.path()).iter().any(|name| name.contains(".tmp-")),

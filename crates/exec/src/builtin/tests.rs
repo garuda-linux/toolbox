@@ -5,14 +5,16 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use toolbox_fs::Backup;
+use rustix::io::Errno;
+use toolbox_fs::{Backup, UnsyncedError};
 use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{GarudaUpdateFlag, Mirrorlist, ShellPath, StepId};
 
-use super::mirrorlist::install_mirrorlist;
+use super::mirrorlist::{install_mirrorlist, mirrorlist_written};
 use super::{LockRemoval, execute, lock_holder, remove_database_lock};
-use crate::test_support::{assert_failed, run_builtin};
+use crate::secure::SaveError;
+use crate::test_support::{assert_failed, printed, run_builtin};
 
 /// `/etc/pacman.d/chaotic-mirrorlist` as the package ships it in Lima.
 const SHIPPED_MIRRORLIST: &str = toolbox_plan::testing::mirrorlist::CHAOTIC_MIRRORLIST;
@@ -153,6 +155,19 @@ fn the_first_mirrorlist_needs_no_backup() {
 
     assert_eq!(kept, Backup::None);
     assert!(!dir.join("chaotic-mirrorlist.bak").exists());
+}
+
+#[test]
+fn a_mirrorlist_that_was_not_synced_is_said_to_be_changed() {
+    let mut events = Vec::new();
+    let unsynced = Err(SaveError::Unsynced(UnsyncedError(Errno::IO)));
+
+    assert_failed(mirrorlist_written(StepId::new(1), unsynced, &mut events));
+    assert!(
+        printed(&events)
+            .starts_with("the Chaotic-AUR mirrorlist is changed, but may not survive a power loss"),
+        "{events:?}"
+    );
 }
 
 #[test]

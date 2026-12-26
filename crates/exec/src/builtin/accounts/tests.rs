@@ -1,4 +1,5 @@
 mod ancestors;
+mod half_moved;
 mod mounted;
 mod movable;
 mod removals;

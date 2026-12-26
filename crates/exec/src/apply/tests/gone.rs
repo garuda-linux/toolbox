@@ -1,7 +1,10 @@
 use std::collections::VecDeque;
 
 use toolbox_plan::protocol::{Mode, Outcome};
-use toolbox_plan::{GroupMark, GroupName, HomeFolder, RootAction, StepId, UserName};
+use toolbox_plan::{
+    GroupMark, GroupName, HomeChange, HomeDirectory, HomeFiles, HomeFolder, RootAction, StepId,
+    UserName,
+};
 
 use super::{FakeRunner, finished, request, run};
 
@@ -50,4 +53,37 @@ fn a_removal_of_what_is_gone_ends_well_without_its_command() {
             (StepId::new(2), Outcome::Succeeded),
         ]
     );
+}
+
+/// The check of the account before it succeeds, which is no work done.
+#[test]
+fn a_home_move_that_is_done_is_a_skipped_step_and_starts_no_program() {
+    let mut runner = FakeRunner {
+        found: VecDeque::from([Outcome::Succeeded, Outcome::Skipped]),
+        ..FakeRunner::default()
+    };
+
+    let mut events = Vec::new();
+    let change = HomeChange {
+        home: HomeDirectory::new("/srv/ada").unwrap(),
+        files: HomeFiles::Move,
+        from: Some(HomeDirectory::new("/home/ada").unwrap()),
+    };
+
+    let ok = run(
+        &request(
+            Mode::Run,
+            vec![RootAction::SetHomeFolder {
+                user: UserName::new("ada").unwrap(),
+                change,
+            }],
+        ),
+        &mut runner,
+        &mut events,
+    );
+
+    assert!(ok);
+    assert_eq!(runner.ran.len(), 2, "{:?}", runner.ran);
+    assert!(runner.ran[1].starts_with("builtin: CheckHomeMove("));
+    assert_eq!(finished(&events), [(StepId::new(1), Outcome::Skipped)]);
 }

@@ -78,7 +78,7 @@ fn a_file_that_changed_since_it_was_read_is_left_alone() {
 fn a_missing_file_is_never_created() {
     let home = tempfile::tempdir().unwrap();
 
-    assert!(write_home_file(home.path(), &write(&new(), b"")).is_err());
+    write_home_file(home.path(), &write(&new(), b"")).unwrap_err();
     assert!(!home.path().join(FILE).exists());
 }
 
@@ -134,7 +134,7 @@ fn a_link_into_a_folder_the_user_cannot_write_keeps_no_backup() {
     let written = as_person(|| write_home_file(home.path(), &write(&new(), OLD.as_bytes())));
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
 
-    assert!(written.is_err());
+    written.unwrap_err();
     assert!(!home.path().join(BACKUP).exists());
     assert_eq!(read(&locked, "kwinrc"), OLD);
 }

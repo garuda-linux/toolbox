@@ -1,4 +1,5 @@
 mod accounts;
+mod change;
 mod cmdline;
 mod downloads;
 mod grub;
@@ -12,21 +13,18 @@ mod settings;
 mod tests;
 mod user_config;
 
-use core::fmt::Display;
 use std::io;
-use std::os::fd::OwnedFd;
 use std::path::Path;
 
 pub use accounts::{account, below};
+use change::{FileChange, changed, rewritten, rewritten_with, saved, unsynced};
 pub use cmdline::write_kernel_cmdline;
 pub use home_file::write_home_file;
 pub use locale::{SystemLocaleChange, edit_locale_gen, set_system_locale};
-use mirrorlist::mirrorlist_written;
+use mirrorlist::{install_mirrorlist, mirrorlist_written};
 pub use modules::edit_modprobe_blacklist;
 use rustix::io::Errno;
-pub use settings::{
-    FileChange, set_garuda_update_flag, shell_is_listed, write_dns_config, write_wifi_backend,
-};
+pub use settings::{set_garuda_update_flag, shell_is_listed, write_dns_config, write_wifi_backend};
 use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::{Builtin, DATABASE_LOCK, SHELLS};
 use toolbox_plan::protocol::Outcome;
@@ -38,10 +36,10 @@ use toolbox_plan::{
 };
 pub use user_config::edit_user_config;
 
-use self::accounts::require_free_home;
+use self::accounts::{check_home_move, require_free_home};
 use crate::apply::EventSink;
 use crate::report::{failure, note};
-use crate::{config_file, repair, secure};
+use crate::{config_file, repair};
 
 const PROC: &str = "proc";
 pub const SYSTEM_ROOT: &str = "/";
@@ -76,7 +74,9 @@ pub fn execute(
     match builtin {
         Builtin::RemoveDatabaseLock => database_lock(root, step, sink),
         Builtin::RemovePartialDownloads => downloads::removed(root, step, sink),
-        Builtin::InstallMirrorlist(mirrorlist) => mirrorlist_written(root, step, mirrorlist, sink),
+        Builtin::InstallMirrorlist(mirrorlist) => {
+            mirrorlist_written(step, install_mirrorlist(root, mirrorlist), sink)
+        }
         Builtin::RequireListedShell(shell) => listed_shell(root, step, shell, sink),
         Builtin::WriteDnsConfig(provider) => changed(
             step,
@@ -106,6 +106,7 @@ pub fn execute(
         Builtin::SetSystemLocale(locale) => system_locale(root, step, locale, sink),
         Builtin::RequireOrdinaryUser(who) => accounts::require_ordinary_user(root, step, who, sink),
         Builtin::CheckRemoval(removal) => accounts::check_removal(root, step, removal, sink),
+        Builtin::CheckHomeMove(who, change) => check_home_move(root, step, who, change, sink),
         Builtin::RequireFreeHome(who, folder) => require_free_home(root, step, who, folder, sink),
         Builtin::RequireSafeHome(folder) => accounts::require_safe_home(root, step, folder, sink),
         Builtin::WriteConfigFile(write) => config_file::execute(root, step, write, sink),
@@ -170,33 +171,6 @@ fn remove_database_lock(proc_root: &Path, lock: &Path) -> io::Result<LockRemoval
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(LockRemoval::NoLock),
         Err(error) => Err(error),
     }
-}
-
-fn rewritten(
-    dir: &OwnedFd,
-    name: &str,
-    current: &str,
-    wanted: &str,
-    backup: Option<&str>,
-) -> io::Result<FileChange> {
-    rewritten_with(current, wanted, || {
-        secure::replace_system_file(dir, name, wanted.as_bytes(), backup)?;
-        Ok(FileChange::Written)
-    })
-}
-
-/// What `write` did, or [`FileChange::Unchanged`] without a call when
-/// `wanted` is what the file holds already.
-fn rewritten_with(
-    current: &str,
-    wanted: &str,
-    write: impl FnOnce() -> io::Result<FileChange>,
-) -> io::Result<FileChange> {
-    if wanted == current {
-        return Ok(FileChange::Unchanged);
-    }
-
-    write()
 }
 
 /// libalpm keeps the lock's descriptor until its transaction ends, so
@@ -320,12 +294,7 @@ fn home_write(
 ) -> Outcome {
     let file = format!("~/{}", write.path.as_str());
     match home {
-        Some(home) => changed(
-            step,
-            sink,
-            &file,
-            write_home_file(home, write).map(|()| FileChange::Written),
-        ),
+        Some(home) => changed(step, sink, &file, write_home_file(home, write)),
         None => failure(
             step,
             sink,
@@ -353,27 +322,6 @@ fn system_locale(
             format!("{locale} is not enabled in /{LOCALE_GEN}, so it cannot be the system locale"),
         ),
         Err(error) => failure(step, sink, format!("cannot change /{LOCALE_CONF}: {error}")),
-    }
-}
-
-/// A file that was already as wanted skips, so the Console shows that
-/// nothing changed.
-fn changed(
-    step: StepId,
-    sink: &mut dyn EventSink,
-    file: &str,
-    result: Result<FileChange, impl Display>,
-) -> Outcome {
-    match result {
-        Ok(FileChange::Written) => note(step, sink, format!("wrote {file}"), Outcome::Succeeded),
-        Ok(FileChange::Removed) => note(step, sink, format!("removed {file}"), Outcome::Succeeded),
-        Ok(FileChange::Unchanged) => note(
-            step,
-            sink,
-            format!("{file} is already as wanted"),
-            Outcome::Skipped,
-        ),
-        Err(error) => failure(step, sink, format!("cannot change {file}: {error}")),
     }
 }
 

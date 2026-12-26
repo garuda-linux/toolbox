@@ -146,7 +146,13 @@ fn run_procedure(
         match outcome {
             Outcome::Succeeded => result = Outcome::Succeeded,
             Outcome::Skipped => {
-                done |= matches!(invocation, Invocation::Builtin(builtin) if builtin.ends_step_when_skipped());
+                if matches!(invocation, Invocation::Builtin(builtin) if builtin.ends_step_when_skipped())
+                {
+                    done = true;
+
+                    // What ran before it only checked.
+                    result = Outcome::Skipped;
+                }
             }
             Outcome::Failed {
                 cause: _,

@@ -9,7 +9,7 @@ use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, StepId, Toggle, UserC
 
 use super::edit_user_config;
 use crate::builtin::{FileChange, execute};
-use crate::test_support::{assert_failed, mode};
+use crate::test_support::{assert_failed, mode, printed};
 
 /// The `kwinrc` that `kwriteconfig6` wrote with the switch on in Lima.
 const KWRITECONFIG_KWINRC: &str = toolbox_plan::testing::user_config::KWINRC;
@@ -293,4 +293,69 @@ fn a_write_failure_keeps_no_temporary_file() {
         fs::Permissions::from_mode(0o755),
     )
     .unwrap();
+}
+
+/// A folder that may be written but not read takes the file and refuses
+/// the sync, as an I/O error on the folder does.
+#[test]
+fn a_folder_that_cannot_be_synced_is_named_beside_the_changed_file() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join(".config");
+    fs::set_permissions(home.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("kwinrc"), session_kwinrc_off()).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).unwrap();
+
+    let builtin = Builtin::EditUserConfig {
+        edit: kwin(),
+        on: Toggle::On,
+    };
+
+    let mut events = Vec::new();
+
+    let outcome = as_person(|| {
+        execute(
+            Path::new("/"),
+            Some(home.path()),
+            StepId::new(1),
+            &builtin,
+            &mut events,
+        )
+    });
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert_failed(outcome);
+    assert_eq!(read(home.path(), ".config/kwinrc"), SESSION_KWINRC);
+    let said = printed(&events);
+    assert!(
+        said.starts_with("~/.config/kwinrc is changed, but may not survive a power loss"),
+        "{said}"
+    );
+}
+
+#[test]
+fn switching_a_linked_file_off_and_on_never_touches_its_target() {
+    let home = tempfile::tempdir().unwrap();
+    let path = ".config/wireplumber/wireplumber.conf.d/disable-suspension.conf";
+    let link = home.path().join(path);
+    let target = home.path().join("dotfiles.conf");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    fs::write(&target, "mine\n").unwrap();
+    symlink(&target, &link).unwrap();
+
+    assert_eq!(
+        edit_user_config(home.path(), &audio(), Toggle::Off).unwrap(),
+        FileChange::Removed
+    );
+    fs::symlink_metadata(&link).unwrap_err();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "mine\n");
+
+    assert_eq!(
+        edit_user_config(home.path(), &audio(), Toggle::On).unwrap(),
+        FileChange::Written
+    );
+    assert!(fs::symlink_metadata(&link).unwrap().is_file());
+    assert_eq!(read(home.path(), path), "monitor.alsa.rules = []\n");
+    assert_eq!(fs::read_to_string(&target).unwrap(), "mine\n");
 }

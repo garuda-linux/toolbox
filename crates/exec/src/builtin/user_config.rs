@@ -2,7 +2,8 @@
 //! kernel's permissions already keep them to what the user may change.
 //! Symlinks are followed like any program of the user would: dotfile
 //! managers link `~/.config` files, and replacing such a link with a plain
-//! file would cut it off. The write itself is atomic and keeps the mode.
+//! file would cut it off. Only a removal takes the link itself. The write
+//! itself is atomic and keeps the mode.
 
 #[cfg(test)]
 mod tests;
@@ -13,11 +14,11 @@ use std::{fs, io};
 use toolbox_fs::{Mode, Permissions, Replace, absent_as_none, read_whole};
 use toolbox_plan::{MAX_CONFIG_BYTES, Rewrite, Toggle, UserConfigEdit};
 
-use super::settings::FileChange;
+use super::FileChange;
 
 /// New files get what the user's umask leaves of this, like a file saved
 /// by an editor.
-pub(super) const NEW_FILE: Replace<'static> = Replace::new(Permissions::Umask(
+const NEW_FILE: Replace<'static> = Replace::new(Permissions::Umask(
     Mode::RUSR
         .union(Mode::WUSR)
         .union(Mode::RGRP)
@@ -35,7 +36,8 @@ pub fn edit_user_config(
     edit: &UserConfigEdit,
     wish: Toggle,
 ) -> io::Result<FileChange> {
-    let target = resolve(&home.join(edit.path().as_str()))?;
+    let path = home.join(edit.path().as_str());
+    let target = resolve(&path)?;
     let current = absent_as_none(read_whole(&target, MAX_CONFIG_BYTES))?;
     let rewrite = edit
         .rewrite(current.as_deref(), wish)
@@ -44,14 +46,21 @@ pub fn edit_user_config(
     match rewrite {
         Rewrite::Unchanged => Ok(FileChange::Unchanged),
         Rewrite::Remove => {
-            fs::remove_file(&target)?;
+            // The link itself: its target may be shared, and a link to nothing
+            // is refused by the next edit.
+            fs::remove_file(&path)?;
             Ok(FileChange::Removed)
         }
-        Rewrite::Write(content) => {
-            toolbox_fs::replace(&target, content.as_bytes(), &NEW_FILE.keeping_mode())?.synced()?;
-            Ok(FileChange::Written)
-        }
+        Rewrite::Write(content) => replace(&target, content.as_bytes()),
     }
+}
+
+pub(super) fn replace(target: &Path, content: &[u8]) -> io::Result<FileChange> {
+    let written = toolbox_fs::replace(target, content, &NEW_FILE.keeping_mode())?;
+
+    Ok(written
+        .synced()
+        .map_or_else(FileChange::Unsynced, |_| FileChange::Written))
 }
 
 /// The file a symlink points to, so the link stays. A dangling link is

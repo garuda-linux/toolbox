@@ -20,3 +20,7 @@ su tester -c "/usr/local/bin/make-repo.sh /srv/toolbox-test /srv/toolbox-test-ol
 install -m644 "$here/pacman.conf" /etc/pacman.conf
 pacman -Sy --noconfirm
 pacman -U --noconfirm /srv/toolbox-test-older/toolbox-test-up-1.0-1-any.pkg.tar.zst
+
+# The keyring's upgrade leaves an agent whose open files even root cannot
+# read without SYS_PTRACE, so the helper would keep pacman's lock.
+gpgconf --homedir /etc/pacman.d/gnupg --kill all

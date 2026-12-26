@@ -140,3 +140,19 @@ fn a_file_that_is_no_text_stays_untouched() {
     edit_modprobe_blacklist(root.path(), &module("wl"), Toggle::On).unwrap_err();
     assert_eq!(fs::read(file(root.path())).unwrap(), [0xff_u8, 0xfe_u8]);
 }
+
+#[test]
+fn the_last_entry_leaves_the_file_with_lines_the_app_did_not_write() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("etc/modprobe.d")).unwrap();
+
+    for other in ["options iwlwifi power_save=0\n", "# b43 broke suspend\n"] {
+        fs::write(file(root.path()), format!("{other}blacklist b43\n")).unwrap();
+
+        assert_eq!(
+            edit_modprobe_blacklist(root.path(), &module("b43"), Toggle::Off).unwrap(),
+            FileChange::Written
+        );
+        assert_eq!(fs::read_to_string(file(root.path())).unwrap(), other);
+    }
+}

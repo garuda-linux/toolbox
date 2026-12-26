@@ -65,16 +65,11 @@ pub fn execute(
 /// take the change.
 fn edit_grub_defaults(root: &Path, settings: &GrubSettings) -> Result<GrubEdit, GrubError> {
     let (dir, name) = secure::open_parent(root, GRUB_DEFAULTS)?;
-    let Some(current) = secure::read_text(&dir, name)? else {
-        return Err(GrubError::Missing);
-    };
+    let current = secure::read_text(dir, name)?;
+    let text = current.text().ok_or(GrubError::Missing)?;
+    let wanted = settings.apply(text)?;
+    let replaced = settings.replaced(text);
+    let change = super::rewritten(current, &wanted, Some(GRUB_DEFAULTS_BACKUP))?;
 
-    let wanted = settings.apply(&current)?;
-
-    let change = super::rewritten(&dir, name, &current, &wanted, Some(GRUB_DEFAULTS_BACKUP))?;
-
-    Ok(GrubEdit {
-        change,
-        replaced: settings.replaced(&current),
-    })
+    Ok(GrubEdit { change, replaced })
 }

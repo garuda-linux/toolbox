@@ -8,15 +8,14 @@ mod tests;
 use std::io;
 use std::path::Path;
 
-use toolbox_plan::{
-    KernelModule, MODPROBE_BLACKLIST, Toggle, blacklisted_modules, set_blacklisted,
-};
+use toolbox_plan::{KernelModule, MODPROBE_BLACKLIST, Toggle, set_blacklisted};
 
 use super::{FileChange, rewritten_with};
 use crate::secure;
 
 /// Adds `module` to the app's blacklist file or takes it out. Every other
-/// line of the file stays. The file goes when its last entry does.
+/// line of the file stays. The file goes when only the app wrote in it and
+/// its last entry does.
 ///
 /// # Errors
 ///
@@ -42,17 +41,14 @@ pub fn edit_modprobe_blacklist(
         }
     };
 
-    let current = secure::read_text(&dir, name)?.unwrap_or_default();
+    let current = secure::read_text(dir, name)?;
+    let wanted = set_blacklisted(current.text().unwrap_or_default(), module, wish);
 
-    let wanted = set_blacklisted(&current, module, wish);
-
-    rewritten_with(&current, &wanted, || {
-        if blacklisted_modules(&wanted).is_empty() {
-            secure::remove_file(&dir, name)?;
-            return Ok(FileChange::Removed);
+    rewritten_with(current, &wanted, |current| {
+        if wanted.is_empty() {
+            current.remove().map(|_| FileChange::Removed)
+        } else {
+            current.replace(&wanted, None).map(|_| FileChange::Written)
         }
-
-        secure::replace_system_file(&dir, name, wanted.as_bytes(), None)?;
-        Ok(FileChange::Written)
     })
 }

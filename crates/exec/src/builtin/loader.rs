@@ -22,16 +22,12 @@ pub(super) fn edit_loader_conf(
     let path = crate::sdboot::esp(root)?.loader_conf();
 
     let (dir, name) = secure::open_parent(root, path)?;
-    let current = secure::read_text(&dir, name)?;
-    let before = current.as_deref().unwrap_or_default();
-    let wanted = change.apply(before);
+    let current = secure::read_text(dir, name)?;
+    let wanted = change.apply(current.text().unwrap_or_default());
 
-    Ok(rewritten_with(before, &wanted, || {
-        // systemd-boot runs on its defaults without the file, so there is no
-        // old one to keep then.
-        let backup = current.as_deref().map(|old| (BACKUP, old.as_bytes()));
-
-        secure::replace_esp_file(&dir, name, wanted.as_bytes(), backup)?;
-        Ok(FileChange::Written)
+    Ok(rewritten_with(current, &wanted, |current| {
+        current
+            .replace_on_esp(&wanted, BACKUP)
+            .map(|()| FileChange::Written)
     })?)
 }

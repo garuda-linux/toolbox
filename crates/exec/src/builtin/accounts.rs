@@ -3,6 +3,7 @@
 //! request on the wire is all the helper can trust.
 
 mod groups;
+mod half_moved;
 mod marked;
 mod mounted;
 mod movable;
@@ -23,6 +24,7 @@ use toolbox_plan::{
 };
 
 use self::groups::{require_member, require_user_group};
+pub(super) use self::half_moved::check_home_move;
 use self::marked::{Found, KeptAccountError, find};
 use crate::apply::EventSink;
 use crate::report::{failure, note};

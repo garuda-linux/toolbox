@@ -9,6 +9,7 @@ use std::io;
 use std::path::Path;
 
 use rustix::fs::Mode;
+use toolbox_fs::UnsyncedError;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, FetchRefusal, Fingerprint, StepId};
 
@@ -103,7 +104,8 @@ pub fn write_real(
         current.as_str().as_bytes(),
         &root_owned.replace(),
     )?
-    .synced()?;
+    .synced()
+    .map_err(|UnsyncedError(error)| io::Error::from(error))?;
     toolbox_fs::replace_at(
         &dir,
         name,
@@ -111,11 +113,12 @@ pub fn write_real(
         &attributes.replace(),
     )?
     .synced()
-    .map_err(WriteError::Unsynced)?;
+    .map_err(|UnsyncedError(error)| WriteError::Unsynced(error.into()))?;
     Ok(Replaced::Written)
 }
 
-/// The message names the real path, as what a link leads to is what gets written.
+/// The message names the real path, as what a link leads to is what gets
+/// written.
 pub fn execute(
     root: &Path,
     step: StepId,

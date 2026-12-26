@@ -259,22 +259,29 @@ fn resolve_pair(
         Err(error) => return Err(error.into()),
     };
 
-    if copied.fingerprint() != merge.choice().copy
-        || current.as_ref().map(ConfigText::fingerprint) != merge.choice().resolution.current()
-    {
+    if copied.fingerprint() != merge.choice().copy {
         return Err(WriteError::Changed.into());
     }
 
-    let (wanted, mark) = match &merge.choice().resolution {
-        Resolution::KeepCurrent { current: _ } => {
-            secure::unlink(&dir, copy_name)?;
-            return synced(&dir, Resolved::Removed);
-        }
-        Resolution::TakeCopy { current: mark } => (&copied, *mark),
-        Resolution::Merged {
-            text,
-            current: mark,
-        } => (text, Some(*mark)),
+    let wanted = match &merge.choice().resolution {
+        Resolution::KeepCurrent { current: _ } => None,
+        Resolution::TakeCopy { current: _ } => Some(&copied),
+        Resolution::Merged { text, current: _ } => Some(text),
+    };
+
+    // A run that was cut off wrote the file and left the copy.
+    if wanted.is_some() && current.as_ref() == wanted {
+        secure::unlink(&dir, copy_name)?;
+        return synced(&dir, Resolved::Removed);
+    }
+
+    if current.as_ref().map(ConfigText::fingerprint) != merge.choice().resolution.current() {
+        return Err(WriteError::Changed.into());
+    }
+
+    let Some(wanted) = wanted else {
+        secure::unlink(&dir, copy_name)?;
+        return synced(&dir, Resolved::Removed);
     };
 
     if let Some(command) = merge.syntax_check() {
@@ -285,7 +292,7 @@ fn resolve_pair(
         }
     }
 
-    let Some(mark) = mark else {
+    let Some(mark) = merge.choice().resolution.current() else {
         rustix::fs::renameat_with(&dir, copy_name, &dir, name, RenameFlags::NOREPLACE)
             .map_err(io::Error::from)?;
         return synced(&dir, Resolved::Moved);

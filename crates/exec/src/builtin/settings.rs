@@ -15,14 +15,8 @@ use toolbox_plan::{
     OLD_WIFI_BACKEND_CONFIG, ShellPath, Toggle, WIFI_BACKEND_CONFIG, WifiBackend,
 };
 
+use super::{FileChange, saved};
 use crate::secure;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileChange {
-    Written,
-    Removed,
-    Unchanged,
-}
 
 /// # Errors
 ///
@@ -43,13 +37,13 @@ pub fn shell_is_listed(root: &Path, shell: &ShellPath) -> io::Result<bool> {
 pub fn write_dns_config(root: &Path, provider: DnsProvider) -> io::Result<FileChange> {
     let dir = secure::open_dir(root, Path::new(NETWORKMANAGER_CONF_D))?;
 
-    match provider.config() {
-        Some(content) => {
-            secure::replace_system_file(&dir, DNS_CONFIG, content.as_bytes(), None)?;
-            Ok(FileChange::Written)
-        }
-        None => Ok(removed(secure::remove_file(&dir, DNS_CONFIG)?)),
-    }
+    saved(provider.config().map_or_else(
+        || secure::remove_unread(&dir, &[DNS_CONFIG]).map(removed),
+        |content| {
+            secure::replace_unread(&dir, DNS_CONFIG, content.as_bytes(), None)
+                .map(|_| FileChange::Written)
+        },
+    ))
 }
 
 /// # Errors
@@ -60,14 +54,16 @@ pub fn write_wifi_backend(root: &Path, backend: WifiBackend) -> io::Result<FileC
     let dir = secure::open_dir(root, Path::new(NETWORKMANAGER_CONF_D))?;
 
     if let Some(content) = backend.config() {
-        secure::replace_system_file(&dir, WIFI_BACKEND_CONFIG, content.as_bytes(), None)?;
-        return Ok(FileChange::Written);
+        return saved(
+            secure::replace_unread(&dir, WIFI_BACKEND_CONFIG, content.as_bytes(), None)
+                .map(|_| FileChange::Written),
+        );
     }
 
-    let current = secure::remove_file(&dir, WIFI_BACKEND_CONFIG)?;
-    let old = secure::remove_file(&dir, OLD_WIFI_BACKEND_CONFIG)?;
+    // The Console names the last one, which a failure then leaves as it was.
+    let files = [OLD_WIFI_BACKEND_CONFIG, WIFI_BACKEND_CONFIG];
 
-    Ok(removed(current || old))
+    saved(secure::remove_unread(&dir, &files).map(removed))
 }
 
 /// Creates the folder and the file when they are missing.
@@ -83,10 +79,10 @@ pub fn set_garuda_update_flag(
 ) -> io::Result<FileChange> {
     let (folder, name) = secure::split(GARUDA_UPDATE_CONFIG)?;
     let dir = secure::create_dirs(root, folder)?;
-    let current = secure::read_text(&dir, name)?.unwrap_or_default();
-    let wanted = flag.set(&current, wish);
+    let current = secure::read_text(dir, name)?;
+    let wanted = flag.set(current.text().unwrap_or_default(), wish);
 
-    super::rewritten(&dir, name, &current, &wanted, None)
+    super::rewritten(current, &wanted, None)
 }
 
 const fn removed(any: bool) -> FileChange {

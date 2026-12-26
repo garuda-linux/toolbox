@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 mod text;
+mod write;
 
 use std::ffi::CString;
 use std::fs::File;
@@ -15,10 +16,11 @@ use std::path::{Component, Path, PathBuf};
 
 use rustix::fs::{AtFlags, FileType, Gid, Mode, OFlags, ResolveFlags, Uid};
 use rustix::io::Errno;
-use toolbox_fs::{Backup, Owner, Permissions, Replace};
+use toolbox_fs::{Owner, Permissions, Replace};
 use toolbox_plan::MAX_CONFIG_BYTES;
 
-pub use self::text::read_text;
+pub use self::text::{SystemText, read_text};
+pub use self::write::{SaveError, remove_unread, replace_unread};
 
 pub const DIR_FLAGS: OFlags = OFlags::DIRECTORY
     .union(OFlags::RDONLY)
@@ -37,23 +39,6 @@ const DIR_MODE: Mode = Mode::RWXU
     .union(Mode::XGRP)
     .union(Mode::ROTH)
     .union(Mode::XOTH);
-
-/// A system file the helper writes: mode 0644 whatever the umask, so
-/// pacman run as any user can read it.
-const SYSTEM_FILE: Replace<'static> = Replace::new(Permissions::Exactly(
-    Mode::RUSR
-        .union(Mode::WUSR)
-        .union(Mode::RGRP)
-        .union(Mode::ROTH),
-));
-
-/// FAT refuses `chmod` under a `fmask`, so its mount decides the mode.
-const ESP_FILE: Replace<'static> = Replace::new(Permissions::Umask(
-    Mode::RUSR
-        .union(Mode::WUSR)
-        .union(Mode::RGRP)
-        .union(Mode::ROTH),
-));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
@@ -241,23 +226,7 @@ pub fn open_parent(root: &Path, path: &'static str) -> io::Result<(OwnedFd, &'st
     Ok((open_dir(root, folder)?, name))
 }
 
-/// Removes `name` from `dir`. A symlink is removed itself, never its
-/// target. Returns whether there was something to remove.
-///
-/// # Errors
-///
-/// When `name` exists but cannot be removed.
-pub fn remove_file(dir: &OwnedFd, name: &str) -> io::Result<bool> {
-    let removed = unlink(dir, name)?;
-
-    if removed {
-        rustix::fs::fsync(dir)?;
-    }
-
-    Ok(removed)
-}
-
-/// [`remove_file`] without the sync, for a caller that tells its failure
+/// [`remove_unread`] without the sync, for a caller that tells its failure
 /// apart.
 pub fn unlink(dir: &OwnedFd, name: &str) -> io::Result<bool> {
     plain_name(name)?;
@@ -267,49 +236,6 @@ pub fn unlink(dir: &OwnedFd, name: &str) -> io::Result<bool> {
         Err(Errno::NOENT) => Ok(false),
         Err(error) => Err(error.into()),
     }
-}
-
-/// Replaces `name` in `dir` with `content` as a [`SYSTEM_FILE`], keeping the
-/// old file as `backup` when one is named.
-///
-/// # Errors
-///
-/// When the write or the sync of the folder fails.
-pub fn replace_system_file(
-    dir: &OwnedFd,
-    name: &str,
-    content: &[u8],
-    backup: Option<&str>,
-) -> io::Result<Backup> {
-    plain_name(name)?;
-    backup.map_or(Ok(()), plain_name)?;
-
-    let how = backup.map_or(SYSTEM_FILE, |backup| SYSTEM_FILE.with_backup(backup));
-
-    toolbox_fs::replace_at(dir, name, content, &how)?.synced()
-}
-
-/// FAT has no hard links, so `old` becomes the backup as a copy.
-///
-/// # Errors
-///
-/// When a write or the sync of the folder fails.
-pub fn replace_esp_file(
-    dir: &OwnedFd,
-    name: &str,
-    content: &[u8],
-    backup: Option<(&str, &[u8])>,
-) -> io::Result<()> {
-    plain_name(name)?;
-
-    if let Some((backup, old)) = backup {
-        plain_name(backup)?;
-        toolbox_fs::replace_at(dir, backup, old, &ESP_FILE)?.synced()?;
-    }
-
-    toolbox_fs::replace_at(dir, name, content, &ESP_FILE)?
-        .synced()
-        .map(drop)
 }
 
 /// # Errors

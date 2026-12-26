@@ -287,3 +287,15 @@ fn a_config_that_is_not_text_is_left_alone() {
     set_garuda_update_flag(root.path(), GarudaUpdateFlag::UpdateAur, Toggle::On).unwrap_err();
     assert_eq!(fs::read(config).unwrap(), [0xff_u8, 0xfe_u8]);
 }
+
+/// A folder in place of the older drop-in fails its removal.
+#[test]
+fn an_older_backend_drop_in_that_stays_keeps_the_other_one_too() {
+    let (root, conf_d) = system_with_network_manager();
+    fs::create_dir_all(conf_d.join("20_wifi_backend_rani.conf/filled")).unwrap();
+    write_wifi_backend(root.path(), WifiBackend::Iwd).unwrap();
+
+    write_wifi_backend(root.path(), WifiBackend::WpaSupplicant).unwrap_err();
+
+    assert!(conf_d.join("20_wifi_backend_toolbox.conf").exists());
+}

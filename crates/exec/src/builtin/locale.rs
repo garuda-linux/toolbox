@@ -7,7 +7,6 @@
 mod tests;
 
 use std::io;
-use std::os::fd::OwnedFd;
 use std::path::Path;
 
 use toolbox_plan::{
@@ -46,7 +45,8 @@ pub fn edit_locale_gen(root: &Path, entry: &LocaleEntry, wish: Toggle) -> io::Re
 pub fn set_system_locale(root: &Path, locale: &LocaleName) -> io::Result<SystemLocaleChange> {
     if !is_builtin_locale(locale) {
         let (dir, name) = secure::open_parent(root, LOCALE_GEN)?;
-        let enabled = LocaleEntry::enabled_in(&read(&dir, name)?);
+        let enabled =
+            LocaleEntry::enabled_in(secure::read_text(dir, name)?.text().unwrap_or_default());
 
         if !enabled.iter().any(|entry| entry.provides(locale)) {
             return Ok(SystemLocaleChange::NotEnabled);
@@ -64,13 +64,8 @@ where
     F: FnOnce(&str) -> String,
 {
     let (dir, name) = secure::open_parent(root, file)?;
-    let current = read(&dir, name)?;
-    let wanted = change(&current);
+    let current = secure::read_text(dir, name)?;
+    let wanted = change(current.text().unwrap_or_default());
 
-    super::rewritten(&dir, name, &current, &wanted, None)
-}
-
-/// A missing file reads as empty: the edit then creates it.
-fn read(dir: &OwnedFd, name: &str) -> io::Result<String> {
-    Ok(secure::read_text(dir, name)?.unwrap_or_default())
+    super::rewritten(current, &wanted, None)
 }

@@ -12,10 +12,11 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::Path;
 
 use rustix::fs::{Access, AtFlags, CWD, accessat};
-use toolbox_fs::{Mode, Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace, UnsyncedError};
 use toolbox_plan::{Fingerprint, HomeWrite, MAX_CONFIG_BYTES};
 
-use super::user_config::{NEW_FILE, resolve};
+use super::FileChange;
+use super::user_config::{replace, resolve};
 
 /// Backups stay readable by the user alone: config files may hold keys.
 const BACKUP: Replace<'static> = Replace::new(Permissions::Exactly(Mode::RUSR.union(Mode::WUSR)));
@@ -36,7 +37,7 @@ pub enum HomeFileError {
 ///
 /// When the file is missing, changed since it was read, or cannot be
 /// read or written.
-pub fn write_home_file(home: &Path, write: &HomeWrite) -> Result<(), HomeFileError> {
+pub fn write_home_file(home: &Path, write: &HomeWrite) -> Result<FileChange, HomeFileError> {
     let target = resolve(&home.join(write.path.as_str()))?;
     let current = toolbox_fs::read_whole(&target, MAX_CONFIG_BYTES)?;
 
@@ -58,13 +59,9 @@ pub fn write_home_file(home: &Path, write: &HomeWrite) -> Result<(), HomeFileErr
             .create(folder)?;
     }
 
-    toolbox_fs::replace(&backup, &current, &BACKUP)?.synced()?;
+    toolbox_fs::replace(&backup, &current, &BACKUP)?
+        .synced()
+        .map_err(|UnsyncedError(error)| io::Error::from(error))?;
 
-    toolbox_fs::replace(
-        &target,
-        write.content.as_str().as_bytes(),
-        &NEW_FILE.keeping_mode(),
-    )?
-    .synced()?;
-    Ok(())
+    Ok(replace(&target, write.content.as_str().as_bytes())?)
 }
