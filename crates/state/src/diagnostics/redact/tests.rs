@@ -1,3 +1,7 @@
+mod dropped;
+mod mixed;
+mod written;
+
 use super::{Known, KnownUser, redact};
 
 /// `journalctl -e`, `dmesg --color=always` and `/var/log/pacman.log` of
@@ -9,6 +13,14 @@ const PACMAN_LOG: &str = include_str!("../fixtures/installed/pacman.log");
 
 const HOST: &str = "lima-garuda-toolbox-it";
 const MAC: &str = "52:55:55:1e:44:5b";
+const UUID: &str = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+
+fn ada() -> Known {
+    Known {
+        user: KnownUser::Named("ada".to_owned()),
+        ..lima()
+    }
+}
 
 fn lima() -> Known {
     Known {
@@ -71,8 +83,11 @@ fn contacted(written: &str) -> String {
         .unwrap()
         .replace("139.162.152.20:123", written);
 
-    let redacted = redact(&line, &lima()).into_text();
-    let (_, rest) = redacted.split_once("Contacted time server ").unwrap();
+    let redacted = redact(&line, &lima());
+    let (_, rest) = redacted
+        .text()
+        .split_once("Contacted time server ")
+        .unwrap();
 
     rest.strip_suffix(" (2.arch.pool.ntp.org).")
         .unwrap()
@@ -202,7 +217,8 @@ fn a_name_serial_or_hardware_address_goes_at_the_end_of_a_sentence() {
     for value in [HOST, "user", MAC, "PF3XYZ12"] {
         for end in [".", ":", ": gone"] {
             let line = line.replace("192.168.5.3.", &format!("{value}{end}"));
-            let redacted = redact(&line, &known).into_text();
+            let redacted = redact(&line, &known);
+            let redacted = redacted.text();
 
             assert!(redacted.ends_with(&format!(">{end}")), "{redacted}");
         }
@@ -216,7 +232,7 @@ fn inserted_values_get_stable_numbered_placeholders() {
     let (first, rest) = DMESG.split_once('\n').unwrap();
     let inserted = format!(
         "{first}\nfrom 2a01:4f8:c0c:1234::1 and 2001:db8::1 and ::1\n\
-         disk 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0 serial PF3XYZ12\n\
+         disk {UUID} serial PF3XYZ12\n\
          again 2a01:4f8:c0c:1234::1 then 8.8.4.4\n{rest}"
     );
 
@@ -250,6 +266,27 @@ fn a_name_inside_a_word_stays() {
     assert_eq!(redacted.total(), 1);
 }
 
+/// Signs also stand in names and addresses, so a joiner between two of
+/// them splits one too.
+#[test]
+fn a_value_split_by_joiners_is_redacted() {
+    let known = Known {
+        user: KnownUser::Named("ada_-b".to_owned()),
+        ..Known::default()
+    };
+
+    for (text, clean) in [
+        ("for a\u{200d}da_-b", "for <user>"),
+        ("for a\u{200d}\u{200d}da_-b", "for <user>"),
+        ("for a\u{200b}\u{200d}da_-b", "for <user>"),
+        ("for ada_\u{200d}-b", "for <user>"),
+        ("\u{200d}ada_-b\u{200d}", "<user>"),
+        ("from 2a01:4f8:\u{200d}:1", "from <ip-1>"),
+    ] {
+        assert_eq!(redact(text, &known).text(), clean, "{text:?}");
+    }
+}
+
 #[test]
 fn a_user_name_nobody_could_read_is_told() {
     let known = Known {
@@ -259,19 +296,4 @@ fn a_user_name_nobody_could_read_is_told() {
 
     assert!(redact(JOURNAL, &known).user_unread());
     assert!(!redact(JOURNAL, &lima()).user_unread());
-}
-
-/// A value too large for a pattern is still redacted, as a plain match.
-#[test]
-fn a_name_too_large_for_a_pattern_is_still_redacted() {
-    let user = "a".repeat(1 << 22);
-    let known = Known {
-        user: KnownUser::Named(user.clone()),
-        ..Known::default()
-    };
-
-    let redacted = redact(&format!("login {user} done"), &known);
-
-    assert_eq!(redacted.text(), "login <user> done");
-    assert_eq!(redacted.total(), 1);
 }

@@ -2,6 +2,7 @@
 //! Linux's news. Both are fixed addresses, nothing is built from input.
 
 use serde::{Deserialize, Serialize};
+use toolbox_plan::WebUrl;
 
 /// Each host spelled once, so a feed's address and the host its transport
 /// is pinned to cannot drift apart.
@@ -50,17 +51,19 @@ impl Source {
         }
     }
 
-    pub const fn page(self) -> &'static str {
+    pub const fn page(self) -> WebUrl {
         match self {
-            Self::Garuda => "https://forum.garudalinux.org/c/announcements/16",
-            Self::Arch => "https://archlinux.org/news/",
+            Self::Garuda => {
+                const { WebUrl::from_static(concat!("https://", garuda!(), "/c/announcements/16")) }
+            }
+            Self::Arch => const { WebUrl::from_static(concat!("https://", arch!(), "/news/")) },
         }
     }
 
     pub const fn post_prefix(self) -> &'static str {
         match self {
-            Self::Garuda => "https://forum.garudalinux.org/",
-            Self::Arch => "https://archlinux.org/news/",
+            Self::Garuda => concat!("https://", garuda!(), "/"),
+            Self::Arch => concat!("https://", arch!(), "/news/"),
         }
     }
 

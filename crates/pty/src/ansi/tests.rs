@@ -1,4 +1,4 @@
-use super::{ESCAPE, strip_ansi};
+use super::{ESCAPE, cut_ansi, strip_ansi};
 
 /// What `script(1)` caught of pacman asking about a conflict and about a
 /// provider, colours, cursor codes and carriage returns included.
@@ -11,6 +11,14 @@ fn ansi_is_stripped() {
     assert_eq!(strip_ansi("\u{1b}]0;title\u{7}text"), "text");
     assert_eq!(strip_ansi("plain"), "plain");
     assert_eq!(strip_ansi("\u{1b}"), "");
+}
+
+#[test]
+fn a_cut_sequence_leaves_its_escape_character() {
+    assert_eq!(
+        cut_ansi("x\u{1b}[5Cada\u{7}\u{1b}]0;title"),
+        "x\u{1b}ada\u{7}\u{1b}"
+    );
 }
 
 #[test]

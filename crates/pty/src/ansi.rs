@@ -26,17 +26,25 @@ pub fn is_plain_text_char(character: char) -> bool {
 /// one would still drive the terminal that shows it.
 #[must_use = "the stripped text is returned, the input is unchanged"]
 pub fn strip_ansi(text: &str) -> String {
+    let mut out = cut_ansi(text);
+
+    out.retain(is_plain_text_char);
+    out
+}
+
+/// `text` with every escape sequence cut down to its ESC byte.
+///
+/// For a reader who must know that two words were apart: `x` and `ada`
+/// with a cursor movement between them are not `xada`.
+#[must_use = "the cut text is returned, the input is unchanged"]
+pub fn cut_ansi(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars();
 
     while let Some(ch) = chars.next() {
+        out.push(ch);
         if ch == ESCAPE {
             read_escape(&mut chars);
-            continue;
-        }
-
-        if is_plain_text_char(ch) {
-            out.push(ch);
         }
     }
 

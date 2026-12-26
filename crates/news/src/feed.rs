@@ -13,6 +13,7 @@ use quick_xml::Reader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::Event;
 use serde::{Deserialize, Serialize};
+use toolbox_plan::WebUrl;
 use toolbox_text::OutsideText;
 
 use crate::Source;
@@ -20,7 +21,7 @@ use crate::Source;
 /// The feed lists the newest first, Home shows a few of them.
 pub const MAX_POSTS: usize = 10;
 const TITLE_CHARS: usize = 200;
-const LINK_CHARS: usize = 2048;
+const MAX_FIELD_BYTES: usize = 8192;
 /// An item names one or two categories, more are not read.
 const MAX_CATEGORIES: usize = 8;
 
@@ -28,7 +29,7 @@ const MAX_CATEGORIES: usize = 8;
 pub struct Post {
     pub title: OutsideText,
     /// Only a link into its source's site, `None` for any other.
-    pub link: Option<String>,
+    pub link: Option<WebUrl>,
     /// `None` when the feed gave no valid date. Whole seconds on disk.
     #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
     pub published: Option<Timestamp>,
@@ -145,7 +146,7 @@ impl Reading {
         };
 
         // Bounded while reading, so a huge field never builds up.
-        if target.len() < LINK_CHARS * 4 {
+        if target.len() < MAX_FIELD_BYTES {
             target.push_str(text);
         }
     }
@@ -198,11 +199,9 @@ fn post(item: &Item, source: Source) -> Option<Post> {
         return None;
     }
 
-    let link = item.link.trim();
-    let link = (link.starts_with(source.post_prefix())
-        && link.len() <= LINK_CHARS
-        && link.chars().all(|character| character.is_ascii_graphic()))
-    .then(|| link.to_owned());
+    let link = WebUrl::new(item.link.trim())
+        .ok()
+        .filter(|link| link.as_str().starts_with(source.post_prefix()) && link.as_str().is_ascii());
 
     let published = jiff::fmt::rfc2822::parse(item.date.trim())
         .ok()

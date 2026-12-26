@@ -1,5 +1,6 @@
 use parking_lot::Mutex;
 use serde_json::Value;
+use toolbox_plan::WebUrl;
 
 use super::{Paste, Transport, UploadError, upload, upload_with};
 use crate::RequestError;
@@ -58,8 +59,15 @@ fn a_created_paste_gives_the_link_with_the_key_and_the_delete_link() {
     assert_eq!(
         paste,
         Paste {
-            link: format!("https://bin.garudalinux.org/?{ID}#{}", secrets().fragment()),
-            delete_link: format!("https://bin.garudalinux.org/?pasteid={ID}&deletetoken={TOKEN}"),
+            link: WebUrl::new(format!(
+                "https://bin.garudalinux.org/?{ID}#{}",
+                secrets().fragment()
+            ))
+            .unwrap(),
+            delete_link: WebUrl::new(format!(
+                "https://bin.garudalinux.org/?pasteid={ID}&deletetoken={TOKEN}"
+            ))
+            .unwrap(),
         }
     );
 }
@@ -158,13 +166,6 @@ fn an_id_that_would_change_the_link_is_refused() {
             "{id}"
         );
     }
-
-    let answer = serde_json::json!({ "status": 0_u8, "id": ID, "deletetoken": "x y" });
-
-    assert_eq!(
-        upload_with(&Fake::answering(&answer.to_string()), "report", &secrets()),
-        Err(UploadError::BadAnswer)
-    );
 }
 
 #[test]
@@ -181,10 +182,11 @@ fn the_servers_url_field_is_ignored() {
     assert!(
         paste
             .link
+            .as_str()
             .starts_with("https://bin.garudalinux.org/?0123456789abcdef#")
     );
-    assert!(!paste.link.contains("evil"));
-    assert!(!paste.delete_link.contains("evil"));
+    assert!(!paste.link.as_str().contains("evil"));
+    assert!(!paste.delete_link.as_str().contains("evil"));
 }
 
 #[test]
@@ -215,8 +217,8 @@ fn no_answer_and_a_strange_answer_are_told_apart() {
 fn the_delete_link_names_the_paste_and_its_token_without_the_key() {
     let paste = upload_with(&Fake::answering(&created()), "report", &secrets()).unwrap();
 
-    assert!(!paste.delete_link.contains('#'));
-    assert!(!paste.delete_link.contains(&secrets().fragment()));
+    assert!(!paste.delete_link.as_str().contains('#'));
+    assert!(!paste.delete_link.as_str().contains(&secrets().fragment()));
 
     for token in ["", "a&pasteid=other", "a#b", "a/b", "a b", &"a".repeat(129)] {
         let answer = serde_json::json!({ "status": 0_u8, "id": ID, "deletetoken": token });

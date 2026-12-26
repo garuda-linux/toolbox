@@ -5,10 +5,12 @@ use core::time::Duration;
 use toolbox_https::http::HeaderName;
 use toolbox_https::http::header::CONTENT_TYPE;
 use toolbox_https::{RequestError, Rules};
+use toolbox_plan::protocol::RealRun;
 
 use crate::client::{HOST, Transport};
 
-/// Fits a large paste on a slow line, and keeps a dead server from holding the page.
+/// Fits a large paste on a slow line, and keeps a dead server from holding
+/// the page.
 const TIMEOUT: Duration = Duration::from_mins(2);
 
 /// A paste answer is one short JSON object.
@@ -25,7 +27,7 @@ pub struct PrivateBinTransport {
 
 impl PrivateBinTransport {
     #[must_use = "the transport does nothing until a request is sent"]
-    pub fn new() -> Self {
+    pub fn new(_real: RealRun) -> Self {
         Self {
             https: toolbox_https::Https::new(&Rules {
                 host: HOST,
@@ -33,12 +35,6 @@ impl PrivateBinTransport {
                 max_body_bytes: MAX_ANSWER_BYTES,
             }),
         }
-    }
-}
-
-impl Default for PrivateBinTransport {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

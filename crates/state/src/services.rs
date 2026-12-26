@@ -14,6 +14,9 @@ pub const SYSTEM_UNIT_FOLDER: &str = "/etc/systemd/system";
 /// The same for the user's units, below the home folder.
 pub const USER_UNIT_FOLDER: &str = ".config/systemd/user";
 
+/// Services, sockets and timers, the units a user starts and stops.
+const LISTED_TYPES: [&str; 3] = [".service", ".socket", ".timer"];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase", const_into_str)]
 pub enum ActiveState {
@@ -181,6 +184,11 @@ impl From<bool> for Reload {
             Self::Unsupported
         }
     }
+}
+
+/// Whether the page lists units of the type `unit` ends in.
+pub fn is_listed_type(unit: &str) -> bool {
+    LISTED_TYPES.iter().any(|suffix| unit.ends_with(suffix))
 }
 
 /// `Description=` of a unit file's `[Unit]` section, for a unit systemd

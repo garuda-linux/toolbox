@@ -22,7 +22,7 @@ mod suspend;
 pub mod testing;
 mod writer;
 
-pub use ansi::{Screen, is_plain_text_char, strip_ansi};
+pub use ansi::{Screen, cut_ansi, is_plain_text_char, strip_ansi};
 pub use cancel::{Signal, signal_group};
 pub use command::PtyCommand;
 pub use reader::Chunk;

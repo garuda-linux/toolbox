@@ -24,14 +24,6 @@ impl crate::Part for CategoryLocales {}
 impl crate::Part for EnabledLocales {}
 impl crate::Part for SupportedLocales {}
 
-impl crate::SetPart for EnabledLocales {
-    type Of = LocaleEntry;
-
-    fn set(&self) -> &BTreeSet<LocaleEntry> {
-        &self.0
-    }
-}
-
 /// The entries of a `SUPPORTED` file. Arch ships one `locale charset` per
 /// line, glibc's own file has `locale/charset \` lines below a variable
 /// name. Both are read.

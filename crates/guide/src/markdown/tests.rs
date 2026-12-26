@@ -1,3 +1,5 @@
+use toolbox_plan::WebUrl;
+
 use super::{Block, CalloutKind, Code, Image, Link, Span, Style, parse};
 
 fn plain(text: &str) -> Span {
@@ -80,7 +82,7 @@ fn links_tell_pages_anchors_and_web_addresses_apart() {
                 anchor: Some("grub".into())
             },
             Link::Anchor("steps".into()),
-            Link::Web("https://gitlab.com".into()),
+            Link::Web(WebUrl::from_static("https://gitlab.com")),
         ]
     );
     assert!(

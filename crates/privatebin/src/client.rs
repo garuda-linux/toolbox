@@ -1,4 +1,5 @@
-//! HTTP sits behind [`Transport`], so everything but the socket is tested without a network.
+//! HTTP sits behind [`Transport`], so everything but the socket is tested
+//! without a network.
 
 #[cfg(test)]
 mod tests;
@@ -8,6 +9,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 pub use toolbox_https::RequestError;
+use toolbox_plan::WebUrl;
 use toolbox_text::OutsideText;
 
 use crate::paste::{SealError, Secrets, seal};
@@ -44,15 +46,15 @@ pub trait Transport: Send + Sync {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Paste {
     /// Whoever has it can read the paste, since the key is in its fragment.
-    pub link: String,
+    pub link: WebUrl,
     /// Opening it deletes the paste before it expires. It has no key, so it
     /// cannot read the paste, only remove it.
-    pub delete_link: String,
+    pub delete_link: WebUrl,
 }
 
 impl fmt::Debug for Paste {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let address = self.link.split('#').next().unwrap_or_default();
+        let address = self.link.as_str().split('#').next().unwrap_or_default();
         f.debug_struct("Paste")
             .field("address", &address)
             .finish_non_exhaustive()
@@ -128,13 +130,15 @@ fn upload_with(
         return Err(UploadError::BadAnswer);
     }
 
+    let web = |link: String| WebUrl::new(link).map_err(|_no_link| UploadError::BadAnswer);
+
     Ok(Paste {
-        link: format!("{SERVER}/?{}#{}", answer.id, secrets.fragment()),
+        link: web(format!("{SERVER}/?{}#{}", answer.id, secrets.fragment()))?,
         // What PrivateBin's own page shows as "delete link" after a paste.
-        delete_link: format!(
+        delete_link: web(format!(
             "{SERVER}/?pasteid={}&deletetoken={}",
             answer.id, answer.deletetoken
-        ),
+        ))?,
     })
 }
 

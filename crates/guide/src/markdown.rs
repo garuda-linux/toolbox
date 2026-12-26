@@ -10,6 +10,7 @@ mod blocks;
 mod inline;
 
 pub use blocks::parse;
+use toolbox_plan::WebUrl;
 
 /// One block of a page, in reading order.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,7 +121,7 @@ pub enum Link {
     /// A heading of the same page.
     Anchor(String),
     /// An `http` or `https` address, for the browser.
-    Web(String),
+    Web(WebUrl),
 }
 
 impl Block {

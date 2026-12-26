@@ -1,3 +1,5 @@
+use toolbox_plan::WebUrl;
+
 use super::{FeedError, MAX_POSTS, TITLE_CHARS, parse};
 use crate::Source;
 
@@ -25,7 +27,7 @@ fn every_item_gives_its_title_link_and_date() {
 
     assert_eq!(posts[0].title, "Chaotic-AUR turns 8 years old today! 🎉");
     assert_eq!(
-        posts[0].link.as_deref(),
+        posts[0].link.as_ref().map(WebUrl::as_str),
         Some("https://forum.garudalinux.org/t/chaotic-aur-turns-8-years-old-today/49226")
     );
     assert_eq!(
@@ -190,8 +192,8 @@ fn an_arch_post_asks_for_a_step_by_its_title() {
     );
     assert!(posts.iter().all(|post| {
         post.link
-            .as_deref()
-            .is_some_and(|link| link.starts_with("https://archlinux.org/news/"))
+            .as_ref()
+            .is_some_and(|link| link.as_str().starts_with("https://archlinux.org/news/"))
     }));
 
     // The first post's link edited to point at the Garuda forum.

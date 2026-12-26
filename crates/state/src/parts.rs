@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use toolbox_plan::{
-    KernelModule, MergeCopy, PackageName, ShellPath, Toggle, UnitName, UserConfigEdit, UserName,
+    ConfigReload, EntryId, KernelModule, MergeCopy, PackageName, ShellPath, Toggle, UnitName,
+    UserConfigEdit, UserName,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -35,6 +37,23 @@ pub struct ListedUnits(pub BTreeSet<UnitName>);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListedUserUnits(pub BTreeSet<UnitName>);
 
+/// The units of one service manager that keep a mask from being set or lifted.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MaskLimits {
+    /// Masked in `/run`, where no unmask of the app reaches.
+    pub at_runtime: BTreeSet<UnitName>,
+    /// Their own file lies where systemd puts the mask's link.
+    pub own_files: BTreeSet<UnitName>,
+    /// Other names of units that are listed under their own.
+    pub aliases: BTreeSet<UnitName>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SystemMaskLimits(pub MaskLimits);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UserMaskLimits(pub MaskLimits);
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstalledPackages(pub BTreeSet<PackageName>);
 
@@ -63,10 +82,37 @@ pub struct CurrentShells(pub BTreeMap<UserName, ShellPath>);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AvailableShells(pub Vec<ShellPath>);
 
+/// An edit of a file in the user's home that a catalog entry offers, with what
+/// must read the file again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfferedConfig {
+    pub entry: EntryId,
+    pub edit: UserConfigEdit,
+    pub restart: BTreeSet<UnitName>,
+    pub reload: Option<ConfigReload>,
+}
+
+/// Every edit the toggle catalogs offer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OfferedConfigs {
+    pub configs: Arc<[OfferedConfig]>,
+    /// A catalog did not load, so its edits are missing here.
+    pub lacks_catalog: bool,
+}
+
 /// Whether each probed edit is on. An edit whose file could not be read
 /// is missing, so its change stays queued.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UserConfigStates(pub BTreeMap<UserConfigEdit, Toggle>);
+
+impl OfferedConfigs {
+    pub fn edits(&self) -> Vec<UserConfigEdit> {
+        self.configs
+            .iter()
+            .map(|config| config.edit.clone())
+            .collect()
+    }
+}
 
 impl crate::Part for CurrentShells {}
 
@@ -86,6 +132,10 @@ impl crate::Part for AvailableShells {}
 
 impl crate::Part for MaskedUnits {}
 
+impl crate::Part for SystemMaskLimits {}
+
+impl crate::Part for UserMaskLimits {}
+
 impl crate::Part for MergeCopies {}
 
 impl crate::Part for MaskedUserUnits {}
@@ -94,68 +144,6 @@ impl crate::Part for SyncPackages {}
 
 impl crate::Part for UnreadRepositories {}
 
+impl crate::Part for OfferedConfigs {}
+
 impl crate::Part for UserConfigStates {}
-
-impl crate::SetPart for MaskedUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for MaskedUserUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for OwnBlacklist {
-    type Of = KernelModule;
-
-    fn set(&self) -> &BTreeSet<KernelModule> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for EnabledUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for EnabledUserUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for ListedUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for ListedUserUnits {
-    type Of = UnitName;
-
-    fn set(&self) -> &BTreeSet<UnitName> {
-        &self.0
-    }
-}
-
-impl crate::SetPart for InstalledPackages {
-    type Of = PackageName;
-
-    fn set(&self) -> &BTreeSet<PackageName> {
-        &self.0
-    }
-}

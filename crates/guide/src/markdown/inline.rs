@@ -4,6 +4,7 @@
 use core::iter::Peekable;
 
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+use toolbox_plan::WebUrl;
 
 use super::{Image, Link, Span, Style};
 
@@ -186,8 +187,8 @@ fn resolve(address: &str) -> Option<Link> {
         return Some(Link::Anchor(anchor.to_owned()));
     }
 
-    if address.starts_with("https://") || address.starts_with("http://") {
-        return Some(Link::Web(address.to_owned()));
+    if let Ok(address) = WebUrl::new(address) {
+        return Some(Link::Web(address));
     }
 
     if address.contains(':') {

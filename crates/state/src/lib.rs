@@ -21,4 +21,4 @@ pub mod snapshot;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use snapshot::{Part, SetPart, Snapshot};
+pub use snapshot::{Part, Snapshot};
