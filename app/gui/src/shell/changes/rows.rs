@@ -89,6 +89,9 @@ fn row(
                         Outcome::Failed { step: _ } => {
                             tag(ui, &i18n::text(&ctx, "change-unfinished"), Tone::Warning);
                         }
+                        Outcome::Started => {
+                            tag(ui, &i18n::text(&ctx, "change-cut-off"), Tone::Warning);
+                        }
                         Outcome::NotRun => {
                             tag(ui, &i18n::text(&ctx, "change-not-run"), Tone::Neutral);
                         }

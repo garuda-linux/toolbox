@@ -15,7 +15,7 @@ use toolbox_system::{DryRunRepair, ProbeError, RepairSource};
 use super::{BootRepair, BootRepairSetup};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanOwner as _};
 use crate::testing::until;
 
 #[derive(Default)]

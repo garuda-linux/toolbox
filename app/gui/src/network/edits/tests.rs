@@ -10,7 +10,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::network::{Address, Network};
 use crate::page::PageId;
-use crate::page_service::{Answer, Owner, PageService as _, Run};
+use crate::page_service::{Answer, Owner, PageService as _, PlanOwner as _, Run};
 use crate::refused::Refused;
 
 #[test]

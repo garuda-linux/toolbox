@@ -67,7 +67,7 @@ pub fn all(ctx: &Context, context: &PageContext<'_>) -> Vec<Row> {
     let queue = queue_shown(ctx);
 
     pages
-        .chain(UiCommand::ACTIONS)
+        .chain(UiCommand::actions())
         .chain(review)
         .filter(|command| *command != UiCommand::OpenPalette)
         .filter(|command| command.works_with(queue))
@@ -92,7 +92,7 @@ pub fn found(ctx: &Context, context: &PageContext<'_>, needle: &Needle) -> [Opti
         .into_iter()
         .partition(|row| row.section == Section::Pages);
 
-    <[Vec<Row>; 2]>::from((pages, commands)).map(|rows| ranked(rows, needle))
+    [ranked(pages, needle), ranked(commands, needle)]
 }
 
 /// The guide's pages, but not one named as the page of the app it is about,

@@ -11,7 +11,7 @@ use toolbox_system::pkexec::HelperError;
 
 use super::{Configs, Machine, configs, configs_on, is_editor, only, settle};
 use crate::configs::jobs::{problem_of, stopped};
-use crate::page_service::PageService as _;
+use crate::page_service::{PageService as _, PlanOwner as _};
 use crate::testing::until;
 
 /// The helper's sentence is a code the window words, and only the words the

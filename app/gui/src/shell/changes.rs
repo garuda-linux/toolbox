@@ -100,19 +100,20 @@ fn count_words(ctx: &Context, count: usize, applying: bool) -> Cow<'static, str>
     i18n::text_with(ctx, id, &[("count", Arg::from(count))])
 }
 
-/// The least width [`inline`] takes: Review as its icon, and Apply. The
-/// count gives way.
-pub(super) fn inline_least(ui: &Ui, queued: Queued<'_>) -> f32 {
+/// The least width [`inline`] takes: Review as its icon, and Apply while the
+/// list is closed. The count gives way.
+pub(super) fn inline_least(ui: &Ui, queued: Queued<'_>, state: &ChangesState) -> f32 {
     if queued.changes.is_empty() || queued.running {
         0.0
     } else {
-        Look::Icon.group_width(ui, Toggle::Review, true)
+        Look::Icon.group_width(ui, Toggle::Review, !state.open)
     }
 }
 
 /// In the Console's header while it is open, so nothing floats over the
 /// rows above it: the count, Review and Apply. Review draws as its icon and
-/// the count goes where they would not fit, as in the footer.
+/// the count goes where they would not fit, as in the footer. A click on
+/// Apply here closes the open list, which would drop the Apply again.
 pub(super) fn inline(
     ui: &mut Ui,
     queued: Queued<'_>,
@@ -125,11 +126,12 @@ pub(super) fn inline(
     }
 
     let ctx = ui.ctx().clone();
-    let look = Look::fitting(ui, Toggle::Review, true);
+    let apply_shown = !state.open;
+    let look = Look::fitting(ui, Toggle::Review, apply_shown);
     let buttons = if queued.running {
         0.0
     } else {
-        ui.spacing().item_spacing.x + look.group_width(ui, Toggle::Review, true)
+        ui.spacing().item_spacing.x + look.group_width(ui, Toggle::Review, apply_shown)
     };
 
     let room = ui.available_width() - buttons;
@@ -143,10 +145,11 @@ pub(super) fn inline(
         return;
     }
 
-    let review = review_button(ui, state, look);
-    let apply = apply_button(ui, queued.held, commands);
+    let mut rect = review_button(ui, state, look).rect;
+    if apply_shown {
+        rect |= apply_button(ui, queued.held, commands).rect;
+    }
 
-    let rect = apply.rect.union(review.rect);
     arrival::shield(ui, rect, "console");
     overlays(&ctx, (rect, ui.layer_id()), queued, state, commands);
 }

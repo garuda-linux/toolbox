@@ -1,24 +1,15 @@
-//! What the question shows is kept until it is answered, so the text
-//! that goes out is the text the user read, even while a plan writes on.
+//! The menu of the Console's output, and the upload of it.
 
 use std::sync::Arc;
 
 use egui::{Id, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{menu_button, menu_item};
-use toolbox_state::diagnostics::Redacted;
 
 use crate::command::{CommandSender, ConsoleCommand};
 use crate::console::{Console, Status};
 use crate::i18n;
 use crate::share::view::{self as share, Question, ShareView, Subject};
-
-#[derive(Clone, Debug, Default)]
-struct Asking {
-    question: Option<Question>,
-    /// Shared, as egui hands temp data out by clone every frame.
-    shareable: Arc<Redacted>,
-}
 
 fn asking_id() -> Id {
     Id::unique("toolbox_gui::console::share")
@@ -56,11 +47,7 @@ pub(super) fn menu(ui: &mut Ui, console: &Console, commands: &CommandSender) {
         });
 
         if sharing.inner.clicked() {
-            let asking = Asking {
-                question: Some(Question::Upload),
-                shareable: Arc::new(console.shareable_output()),
-            };
-
+            let asking = Some(Question::Upload(Arc::new(console.shareable_output())));
             ctx.data_mut(|data| data.insert_temp(asking_id(), asking));
         }
 
@@ -84,17 +71,15 @@ pub(super) fn share(ui: &mut Ui, console: &Console, commands: &CommandSender) {
         hide: ConsoleCommand::HideShare.into(),
     };
 
-    let mut asking: Asking = ctx.data(|data| data.get_temp(asking_id()).unwrap_or_default());
-    if share::row(ui, &view, &mut asking.question) {
+    let mut asking: Option<Question> =
+        ctx.data(|data| data.get_temp(asking_id()).unwrap_or_default());
+
+    if share::row(ui, &view, &mut asking) {
         ui.add_space(ui.tokens().sizes.control_gap);
     }
 
-    if share::ask(&ctx, &view, &asking.shareable, &mut asking.question) {
-        commands.send(ConsoleCommand::Share(asking.shareable.text().to_owned()));
-    }
-
-    if asking.question.is_none() {
-        asking.shareable = Arc::default();
+    if let Some(text) = share::ask(&ctx, &view, &mut asking) {
+        commands.send(ConsoleCommand::Share(text));
     }
 
     ctx.data_mut(|data| data.insert_temp(asking_id(), asking));

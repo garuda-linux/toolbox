@@ -3,7 +3,6 @@
 //! Diagnostics report's does, by the same setting.
 
 use toolbox_core::features::maintenance::page::upgrader;
-use toolbox_core::features::packages::mirror::retry_after_upgrade;
 use toolbox_gui_kit::toasts;
 
 use super::App;
@@ -26,17 +25,14 @@ impl App {
     }
 
     /// The update syncs the databases with the mirror, with the upgrader
-    /// the app uses everywhere else, then the same install runs again.
+    /// the app uses everywhere else, then a lone install runs again.
     fn update_and_retry(&mut self) {
-        let Some(packages) = self.console.mirror_retry().cloned() else {
+        let Some(retry) = self.console.mirror_retry().cloned() else {
             return;
         };
 
         let upgrader = upgrader(&self.seen, self.services.home.garuda_update());
-        if self
-            .run_at_once(retry_after_upgrade(packages, upgrader))
-            .is_none()
-        {
+        if self.run_at_once(retry.plan(upgrader)).is_none() {
             self.console.set_refusal(Some(ConsoleRefusal::Busy));
         }
     }
@@ -51,7 +47,7 @@ impl App {
         if let Some(paste) =
             paste.filter(|_| done && self.prefs.setup.settings.diagnostics.copy_to_clipboard)
         {
-            ctx.copy_text(paste.link.clone());
+            ctx.copy_text(paste.link.to_string());
             self.toasts
                 .add(toasts::Kind::Info, i18n::text(ctx, "share-link-copied"));
         }

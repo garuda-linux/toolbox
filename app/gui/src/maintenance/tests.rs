@@ -21,7 +21,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService as _};
+use crate::page_service::{Answer, Handled, PageService as _, PlanOwner as _};
 use crate::testing::{poll, until};
 
 const MIRRORS: &str = "Server = https://cdn-mirror.chaotic.cx/$repo/$arch\n";

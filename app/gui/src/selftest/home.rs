@@ -5,6 +5,10 @@
 //! window while the queue is held, as `queue apply` in a terminal holds it.
 
 use egui::Key;
+use toolbox_core::features::maintenance::{Task, queue};
+use toolbox_core::{ChangeSet, SavedChanges, planned};
+use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 
 use super::step::Step;
 
@@ -54,7 +58,8 @@ pub fn steps() -> Vec<Step> {
 }
 
 /// The window opens while the suite holds the queue. Apply waits and says
-/// why, and the banner goes once the suite lets go of the queue.
+/// why, and the banner goes once the suite lets go of the queue. The change of
+/// [`cut_run`] comes back marked.
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn held_steps() -> Vec<Step> {
     vec![
@@ -68,5 +73,24 @@ pub fn held_steps() -> Vec<Step> {
         Step::ReleaseQueue,
         Step::WaitGone(HELD),
         Step::Shot("home-queue-back"),
+        Step::WaitContaining("change queued"),
+        Step::click("Review"),
+        Step::wait("Cut off"),
+        Step::Shot("home-cut-off"),
     ]
+}
+
+/// The queue a `queue apply` leaves that was killed in its first step.
+pub fn cut_run() -> SavedChanges {
+    let mut changes = ChangeSet::default();
+    queue(
+        Task::CleanPackageCache,
+        Toggle::On,
+        &mut changes,
+        &Snapshot::default(),
+    );
+
+    let (_, owners) = planned(&changes);
+    changes.started(&owners);
+    changes.to_saved()
 }

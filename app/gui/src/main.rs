@@ -233,7 +233,7 @@ fn system_snapshot(
     catalogs: &Catalogs,
     mode: Mode,
 ) -> snapshot::SnapshotHandle {
-    let sources = ports::snapshot_sources(mode).with_config_edits(catalogs.config_edits());
+    let sources = ports::snapshot_sources(mode).with_configs(catalogs.configs());
 
     let wake = toolbox_gui::waking::repaint(ctx.clone());
     snapshot::spawn(handle, wake, move || probe_snapshot(&sources))

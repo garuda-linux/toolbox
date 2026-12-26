@@ -97,8 +97,8 @@ fn with_desk() -> (Harness<'static, App>, Arc<Arrivals>) {
 }
 
 fn ask(arrivals: &Arrivals, question: Question) -> oneshot::Receiver<Result<Answered, Refusal>> {
-    let (answer, answered) = oneshot::channel();
-    arrivals.ask(Ask { question, answer });
+    let (ask, answered) = Ask::new(question);
+    arrivals.ask(ask);
     answered
 }
 
@@ -112,6 +112,25 @@ fn an_edit_from_a_command_shows_a_note() {
 
     assert_eq!(answered.try_recv(), Ok(Ok(Answered::Edited)));
     assert!(harness.query_by_label(EDITED).is_some());
+}
+
+/// The command has told its user that nothing was queued.
+#[test]
+fn an_edit_whose_command_gave_up_is_never_queued() {
+    let (mut harness, arrivals) = with_desk();
+    let edit = QueueEdit::between(&ChangeSet::default(), &installing(&["firefox"]));
+
+    drop(ask(&arrivals, Question::Edit(edit.to_text().unwrap())));
+    harness.run();
+    let mut told = ask(&arrivals, Question::Changes);
+    harness.run();
+
+    let Ok(Ok(Answered::Changes(queue))) = told.try_recv() else {
+        panic!("the window did not tell its queue");
+    };
+
+    assert!(!queue.contains("firefox"), "{queue}");
+    assert!(harness.query_by_label(EDITED).is_none());
 }
 
 #[test]

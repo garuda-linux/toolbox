@@ -17,7 +17,7 @@ use super::{
     MIRRORS, Recorder, all_installed, as_launcher, landed, maintenance, none_installed, settle,
 };
 use crate::maintenance::{Maintenance, MaintenanceProblem, MaintenanceSetup};
-use crate::page_service::PageService as _;
+use crate::page_service::PlanOwner as _;
 
 /// Counts its rankings, each of which answers at once.
 #[derive(Debug, Default)]

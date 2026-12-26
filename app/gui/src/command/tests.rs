@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use egui::{Event, InputState, Key, KeyboardShortcut, Modifiers};
 use strum::VariantArray as _;
+use toolbox_state::diagnostics::{Known, redact};
 
 use super::shortcuts::{consume, ranked};
-use super::{AppCommand, Command, ConsoleCommand, UiCommand, channel};
+use super::{AppCommand, Command, ConsoleCommand, DiagnosticsCommand, UiCommand, channel};
 use crate::page::PageId;
 
 #[test]
@@ -26,7 +28,7 @@ fn no_two_commands_share_a_shortcut() {
         .iter()
         .copied()
         .map(UiCommand::Navigate)
-        .chain(UiCommand::ACTIONS);
+        .chain(UiCommand::actions());
 
     let shortcuts: Vec<String> = commands
         .filter_map(UiCommand::shortcut)
@@ -208,10 +210,17 @@ fn console_input_is_logged_by_its_length_alone() {
 }
 
 #[test]
-fn shared_output_is_logged_by_its_length_alone() {
-    let shared = Command::from(ConsoleCommand::Share("token=s3cret\n".to_owned()));
+fn a_shared_text_is_logged_by_its_length_alone() {
+    let text = Arc::new(redact("token=s3cret\n", &Known::default()));
 
-    assert_eq!(shared.for_log(), "Console(Share(13 bytes))");
+    let output = Command::from(ConsoleCommand::Share(Arc::clone(&text)));
+    let report = Command::from(DiagnosticsCommand::Upload(text));
+
+    assert_eq!(output.for_log(), "App(Console(Share(Redacted(13 bytes))))");
+    assert_eq!(
+        report.for_log(),
+        "App(Diagnostics(Upload(Redacted(13 bytes))))"
+    );
 }
 
 #[test]

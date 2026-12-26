@@ -24,7 +24,7 @@ use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{self, Handled, Owner, PageService, Run, answers};
+use crate::page_service::{self, Handled, Owner, PageService, PlanOwner, Run, answers};
 use crate::refused::{AnySlot, Refused, Slot};
 
 type Answer = Result<RepairFacts, ProbeError>;
@@ -131,7 +131,6 @@ impl BootRepair {
         !matches!(self.offer, Offer::Hidden)
     }
 
-    /// It may come after the start, so the offer is worked out again on every look.
     pub const fn see_live(&mut self, booted: Booted) {
         self.offer = Offer::of(booted, self.forced);
     }
@@ -140,10 +139,6 @@ impl BootRepair {
         if self.facts == Facts::NotAsked {
             self.read();
         }
-    }
-
-    pub fn refresh(&mut self) {
-        self.read();
     }
 
     pub const fn started(&mut self) {
@@ -170,7 +165,6 @@ impl BootRepair {
         Ok(plan)
     }
 
-    /// A hidden page reads nothing.
     fn read(&mut self) {
         if self.offer == Offer::Hidden {
             return;
@@ -225,19 +219,9 @@ impl PageService for BootRepair {
         answers(changed.into_iter().chain(leave))
     }
 
-    fn plan_started(&mut self) -> Vec<AppCommand> {
-        self.progress = self.progress.started();
-        Vec::new()
-    }
-
-    fn plan_refused(&mut self) -> Vec<AppCommand> {
-        self.progress = self.progress.refused();
-        Vec::new()
-    }
-
-    /// A plan ended. The repair of this page changes what the disks hold
-    /// and may have left something unlocked after a failure, so the page
-    /// reads them again.
+    /// The repair of this page changes what the disks hold and may have
+    /// left something unlocked after a failure, so the page reads them
+    /// again.
     fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         if self.progress == Progress::Running {
             self.progress = self.progress.finished(end);
@@ -258,7 +242,7 @@ impl PageService for BootRepair {
         };
 
         match command {
-            BootRepairCommand::Refresh => self.refresh(),
+            BootRepairCommand::Refresh => self.read(),
             BootRepairCommand::Forget => self.forget(),
             BootRepairCommand::ShowConsole => {
                 return Handled::answer(page_service::Answer::ShowConsole);
@@ -288,6 +272,18 @@ impl PageService for BootRepair {
         }
 
         Handled::taken()
+    }
+}
+
+impl PlanOwner for BootRepair {
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        self.progress = self.progress.started();
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.progress = self.progress.refused();
+        Vec::new()
     }
 }
 

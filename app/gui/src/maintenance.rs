@@ -33,7 +33,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, Owner, PageService, Run, answers};
+use crate::page_service::{Answer, Handled, Owner, PageService, PlanOwner, Run, answers};
 
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -322,23 +322,23 @@ impl PageService for Maintenance {
         answers(plan.map(install))
     }
 
-    /// The run of a plan began, the one this page sent if it waits.
+    /// The last check of the programs may predate the end, so the disk is
+    /// asked.
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
+        self.finish_plan(end, Path::exists);
+        Vec::new()
+    }
+}
+
+impl PlanOwner for Maintenance {
     fn plan_started(&mut self) -> Vec<AppCommand> {
         self.opening = self.opening.started();
         Vec::new()
     }
 
-    /// Another plan was running, so the install never started.
     fn plan_refused(&mut self) -> Vec<AppCommand> {
         self.opening = self.opening.refused();
         self.refuse_busy();
-        Vec::new()
-    }
-
-    /// The last check of the programs may predate the end, so the disk is
-    /// asked.
-    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
-        self.finish_plan(end, Path::exists);
         Vec::new()
     }
 }

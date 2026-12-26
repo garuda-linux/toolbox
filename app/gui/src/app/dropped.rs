@@ -24,6 +24,10 @@ impl App {
                     let text = i18n::text_with(ctx, "toast-change-rejected", &args);
                     self.toasts.add(toasts::Kind::Error, text);
                 }
+                Dropped::GarudaUpdate => {
+                    let text = i18n::text(ctx, "changes-update-with-pacman");
+                    self.toasts.add(toasts::Kind::Info, text);
+                }
             }
         }
     }

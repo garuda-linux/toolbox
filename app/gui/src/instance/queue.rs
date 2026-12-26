@@ -17,8 +17,11 @@ impl Desk for Arrivals {
             Err(TrySendError::Full(ask)) => {
                 tracing::warn!("refused a queue command: too many wait for an answer");
 
-                // An error only means the caller gave up already.
-                ask.answer.send(Err(Refusal::TooMany)).ok();
+                if let Some((_question, reply)) = ask.open() {
+                    // An error only means the caller gave up already.
+                    reply.send(Err(Refusal::TooMany)).ok();
+                }
+
                 return;
             }
             Err(TrySendError::Disconnected(_)) => {

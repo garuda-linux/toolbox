@@ -16,7 +16,7 @@ use super::Configs;
 use super::jobs::{Jobs, Landed};
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::page_service::{Answer, Handled, PageService, PlanOwner, answers};
 use crate::refused::{AnySlot, Refused};
 
 impl PageService for Configs {
@@ -65,17 +65,6 @@ impl PageService for Configs {
 
         let review = review.then_some(Answer::CloseConsole);
         answers(acts.into_iter().chain(review))
-    }
-
-    fn plan_started(&mut self) -> Vec<AppCommand> {
-        let work = self.session.plan_started();
-        answers(work.and_then(|next| self.perform(next)))
-    }
-
-    /// A plan was refused because another one runs.
-    fn plan_refused(&mut self) -> Vec<AppCommand> {
-        let work = self.session.plan_refused();
-        answers(work.and_then(|next| self.perform(next)))
     }
 
     /// A plan ended. Any plan may have added or removed a file of the
@@ -138,6 +127,18 @@ impl PageService for Configs {
         };
 
         Handled::answers(answers(act))
+    }
+}
+
+impl PlanOwner for Configs {
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        let work = self.session.plan_started();
+        answers(work.and_then(|next| self.perform(next)))
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        let work = self.session.plan_refused();
+        answers(work.and_then(|next| self.perform(next)))
     }
 }
 

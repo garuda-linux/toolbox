@@ -64,10 +64,6 @@ impl NetworkSource for Machine {
         RadioAccess::Allowed
     }
 
-    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        Ok(())
-    }
-
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
         Ok(pci_devices(LAPTOP_LSPCI))
     }

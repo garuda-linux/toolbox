@@ -10,6 +10,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::{self, Task};
 use toolbox_core::features::packages::queue::toggle;
+use toolbox_core::features::services::Answer;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 use toolbox_plan::{EditCopy, Editor, PackageName, Plan, Toggle, UserAction};
 use toolbox_services::testing::until;
@@ -132,10 +133,10 @@ fn left_after_no_orphan(mode: Mode) -> usize {
 
     let ctx = harness.ctx.clone();
     let app = harness.state_mut();
-    let plan = app.queue.plan().unwrap();
+    let plan = app.queue.plan().unwrap().agreed(Answer::Missing).unwrap();
     let step = plan.steps()[0].id;
-    app.queue.sent(&plan);
-    assert!(app.run_owned(&ctx, Run::in_console(plan, Owner::Queue)));
+    let marked = app.queue.sent(&plan, mode);
+    assert!(app.run_marked(&ctx, Run::in_console(plan, Owner::Queue), marked));
 
     reports.send(Report::PlanStarted {
         plan: PlanId::new(1),

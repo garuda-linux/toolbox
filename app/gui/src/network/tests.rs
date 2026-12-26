@@ -76,15 +76,6 @@ impl NetworkSource for Machine {
         RadioAccess::Allowed
     }
 
-    /// Only Bluetooth switches.
-    fn set_radio(&self, target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
-        self.switches.fetch_add(1, Ordering::SeqCst);
-        match target {
-            RadioTarget::Bluetooth => Ok(()),
-            RadioTarget::Wifi | RadioTarget::All => Err(ProbeError::fake("denied")),
-        }
-    }
-
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
         Err(ProbeError::Unavailable)
     }
@@ -137,8 +128,13 @@ impl NetworkActions for Actions {
         })
     }
 
-    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
-        self.0.set_radio(target, switch)
+    /// Only Bluetooth switches.
+    fn set_radio(&self, target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
+        self.0.switches.fetch_add(1, Ordering::SeqCst);
+        match target {
+            RadioTarget::Bluetooth => Ok(()),
+            RadioTarget::Wifi | RadioTarget::All => Err(ProbeError::fake("denied")),
+        }
     }
 }
 

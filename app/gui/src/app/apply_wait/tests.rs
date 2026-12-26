@@ -1,3 +1,4 @@
+use toolbox_core::features::services::Answer;
 use toolbox_services::aur_orders::Ask;
 
 use super::{ApplyWait, Focus};
@@ -49,6 +50,7 @@ fn a_read_nobody_waits_for_sends_nothing() {
     let file = ApplyWait::File {
         revision: CLICKED,
         focus: Focus::Taken,
+        answer: Answer::Missing,
     };
 
     for before in [ApplyWait::None, file] {
@@ -60,21 +62,38 @@ fn a_read_nobody_waits_for_sends_nothing() {
 }
 
 #[test]
-fn the_plan_held_for_the_file_keeps_its_focus_and_goes_with_an_edit() {
-    for focus in [Focus::Taken, Focus::Left] {
+fn the_plan_held_for_the_file_keeps_its_answer_and_goes_with_an_edit() {
+    for (focus, answer) in [
+        (Focus::Taken, Answer::Missing),
+        (Focus::Left, Answer::Given),
+    ] {
         let held = ApplyWait::File {
             revision: CLICKED,
             focus,
+            answer,
         };
 
         let mut wait = held;
-        assert_eq!(wait.file_again(CLICKED), Some(focus));
+        assert_eq!(wait.file_again(CLICKED), Some((focus, answer)));
         assert_eq!(wait, ApplyWait::None);
 
         wait = held;
         assert_eq!(wait.file_again(EDITED), None);
         assert_eq!(wait, ApplyWait::None);
     }
+}
+
+#[test]
+fn a_question_stays_open_until_the_queue_is_another_one() {
+    let mut wait = ApplyWait::Question {
+        revision: CLICKED,
+        focus: Focus::Taken,
+    };
+
+    assert_eq!(wait.question(CLICKED), Some(Focus::Taken));
+    assert_eq!(wait.question(CLICKED), Some(Focus::Taken));
+    assert_eq!(wait.question(EDITED), None);
+    assert_eq!(wait, ApplyWait::None);
 }
 
 #[test]

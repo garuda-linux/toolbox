@@ -2,18 +2,36 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use parking_lot::Mutex;
 use toolbox_gui_kit::testing::sideways_handles;
+use toolbox_plan::WebUrl;
+use toolbox_privatebin::Paste;
 use toolbox_services::share::Upload;
-use toolbox_state::diagnostics::{Known, redact};
+use toolbox_state::diagnostics::{Known, Redacted, redact};
 
 use super::spawn;
 use super::view::{Question, ShareView, Subject, ask};
 use crate::command::{AppCommand, Command};
 use crate::diagnostics::DryRunTransport;
+use crate::links::{Opener, install};
 use crate::testing::small_window::{
     assert_answers_in_sight, assert_page_keys_scroll, show_smallest_german,
 };
-use crate::testing::until;
+use crate::testing::{poll, until};
+
+#[derive(Default)]
+struct Opened(Mutex<Vec<String>>);
+
+impl Opener for Opened {
+    fn open(&self, url: &str) -> bool {
+        self.0.lock().push(url.to_owned());
+        true
+    }
+}
+
+fn redacted(text: &str) -> Arc<Redacted> {
+    Arc::new(redact(text, &Known::default()))
+}
 
 #[test]
 fn a_share_runs_once_at_a_time_and_ends_with_the_link() {
@@ -28,12 +46,12 @@ fn a_share_runs_once_at_a_time_and_ends_with_the_link() {
     let mut upload = Upload::default();
 
     assert!(
-        !link.share(&mut upload, String::new()),
+        !link.share(&mut upload, redacted("")),
         "an empty text went out"
     );
-    assert!(link.share(&mut upload, "the output".to_owned()));
+    assert!(link.share(&mut upload, redacted("the output")));
     assert_eq!(upload, Upload::Running);
-    assert!(!link.share(&mut upload, "again".to_owned()));
+    assert!(!link.share(&mut upload, redacted("again")));
 
     until("no link came", || link.take(&mut upload));
 
@@ -47,7 +65,6 @@ fn a_share_runs_once_at_a_time_and_ends_with_the_link() {
 
 /// The upload question over `text`, open while the state holds it.
 fn question(text: &str) -> egui_kittest::Harness<'static, Option<Question>> {
-    let shareable = redact(text, &Known::default());
     let (commands, _receiver) = crate::command::channel();
     let upload = Upload::default();
     let shown = move |ui: &mut egui::Ui, asking: &mut Option<Question>| {
@@ -58,13 +75,13 @@ fn question(text: &str) -> egui_kittest::Harness<'static, Option<Question>> {
             hide: Command::App(AppCommand::ReadSystem),
         };
 
-        ask(ui.ctx(), &view, &shareable, asking);
+        ask(ui.ctx(), &view, asking);
     };
 
     let mut harness = egui_kittest::Harness::builder()
         .with_size(egui::vec2(900.0, 700.0))
         .with_context_setup(toolbox_gui_kit::install)
-        .build_ui_state(shown, Some(Question::Upload));
+        .build_ui_state(shown, Some(Question::Upload(redacted(text))));
 
     harness.run();
     harness
@@ -84,7 +101,7 @@ fn the_next_question_starts_with_a_blank_search() {
     harness.run();
     assert_eq!(*harness.state(), None);
 
-    *harness.state_mut() = Some(Question::Upload);
+    *harness.state_mut() = Some(Question::Upload(redacted("kernel: oops\n")));
     harness.run();
 
     let typed = harness.get_by_label("Search the text").value();
@@ -110,12 +127,70 @@ fn the_search_marks_and_counts_a_match_in_a_long_text() {
     );
 }
 
+/// Another upload ended while the question about the first was open.
+#[test]
+fn the_question_deletes_the_paste_it_was_asked_about() {
+    let (commands, receiver) = crate::command::channel();
+    let paste = |id: &str| {
+        let link = format!("https://bin.garudalinux.org/?{id}#key");
+        let delete_link = format!("https://bin.garudalinux.org/?pasteid={id}&deletetoken=t");
+
+        Upload::Done(Paste {
+            link: WebUrl::new(link).unwrap(),
+            delete_link: WebUrl::new(delete_link).unwrap(),
+        })
+    };
+
+    let shown = move |ui: &mut egui::Ui, (upload, asking): &mut (Upload, Option<Question>)| {
+        let view = ShareView {
+            upload,
+            subject: Subject::Report,
+            commands: &commands,
+            hide: Command::App(AppCommand::ReadSystem),
+        };
+
+        super::view::row(ui, &view, asking);
+        ask(ui.ctx(), &view, asking);
+    };
+
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(700.0, 500.0))
+        .with_context_setup(toolbox_gui_kit::install)
+        .build_ui_state(shown, (paste("first"), None));
+
+    let opened = Arc::new(Opened::default());
+    let fake: Arc<dyn Opener> = Arc::<Opened>::clone(&opened);
+    install(&harness.ctx, fake);
+
+    harness.get_by_label("More link actions").click();
+    harness.run();
+    harness.get_by_label("Delete Now…").click();
+    harness.run();
+    harness.state_mut().0 = paste("second");
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Delete")
+        .click();
+    harness.run();
+
+    let seen = poll("no page was opened", || opened.0.lock().first().cloned());
+
+    assert_eq!(
+        seen,
+        "https://bin.garudalinux.org/?pasteid=first&deletetoken=t"
+    );
+    assert!(
+        receiver.is_empty(),
+        "the link of the second paste was hidden"
+    );
+}
+
 #[test]
 fn the_link_menu_comes_after_hide() {
     let (commands, _receiver) = crate::command::channel();
-    let upload = Upload::Done(toolbox_privatebin::Paste {
-        link: "https://bin.garudalinux.org/?abc#key".to_owned(),
-        delete_link: "https://bin.garudalinux.org/?pasteid=abc&deletetoken=t".to_owned(),
+    let upload = Upload::Done(Paste {
+        link: WebUrl::from_static("https://bin.garudalinux.org/?abc#key"),
+        delete_link: WebUrl::from_static("https://bin.garudalinux.org/?pasteid=abc&deletetoken=t"),
     });
 
     let shown = move |ui: &mut egui::Ui| {

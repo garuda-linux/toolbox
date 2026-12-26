@@ -6,6 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use parking_lot::Mutex;
 use toolbox_gui_kit::toasts::{self, Toasts};
+use toolbox_plan::WebUrl;
 
 use super::{Opener, install, logged_errors, open, open_file};
 use crate::testing::{poll, until};
@@ -34,7 +35,7 @@ impl Opener for Recording {
     }
 }
 
-fn window(works: bool, url: &'static str) -> (Harness<'static, Toasts>, Arc<AtomicUsize>) {
+fn window(works: bool) -> (Harness<'static, Toasts>, Arc<AtomicUsize>) {
     let opened = Arc::new(AtomicUsize::new(0));
     let fake = Fake {
         works,
@@ -53,7 +54,10 @@ fn window(works: bool, url: &'static str) -> (Harness<'static, Toasts>, Arc<Atom
     );
 
     install(&harness.ctx, Arc::new(fake));
-    open(&harness.ctx, url);
+    open(
+        &harness.ctx,
+        &WebUrl::from_static("https://garudalinux.org"),
+    );
     (harness, opened)
 }
 
@@ -66,7 +70,7 @@ fn wait_for_note(harness: &mut Harness<'static, Toasts>) {
 
 #[test]
 fn a_link_that_does_not_open_raises_a_note() {
-    let (mut harness, opened) = window(false, "https://garudalinux.org");
+    let (mut harness, opened) = window(false);
 
     wait_for_note(&mut harness);
     assert_eq!(opened.load(Ordering::SeqCst), 1);
@@ -74,7 +78,7 @@ fn a_link_that_does_not_open_raises_a_note() {
 
 #[test]
 fn a_link_that_opens_raises_nothing() {
-    let (mut harness, opened) = window(true, "https://garudalinux.org");
+    let (mut harness, opened) = window(true);
 
     until("the link did not open", || {
         opened.load(Ordering::SeqCst) > 0
@@ -83,14 +87,6 @@ fn a_link_that_opens_raises_nothing() {
     assert_eq!(opened.load(Ordering::SeqCst), 1);
     harness.run_steps(5);
     assert!(harness.query_by_label(FAILED).is_none());
-}
-
-#[test]
-fn only_web_links_reach_the_opener() {
-    let (mut harness, opened) = window(true, "--help");
-
-    wait_for_note(&mut harness);
-    assert_eq!(opened.load(Ordering::SeqCst), 0);
 }
 
 #[test]

@@ -36,7 +36,7 @@ pub fn show(ctx: &Context) -> bool {
             opened
         });
 
-    if let Some(url) = modal.inner {
+    if let Some(url) = &modal.inner {
         links::open(ctx, url);
     }
 

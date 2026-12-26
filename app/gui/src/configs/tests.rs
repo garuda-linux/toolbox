@@ -23,7 +23,7 @@ use toolbox_system::{ConfigFileSource, ConfigReadError, DryRunEditor, EditFolder
 use super::{Configs, ConfigsSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanOwner as _};
 use crate::testing::until;
 
 const CATALOG: &str = r#"

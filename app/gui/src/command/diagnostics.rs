@@ -1,16 +1,18 @@
 //! A click on the Diagnostics page.
 
-use toolbox_state::diagnostics::Selection;
+use std::sync::Arc;
+
+use toolbox_state::diagnostics::{Redacted, Selection};
 
 use super::{AppCommand, Command};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiagnosticsCommand {
     /// Starts a collection of the selected parts.
     Collect(Selection),
     Cancel,
-    /// Uploads the shown report, once the user agreed.
-    Upload,
+    /// Uploads the report the question showed, once the user agreed.
+    Upload(Arc<Redacted>),
     /// Hides the last upload's link or failure.
     HideShare,
 }

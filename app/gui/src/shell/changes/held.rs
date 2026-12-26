@@ -58,7 +58,8 @@ fn read_again(reason: HoldReason) -> Option<Command> {
             Some(PackagesCommand::Refresh.into())
         }
         HoldReason::Orders => Some(PackagesCommand::ReadOrders.into()),
-        HoldReason::FirstReadFailed | HoldReason::Guard(GuardHold::AccountsUnread) => {
+        HoldReason::FirstReadFailed
+        | HoldReason::Guard(GuardHold::AccountsUnread | GuardHold::SystemUnread) => {
             Some(AppCommand::ReadSystem.into())
         }
         HoldReason::Guard(GuardHold::Part(_, ReadState::Waiting) | GuardHold::System)
@@ -72,7 +73,9 @@ fn read_again(reason: HoldReason) -> Option<Command> {
 const fn part(reason: HoldReason) -> Option<ReadPart> {
     match reason {
         HoldReason::Guard(GuardHold::Part(part, _)) => Some(part),
-        HoldReason::Guard(GuardHold::AccountsUnread | GuardHold::System)
+        HoldReason::Guard(
+            GuardHold::AccountsUnread | GuardHold::SystemUnread | GuardHold::System,
+        )
         | HoldReason::Running
         | HoldReason::OtherRun
         | HoldReason::FirstRead

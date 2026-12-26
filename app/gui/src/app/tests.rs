@@ -1,5 +1,6 @@
 mod accounts;
 mod apply_focus;
+mod asks_first;
 mod aur_upgrade;
 mod closing;
 mod cut_off;

@@ -1,8 +1,8 @@
 //! The services behind the pages, which App feeds each frame.
 //!
 //! App also tells them each end of a plan and does what they answer. A new
-//! service is a field here and its lines in [`Services::all_mut`] and
-//! `provides!`. Each service implements [`PageService`] in its own module.
+//! service is a line in `services!` here and its field in `App::new`. Each
+//! service implements [`PageService`] in its own module.
 
 mod diagnostics;
 mod waiting;
@@ -35,15 +35,40 @@ use crate::toggle_pages::TogglePages;
 use crate::units::Units;
 use crate::users::Users;
 
-/// The [`Provides`] impl of each service, by its field in [`Services`].
-macro_rules! provides {
-    ($($service:ident: $field:ident),+ $(,)?) => {$(
-        impl Provides<$service> for Services {
-            fn provide(&self) -> &$service {
-                &self.$field
+/// Writes [`Services`], its [`Services::all_mut`] and its [`Provides`]
+/// impls from one list, so App feeds every service it holds. What stands
+/// under `beside` is no service.
+macro_rules! services {
+    (
+        fed {
+            $($(#[$service_doc:meta])* $field:ident: $service:ident,)+
+        }
+        beside {
+            $($(#[$beside_doc:meta])* $beside:ident: $kept:ty,)+
+        }
+    ) => {
+        #[derive(Debug, Default)]
+        pub struct Services {
+            $($(#[$service_doc])* pub $field: $service,)+
+            $($(#[$beside_doc])* pub $beside: $kept,)+
+        }
+
+        impl Services {
+            /// Every service, in the order App feeds them.
+            pub fn all_mut(&mut self) -> impl Iterator<Item = &mut dyn PageService> {
+                let services: [&mut dyn PageService; _] = [$(&mut self.$field),+];
+                services.into_iter()
             }
         }
-    )+};
+
+        $(
+            impl Provides<$service> for Services {
+                fn provide(&self) -> &$service {
+                    &self.$field
+                }
+            }
+        )+
+    };
 }
 
 /// What a service asks of App once its work came in.
@@ -63,7 +88,7 @@ pub enum Answer {
     /// Copied to the clipboard when the settings ask for it, with the toast
     /// of this text id.
     Copy {
-        text: String,
+        text: Copied,
         toast: &'static str,
     },
     /// Whether the sidebar lists Boot Repair.
@@ -72,6 +97,11 @@ pub enum Answer {
     /// Kernels page proposes.
     ShowPage(PageId),
 }
+
+/// Text for the clipboard: a report, or the link of a paste with the key
+/// to it. `Debug` shows only its length.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Copied(pub String);
 
 /// A plan its page starts at once. `owner` hears that it started, or that
 /// another plan runs and it never will.
@@ -89,6 +119,12 @@ pub enum Output {
     Console,
     /// The Console stays as it is, the page shows how the run went.
     Page,
+}
+
+impl core::fmt::Debug for Copied {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "Copied({} bytes)", self.0.len())
+    }
 }
 
 impl Run {
@@ -229,46 +265,47 @@ pub trait PageService {
         Vec::new()
     }
 
-    /// The plan this service sent began to run. App calls it only for the
-    /// sender of the plan, see [`Waiting`].
-    fn plan_started(&mut self) -> Vec<AppCommand> {
-        Vec::new()
-    }
-
-    /// Another plan was running, so the one this service sent never
-    /// started.
-    fn plan_refused(&mut self) -> Vec<AppCommand> {
-        Vec::new()
-    }
-
     fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         Vec::new()
     }
 }
 
-#[derive(Debug, Default)]
-pub struct Services {
-    pub home: Home,
-    pub maintenance: Maintenance,
-    pub diagnostics: Diagnostics,
-    pub boot: Boot,
-    pub network: Network,
-    pub packages: Packages,
-    pub users: Users,
-    pub configs: Configs,
-    pub boot_repair: BootRepair,
-    pub kernels: Kernels,
-    pub locales: Locales,
-    pub toggle_pages: TogglePages,
-    pub units: Units,
-    /// The pictures load as rows ask, beside the frame, so App only tells
-    /// it of a plan's end.
-    pub artwork: Artwork,
-    pub waiting: Waiting,
-    /// The page last in view, see [`Services::view`].
-    pub page: Option<PageId>,
-    /// What the last [`Services::recheck`] saw.
-    pub rechecked: Option<(u64, Same<Snapshot>)>,
+/// A service that runs a plan at once under an [`Owner`]. App tells only the
+/// sender of a plan how its start went, see [`Waiting`].
+pub trait PlanOwner: PageService {
+    fn plan_started(&mut self) -> Vec<AppCommand>;
+
+    /// Another plan was running, so the one this service sent never
+    /// started.
+    fn plan_refused(&mut self) -> Vec<AppCommand>;
+}
+
+services! {
+    fed {
+        home: Home,
+        maintenance: Maintenance,
+        diagnostics: Diagnostics,
+        boot: Boot,
+        network: Network,
+        packages: Packages,
+        users: Users,
+        configs: Configs,
+        boot_repair: BootRepair,
+        kernels: Kernels,
+        locales: Locales,
+        toggle_pages: TogglePages,
+        units: Units,
+        /// The pictures load as rows ask, beside the frame, so App only tells
+        /// it of a plan's end.
+        artwork: Artwork,
+    }
+    beside {
+        waiting: Waiting,
+        /// The page last in view, see [`Services::view`].
+        page: Option<PageId>,
+        /// What the last [`Services::recheck`] saw.
+        rechecked: Option<(u64, Same<Snapshot>)>,
+    }
 }
 
 impl Services {
@@ -297,30 +334,10 @@ impl Services {
         }
     }
 
-    /// Every service, in the order App feeds them.
-    pub fn all_mut(&mut self) -> [&mut dyn PageService; 14] {
-        [
-            &mut self.home,
-            &mut self.maintenance,
-            &mut self.diagnostics,
-            &mut self.boot,
-            &mut self.network,
-            &mut self.packages,
-            &mut self.users,
-            &mut self.configs,
-            &mut self.boot_repair,
-            &mut self.kernels,
-            &mut self.locales,
-            &mut self.toggle_pages,
-            &mut self.units,
-            &mut self.artwork,
-        ]
-    }
-
     /// The service that sent a plan as `owner`. `None` for the queue,
     /// which is App's, and for the mirrorlist, which App hands to
     /// Maintenance itself.
-    pub fn owned_mut(&mut self, owner: Owner) -> Option<&mut dyn PageService> {
+    pub fn owned_mut(&mut self, owner: Owner) -> Option<&mut dyn PlanOwner> {
         match owner {
             Owner::Queue | Owner::Mirrorlist => None,
             Owner::Maintenance => Some(&mut self.maintenance),
@@ -345,23 +362,6 @@ impl Services {
 /// does not compile.
 pub trait Provides<T> {
     fn provide(&self) -> &T;
-}
-
-provides! {
-    Maintenance: maintenance,
-    Diagnostics: diagnostics,
-    Boot: boot,
-    Network: network,
-    Packages: packages,
-    Users: users,
-    Configs: configs,
-    BootRepair: boot_repair,
-    Kernels: kernels,
-    Locales: locales,
-    TogglePages: toggle_pages,
-    Units: units,
-    Artwork: artwork,
-    Home: home,
 }
 
 /// The answers a hook gives App, as the commands App runs.

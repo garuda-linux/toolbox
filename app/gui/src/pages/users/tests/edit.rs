@@ -133,6 +133,7 @@ fn the_move_choice_shows_once_the_home_folder_changed() {
                 home: Some(HomeChange {
                     home: HomeDirectory::new("/home/ada2").unwrap(),
                     files: HomeFiles::Move,
+                    from: None,
                 }),
                 ..AccountEdit::default()
             },

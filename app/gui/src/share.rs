@@ -12,7 +12,7 @@ use std::sync::Arc;
 use crossbeam_channel::Receiver;
 use toolbox_privatebin::Transport;
 use toolbox_services::share::{ShareNote, ShareSink, Sharer, Upload};
-use toolbox_state::diagnostics::Known;
+use toolbox_state::diagnostics::{Known, Redacted};
 
 use crate::waking::{self, Wake, Waking};
 
@@ -40,8 +40,8 @@ impl ShareLink {
 
     /// Uploads `text` into `upload`. Returns whether it started: not
     /// without text or while an upload of this link runs.
-    pub fn share(&self, upload: &mut Upload, text: String) -> bool {
-        if text.is_empty() || upload.running() || !self.sharer.share(text) {
+    pub fn share(&self, upload: &mut Upload, text: Arc<Redacted>) -> bool {
+        if text.text().is_empty() || upload.running() || !self.sharer.share(text) {
             return false;
         }
 

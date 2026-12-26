@@ -16,7 +16,7 @@ use toolbox_system::{LockError, LockSource};
 use super::{Users, UsersSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanOwner as _};
 use crate::testing::{poll, until};
 
 struct Helper {

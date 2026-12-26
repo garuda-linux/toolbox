@@ -41,7 +41,7 @@ impl NewsSource for SampleNews {
         .into_iter()
         .map(|(title, days_ago, source, manual)| Post {
             title: toolbox_text::plain(title),
-            link: Some(source.page().to_owned()),
+            link: Some(source.page()),
             published: Some(Timestamp::constant(DAY - days_ago * SECONDS_PER_DAY, 0)),
             source,
             manual,

@@ -1,7 +1,7 @@
 use egui::{UserAttentionType, ViewportCommand};
 use toolbox_gui_kit::toasts;
 use toolbox_instance::bus::queue::Answered;
-use toolbox_services::queue::Console;
+use toolbox_services::queue::{Console, Flushed};
 
 use super::App;
 use crate::command::{AppCommand, DiagnosticsCommand, UiCommand};
@@ -39,7 +39,13 @@ impl App {
             // in front only opens the page and waits for a click.
             Opens::Collect(selection) => {
                 self.run_ui(ctx, UiCommand::Navigate(PageId::Diagnostics));
-                if in_front {
+
+                // The link to the report of the question would stand above
+                // the new one.
+                if self.pages.asks_to_upload_report() {
+                    let text = i18n::text(ctx, "toast-upload-question-open");
+                    self.toasts.add(toasts::Kind::Error, text);
+                } else if in_front {
                     let collect = DiagnosticsCommand::Collect(selection);
                     self.run_app(ctx, AppCommand::Diagnostics(collect));
                 } else {
@@ -50,20 +56,25 @@ impl App {
     }
 
     /// Answers the commands that asked about the queue since the last
-    /// pass. A caller that gave up meanwhile misses its answer.
+    /// pass. A question whose caller gave up is passed over.
     pub(super) fn answer_queue(&mut self, ctx: &egui::Context) {
         let Some(arrivals) = self.arrivals.clone() else {
             return;
         };
 
         for ask in arrivals.questions() {
+            let Some((question, reply)) = ask.open() else {
+                tracing::info!("passed over a queue command that no longer waits");
+                continue;
+            };
+
             let console = if self.console.running() {
                 Console::Applying
             } else {
                 Console::Idle
             };
 
-            let answer = self.queue.answer(ask.question, console);
+            let answer = self.queue.answer(question, console);
 
             // Any process of the session can edit the queue, so a change
             // the user did not make here never lands unseen.
@@ -75,7 +86,7 @@ impl App {
                 Ok(Answered::Changes(_)) | Err(_) => {}
             }
 
-            if ask.answer.send(answer).is_err() {
+            if reply.send(answer).is_err() {
                 tracing::debug!("a command stopped waiting for the queue's answer");
             }
         }
@@ -100,8 +111,11 @@ impl App {
     /// The window closes. The queue is written and the copies of Config
     /// Files go here, as the runtime stops its tasks soon after.
     pub(super) fn leave(&self) {
-        if let Err(failure) = self.queue.flush() {
-            tracing::warn!("{failure}");
+        match self.queue.flush() {
+            Ok(Flushed::Kept) => {}
+            Ok(Flushed::NoFile) if self.queue.changes().is_empty() => {}
+            Ok(Flushed::NoFile) => tracing::warn!("the queued changes go with the window"),
+            Err(failure) => tracing::warn!("{failure}"),
         }
 
         self.services.configs.leave();

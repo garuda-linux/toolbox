@@ -1,4 +1,3 @@
-use tokio::sync::oneshot;
 use toolbox_instance::bus::queue::{Ask, Desk as _, Question, Refusal};
 
 use super::Arrivals;
@@ -10,19 +9,13 @@ fn a_question_past_the_bound_is_refused_at_once() {
     let arrivals = Arrivals::new(CommandBus::new().sender);
     let mut waiting = Vec::new();
     for _ in 0..WAITING_ASKS {
-        let (answer, answered) = oneshot::channel();
-        arrivals.ask(Ask {
-            question: Question::Edit("{}".to_owned()),
-            answer,
-        });
+        let (ask, answered) = Ask::new(Question::Edit("{}".to_owned()));
+        arrivals.ask(ask);
         waiting.push(answered);
     }
 
-    let (answer, mut refused) = oneshot::channel();
-    arrivals.ask(Ask {
-        question: Question::Changes,
-        answer,
-    });
+    let (ask, mut refused) = Ask::new(Question::Changes);
+    arrivals.ask(ask);
 
     assert_eq!(refused.try_recv(), Ok(Err(Refusal::TooMany)));
     assert!(
@@ -36,22 +29,17 @@ fn a_question_past_the_bound_is_refused_at_once() {
 #[test]
 fn a_question_waits_for_the_app_in_its_order() {
     let arrivals = Arrivals::new(CommandBus::new().sender);
-    let (first, _first_answer) = oneshot::channel();
-    let (second, _second_answer) = oneshot::channel();
+    let (first, _first_answer) = Ask::new(Question::Changes);
+    let (second, _second_answer) = Ask::new(Question::Edit("{}".to_owned()));
 
-    arrivals.ask(Ask {
-        question: Question::Changes,
-        answer: first,
-    });
-    arrivals.ask(Ask {
-        question: Question::Edit("{}".to_owned()),
-        answer: second,
-    });
+    arrivals.ask(first);
+    arrivals.ask(second);
 
     let questions: Vec<Question> = arrivals
         .questions()
         .into_iter()
-        .map(|ask| ask.question)
+        .filter_map(Ask::open)
+        .map(|(question, _reply)| question)
         .collect();
 
     assert_eq!(

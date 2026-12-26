@@ -4,7 +4,9 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::ChangeSet;
+use toolbox_core::features::maintenance::{Task, queue};
+use toolbox_core::{ChangeSet, planned};
+use toolbox_plan::Toggle;
 use toolbox_services::testing::until;
 use toolbox_state::Snapshot;
 
@@ -54,6 +56,38 @@ fn the_held_queue_comes_back_once_queue_apply_ends() {
     harness.run();
 
     assert!(harness.query_by_label_contains(HELD).is_none());
+}
+
+/// `queue apply` was killed in its first step.
+#[test]
+fn a_change_of_a_cut_run_in_the_terminal_comes_back_marked() {
+    let folder = tempfile::TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let mut cut = ChangeSet::default();
+    queue(
+        Task::CleanPackageCache,
+        Toggle::On,
+        &mut cut,
+        &Snapshot::default(),
+    );
+
+    let (_, owners) = planned(&cut);
+    cut.started(&owners);
+    store(&path, &cut.to_saved()).unwrap();
+    let runtime = Runtime::new().unwrap();
+    let held = lock(&path).unwrap();
+
+    let mut harness = held_app(Queue::held(path, runtime.handle(), Wake::none()));
+    drop(held);
+    until("the queue never came back", || {
+        harness.step();
+        !harness.state().queue.changes().is_empty()
+    });
+    harness.run();
+    harness.get_by_label("Review").click();
+    harness.run();
+
+    assert!(harness.query_by_label("Cut off").is_some());
 }
 
 /// Apply in the window while the run holds the file would run the queue

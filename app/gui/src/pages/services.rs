@@ -323,7 +323,7 @@ fn refused(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let text = match problem {
         UnitsProblem::Busy => i18n::text(&ctx, "common-busy-not-run"),
-        UnitsProblem::Refused(refusal) => i18n::text(&ctx, texts::refusal(*refusal)),
+        UnitsProblem::Refused(refusal) => i18n::text(&ctx, refusal.text_id()),
         UnitsProblem::Package(refused) => refused.text(&ctx),
         UnitsProblem::NotListed(unit) => i18n::text_with(
             &ctx,

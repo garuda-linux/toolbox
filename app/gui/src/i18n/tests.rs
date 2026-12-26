@@ -138,7 +138,7 @@ fn every_maintenance_task_has_its_name_and_detail() {
         .into_iter()
         .map(|row| row.operation.text_id())
         .chain(tools(|_| false).into_iter().map(|row| row.tool.text_id()))
-        .chain(Repair::ALL.map(Repair::text_id));
+        .chain(Repair::all().map(Repair::text_id));
 
     let missing: Vec<String> = names
         .flat_map(|id| [format!("{id}-detail"), id.to_owned()])
@@ -206,7 +206,7 @@ fn every_maintenance_question_has_its_text_in_each_language() {
         .into_iter()
         .flat_map(|row| [row.operation.question_id(), row.operation.needless_id()])
         .flatten()
-        .chain(Repair::ALL.into_iter().filter_map(Repair::question_id))
+        .chain(Repair::all().filter_map(Repair::question_id))
         .collect();
 
     assert_texts_in_each_language(&ids);
@@ -236,6 +236,7 @@ fn every_apply_hold_has_its_text_in_each_language() {
                 accounts: state,
                 locks: state,
                 aur: state,
+                system: state,
             });
 
             ids.push(HoldReason::Guard(hold).text_id());

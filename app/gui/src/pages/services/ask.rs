@@ -96,7 +96,12 @@ pub fn show(ctx: &Context, commands: &CommandSender) {
 
     let close = i18n::text(ctx, "dialog-close");
 
-    let why = i18n::text_with(ctx, "services-ask-why", &[("unit", Arg::from(&unit))]);
+    let why = i18n::text_with(
+        ctx,
+        "services-ask-why",
+        &[("count", Arg::Count(1)), ("unit", Arg::from(&unit))],
+    );
+
     let cancel = i18n::text(ctx, "common-cancel");
     let texts = Question {
         icon: Some(asked.icon()),

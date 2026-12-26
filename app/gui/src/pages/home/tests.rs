@@ -25,7 +25,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_news::{News, NewsError, Post, Source};
-use toolbox_plan::{PackageName, Toggle};
+use toolbox_plan::{PackageName, Toggle, WebUrl};
 use toolbox_system::testing::status::quiet;
 use toolbox_system::{DiskSpace, Facts, PackageCount, Status};
 
@@ -122,7 +122,7 @@ fn news(posts: Vec<Post>) -> Loadable<News, ReadError<NewsError>> {
 fn post(title: &str, link: Option<&str>) -> Post {
     Post {
         title: toolbox_text::plain(title),
-        link: link.map(str::to_owned),
+        link: link.map(|link| WebUrl::new(link).unwrap()),
         published: Some(Timestamp::constant(1_792_327_265, 0)),
         source: Source::Garuda,
         manual: false,
@@ -178,7 +178,7 @@ fn without_posts_there_is_no_news_section() {
 fn an_arch_post_names_its_source_and_its_manual_step() {
     let arch = Post {
         title: toolbox_text::plain("glibc needs a manual intervention"),
-        link: Some("https://archlinux.org/news/glibc/".to_owned()),
+        link: Some(WebUrl::from_static("https://archlinux.org/news/glibc/")),
         published: Some(Timestamp::constant(1_792_327_265, 0)),
         source: Source::Arch,
         manual: true,
@@ -223,7 +223,7 @@ fn a_long_title_wraps_and_leaves_its_row_the_room_of_the_manual_step() {
 fn an_arch_post_cannot_link_to_the_forum() {
     let wrong = Post {
         title: toolbox_text::plain("Odd"),
-        link: Some("https://forum.garudalinux.org/t/1".to_owned()),
+        link: Some(WebUrl::from_static("https://forum.garudalinux.org/t/1")),
         published: None,
         source: Source::Arch,
         manual: false,

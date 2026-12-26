@@ -247,5 +247,5 @@ pub(super) const fn operation_icon(operation: UnitOperation) -> Icon {
 }
 
 const fn why(refusal: ControlRefusal) -> Result<(), &'static str> {
-    Err(texts::refusal(refusal))
+    Err(refusal.text_id())
 }

@@ -5,13 +5,15 @@ use std::sync::Arc;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::{AurPackages, AurWish, RemovedUsers};
+use toolbox_core::features::maintenance::{Task, queue};
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::testing::Queue as _;
-use toolbox_plan::{HomeFolder, Toggle, UserName};
+use toolbox_plan::{HomeFolder, Toggle, Upgrader, UserName};
 use toolbox_services::queue::Queue;
 use toolbox_services::testing::until;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::Accounts;
+use toolbox_state::probes::FailedProbes;
 use toolbox_system::{LockError, LockSource};
 
 use super::launch;
@@ -87,4 +89,37 @@ fn a_build_that_can_no_longer_run_is_named_with_its_reason() {
             "Taken out of the queue: Build and install cowsay from the AUR. cowsay is no longer in the AUR."
         ]
     );
+}
+
+#[test]
+fn an_update_that_runs_with_another_program_is_told_once() {
+    let mut changes = ChangeSet::default();
+    let garuda_update = Task::UpgradeSystem {
+        upgrader: Upgrader::GarudaUpdate,
+    };
+
+    queue(
+        garuda_update,
+        Toggle::On,
+        &mut changes,
+        &Snapshot::default(),
+    );
+
+    let mut harness = launch(Setup {
+        queue: Queue::restored_in_memory(changes),
+        ..Setup::default()
+    });
+
+    let mut seen = system(&["pacman".parse().unwrap()]);
+    seen.insert(FailedProbes::default());
+    let ctx = harness.ctx.clone();
+    harness.state_mut().seen = Arc::new(seen);
+    harness.state_mut().meet_queue(&ctx);
+    harness.state_mut().meet_queue(&ctx);
+
+    assert_eq!(
+        harness.state().toasts.texts(),
+        ["The update now runs with pacman, as garuda-update is no longer installed."]
+    );
+    assert_eq!(harness.state().queue.changes().len(), 1);
 }

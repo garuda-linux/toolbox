@@ -17,6 +17,7 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_config::Paths;
 use toolbox_gui_kit::toasts;
+use toolbox_plan::protocol::RealRun;
 use toolbox_system::{ProgramRunner, RunError, SystemRunner};
 
 pub(crate) use self::stderr::StderrFile;
@@ -53,14 +54,19 @@ pub struct SystemLauncher {
 pub struct DryRunLauncher;
 
 impl SystemLauncher {
-    pub fn new(runtime: Handle, commands: CommandSender, ctx: egui::Context) -> Self {
+    pub fn new(
+        runtime: Handle,
+        commands: CommandSender,
+        ctx: egui::Context,
+        _real: RealRun,
+    ) -> Self {
         let log_dir = log_folder::log_dir(&Paths::from_process());
         Self::with_runner(runtime, commands, ctx, log_dir, Arc::new(SystemRunner))
     }
 
     /// Starts the programs through `runner`, which the tests replace. Removes
     /// what programs of an earlier start left in `log_dir`.
-    pub fn with_runner(
+    fn with_runner(
         runtime: Handle,
         commands: CommandSender,
         ctx: egui::Context,

@@ -13,7 +13,7 @@ use crate::apply::{ApplyCommand, PlanId};
 use crate::catalogs::Catalogs;
 use crate::command::AppCommand;
 use crate::i18n::Arg;
-use crate::page_service::{Answer, Handled, Owner, PageService};
+use crate::page_service::{Answer, Handled, Owner, PageService, PlanOwner};
 use crate::queue::Queue;
 use crate::{i18n, page_ui};
 
@@ -33,7 +33,7 @@ impl App {
             Answer::CloseConsole => self.state.console_open = false,
             Answer::Copy { text, toast } => {
                 if self.prefs.setup.settings.diagnostics.copy_to_clipboard {
-                    ctx.copy_text(text);
+                    ctx.copy_text(text.0);
                     self.toasts.add(toasts::Kind::Info, i18n::text(ctx, toast));
                 }
             }
@@ -191,7 +191,7 @@ impl App {
         ctx: &egui::Context,
         ask: impl FnMut(&mut dyn PageService) -> Vec<AppCommand>,
     ) {
-        let asked: Vec<_> = self.services.all_mut().into_iter().flat_map(ask).collect();
+        let asked: Vec<_> = self.services.all_mut().flat_map(ask).collect();
 
         self.run_asked(ctx, asked);
     }
@@ -200,7 +200,7 @@ impl App {
         &mut self,
         ctx: &egui::Context,
         owner: Owner,
-        ask: impl FnOnce(&mut dyn PageService) -> Vec<AppCommand>,
+        ask: impl FnOnce(&mut dyn PlanOwner) -> Vec<AppCommand>,
     ) {
         let asked = self.services.owned_mut(owner).map(ask).unwrap_or_default();
         self.run_asked(ctx, asked);

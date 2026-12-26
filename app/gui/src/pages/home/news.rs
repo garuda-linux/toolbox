@@ -58,7 +58,7 @@ fn heading(ui: &mut Ui) {
             for &source in Source::VARIANTS {
                 let text = i18n::text(&ctx, source_page_id(source));
                 if text_link(ui, &text, &text).clicked() {
-                    links::open(&ctx, source.page());
+                    links::open(&ctx, &source.page());
                 }
             }
         },
@@ -150,8 +150,8 @@ fn title(ui: &mut Ui, post: &Post, room: f32) {
     let ctx = ui.ctx().clone();
     let link = post
         .link
-        .as_deref()
-        .filter(|link| link.starts_with(post.source.post_prefix()));
+        .as_ref()
+        .filter(|link| link.as_str().starts_with(post.source.post_prefix()));
 
     if let Some(link) = link {
         let name = i18n::text_with(

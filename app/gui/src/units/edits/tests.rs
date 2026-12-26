@@ -10,7 +10,7 @@ use toolbox_state::parts::InstalledPackages;
 use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
 
 use crate::command::{AppCommand, ServiceCommand};
-use crate::page_service::{Answer, Handled, Owner, PageService as _};
+use crate::page_service::{Answer, Handled, Owner, PageService as _, PlanOwner as _};
 use crate::units::{UnitListing, UnitLists, Units, UnitsProblem};
 
 fn sshd() -> UnitName {

@@ -9,6 +9,7 @@ use toolbox_gui_kit::widgets::{
     text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_plan::WebUrl;
 
 use super::{SetupPage, Stage};
 use crate::boot::Boot;
@@ -21,7 +22,7 @@ use crate::pages::home::restart;
 use crate::pages::toggles::catalog_text;
 use crate::pages::{PageContext, about};
 
-const LINKS: [(&str, &str); 3] = [
+const LINKS: [(&str, WebUrl); 3] = [
     ("setup-forum", about::FORUM),
     ("setup-garuda-wiki", about::GARUDA_WIKI),
     ("setup-arch-wiki", about::ARCH_WIKI),
@@ -260,8 +261,11 @@ fn links(ui: &mut Ui, text: &impl Fn(&str) -> Cow<'static, str>) {
         ui.spacing_mut().item_spacing.x = ui.tokens().sizes.block_gap;
         for (id, url) in LINKS {
             let name = text(id);
-            if text_link(ui, &name, &name).on_hover_text(url).clicked() {
-                crate::links::open(&ctx, url);
+            if text_link(ui, &name, &name)
+                .on_hover_text(url.as_str())
+                .clicked()
+            {
+                crate::links::open(&ctx, &url);
             }
         }
     });

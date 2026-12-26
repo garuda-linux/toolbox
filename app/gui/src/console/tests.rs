@@ -6,7 +6,9 @@ use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::run::RunName;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
-use toolbox_plan::{Area, StepId};
+use toolbox_plan::{Area, StepId, WebUrl};
+use toolbox_privatebin::Paste;
+use toolbox_services::share::Upload;
 use toolbox_system::pkexec::Refusal;
 
 use super::{Console, ConsoleRefusal, Status, StepState};
@@ -322,7 +324,7 @@ fn copied_and_shared_output_holds_no_hidden_character_but_the_joiner() {
     let text = console.output_text();
     assert!(text.contains("\u{1f468}\u{200d}\u{1f469}"), "{text:?}");
     assert!(!text.contains(['\u{202e}', '\u{200b}']), "{text:?}");
-    assert_eq!(console.shareable_output().text(), text);
+    assert_eq!(console.shareable_output().text(), text.as_str());
 }
 
 #[test]
@@ -346,20 +348,24 @@ fn the_output_counts_once_a_program_wrote_and_clears_only_after_the_plan() {
     assert_eq!(console.status(), Status::Idle);
 }
 
+fn uploaded() -> Upload {
+    Upload::Done(Paste {
+        link: WebUrl::from_static("https://bin.example/?a#key"),
+        delete_link: WebUrl::from_static("https://bin.example/?pasteid=a"),
+    })
+}
+
 #[test]
 fn clearing_the_output_hides_the_last_share_link_too() {
     let mut console = Console::new();
     started(&mut console);
     output(&mut console, "done\r\n");
     console.take(finished(true));
-    *console.share_mut() = toolbox_services::share::Upload::Done(toolbox_privatebin::Paste {
-        link: "https://bin.example/?a#key".to_owned(),
-        delete_link: String::new(),
-    });
+    *console.share_mut() = uploaded();
 
     console.clear_output();
 
-    assert_eq!(console.share(), &toolbox_services::share::Upload::Idle);
+    assert_eq!(console.share(), &Upload::Idle);
 }
 
 #[test]
@@ -380,12 +386,9 @@ fn a_new_plan_hides_the_last_share_link() {
     let mut console = Console::new();
     started(&mut console);
     console.take(finished(true));
-    *console.share_mut() = toolbox_services::share::Upload::Done(toolbox_privatebin::Paste {
-        link: "https://bin.example/?a#key".to_owned(),
-        delete_link: String::new(),
-    });
+    *console.share_mut() = uploaded();
 
     started(&mut console);
 
-    assert_eq!(console.share(), &toolbox_services::share::Upload::Idle);
+    assert_eq!(console.share(), &Upload::Idle);
 }

@@ -22,8 +22,10 @@ mod tests;
 pub mod users;
 
 use core::panic::Location;
+use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender};
+use strum::IntoEnumIterator as _;
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::toasts;
 use toolbox_plan::protocol::TerminalSize;
@@ -31,6 +33,7 @@ use toolbox_plan::{
     DnsProvider, EntryId, GarudaUpdateFlag, LocaleEntry, LocaleName, MergeChoice, MergeCopy,
     PackageName, ShellPath, Toggle, UnitName, UnitOperation, UnitScope, WifiBackend,
 };
+use toolbox_state::diagnostics::Redacted;
 
 pub use self::boot::BootCommand;
 pub use self::bootrepair::BootRepairCommand;
@@ -46,7 +49,8 @@ use crate::instance::Arrival;
 use crate::page::PageId;
 use crate::settings::SettingsCommand;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The declaration order is the palette's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::EnumIter)]
 pub enum UiCommand {
     Navigate(PageId),
     Apply,
@@ -172,10 +176,10 @@ pub enum LocaleCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConsoleCommand {
     /// Uploads the output, which the user agreed to share.
-    Share(String),
+    Share(Arc<Redacted>),
     HideShare,
-    /// Updates the system, then runs the install that met a file its
-    /// mirror no longer has again, as one plan.
+    /// Runs what helps after a step that met a file its mirror no longer
+    /// has: `Console::mirror_retry`.
     UpdateAndRetry,
     /// Empties the terminal once no plan runs.
     ClearOutput,
@@ -264,19 +268,22 @@ pub struct CommandBus {
 impl UiCommand {
     /// The commands besides the pages and the queue's Review and Remove
     /// All, in palette order.
-    pub const ACTIONS: [Self; 11] = [
-        Self::Apply,
-        Self::ToggleSidebar,
-        Self::ToggleConsole,
-        Self::OpenPalette,
-        Self::FocusSearch,
-        Self::Help,
-        Self::ReportBug,
-        Self::ZoomIn,
-        Self::ZoomOut,
-        Self::ZoomReset,
-        Self::Quit,
-    ];
+    pub fn actions() -> impl Iterator<Item = Self> {
+        Self::iter().filter(|command| match command {
+            Self::Navigate(_) | Self::ReviewChanges | Self::ClearChanges => false,
+            Self::Apply
+            | Self::ToggleSidebar
+            | Self::ToggleConsole
+            | Self::OpenPalette
+            | Self::FocusSearch
+            | Self::Help
+            | Self::ReportBug
+            | Self::ZoomIn
+            | Self::ZoomOut
+            | Self::ZoomReset
+            | Self::Quit => true,
+        })
+    }
 
     pub const fn text_id(self) -> &'static str {
         match self {
@@ -300,15 +307,10 @@ impl UiCommand {
 
 impl Command {
     /// The command as the log shows it. Console input carries what the
-    /// user types, passwords too, and shared output what programs printed,
-    /// so only their length is shown.
+    /// user types, passwords too, so only its length is shown.
     pub fn for_log(&self) -> String {
         if let Self::App(AppCommand::ConsoleInput(bytes)) = self {
             return format!("ConsoleInput({} bytes)", bytes.len());
-        }
-
-        if let Self::App(AppCommand::Console(ConsoleCommand::Share(text))) = self {
-            return format!("Console(Share({} bytes))", text.len());
         }
 
         format!("{self:?}")

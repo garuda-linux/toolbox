@@ -13,6 +13,7 @@ use crate::command::{AppCommand, Command, DiscoverCommand, PackagesCommand, Sent
 use crate::page::PageId;
 use crate::page_service::{Output, Owner, Run};
 use crate::page_ui;
+use crate::queue::Marked;
 use crate::refused::Shown as _;
 use crate::shell::Clear;
 use crate::zoom::Zoom;
@@ -96,7 +97,7 @@ impl App {
             UiCommand::ZoomIn => self.zoom(ctx, Zoom::larger(self.state.zoom)),
             UiCommand::ZoomOut => self.zoom(ctx, Zoom::smaller(self.state.zoom)),
             UiCommand::ZoomReset => self.zoom(ctx, Zoom::default()),
-            UiCommand::ReportBug => crate::links::open(ctx, crate::pages::about::BUGS),
+            UiCommand::ReportBug => crate::links::open(ctx, &crate::pages::about::BUGS),
             UiCommand::Help => {
                 let (file, anchor) = self.state.page.guide_topic();
                 self.pages.show_guide(file, anchor);
@@ -240,7 +241,7 @@ impl App {
     /// end. Returns the id `plan` was sent under, `None` when it was not.
     pub(super) fn run_at_once(&mut self, plan: Plan) -> Option<PlanId> {
         let name = RunName::of(&plan);
-        let id = self.send_plan(plan, name)?;
+        let id = self.send_plan(plan, name, Marked::nothing())?;
         self.show_run();
         Some(id)
     }
@@ -248,6 +249,12 @@ impl App {
     /// [`Self::run_at_once`] for a plan whose owner waits for its start.
     /// Returns whether it was sent.
     pub(super) fn run_owned(&mut self, ctx: &egui::Context, run: Run) -> bool {
+        self.run_marked(ctx, run, Marked::nothing())
+    }
+
+    /// [`Self::run_owned`] for the queue's plan, which starts once the
+    /// queue's file says so.
+    pub(super) fn run_marked(&mut self, ctx: &egui::Context, run: Run, marked: Marked) -> bool {
         let Run {
             plan,
             owner,
@@ -260,7 +267,7 @@ impl App {
             RunName::of(&plan)
         };
 
-        let Some(id) = self.send_plan(plan, name) else {
+        let Some(id) = self.send_plan(plan, name, marked) else {
             self.owner_refused(ctx, owner);
             return false;
         };
@@ -274,13 +281,13 @@ impl App {
     }
 
     /// `None` while another plan runs, which keeps the Console.
-    fn send_plan(&mut self, plan: Plan, name: RunName) -> Option<PlanId> {
+    fn send_plan(&mut self, plan: Plan, name: RunName, marked: Marked) -> Option<PlanId> {
         if self.console.running() {
             return None;
         }
 
         let id = self.console.plan_sent(&plan, name);
-        self.send_apply(ApplyCommand::Run { id, plan });
+        self.send_apply(ApplyCommand::Run { id, plan, marked });
         Some(id)
     }
 

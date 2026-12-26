@@ -361,7 +361,7 @@ pub fn read_in_full(mut system: Snapshot) -> Snapshot {
         groups: Vec::new(),
     });
     system.insert(CurrentUser(tester));
-    let edits = crate::discover::source_catalogs().config_edits();
+    let edits = crate::discover::source_catalogs().configs().edits();
     system.insert(UserConfigStates(
         edits.into_iter().map(|edit| (edit, Toggle::Off)).collect(),
     ));

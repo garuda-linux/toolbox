@@ -104,6 +104,21 @@ fn the_web_address_is_a_link_without_its_scheme() {
 }
 
 #[test]
+fn an_address_that_names_a_false_host_is_plain_text() {
+    const ADDRESS: &str = "https://archlinux.org@example.net/x";
+    let harness = showing(gimp_with(|info| {
+        info.url = Some(toolbox_text::plain(ADDRESS));
+    }));
+
+    assert!(harness.query_by_label(ADDRESS).is_some());
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Link, ADDRESS)
+            .is_none()
+    );
+}
+
+#[test]
 fn a_dependency_opens_its_package_and_back_walks_the_chain_to_the_list() {
     let mut harness = showing(gimp_details());
 

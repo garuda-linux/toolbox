@@ -17,6 +17,7 @@ use std::sync::Arc;
 use egui::{Context, Id};
 use toolbox_config::Paths;
 use toolbox_gui_kit::toasts::{self, raise};
+use toolbox_plan::WebUrl;
 use toolbox_system::file_url;
 
 use crate::launch::StderrFile;
@@ -99,16 +100,8 @@ pub fn install(ctx: &Context, opener: Arc<dyn Opener>) {
     ctx.data_mut(|data| data.insert_temp(opener_id(), opener));
 }
 
-/// Anything else is refused: it could be read as an option of the opener.
-pub fn open(ctx: &Context, url: &str) {
-    let web = url.starts_with("https://") || url.starts_with("http://");
-    if !web {
-        tracing::warn!("not a web link, not opened: {url}");
-        failed(ctx);
-        return;
-    }
-
-    launch(ctx, url.to_owned());
+pub fn open(ctx: &Context, url: &WebUrl) {
+    launch(ctx, url.as_str().to_owned());
 }
 
 pub fn open_file(ctx: &Context, path: &Path) {

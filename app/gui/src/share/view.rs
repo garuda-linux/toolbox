@@ -2,6 +2,7 @@
 //! when asked, never logged.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use egui::{Align, Id, Label, Layout, Ui, vec2};
 use toolbox_gui_kit::fonts::{BODY, Weight};
@@ -26,11 +27,14 @@ pub enum Subject {
 }
 
 /// A question asked before the text goes out or the paste goes away.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Question {
-    Upload,
-    /// Opening the delete link removes the paste for everyone.
-    Delete,
+    /// Holds the text it shows, so the text that goes out is the text the
+    /// user read, whatever comes in meanwhile.
+    Upload(Arc<Redacted>),
+    /// Holds the paste of the click, as another upload can end meanwhile.
+    /// Opening the delete link removes it for everyone.
+    Delete(Paste),
 }
 
 /// One upload as its view needs it.
@@ -98,7 +102,12 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
         );
 
         if pill_button(ui, &copy_link, ButtonKind::Primary).clicked() {
-            copy(&ctx, view.commands, &paste.link, "share-link-copied");
+            copy(
+                &ctx,
+                view.commands,
+                paste.link.as_str(),
+                "share-link-copied",
+            );
         }
 
         if pill_button(ui, &hide, ButtonKind::Soft).clicked() {
@@ -116,13 +125,13 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
                 copy(
                     &ctx,
                     view.commands,
-                    &paste.delete_link,
+                    paste.delete_link.as_str(),
                     "share-delete-link-copied",
                 );
             }
 
             if menu_item(ui, &text("share-delete-now")).clicked() {
-                *asking = Some(Question::Delete);
+                *asking = Some(Question::Delete(paste.clone()));
             }
         });
     });
@@ -173,34 +182,29 @@ fn failure(
 
 /// Only the paste server's own links open, whatever came back.
 fn ours(paste: &Paste) -> bool {
-    paste.link.starts_with(&format!("{SERVER}/?"))
+    paste.link.as_str().starts_with(&format!("{SERVER}/?"))
 }
 
-/// The open question, if any: the upload of `shareable`, or the delete.
+/// The open question, if any. Returns the text the user agreed to upload.
 pub fn ask(
     ctx: &egui::Context,
     view: &ShareView<'_>,
-    shareable: &Redacted,
     asking: &mut Option<Question>,
-) -> bool {
-    let Some(question) = *asking else {
-        return false;
-    };
+) -> Option<Arc<Redacted>> {
+    let question = asking.as_ref()?;
 
     let words = |id: &str| view.text(ctx, id);
 
     // The text to check needs the room, the delete only a sentence.
-    let (title, cancel, confirm, kind, width) = match question {
-        Question::Upload => (
+    let (title, confirm, kind, width) = match question {
+        Question::Upload(_) => (
             "share-upload-question",
-            "common-cancel",
             "share-upload-confirm",
             ButtonKind::Primary,
             DialogWidth::Wide,
         ),
-        Question::Delete => (
+        Question::Delete(_) => (
             "share-delete-question",
-            "common-cancel",
             "share-delete-confirm",
             ButtonKind::Danger,
             DialogWidth::Medium,
@@ -216,32 +220,38 @@ pub fn ask(
         .show_answered(
             ctx,
             |ui| match question {
-                Question::Upload => preview::show(ui, view, shareable),
-                Question::Delete => {
+                Question::Upload(text) => preview::show(ui, view, text),
+                Question::Delete(_) => {
                     ui.add(Label::new(words("share-delete-detail")).wrap());
                 }
             },
-            |ui| confirm_buttons(ui, &words(cancel), &words(confirm), kind),
+            |ui| confirm_buttons(ui, &words("common-cancel"), &words(confirm), kind),
         );
 
-    let confirmed = outcome.inner == Some(Confirmation::Confirmed);
-    if let Some(paste) = view
-        .upload
-        .paste()
-        .filter(|_| confirmed && question == Question::Delete)
-    {
-        links::open(ctx, &paste.delete_link);
-
-        // The links lead nowhere once the paste is gone.
-        view.commands.send(view.hide.clone());
+    if !outcome.closed && outcome.inner.is_none() {
+        return None;
     }
 
-    if outcome.closed || outcome.inner.is_some() {
-        *asking = None;
-        preview::forget(ctx, view.subject);
+    preview::forget(ctx, view.subject);
+
+    let answered = asking.take()?;
+    if outcome.inner != Some(Confirmation::Confirmed) {
+        return None;
     }
 
-    confirmed && question == Question::Upload
+    match answered {
+        Question::Upload(text) => Some(text),
+        Question::Delete(paste) => {
+            links::open(ctx, &paste.delete_link);
+
+            // The links lead nowhere once the paste is gone.
+            if view.upload.paste() == Some(&paste) {
+                view.commands.send(view.hide.clone());
+            }
+
+            None
+        }
+    }
 }
 
 pub fn copy(ctx: &egui::Context, commands: &CommandSender, text: &str, id: &str) {

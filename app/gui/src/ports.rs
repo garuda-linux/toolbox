@@ -44,10 +44,10 @@ use toolbox_services::dry_run::{DryRunActions, DryRunAddress, SampleMirrors};
 use toolbox_services::queue::{self, Queue, Restored};
 use toolbox_system::mirrors::{MirrorRanking, RateMirrors};
 use toolbox_system::{
-    AurOrderSource, ConfigFileSource, DiagnosticSource as _, DryRunEditor, EditFolder, Editing,
-    HelperLocks, Libalpm, MergeSource, NetworkActions, NetworkSource, PacmanLog, Paru,
-    PortalChooser, RouteSource, Sources, StatusSources, SystemActions, SystemBootMenu,
-    SystemConfigFiles, SystemDiagnostics, SystemEditor, SystemNetwork, SystemRepair, SystemRoute,
+    ConfigFileSource, DiagnosticSource as _, DryRunEditor, EditFolder, Editing, HelperLocks,
+    Libalpm, MergeSource, NetworkActions, PacmanLog, Paru, PortalChooser, Sources, StatusSources,
+    SystemActions, SystemBootMenu, SystemConfigFiles, SystemDiagnostics, SystemEditor,
+    SystemNetwork, SystemRepair, SystemRoute,
 };
 
 const SELF_TEST_CONFIGS: &str = "GARUDA_TOOLBOX_SELFTEST_CONFIGS";
@@ -71,22 +71,26 @@ pub fn machine(
     commands: CommandSender,
     ctx: &egui::Context,
 ) -> (Arc<dyn Power>, Arc<dyn ProgramStarter>) {
-    if mode.is_dry_run() {
+    let Some(real) = mode.real_run() else {
         return (Arc::new(DryRunPower), Arc::new(DryRunLauncher));
-    }
+    };
 
     (
-        Arc::new(Logind::new(handle.clone())),
-        Arc::new(SystemLauncher::new(handle.clone(), commands, ctx.clone())),
+        Arc::new(Logind::new(handle.clone(), real)),
+        Arc::new(SystemLauncher::new(
+            handle.clone(),
+            commands,
+            ctx.clone(),
+            real,
+        )),
     )
 }
 
 /// A dry run plans the placeholder list, so no mirror is asked.
 pub fn maintenance(handle: &Handle, mode: Mode) -> MaintenanceSetup {
-    let mirrors: Arc<dyn MirrorRanking> = if mode.is_dry_run() {
-        Arc::new(SampleMirrors)
-    } else {
-        Arc::new(RateMirrors::system())
+    let mirrors: Arc<dyn MirrorRanking> = match mode.real_run() {
+        Some(real) => Arc::new(RateMirrors::system(real)),
+        None => Arc::new(SampleMirrors),
     };
 
     let configs = self_test_configs(|key| std::env::var_os(key), DATA_SOURCE);
@@ -126,10 +130,9 @@ pub fn helper_services(
 
     // The collectors read the real system in a dry run too: they change
     // nothing. Only the upload goes nowhere then.
-    let transport: Arc<dyn Transport> = if mode.is_dry_run() {
-        Arc::new(DryRunTransport)
-    } else {
-        Arc::new(PrivateBinTransport::new())
+    let transport: Arc<dyn Transport> = match mode.real_run() {
+        Some(real) => Arc::new(PrivateBinTransport::new(real)),
+        None => Arc::new(DryRunTransport),
     };
 
     let source = Arc::new(SystemDiagnostics::system(Arc::<HelperLauncher>::clone(
@@ -176,20 +179,20 @@ pub fn helper_services(
 /// The page reads the real machine in a dry run too. Only the radio
 /// switches and the address request are stand-ins then.
 pub fn network(handle: &Handle, mode: Mode) -> NetworkSetup {
-    let dry_run = mode.is_dry_run();
-    let source: Arc<dyn NetworkSource> = Arc::new(SystemNetwork::system());
-    let (actions, address): (Arc<dyn NetworkActions>, Arc<dyn AddressSource>) = if dry_run {
-        (Arc::new(DryRunActions), Arc::new(DryRunAddress))
-    } else {
-        (
-            Arc::new(SystemActions::new(Arc::clone(&source))),
-            Arc::new(KdeGeoIp::new()),
-        )
+    let real = mode.real_run();
+    let actions: Arc<dyn NetworkActions> = match real {
+        Some(real) => Arc::new(SystemActions::system(real)),
+        None => Arc::new(DryRunActions),
+    };
+
+    let address: Arc<dyn AddressSource> = match real {
+        Some(real) => Arc::new(KdeGeoIp::new(real)),
+        None => Arc::new(DryRunAddress),
     };
 
     NetworkSetup {
         runtime: handle.clone(),
-        source,
+        source: Arc::new(SystemNetwork::system()),
         actions,
         address,
     }
@@ -223,10 +226,9 @@ fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, mode: Mode) -> Config
             ),
         };
 
-    let editing: Arc<dyn Editing> = if mode.is_dry_run() {
-        Arc::new(DryRunEditor)
-    } else {
-        Arc::new(SystemEditor)
+    let editing: Arc<dyn Editing> = match mode.real_run() {
+        Some(real) => Arc::new(SystemEditor::new(real)),
+        None => Arc::new(DryRunEditor),
     };
 
     ConfigsSetup {
@@ -263,6 +265,14 @@ fn self_test_merges(
     samples::merges(self_test_configs(lookup, build)?.join("root"))
 }
 
+/// The sample of a self-test build's dry run, `None` for any other run.
+fn sampled<T>(mode: Mode, answer: fn() -> Option<Arc<T>>) -> Option<Arc<T>>
+where
+    T: ?Sized,
+{
+    mode.is_dry_run().then(answer).flatten()
+}
+
 pub fn status_sources() -> StatusSources {
     let sources = StatusSources::system();
 
@@ -278,7 +288,7 @@ pub fn snapshot_sources(mode: Mode) -> Sources {
     let sources = snapshot_sources_with(|key| std::env::var_os(key), DATA_SOURCE);
 
     // The route the AUR orders are read with, so the snapshot and the reads agree.
-    match mode.is_dry_run().then(samples::route).flatten() {
+    match sampled(mode, samples::route) {
         Some(route) => Sources { route, ..sources },
         None => sources,
     }
@@ -298,11 +308,7 @@ fn snapshot_sources_with(lookup: impl Fn(&str) -> Option<OsString>, build: Build
 /// show them. Reading them writes nothing, so a release's dry run reads
 /// them too.
 pub fn repair(handle: &Handle, mode: Mode, forced: Toggle) -> BootRepairSetup {
-    let source = mode
-        .is_dry_run()
-        .then(samples::repair)
-        .flatten()
-        .unwrap_or_else(|| Arc::new(SystemRepair::system()));
+    let source = sampled(mode, samples::repair).unwrap_or_else(|| Arc::new(SystemRepair::system()));
 
     BootRepairSetup {
         runtime: handle.clone(),
@@ -315,23 +321,13 @@ pub fn repair(handle: &Handle, mode: Mode, forced: Toggle) -> BootRepairSetup {
 /// dry run reads the real machine too. The AUR is a download, which a
 /// self-test build's dry run answers with a sample.
 pub fn packages(handle: &Handle, mode: Mode) -> PackagesSetup {
-    let dry_run = mode.is_dry_run();
-    let aur = dry_run
-        .then(samples::aur)
-        .flatten()
+    let aur = sampled(mode, samples::aur)
         .unwrap_or_else(|| Arc::new(Cache::system(Paths::from_process().aur_dir())));
 
     // paru only reads an order, so a dry run asks it too. A self-test build
     // answers with the captured orders.
-    let orders: Arc<dyn AurOrderSource> = dry_run
-        .then(samples::aur_orders)
-        .flatten()
-        .unwrap_or_else(|| Arc::new(Paru::new()));
-
-    let route: Arc<dyn RouteSource> = dry_run
-        .then(samples::route)
-        .flatten()
-        .unwrap_or_else(|| Arc::new(SystemRoute::system()));
+    let orders = sampled(mode, samples::aur_orders).unwrap_or_else(|| Arc::new(Paru::new()));
+    let route = sampled(mode, samples::route).unwrap_or_else(|| Arc::new(SystemRoute::system()));
 
     PackagesSetup {
         runtime: handle.clone(),
@@ -346,9 +342,7 @@ pub fn packages(handle: &Handle, mode: Mode) -> PackagesSetup {
 /// Garuda's and Arch's news. They are a download, which a self-test
 /// build's dry run answers with a sample.
 fn news(mode: Mode) -> Arc<dyn NewsSource> {
-    mode.is_dry_run()
-        .then(samples::news)
-        .flatten()
+    sampled(mode, samples::news)
         .unwrap_or_else(|| Arc::new(Feeds::system(&Paths::from_process().news_dir())))
 }
 

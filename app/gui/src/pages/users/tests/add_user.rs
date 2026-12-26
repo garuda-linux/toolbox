@@ -7,7 +7,7 @@ use toolbox_core::features::users::run::RunKind;
 use super::dialogs::type_into;
 use super::{name, page, sent, unlocked};
 use crate::command::{AppCommand, Command, UsersCommand};
-use crate::page_service::PageService as _;
+use crate::page_service::{PageService as _, PlanOwner as _};
 
 fn login(harness: &super::Shown) -> String {
     harness

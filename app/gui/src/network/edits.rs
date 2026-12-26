@@ -23,7 +23,7 @@ use super::jobs::{Jobs, Landed};
 use super::{Address, Network, NetworkRefusal};
 use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, Owner, PageService, Run};
+use crate::page_service::{Answer, Handled, Owner, PageService, PlanOwner, Run};
 use crate::refused::{AnySlot, Refused, queue_or_keep, queue_or_refuse};
 
 impl Network {
@@ -201,19 +201,25 @@ impl PageService for Network {
         Vec::new()
     }
 
-    fn plan_refused(&mut self) -> Vec<AppCommand> {
-        if let Some(subject) = self.sent.take() {
-            self.set_refusal(Some(Refused::new(Refusal::Busy, subject)));
-        }
-
-        Vec::new()
-    }
-
     /// A plan may have changed drivers, services or packages. Read again,
     /// once the page was opened, without a fresh check.
     fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         if self.opened {
             self.read_all(ConnectivityCheck::Last);
+        }
+
+        Vec::new()
+    }
+}
+
+impl PlanOwner for Network {
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        if let Some(subject) = self.sent.take() {
+            self.set_refusal(Some(Refused::new(Refusal::Busy, subject)));
         }
 
         Vec::new()

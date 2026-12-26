@@ -249,6 +249,10 @@ pub struct Pages {
 }
 
 impl Pages {
+    pub const fn asks_to_upload_report(&self) -> bool {
+        self.diagnostics.asks_to_upload()
+    }
+
     pub fn view(&mut self, page: PageId) -> &mut dyn PageView {
         match page {
             PageId::Components => &mut self.components,

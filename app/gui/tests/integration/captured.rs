@@ -16,7 +16,7 @@ use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_news::NewsSource as _;
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, GrubMenu, GrubPlatform, GrubState, LocaleEntry, LocaleName,
-    PackageName, Toggle, UnitScope, UserConfigEdit, UserName, WifiBackend,
+    PackageName, Toggle, UnitScope, UserName, WifiBackend,
 };
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::dkms::{Dkms, DkmsError};
@@ -29,7 +29,8 @@ use toolbox_state::locales::{
 };
 use toolbox_state::parts::{
     AvailableShells, CurrentShells, EnabledUnits, EnabledUserUnits, InstalledPackages, MaskedUnits,
-    MaskedUserUnits, OwnBlacklist, SyncPackages, UserConfigStates,
+    MaskedUserUnits, OfferedConfigs, OwnBlacklist, SyncPackages, SystemMaskLimits,
+    UserConfigStates, UserMaskLimits,
 };
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 use toolbox_system::{
@@ -187,14 +188,14 @@ pub fn sample_reader(
     host_user: Option<UserName>,
 ) -> snapshot::SnapshotHandle {
     let synced = catalog_packages(catalogs);
-    let edits = catalogs.config_edits();
+    let configs = catalogs.configs();
 
     snapshot::spawn(
         shared_runtime().handle(),
         toolbox_gui::waking::repaint(ctx.clone()),
         move || {
             (
-                sample_system(&synced, &edits, host_user.clone()),
+                sample_system(&synced, &configs, host_user.clone()),
                 Vec::new(),
             )
         },
@@ -203,7 +204,7 @@ pub fn sample_reader(
 
 fn sample_system(
     synced: &BTreeSet<PackageName>,
-    edits: &[UserConfigEdit],
+    configs: &OfferedConfigs,
     host_user: Option<UserName>,
 ) -> Snapshot {
     let user = UserName::new("user").expect("a user name");
@@ -220,10 +221,14 @@ fn sample_system(
     snapshot.insert(MaskedUnits(BTreeSet::new()));
     snapshot.insert(MaskedUserUnits(BTreeSet::new()));
     snapshot.insert(OwnBlacklist(BTreeSet::new()));
+    snapshot.insert(SystemMaskLimits::default());
+    snapshot.insert(UserMaskLimits::default());
+    snapshot.insert(configs.clone());
     snapshot.insert(UserConfigStates(
-        edits
-            .iter()
-            .map(|edit| (edit.clone(), Toggle::Off))
+        configs
+            .edits()
+            .into_iter()
+            .map(|edit| (edit, Toggle::Off))
             .collect(),
     ));
     snapshot.insert(Host {

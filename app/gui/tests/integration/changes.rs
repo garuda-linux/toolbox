@@ -1,3 +1,4 @@
+mod asks_first;
 mod build_order;
 pub mod build_pictures;
 mod footer;
@@ -8,9 +9,9 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
+use toolbox_core::{ChangeSet, Owners, StepEnd};
 use toolbox_gui::{App, Setup};
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
@@ -356,14 +357,19 @@ fn with_the_list_open_one_apply_button_is_left() {
     assert_eq!(applies, 1);
 }
 
-#[test]
-fn a_change_whose_last_apply_failed_is_tagged_in_the_popover() {
+fn reviewed_after(run: impl FnOnce(&mut ChangeSet, &Owners)) -> Harness<'static, App> {
     let mut changes = installing(&["firefox", "vlc"]);
     let (_, owners) = toolbox_core::planned(&changes);
-    changes.finished(&owners, |_| toolbox_core::StepEnd::Badly);
+    run(&mut changes, &owners);
     let mut harness = launch(queued(changes));
 
     review(&mut harness);
+    harness
+}
+
+#[test]
+fn a_change_whose_last_apply_failed_is_tagged_in_the_popover() {
+    let harness = reviewed_after(|changes, owners| changes.finished(owners, |_| StepEnd::Badly));
 
     assert!(harness.query_by_label("Install firefox").is_some());
     assert_eq!(harness.query_all_by_label("Did not finish").count(), 2);
@@ -371,15 +377,17 @@ fn a_change_whose_last_apply_failed_is_tagged_in_the_popover() {
 
 #[test]
 fn a_change_the_last_apply_never_started_is_tagged_so() {
-    let mut changes = installing(&["firefox"]);
-    let (_, owners) = toolbox_core::planned(&changes);
-    changes.finished(&owners, |_| toolbox_core::StepEnd::NeverRan);
-    let mut harness = launch(queued(changes));
+    let harness = reviewed_after(|changes, owners| changes.finished(owners, |_| StepEnd::NeverRan));
 
-    review(&mut harness);
-
-    assert_eq!(harness.query_all_by_label("Not run").count(), 1);
+    assert_eq!(harness.query_all_by_label("Not run").count(), 2);
     assert!(harness.query_by_label("Did not finish").is_none());
+}
+
+#[test]
+fn a_change_whose_run_was_cut_off_is_tagged_so() {
+    let harness = reviewed_after(ChangeSet::started);
+
+    assert_eq!(harness.query_all_by_label("Cut off").count(), 2);
 }
 
 #[test]

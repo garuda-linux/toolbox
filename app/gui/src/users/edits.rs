@@ -21,7 +21,7 @@ use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, Output, Owner, PageService, Run, answers};
+use crate::page_service::{Answer, Handled, Output, Owner, PageService, PlanOwner, Run, answers};
 use crate::refused::{AnySlot, Refused, queue, queue_or_refuse};
 
 impl PageService for Users {
@@ -95,6 +95,20 @@ impl PageService for Users {
         answers((before != self.flags()).then_some(Answer::Recombine))
     }
 
+    /// A plan ended: it may have locked an account or set a password.
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
+        self.run = core::mem::take(&mut self.run).finished(end);
+        let before = self.flags();
+        self.stale = self.locks != Locks::NotAsked;
+        if self.reading() {
+            self.read();
+        }
+
+        answers(before.map(|_| Answer::Recombine))
+    }
+}
+
+impl PlanOwner for Users {
     fn plan_started(&mut self) -> Vec<AppCommand> {
         self.run = core::mem::take(&mut self.run).started();
         Vec::new()
@@ -109,18 +123,6 @@ impl PageService for Users {
         }
 
         Vec::new()
-    }
-
-    /// A plan ended: it may have locked an account or set a password.
-    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
-        self.run = core::mem::take(&mut self.run).finished(end);
-        let before = self.flags();
-        self.stale = self.locks != Locks::NotAsked;
-        if self.reading() {
-            self.read();
-        }
-
-        answers(before.map(|_| Answer::Recombine))
     }
 }
 

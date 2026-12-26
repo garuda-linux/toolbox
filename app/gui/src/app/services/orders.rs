@@ -8,6 +8,7 @@ use fluent_templates::LanguageIdentifier;
 use toolbox_core::domains::{AurPackages, AurWish, waiting_orders};
 use toolbox_core::features::ReadStates;
 use toolbox_core::features::packages::aur::{needing_orders, route_refusal};
+use toolbox_core::features::services::Answer;
 use toolbox_gui_kit::toasts;
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{Ask, route_text_id};
@@ -54,7 +55,7 @@ impl App {
         let started = packages.ask_orders(self.queue.changes(), &self.seen, ask);
 
         if forced && !started && !packages.reading_orders() {
-            self.run_queue_plan(ctx, Focus::Left);
+            self.run_queue_plan(ctx, Focus::Left, Answer::Missing);
         }
     }
 
@@ -82,7 +83,7 @@ impl App {
         let read = asked.filter(|_| !failed);
         let after = self.queue.revision();
         if self.apply_wait.landed(read, before, after) {
-            self.run_queue_plan(ctx, Focus::Left);
+            self.run_queue_plan(ctx, Focus::Left, Answer::Missing);
         }
     }
 
@@ -98,7 +99,7 @@ impl App {
         }
 
         if needing_orders(self.queue.changes()).is_empty() {
-            self.run_queue_plan(ctx, Focus::Taken);
+            self.run_queue_plan(ctx, Focus::Taken, Answer::Missing);
             return;
         }
 
@@ -111,8 +112,14 @@ impl App {
     /// Plans the queue and runs the plan, which ends the wait for it. No
     /// plan runs when the queue refuses or is empty, or a `queue apply`
     /// started since the click. While the queue's file is written, the plan
-    /// waits for [`Self::try_held_plan`].
-    fn run_queue_plan(&mut self, ctx: &egui::Context, focus: Focus) {
+    /// waits for [`Self::try_held_plan`]. A plan that stops what the session
+    /// lives on waits for [`Self::ask_before_apply`].
+    pub(in crate::app) fn run_queue_plan(
+        &mut self,
+        ctx: &egui::Context,
+        focus: Focus,
+        answer: Answer,
+    ) {
         self.apply_wait = ApplyWait::None;
         if self.console.running() {
             return;
@@ -125,13 +132,22 @@ impl App {
                 self.apply_wait = ApplyWait::File {
                     revision: self.queue.revision(),
                     focus,
+                    answer,
                 };
                 ctx.request_repaint();
                 return;
             }
         }
 
-        let Ok(plan) = self.queue.plan() else {
+        let Ok(unasked) = self.queue.plan() else {
+            return;
+        };
+
+        let Some(plan) = unasked.agreed(answer) else {
+            self.apply_wait = ApplyWait::Question {
+                revision: self.queue.revision(),
+                focus,
+            };
             return;
         };
 
@@ -139,8 +155,8 @@ impl App {
             return;
         }
 
-        self.queue.sent(&plan);
-        let sent = self.run_owned(ctx, Run::in_console(plan, Owner::Queue));
+        let marked = self.queue.sent(&plan, self.mode);
+        let sent = self.run_marked(ctx, Run::in_console(plan, Owner::Queue), marked);
         if sent && focus == Focus::Taken {
             focus_console_on_open(ctx);
         }
@@ -148,8 +164,8 @@ impl App {
 
     /// Tries the plan again that found the queue's file being written.
     pub(in crate::app) fn try_held_plan(&mut self, ctx: &egui::Context) {
-        if let Some(focus) = self.apply_wait.file_again(self.queue.revision()) {
-            self.run_queue_plan(ctx, focus);
+        if let Some((focus, answer)) = self.apply_wait.file_again(self.queue.revision()) {
+            self.run_queue_plan(ctx, focus, answer);
         }
     }
 

@@ -4,11 +4,13 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use toolbox_core::ChangeSet;
 use toolbox_services::diagnostics::page::Changed;
 use toolbox_state::Snapshot;
 
-use super::{Answer, Handled, PageService, answers};
+use super::{Answer, Copied, Handled, PageService, answers};
 use crate::command::{AppCommand, DiagnosticsCommand};
 use crate::diagnostics::Diagnostics;
 use crate::page::PageId;
@@ -27,7 +29,7 @@ impl PageService for Diagnostics {
         match command {
             DiagnosticsCommand::Collect(selection) => self.collect(*selection),
             DiagnosticsCommand::Cancel => self.cancel(),
-            DiagnosticsCommand::Upload => self.upload(),
+            DiagnosticsCommand::Upload(text) => self.upload(Arc::clone(text)),
             DiagnosticsCommand::HideShare => self.clear_upload(),
         }
 
@@ -39,11 +41,11 @@ impl PageService for Diagnostics {
         let changes = Self::take(self);
         let copies = changes.into_iter().filter_map(|changed| match changed {
             Changed::Report { ready: true } => Some(Answer::Copy {
-                text: self.page().report.clone(),
+                text: Copied(self.page().report.clone()),
                 toast: "diagnostics-report-copied",
             }),
             Changed::Upload { done: true } => self.page().share.paste().map(|paste| Answer::Copy {
-                text: paste.link.clone(),
+                text: Copied(paste.link.to_string()),
                 toast: "share-link-copied",
             }),
             Changed::Status

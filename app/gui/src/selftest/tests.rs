@@ -7,13 +7,12 @@ use std::time::Instant;
 use egui::accesskit::Role;
 use egui::{Key, TextEdit};
 use egui_kittest::Harness;
+use strum::VariantArray as _;
 use tempfile::TempDir;
 use toolbox_gui_kit::widgets::NumberField;
 
-use super::{
-    ARCH_SUITES, HELD_SUITES, RESULT_FILE, Runner, SUITES, SYSTEMD_SUITES, SelftestError, Step,
-    requested, steps,
-};
+use super::suite::Suite;
+use super::{RESULT_FILE, Runner, SelftestError, Step, install, requested, steps};
 
 /// The texts that show with data in the labels: a text, its placeable and the
 /// data. Every other label is a text as it stands: `Reading { $path }…` would
@@ -191,17 +190,6 @@ fn the_environment_names_folder_and_suite() {
 }
 
 #[test]
-fn all_runs_every_suite_and_unknown_suites_are_none() {
-    let each: usize = SUITES
-        .iter()
-        .map(|(name, _)| steps(name).unwrap().len())
-        .sum();
-
-    assert_eq!(steps("all").unwrap().len(), each);
-    assert_eq!(steps("no-such-suite"), None);
-}
-
-#[test]
 fn a_shot_waits_out_every_slide_and_fade() {
     use toolbox_gui_kit::{motion, theme};
 
@@ -261,14 +249,9 @@ fn every_label_a_suite_waits_to_leave_is_a_text() {
         })
     };
 
-    let suites = SUITES
+    let stale: Vec<_> = Suite::VARIANTS
         .iter()
-        .chain(&ARCH_SUITES)
-        .chain(&SYSTEMD_SUITES)
-        .chain(&HELD_SUITES);
-
-    let stale: Vec<_> = suites
-        .flat_map(|(suite, steps)| steps().into_iter().map(move |step| (*suite, step)))
+        .flat_map(|suite| suite.steps().into_iter().map(move |step| (suite, step)))
         .filter(|(_, step)| matches!(step, Step::WaitGone(label) if !known(label)))
         .collect();
 
@@ -301,25 +284,6 @@ fn the_aur_suite_runs_in_all_and_queues_nothing() {
 }
 
 #[test]
-fn the_suites_that_run_alone_are_left_out_of_all() {
-    let all = steps("all").unwrap();
-    let alone = [
-        // Needs pacman's databases, which only the Arch runner has.
-        ("packages-arch", Step::wait("Back to pacman")),
-        // The chips stay off until systemd answers, which the plain Arch
-        // runner has no bus for.
-        ("services-systemd", Step::button("Masked")),
-        // The held queue refuses every Apply until the suite lets go.
-        ("queue-held", Step::ReleaseQueue),
-    ];
-
-    for (suite, step) in alone {
-        assert!(steps(suite).unwrap().contains(&step), "{suite}");
-        assert!(!all.contains(&step), "{suite}");
-    }
-}
-
-#[test]
 fn a_spin_button_takes_the_focus_and_what_is_typed() {
     let dir = TempDir::new().unwrap();
     let suite = vec![
@@ -348,4 +312,43 @@ fn an_error_of_the_self_test_names_its_cause_in_the_verdict() {
         SelftestError::NoSuite("nope".to_owned()).verdict(),
         "there is no self-test suite nope"
     );
+}
+
+/// Started by hand with the variables alone, the window reads the user's
+/// own queue.
+#[test]
+fn a_suite_that_holds_the_queue_takes_only_the_self_tests_own() {
+    let run = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let held = |queue: &Path| {
+        let shots = run.path().join("shots");
+        install(&egui::Context::default(), shots, "queue-held", Some(queue))
+    };
+
+    let foreign = home.path().join("state/garuda-toolbox/changes.json");
+    fs::create_dir_all(foreign.parent().unwrap()).unwrap();
+    let refused = held(&foreign);
+    assert!(matches!(refused, Err(SelftestError::ForeignQueue(_))));
+    assert_eq!(fs::read_dir(foreign.parent().unwrap()).unwrap().count(), 0);
+
+    let own = run.path().join("state/garuda-toolbox/changes.json");
+    fs::create_dir_all(own.parent().unwrap()).unwrap();
+    held(&own).unwrap();
+    assert!(own.exists());
+}
+
+/// With the shots in ~/.local/shots, the user's queue lies where the
+/// self-test's own would.
+#[test]
+fn a_suite_that_holds_the_queue_never_replaces_one_that_is_there() {
+    let home = TempDir::new().unwrap();
+    let queue = home.path().join("state/garuda-toolbox/changes.json");
+    fs::create_dir_all(queue.parent().unwrap()).unwrap();
+    fs::write(&queue, "mine").unwrap();
+
+    let shots = home.path().join("shots");
+    let refused = install(&egui::Context::default(), shots, "queue-held", Some(&queue));
+
+    assert!(matches!(refused, Err(SelftestError::ForeignQueue(_))));
+    assert_eq!(fs::read_to_string(&queue).unwrap(), "mine");
 }

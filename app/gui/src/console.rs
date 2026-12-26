@@ -12,11 +12,13 @@ use runs::Runs;
 use stop::Stop;
 use toolbox_core::features::console::run::RunName;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
+use toolbox_core::features::packages::mirror::MirrorRetry;
 use toolbox_plan::protocol::{self, Failure};
-use toolbox_plan::{PackageName, Plan, StepId, TargetList};
+use toolbox_plan::{Plan, StepId};
 use toolbox_services::share::Upload;
 use toolbox_state::diagnostics::{Known, Redacted, redact};
 use toolbox_terminal::{Terminal, TerminalSize};
+use toolbox_text::OutsideText;
 
 use crate::apply::{PlanId, Problem, Report};
 
@@ -219,7 +221,7 @@ impl Console {
     }
 
     /// `plan` goes to the apply service under the returned id, so its
-    /// install steps are known once it starts.
+    /// steps are known once it starts.
     pub fn plan_sent(&mut self, plan: &Plan, name: RunName) -> PlanId {
         let id = self.runs.sent(name, plan);
         self.mirror.sent(id, plan);
@@ -232,9 +234,8 @@ impl Console {
         self.refusal = refusal;
     }
 
-    /// The packages of a failed install whose mirror lacked a file, for
-    /// the offer to update the system first and try again.
-    pub const fn mirror_retry(&self) -> Option<&TargetList<PackageName>> {
+    /// What to offer after a step whose mirror lacked a file.
+    pub const fn mirror_retry(&self) -> Option<&MirrorRetry> {
         self.mirror.offer()
     }
 
@@ -263,23 +264,14 @@ impl Console {
         self.output
     }
 
-    /// The terminal's text as it is copied and shared: without the
-    /// characters that hide or reorder text. The zero-width joiner stays,
-    /// as emoji are built with it.
-    pub fn output_text(&self) -> String {
-        self.terminal
-            .to_plain_text()
-            .chars()
-            .filter(|character| {
-                matches!(character, '\n' | '\t' | '\u{200d}')
-                    || !toolbox_text::is_hidden(*character)
-            })
-            .collect()
+    /// The terminal's text as it is copied and shared.
+    pub fn output_text(&self) -> OutsideText {
+        OutsideText::of_output(&self.terminal.to_plain_text())
     }
 
     /// The output as it may leave the machine.
     pub fn shareable_output(&self) -> Redacted {
-        redact(&self.output_text(), &self.known)
+        redact(&self.terminal.to_plain_text(), &self.known)
     }
 
     /// Not while a plan runs, whose programs still write to it. The last

@@ -11,6 +11,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use parking_lot::Mutex;
 use toolbox_gui_kit::widgets::ButtonKind;
+use toolbox_plan::WebUrl;
 use toolbox_privatebin::Paste;
 use toolbox_services::diagnostics::page::{Page, State};
 use toolbox_services::share::{Upload, UploadProblem};
@@ -60,7 +61,7 @@ fn report() -> Page {
         state: State::Report,
         selection: Some(Selection::One(Collector::Dmesg)),
         report: plain.to_owned(),
-        shareable: Some(redact(plain, &Known::default())),
+        shareable: Some(Arc::new(redact(plain, &Known::default()))),
         raw: "kernel: hello\n\u{1b}[31mkernel: oops\u{1b}[0m\n".to_owned(),
         ..Page::default()
     }
@@ -79,8 +80,10 @@ fn plain_report(text: String) -> Page {
 fn uploaded() -> Page {
     Page {
         share: Upload::Done(Paste {
-            link: "https://bin.garudalinux.org/?abc#key".to_owned(),
-            delete_link: "https://bin.garudalinux.org/?pasteid=abc&deletetoken=tok".to_owned(),
+            link: WebUrl::from_static("https://bin.garudalinux.org/?abc#key"),
+            delete_link: WebUrl::from_static(
+                "https://bin.garudalinux.org/?pasteid=abc&deletetoken=tok",
+            ),
         }),
         ..report()
     }
@@ -130,7 +133,9 @@ fn a_running_full_report_names_its_part_and_its_row_cancels_it() {
 
 #[test]
 fn a_report_shows_its_lines_and_is_shared_after_the_question() {
-    let mut harness = page(report());
+    let report = report();
+    let shareable = report.shareable.clone().unwrap();
+    let mut harness = page(report);
 
     assert!(harness.query_by_label("kernel: oops").is_some());
 
@@ -151,7 +156,10 @@ fn a_report_shows_its_lines_and_is_shared_after_the_question() {
     harness.get_by_label("Upload").click();
     harness.run();
 
-    assert_eq!(sent(&harness), [Command::from(DiagnosticsCommand::Upload)]);
+    assert_eq!(
+        sent(&harness),
+        [Command::from(DiagnosticsCommand::Upload(shareable))]
+    );
 }
 
 #[test]

@@ -31,8 +31,7 @@ static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
 
     // `+` needs Shift on a US keyboard, so browsers zoom in on Ctrl+= too.
     let zoom_in = KeyboardShortcut::new(Modifiers::COMMAND, Key::Equals);
-    let bound = UiCommand::ACTIONS
-        .into_iter()
+    let bound = UiCommand::actions()
         .chain(pages)
         .filter_map(|command| Some((command.shortcut()?, command)))
         .chain([

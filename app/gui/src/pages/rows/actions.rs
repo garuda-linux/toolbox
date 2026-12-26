@@ -11,6 +11,7 @@ use egui::{Context, Ui};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{menu_action, menu_heading};
 use toolbox_gui_kit::{UiExt as _, toasts};
+use toolbox_plan::WebUrl;
 
 use crate::command::{AppCommand, CommandSender};
 use crate::i18n;
@@ -68,7 +69,7 @@ pub trait Named {
 }
 
 pub trait Website {
-    fn website(&self) -> Option<&str>;
+    fn website(&self) -> Option<&WebUrl>;
 }
 
 #[derive(Debug)]

@@ -16,7 +16,7 @@ use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
-use toolbox_plan::{EntryId, PackageName};
+use toolbox_plan::{EntryId, PackageName, WebUrl};
 
 use super::{catalog_text, control, count_text, entry};
 use crate::catalogs::CatalogId;
@@ -73,7 +73,7 @@ pub struct EntryRow {
     pub status: Option<Cow<'static, str>>,
     pub on: bool,
     pub changeable: bool,
-    pub url: Option<String>,
+    pub url: Option<WebUrl>,
     /// The catalog's glyph, shown in place of a picture.
     pub glyph: Option<Icon>,
     /// The picture's address for egui's loaders.
@@ -210,7 +210,6 @@ impl EntryRow {
             .or(status.as_ref())
             .map_or_else(|| title.clone(), |note| format!("{title}, {note}"));
 
-        let url = entry.entry.url().map(str::to_owned);
         Self {
             id: entry.entry.id().clone(),
             name,
@@ -228,7 +227,7 @@ impl EntryRow {
             package: entry::checked_package(entry.entry).cloned(),
             tile_package: entry::tile_package(entry.entry).to_owned(),
             menu: i18n::text_with(ctx, "row-menu", &[("name", Arg::from(&title))]).into_owned(),
-            url,
+            url: entry.entry.url().cloned(),
             title,
         }
     }
@@ -251,8 +250,8 @@ impl Named for EntryRow {
 }
 
 impl Website for EntryRow {
-    fn website(&self) -> Option<&str> {
-        self.url.as_deref()
+    fn website(&self) -> Option<&WebUrl> {
+        self.url.as_ref()
     }
 }
 

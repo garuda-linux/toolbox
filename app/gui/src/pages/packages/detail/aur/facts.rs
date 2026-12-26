@@ -4,6 +4,7 @@
 //! or `https` address.
 
 use egui::{Context, Ui};
+use toolbox_core::features::packages::detail::web_address;
 use toolbox_plan::PackageName;
 use toolbox_services::aur_page::package_page;
 use toolbox_state::aur::AurPackage;
@@ -58,16 +59,13 @@ fn facts(ctx: &Context, entry: &AurPackage, local: Option<&PackageDetails>) -> V
     }
 
     if let Some(url) = &entry.url {
-        facts.push(fact("packages-info-url", web(url)));
+        facts.push(fact("packages-info-url", web(url, web_address)));
     }
 
     // The host alone: the whole address would push a long name over the
     // column's edge. The link's name and tooltip hold all of it.
     let page = package_page(&entry.name);
-    facts.push(fact(
-        "packages-aur-page",
-        Value::Web(page, format!("{AUR_HOST} ↗")),
-    ));
+    facts.push(fact("packages-aur-page", web(&page, |_url| AUR_HOST)));
 
     if let Some(info) = local {
         if let Some(own) = info

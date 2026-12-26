@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_services::diagnostics::page::Page;
 use toolbox_state::diagnostics::{Known, KnownUser, redact};
 
 use super::{page, report};
+use crate::diagnostics::Diagnostics;
 
 fn naming(user: &str, plain: &str) -> Page {
     let known = Known {
@@ -13,7 +16,7 @@ fn naming(user: &str, plain: &str) -> Page {
 
     Page {
         report: plain.to_owned(),
-        shareable: Some(redact(plain, &known)),
+        shareable: Some(Arc::new(redact(plain, &known))),
         ..report()
     }
 }
@@ -49,7 +52,7 @@ fn the_question_says_when_the_user_name_was_not_replaced() {
     let plain = "login of ada from 8.8.4.4\n";
     let mut harness = page(Page {
         report: plain.to_owned(),
-        shareable: Some(redact(plain, &known)),
+        shareable: Some(Arc::new(redact(plain, &known))),
         ..report()
     });
 
@@ -64,6 +67,26 @@ fn the_question_says_when_the_user_name_was_not_replaced() {
     named.run();
 
     assert!(named.query_by_label_contains(UNREAD).is_none());
+}
+
+/// Another start of the app can ask for a new report under the question.
+#[test]
+fn the_question_keeps_its_text_while_a_new_report_comes_in() {
+    let mut harness = page(naming("ada", "login of ada\n"));
+
+    harness.get_by_label("Share Report…").click();
+    harness.run();
+
+    for after in [Page::default(), naming("ada", "another report\n")] {
+        harness.state_mut().fixture.services.diagnostics = Diagnostics::showing(after);
+        harness.run();
+
+        let preview = harness
+            .get_by_role_and_label(Role::MultilineTextInput, "The text that will be uploaded")
+            .value();
+
+        assert_eq!(preview.as_deref(), Some("login of <user>\n"));
+    }
 }
 
 #[test]

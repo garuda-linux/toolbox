@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_core::features::services::{ControlRefusal, Shown, SubCode, sub_code};
+use toolbox_core::features::services::{Shown, SubCode, sub_code};
 use toolbox_gui_kit::widgets::Tone;
 use toolbox_plan::{Toggle, UnitOperation};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
@@ -156,20 +156,5 @@ pub const fn operation(operation: UnitOperation) -> &'static str {
         UnitOperation::Stop => "services-stop",
         UnitOperation::Restart => "services-restart",
         UnitOperation::Reload => "services-reload",
-    }
-}
-
-/// Why a unit's action is greyed out, or why its click was refused.
-pub const fn refusal(refusal: ControlRefusal) -> &'static str {
-    match refusal {
-        ControlRefusal::Masked => "services-why-masked",
-        ControlRefusal::MaskedAtBoot => "services-why-masked-at-boot",
-        ControlRefusal::MaskedAtRuntime => "services-why-masked-at-runtime",
-        ControlRefusal::NotRunning => "services-why-not-running",
-        ControlRefusal::CannotReload => "services-why-no-reload",
-        ControlRefusal::Running => "services-why-running",
-        ControlRefusal::Stopped => "services-why-stopped",
-        ControlRefusal::OwnFile => "services-why-own-file",
-        ControlRefusal::StartsWithApply => "services-why-starts-with-apply",
     }
 }

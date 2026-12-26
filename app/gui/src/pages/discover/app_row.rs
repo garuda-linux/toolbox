@@ -13,7 +13,7 @@ use toolbox_core::features::toggles::shown::{self as toggled, Control};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
-use toolbox_plan::{EntryId, PackageName};
+use toolbox_plan::{EntryId, PackageName, WebUrl};
 
 use super::category_title;
 use crate::i18n;
@@ -46,7 +46,7 @@ pub(super) struct AppRow {
     pub kept: bool,
     pub control: Control,
     pub on: bool,
-    pub url: Option<String>,
+    pub url: Option<WebUrl>,
     pub package: Option<PackageName>,
     pub menu: String,
 }
@@ -116,7 +116,7 @@ impl AppRow {
             kept: shown.state.kept.is_some(),
             control,
             on: shown.state.shown_on(),
-            url: entry.url().map(str::to_owned),
+            url: entry.url().cloned(),
             package: package(entry).cloned(),
             menu: i18n::text_with(ctx, "discover-actions", &[("name", Arg::from(&title))])
                 .into_owned(),
@@ -142,7 +142,7 @@ impl Named for AppRow {
 }
 
 impl Website for AppRow {
-    fn website(&self) -> Option<&str> {
-        self.url.as_deref()
+    fn website(&self) -> Option<&WebUrl> {
+        self.url.as_ref()
     }
 }

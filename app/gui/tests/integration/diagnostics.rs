@@ -8,11 +8,13 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
+use toolbox_gui::command::{self, AppCommand, CommandBus};
+use toolbox_gui::instance::{Arrival, Front, Opens};
 use toolbox_gui::testing::FixedClock;
 use toolbox_gui::{App, PreferencesSetup, Setup};
 use toolbox_gui_kit::testing::wheel_at;
 use toolbox_services::diagnostics::{self, DryRunTransport};
-use toolbox_state::diagnostics::{Collector, Outcome};
+use toolbox_state::diagnostics::{Collector, Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
 use crate::common::{Fixture, TALL, window};
@@ -48,6 +50,14 @@ pub fn diagnostics_page(copy_reports: bool) -> Fixture {
 }
 
 pub fn diagnostics_page_on(copy_reports: bool, theme: Theme) -> Fixture {
+    diagnostics_page_with(copy_reports, theme, None)
+}
+
+fn diagnostics_page_with(
+    copy_reports: bool,
+    theme: Theme,
+    commands: Option<CommandBus>,
+) -> Fixture {
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
     let look = look_for(&runtime, theme);
@@ -68,6 +78,7 @@ pub fn diagnostics_page_on(copy_reports: bool, theme: Theme) -> Fixture {
             Setup {
                 look,
                 diagnostics: Some(link),
+                commands,
                 preferences,
                 ..Setup::default()
             },
@@ -100,6 +111,40 @@ fn a_report_is_collected_and_uploaded_to_the_dry_run_server() {
     step_until(harness, "the link", shows("Copy Link"));
 
     assert!(harness.query_by_label("Uploaded.").is_some());
+}
+
+/// The link would stand under a report nobody agreed to upload.
+#[test]
+fn a_start_collects_nothing_while_the_upload_question_is_open() {
+    let (sender, receiver) = command::channel();
+    let commands = sender.clone();
+    let bus = CommandBus { sender, receiver };
+    let mut fixture = diagnostics_page_with(false, Theme::Dark, Some(bus));
+    let harness = fixture.harness();
+    let collect_dmesg = || {
+        commands.send(AppCommand::Activated(Arrival {
+            opens: Opens::Collect(Selection::One(Collector::Dmesg)),
+            front: Front::Raised,
+        }));
+    };
+
+    collect(harness);
+    harness.get_by_label("Share Report…").click();
+    harness.run();
+    collect_dmesg();
+    harness.run();
+
+    let refused = "An upload question is open, so no new report was collected. Answer it first.";
+    assert!(harness.query_by_label(refused).is_some());
+
+    harness.get_by_label("Upload").click();
+    step_until(harness, "the link", shows("Copy Link"));
+    harness.run();
+
+    assert!(harness.query_by_label("inxi says hello").is_some());
+
+    collect_dmesg();
+    step_until(harness, "the kernel log", shows("dmesg line 0"));
 }
 
 #[test]

@@ -69,10 +69,8 @@ impl PageView for DiagnosticsPage {
             status(ui, context);
         }
 
-        if let Some(shareable) = &page.shareable
-            && share::ask(ui.ctx(), &view, shareable, &mut self.asking)
-        {
-            context.commands.send(DiagnosticsCommand::Upload);
+        if let Some(text) = share::ask(ui.ctx(), &view, &mut self.asking) {
+            context.commands.send(DiagnosticsCommand::Upload(text));
         }
     }
 
@@ -83,6 +81,10 @@ impl PageView for DiagnosticsPage {
 }
 
 impl DiagnosticsPage {
+    pub const fn asks_to_upload(&self) -> bool {
+        matches!(self.asking, Some(Question::Upload(_)))
+    }
+
     fn report_buttons(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let ctx = ui.ctx().clone();
         let page = context.service::<Diagnostics>().page();
@@ -115,7 +117,7 @@ impl DiagnosticsPage {
             .on_hover_text(i18n::text(&ctx, "diagnostics-share-tooltip"));
 
         if shared.clicked() {
-            self.asking = Some(Question::Upload);
+            self.asking = page.shareable.clone().map(Question::Upload);
         }
     }
 }

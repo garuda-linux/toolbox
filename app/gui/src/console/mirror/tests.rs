@@ -1,3 +1,4 @@
+use toolbox_core::features::packages::mirror::MirrorRetry;
 use toolbox_plan::{PackageName, Plan, PlannedAction, RootAction, StepId, TargetList, Upgrader};
 
 use super::MirrorWatch;
@@ -42,7 +43,10 @@ fn a_failed_install_that_met_a_missing_file_offers_the_retry() {
     watch.output(StepId::new(2), MISSING);
     watch.finished(StepId::new(2), false);
 
-    assert_eq!(watch.offer(), Some(&packages(&["cowsay"])));
+    assert_eq!(
+        watch.offer(),
+        Some(&MirrorRetry::Install(packages(&["cowsay"])))
+    );
 }
 
 #[test]
@@ -116,7 +120,10 @@ fn a_refused_plan_sent_after_the_first_leaves_its_steps_alone() {
     watch.output(StepId::new(2), MISSING);
     watch.finished(StepId::new(2), false);
 
-    assert_eq!(watch.offer(), Some(&packages(&["cowsay"])));
+    assert_eq!(
+        watch.offer(),
+        Some(&MirrorRetry::Install(packages(&["cowsay"])))
+    );
 }
 
 #[test]
@@ -129,4 +136,28 @@ fn clearing_forgets_the_offer() {
     watch.clear();
 
     assert_eq!(watch.offer(), None);
+}
+
+fn offered(plan: &Plan) -> Option<MirrorRetry> {
+    let mut watch = MirrorWatch::default();
+    watch.sent(FIRST, plan);
+    watch.started(FIRST);
+    watch.output(StepId::new(1), MISSING);
+    watch.finished(StepId::new(1), false);
+    watch.offer().cloned()
+}
+
+#[test]
+fn a_swap_and_the_dependencies_of_a_build_offer_the_update_too() {
+    let swap = Plan::root(RootAction::DownloadPackages {
+        packages: packages(&["cowsay"]),
+        removed: packages(&["ponysay"]),
+    });
+
+    let dependencies = Plan::root(RootAction::InstallDependencies {
+        packages: packages(&["cowsay"]),
+    });
+
+    assert_eq!(offered(&swap), Some(MirrorRetry::Update));
+    assert_eq!(offered(&dependencies), Some(MirrorRetry::Update));
 }

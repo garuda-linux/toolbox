@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use toolbox_core::StepEnd;
 use toolbox_core::features::packages::aur::AurNames;
-use toolbox_core::features::{PlanEnd, ReadStates, users};
+use toolbox_core::features::{PlanEnd, ReadStates, missing, users};
 use toolbox_gui_kit::toasts;
 use toolbox_plan::StepId;
 #[cfg(feature = "testing")]
@@ -270,6 +270,7 @@ impl App {
             accounts: users::read_state(&self.seen),
             locks: self.services.users.locks().read_state(),
             aur: self.services.packages.aur().read_state(),
+            system: missing::read_state(&self.seen),
         }
     }
 

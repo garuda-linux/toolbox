@@ -214,9 +214,9 @@ fn a_coloured_screen_with_a_selection() {
     harness.snapshot("terminal/colours_dark");
 }
 
-#[test]
-fn a_drag_over_two_rows_copies_both_with_ctrl_shift_c() {
-    let mut harness = console(b"first line here\r\nsecond line here\r\n");
+/// What Ctrl+Shift+C copies after a drag from the first row into the second.
+fn copied_from_two_rows(written: &[u8]) -> String {
+    let mut harness = console(written);
     focus(&mut harness);
     let rect = harness
         .get_by_role_and_label(Role::Terminal, "Console")
@@ -262,7 +262,22 @@ fn a_drag_over_two_rows_copies_both_with_ctrl_shift_c() {
         .collect();
 
     assert_eq!(copied.len(), 1, "{copied:?}");
-    assert!(copied[0].starts_with("first line here\nsec"), "{copied:?}");
+    copied.concat()
+}
+
+#[test]
+fn a_drag_over_two_rows_copies_both_with_ctrl_shift_c() {
+    let copied = copied_from_two_rows(b"first line here\r\nsecond line here\r\n");
+
+    assert!(copied.starts_with("first line here\nsec"), "{copied:?}");
+}
+
+#[test]
+fn a_copied_selection_has_no_hidden_characters() {
+    let copied =
+        copied_from_two_rows("a\u{202e}b\u{200b}c\u{34f}d\r\nsecond line here\r\n".as_bytes());
+
+    assert!(copied.starts_with("abcd\nsec"), "{copied:?}");
 }
 
 #[test]

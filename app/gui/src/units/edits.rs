@@ -18,7 +18,7 @@ use toolbox_state::services::UnitInfo;
 use super::{Units, UnitsHandle, UnitsProblem};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, Owner, PageService, Run};
+use crate::page_service::{Answer, Handled, Owner, PageService, PlanOwner, Run};
 use crate::refused::AnySlot;
 
 impl PageService for Units {
@@ -37,11 +37,6 @@ impl PageService for Units {
             self.lists = lists;
         }
 
-        Vec::new()
-    }
-
-    fn plan_refused(&mut self) -> Vec<AppCommand> {
-        self.set_problem(Some(UnitsProblem::Busy));
         Vec::new()
     }
 
@@ -108,6 +103,18 @@ impl PageService for Units {
                 Handled::taken()
             }
         }
+    }
+}
+
+impl PlanOwner for Units {
+    /// App tells [`Units::run_started`] instead, which needs the plan's id.
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.set_problem(Some(UnitsProblem::Busy));
+        Vec::new()
     }
 }
 

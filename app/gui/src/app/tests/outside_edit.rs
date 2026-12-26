@@ -9,7 +9,6 @@ use egui_kittest::kittest::Queryable as _;
 use parking_lot::Mutex;
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
-use tokio::sync::oneshot;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
@@ -24,7 +23,7 @@ use super::orders::{click_apply, plan_sent, queued};
 use super::settle::{cowsay, gated, land_first_read, system};
 use crate::app::{App, Setup};
 use crate::instance::Arrivals;
-use crate::queue::{Queue, Restored, store};
+use crate::queue::{Flushed, Queue, Restored, store};
 use crate::waking::Wake;
 
 struct Window {
@@ -39,14 +38,8 @@ struct Window {
 impl Window {
     /// `garuda-toolbox queue add packages install cowsay`.
     fn add_cowsay(&mut self) {
-        let mut wanted = ChangeSet::default();
-        wanted.want::<Packages>(cowsay(), Toggle::On, &Snapshot::default());
-        let edit = QueueEdit::between(&ChangeSet::default(), &wanted);
-        let (answer, mut answered) = oneshot::channel();
-        self.arrivals.ask(Ask {
-            question: Question::Edit(edit.to_text().unwrap()),
-            answer,
-        });
+        let (ask, mut answered) = Ask::new(adding_cowsay());
+        self.arrivals.ask(ask);
 
         self.harness.step();
         assert_eq!(answered.try_recv(), Ok(Ok(Answered::Edited)));
@@ -54,11 +47,8 @@ impl Window {
 
     /// `garuda-toolbox queue show`.
     fn show_queue(&mut self) {
-        let (answer, mut answered) = oneshot::channel();
-        self.arrivals.ask(Ask {
-            question: Question::Changes,
-            answer,
-        });
+        let (ask, mut answered) = Ask::new(Question::Changes);
+        self.arrivals.ask(ask);
 
         self.harness.step();
         assert!(matches!(answered.try_recv(), Ok(Ok(Answered::Changes(_)))));
@@ -86,6 +76,13 @@ struct Kept {
     _alive: (TempDir, Runtime),
 }
 
+pub(super) fn adding_cowsay() -> Question {
+    let mut wanted = ChangeSet::default();
+    wanted.want::<Packages>(cowsay(), Toggle::On, &Snapshot::default());
+    let edit = QueueEdit::between(&ChangeSet::default(), &wanted);
+    Question::Edit(edit.to_text().unwrap())
+}
+
 /// A window that read cowsay as installed.
 fn window() -> Window {
     let runtime = Runtime::new().unwrap();
@@ -110,19 +107,26 @@ fn window() -> Window {
     }
 }
 
-fn kept_window(names: &[&str]) -> Kept {
+/// `changes` restored from the file at the path, which lives as long as the
+/// folder and the runtime.
+pub(super) fn kept_queue(changes: ChangeSet) -> (Queue, PathBuf, (TempDir, Runtime)) {
     let folder = TempDir::new().unwrap();
     let path = folder.path().join("changes.json");
-    store(&path, &queued(names).to_saved()).unwrap();
+    store(&path, &changes.to_saved()).unwrap();
     let runtime = Runtime::new().unwrap();
     let queue = Queue::with_file(
-        queued(names),
+        changes,
         path.clone(),
         runtime.handle(),
         Wake::none(),
         Restored::Whole,
     );
 
+    (queue, path, (folder, runtime))
+}
+
+fn kept_window(names: &[&str]) -> Kept {
+    let (queue, path, alive) = kept_queue(queued(names));
     let harness = launch(Setup {
         queue,
         ..Setup::default()
@@ -131,12 +135,12 @@ fn kept_window(names: &[&str]) -> Kept {
     Kept {
         harness,
         path,
-        _alive: (folder, runtime),
+        _alive: alive,
     }
 }
 
 /// Queued in this session, so no guard of a restored queue holds it back.
-fn queue_cowsay(queue: &mut Queue) {
+pub(super) fn queue_cowsay(queue: &mut Queue) {
     queue.edit(&Snapshot::default(), |changes, system| {
         changes.want::<Packages>(cowsay(), Toggle::On, system);
     });
@@ -171,7 +175,7 @@ fn apply_stops_for_a_queue_another_window_changed() {
 fn apply_waits_while_the_queue_is_written() {
     let mut window = kept_window(&[]);
     queue_cowsay(&mut window.harness.state_mut().queue);
-    window.harness.state().queue.flush().unwrap();
+    assert_eq!(window.harness.state().queue.flush().unwrap(), Flushed::Kept);
 
     let writing = window.harness.state().queue.writing().unwrap();
     let task = writing.hold();

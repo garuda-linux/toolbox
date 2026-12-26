@@ -14,6 +14,7 @@ use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
     PropertyTexts, card, link_row_at_least, link_tile, property_list, property_text_rise, text_link,
 };
+use toolbox_plan::WebUrl;
 
 use super::header::title_header;
 use super::tiles::tiles_at_least;
@@ -22,67 +23,68 @@ use crate::i18n::Arg;
 use crate::pages::heading;
 use crate::{i18n, links};
 
-pub const BUGS: &str = "https://gitlab.com/garuda-linux/applications/toolbox/-/issues";
-pub const FORUM: &str = "https://forum.garudalinux.org/";
-pub const GARUDA_WIKI: &str = "https://wiki.garudalinux.org/";
-pub const ARCH_WIKI: &str = "https://wiki.archlinux.org/";
-const WEBSITE: &str = "https://garudalinux.org";
+pub const BUGS: WebUrl =
+    WebUrl::from_static("https://gitlab.com/garuda-linux/applications/toolbox/-/issues");
+pub const FORUM: WebUrl = WebUrl::from_static("https://forum.garudalinux.org/");
+pub const GARUDA_WIKI: WebUrl = WebUrl::from_static("https://wiki.garudalinux.org/");
+pub const ARCH_WIKI: WebUrl = WebUrl::from_static("https://wiki.archlinux.org/");
+const WEBSITE: WebUrl = WebUrl::from_static("https://garudalinux.org");
 
 /// The forum is under Community.
-const HELP: [(&str, Icon, &str); 3] = [
+const HELP: [(&str, Icon, WebUrl); 3] = [
     ("about-help-wiki", icons::DOCUMENTATION, GARUDA_WIKI),
     ("about-help-arch-wiki", icons::DOCUMENTATION, ARCH_WIKI),
     (
         "about-help-status",
         icons::NETWORK_CONNECT,
-        "https://status.garudalinux.org",
+        WebUrl::from_static("https://status.garudalinux.org"),
     ),
 ];
 
 /// Garuda Linux on the web: text id, the id of its description, icon and
 /// address.
-const WEB: [(&str, &str, Icon, &str); 6] = [
+const WEB: [(&str, &str, Icon, WebUrl); 6] = [
     (
         "about-web-start",
         "about-web-start-description",
         icons::INTERNET_WEB_BROWSER,
-        "https://start.garudalinux.org",
+        WebUrl::from_static("https://start.garudalinux.org"),
     ),
     (
         "about-web-gitlab",
         "about-web-gitlab-description",
         icons::VCS_DIFF,
-        "https://gitlab.com/garuda-linux",
+        WebUrl::from_static("https://gitlab.com/garuda-linux"),
     ),
     (
         "about-web-chaotic",
         "about-web-chaotic-description",
         icons::PACKAGE,
-        "https://aur.chaotic.cx",
+        WebUrl::from_static("https://aur.chaotic.cx"),
     ),
     (
         "about-web-searx",
         "about-web-searx-description",
         icons::GLOBE,
-        "https://searx.garudalinux.org",
+        WebUrl::from_static("https://searx.garudalinux.org"),
     ),
     (
         "about-web-vaultwarden",
         "about-web-vaultwarden-description",
         icons::SECURITY_HIGH,
-        "https://bitwarden.garudalinux.org",
+        WebUrl::from_static("https://bitwarden.garudalinux.org"),
     ),
     (
         "about-web-donate",
         "about-web-donate-description",
         icons::GAMES_HIGHSCORES,
-        "https://garudalinux.org/donate",
+        WebUrl::from_static("https://garudalinux.org/donate"),
     ),
 ];
 
 /// The community's places: text id, the id of its description and
 /// address.
-const COMMUNITY: [(&str, &str, &str); 5] = [
+const COMMUNITY: [(&str, &str, WebUrl); 5] = [
     (
         "about-community-forum",
         "about-community-forum-description",
@@ -91,22 +93,22 @@ const COMMUNITY: [(&str, &str, &str); 5] = [
     (
         "about-community-telegram",
         "about-community-telegram-description",
-        "https://garudalinux.org/telegram",
+        WebUrl::from_static("https://garudalinux.org/telegram"),
     ),
     (
         "about-community-discord",
         "about-community-discord-description",
-        "https://garudalinux.org/discord",
+        WebUrl::from_static("https://garudalinux.org/discord"),
     ),
     (
         "about-community-mastodon",
         "about-community-mastodon-description",
-        "https://social.garudalinux.org",
+        WebUrl::from_static("https://social.garudalinux.org"),
     ),
     (
         "about-community-bluesky",
         "about-community-bluesky-description",
-        "https://bsky.app/profile/garudalinux.org",
+        WebUrl::from_static("https://bsky.app/profile/garudalinux.org"),
     ),
 ];
 
@@ -212,20 +214,23 @@ fn facts(ui: &mut Ui) {
 
     let (licence_value, made_by_value) = (text("about-licence-value"), text("about-made-by-value"));
     let tracker = text("about-bugs-link");
+    let (issues, home) = (BUGS, WEBSITE);
     let padding = ui.tokens().sizes.card_padding;
     egui::Frame::new().inner_margin(padding).show(ui, |ui| {
         property_list(ui, Some(texts), |list| {
             list.row(&licence, &licence_value);
             list.row(&made_by, &made_by_value);
-            list.row_with(&bugs, Some(BUGS), |row| address(row, &tracker, BUGS));
-            list.row_with(&website, Some(WEBSITE), |row| {
-                address(row, "garudalinux.org", WEBSITE);
+            list.row_with(&bugs, Some(issues.as_str()), |row| {
+                address(row, &tracker, &issues);
+            });
+            list.row_with(&website, Some(home.as_str()), |row| {
+                address(row, "garudalinux.org", &home);
             });
         });
     });
 }
 
-fn address(ui: &mut Ui, text: &str, url: &str) {
+fn address(ui: &mut Ui, text: &str, url: &WebUrl) {
     if text_link(ui, text, text).clicked() {
         links::open(ui.ctx(), url);
     }
@@ -253,7 +258,7 @@ fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
         for (id, icon, url) in HELP {
             let text = i18n::text(&ctx, id);
             if link_row_at_least(ui, icon, &text, Role::Link, least).clicked() {
-                links::open(&ctx, url);
+                links::open(&ctx, &url);
             }
         }
 
@@ -269,7 +274,7 @@ fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
 fn link_tiles(
     ui: &mut Ui,
     heading_id: &str,
-    entries: impl IntoIterator<Item = (&'static str, &'static str, Icon, &'static str)>,
+    entries: impl IntoIterator<Item = (&'static str, &'static str, Icon, WebUrl)>,
 ) {
     let ctx = ui.ctx().clone();
     heading(ui, heading_id);
@@ -278,7 +283,7 @@ fn link_tiles(
             let title = i18n::text(&ctx, id);
             let description = i18n::text(&ctx, description);
             if link_tile(ui, icon, &title, &description, width).clicked() {
-                links::open(&ctx, url);
+                links::open(&ctx, &url);
             }
         }
     });

@@ -141,6 +141,30 @@ fn apply_sends_the_plan_once_a_fresh_read_landed_with_a_new_run() {
     assert_eq!(orders.asked(), 2);
 }
 
+/// As the question of `asks_first.rs`, the wait would go with the list that a
+/// click on the Console's header closes.
+#[test]
+fn an_apply_over_the_open_console_keeps_waiting_for_the_orders() {
+    let runtime = Runtime::new().unwrap();
+    let (release, orders) = gated();
+    let mut harness = app_with(&runtime, orders, queued(&["octopi-git"]));
+    harness.state_mut().state.console_open = true;
+    release.send(()).unwrap();
+    until("the first read never landed", || {
+        harness.step();
+        run_of(&harness, "octopi-git").is_some()
+    });
+
+    harness.get_by_label("Review").click();
+    harness.run_steps(10);
+
+    assert!(harness.query_by_label("Apply").is_none());
+    harness.get_by_label("Apply the Change").click();
+    harness.run_steps(3);
+
+    assert!(harness.state().apply_wait.for_orders());
+}
+
 /// A read of octopi-git that waits for the test to release it.
 pub(super) fn gated() -> (mpsc::Sender<()>, Arc<GatedAurOrders>) {
     let (release, gate) = mpsc::channel();

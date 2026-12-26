@@ -3,6 +3,7 @@
 use core::fmt::Debug;
 
 use tokio::runtime::Handle;
+use toolbox_plan::protocol::RealRun;
 use toolbox_system::CallError;
 
 use crate::spawn::spawn_logged;
@@ -18,6 +19,7 @@ pub trait Power: Debug + Send + Sync {
 #[derive(Debug)]
 pub struct Logind {
     runtime: Handle,
+    real: RealRun,
 }
 
 /// Logs the restart instead, for the dry run and its self-test.
@@ -25,15 +27,17 @@ pub struct Logind {
 pub struct DryRunPower;
 
 impl Logind {
-    pub const fn new(runtime: Handle) -> Self {
-        Self { runtime }
+    pub const fn new(runtime: Handle, real: RealRun) -> Self {
+        Self { runtime, real }
     }
 }
 
 impl Power for Logind {
     fn restart(&self, refused: Waking<CallError>) {
+        let real = self.real;
+
         spawn_logged(&self.runtime, "restart", async move {
-            if let Err(error) = toolbox_system::reboot().await {
+            if let Err(error) = toolbox_system::reboot(real).await {
                 tracing::warn!("no restart: {error}");
                 refused.send(error);
             }

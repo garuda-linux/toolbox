@@ -1,11 +1,16 @@
 //! An install that met a mirror without the file it needs, with pacman's
 //! own output.
 
+use egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable as _;
-use toolbox_plan::StepId;
+use toolbox_core::domains::Packages;
+use toolbox_core::testing::Queue as _;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
+use toolbox_plan::{StepId, Toggle};
+use toolbox_state::Snapshot;
 
-use super::{app, script, unfocus, wait_for};
+use super::{app, queued_app, script, unfocus, wait_for};
+use crate::common::installing;
 
 /// pacman's install of cowsay from a mirror that answers 404, as it
 /// printed it.
@@ -67,5 +72,33 @@ fn an_install_that_met_a_missing_mirror_file_offers_an_update_first() {
         harness
             .query_by_label_contains("pacman -S --needed --noconfirm -- cowsay")
             .is_some()
+    );
+}
+
+#[test]
+fn a_swap_that_met_a_missing_mirror_file_offers_the_update_alone() {
+    let mut changes = installing(&["cowsay"]);
+    changes.want::<Packages>(
+        "ponysay".parse().unwrap(),
+        Toggle::Off,
+        &Snapshot::default(),
+    );
+    let (mut harness, _runtime) = queued_app(missing_file_script(), changes);
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    harness.step();
+    wait_for(&mut harness, "Update Now");
+    unfocus(&mut harness);
+    harness.snapshot("console/mirror_missing_swap_dark");
+    harness.get_by_label("Update Now").click();
+    harness.step();
+
+    wait_for(&mut harness, "pacman -Syu --noconfirm");
+    assert!(
+        harness
+            .query_by_label_contains("pacman -S --needed")
+            .is_none()
     );
 }

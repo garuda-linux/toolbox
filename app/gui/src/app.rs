@@ -4,6 +4,7 @@
 mod answers;
 mod apply_wait;
 mod appmenu;
+mod asks_first;
 mod closing;
 mod commands;
 mod console;
@@ -55,10 +56,11 @@ use crate::home::{Home, HomeReaders, MergeReads};
 use crate::instance::Arrivals;
 use crate::kernels::Kernels;
 use crate::launch::ProgramStarter;
+use crate::locales::Locales;
 use crate::maintenance::Maintenance;
 use crate::network::Network;
 use crate::packages::Packages;
-use crate::page_service::Services;
+use crate::page_service::{Services, Waiting};
 use crate::pages::{PageContext, Pages, Plans};
 use crate::pictures::FALLBACK_THEME;
 use crate::queue::Queue;
@@ -209,7 +211,10 @@ impl App {
                 kernels: Kernels::new(setup.dkms),
                 units: Units::new(setup.units),
                 artwork: Artwork::new(setup.pictures),
-                ..Services::default()
+                locales: Locales::default(),
+                waiting: Waiting::default(),
+                page: None,
+                rechecked: None,
             },
             output_share: setup.output_share,
             arrivals: setup.arrivals,
@@ -350,6 +355,7 @@ impl eframe::App for App {
         };
 
         shell::show(ui, view, &self.sender);
+        self.ask_before_apply(ui.ctx());
         self.ask(ui.ctx());
         homeless::show(ui.ctx());
 

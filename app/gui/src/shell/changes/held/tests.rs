@@ -100,6 +100,7 @@ fn a_failed_read_of_the_system_reads_it_again_on_the_button() {
     for reason in [
         HoldReason::FirstReadFailed,
         HoldReason::Guard(GuardHold::AccountsUnread),
+        HoldReason::Guard(GuardHold::SystemUnread),
     ] {
         let mut harness = shown(reason);
 

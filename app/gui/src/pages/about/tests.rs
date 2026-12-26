@@ -122,7 +122,7 @@ fn escape_sends_the_exorcist_away() {
 fn the_exorcist_points_to_the_forum_and_the_tracker() {
     for (button, url) in [
         ("Forum", "https://forum.garudalinux.org/"),
-        ("Issue tracker", super::BUGS),
+        ("Issue tracker", super::BUGS.as_str()),
     ] {
         let (mut harness, opened) = page();
         call_the_exorcist(&mut harness);

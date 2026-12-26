@@ -2,6 +2,7 @@
 
 use egui::{Event, EventFilter, Id, Modifiers, Ui, ViewportCommand};
 use toolbox_terminal::encode_paste;
+use toolbox_text::OutsideText;
 
 use super::input::{Input, translate};
 use super::{TerminalView, scroll};
@@ -116,7 +117,9 @@ impl TerminalView<'_> {
 
     fn copy(&self, ui: &Ui) {
         if let Some((start, end)) = self.terminal.selection() {
-            ui.ctx().copy_text(self.terminal.selection_text(start, end));
+            let text = self.terminal.selection_text(start, end);
+            ui.ctx()
+                .copy_text(OutsideText::of_output(&text).into_string());
         }
     }
 }

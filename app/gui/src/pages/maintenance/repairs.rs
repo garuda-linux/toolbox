@@ -78,7 +78,7 @@ impl Asked {
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) {
     intro(ui, "maintenance-repairs", "maintenance-repairs-detail");
     let Some(programs) = context.home.programs else {
-        super::waiting(ui, context, "maintenance-repairs", Repair::ALL.len());
+        super::waiting(ui, context, "maintenance-repairs", Repair::all().count());
         return;
     };
 

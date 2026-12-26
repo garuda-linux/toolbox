@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::features::services::Answer;
 use toolbox_services::aur_orders::Ask;
 
 /// `revision` is the queue's when Apply was clicked, so an edit meanwhile
@@ -19,7 +20,14 @@ pub(super) enum ApplyWait {
     /// A fresh read of every build order comes first.
     Orders { revision: u64 },
     /// The queue's file is being written, which takes a frame or two.
-    File { revision: u64, focus: Focus },
+    File {
+        revision: u64,
+        focus: Focus,
+        answer: Answer,
+    },
+    /// The queue would stop what the session lives on, which its dialog
+    /// asks about.
+    Question { revision: u64, focus: Focus },
 }
 
 /// Whether the Console takes the keyboard focus once it opens.
@@ -37,14 +45,35 @@ impl ApplyWait {
     }
 
     /// Ends the wait for the file. Returns the focus of the plan to try
-    /// again, `None` when nothing waited or the queue is another one now.
-    pub fn file_again(&mut self, queue: u64) -> Option<Focus> {
-        let Self::File { revision, focus } = *self else {
+    /// again and the answer it got, `None` when nothing waited or the queue
+    /// is another one now.
+    pub fn file_again(&mut self, queue: u64) -> Option<(Focus, Answer)> {
+        let Self::File {
+            revision,
+            focus,
+            answer,
+        } = *self
+        else {
             return None;
         };
 
         *self = Self::None;
-        (revision == queue).then_some(focus)
+        (revision == queue).then_some((focus, answer))
+    }
+
+    /// The focus of the plan whose question is open. The question ends once
+    /// the queue is another one than it asks about.
+    pub const fn question(&mut self, queue: u64) -> Option<Focus> {
+        let Self::Question { revision, focus } = *self else {
+            return None;
+        };
+
+        if revision != queue {
+            *self = Self::None;
+            return None;
+        }
+
+        Some(focus)
     }
 
     /// A read of build orders landed, or `None` for one that failed, and
