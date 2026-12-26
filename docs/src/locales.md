@@ -11,8 +11,7 @@ dates, numbers and currencies look.
 
 ## Change the system language
 
-1. Find your language in the list and click **Enable**, if it does not say
-   **Enabled** already.
+1. Find your language in the list and turn its switch on.
 2. Choose it under **System language**.
 3. Open the **Language Packs** tab and click **Queue All Missing** to get the
    translations of your programs.
@@ -34,7 +33,7 @@ or `de_`.
 
 ## Turn off a locale
 
-Click **Disable** and [apply your changes](applying.md). The locale of the
+Turn its switch off and [apply your changes](applying.md). The locale of the
 system language, the last enabled locale and locales that are used for dates or
 numbers cannot be turned off. A message says which setting uses them.
 

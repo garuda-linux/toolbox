@@ -44,11 +44,9 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, open: &mut bool) {
     }
 
     card(ui, |ui| {
-        let choices = Collector::VARIANTS
-            .iter()
-            .copied()
-            .map(Selection::One)
-            .chain([Selection::All]);
+        // The full report holds all the others, so it leads.
+        let choices = core::iter::once(Selection::All)
+            .chain(Collector::VARIANTS.iter().copied().map(Selection::One));
 
         for (index, choice) in choices.enumerate() {
             card_row(ui, Place::at(index), |ui| row(ui, context, choice));

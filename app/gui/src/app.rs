@@ -308,9 +308,10 @@ impl eframe::App for App {
         self.services.recheck(queue, &self.seen);
         let boot = &self.services.boot;
         let key = (self.queue.revision(), boot.menu_identity());
-        let changes = self
-            .views
-            .get(&[], key, || boot.menu().name_defaults(self.queue.views()));
+        let changes = self.views.get(&[], key, || {
+            let named = boot.menu().name_defaults(self.queue.views());
+            self.catalogs.name_packages(named)
+        });
 
         let holds = self.holds(ui.ctx());
         let (hold, build_notes) = &*holds;
@@ -383,5 +384,8 @@ impl eframe::App for App {
     fn on_exit(&mut self) {
         self.keep_state();
         self.leave();
+        if self.closing.restarts() {
+            crate::restart::ask();
+        }
     }
 }

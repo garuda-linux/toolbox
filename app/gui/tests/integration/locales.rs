@@ -101,7 +101,7 @@ fn a_new_locale_brings_its_language_packs() {
     let harness = fixture.harness();
 
     harness
-        .get_by_role_and_label(Role::Button, "Enable German (Germany)")
+        .get_by_role_and_label(Role::CheckBox, "German (Germany)")
         .click();
     harness.run();
     assert!(queued_shown(harness));
@@ -133,12 +133,12 @@ fn a_queued_locale_and_a_queued_pack_are_unqueued() {
     let mut fixture = languages();
     let harness = fixture.harness();
     for (role, name) in [
-        (Role::Button, "Enable German (Germany)"),
+        (Role::CheckBox, "German (Germany)"),
         (Role::RadioButton, "Language Packs"),
         (Role::Button, "Install firefox-i18n-de"),
         (Role::Button, "Unqueue firefox-i18n-de"),
         (Role::RadioButton, "Locales"),
-        (Role::Button, "Unqueue German (Germany)"),
+        (Role::CheckBox, "German (Germany)"),
     ] {
         harness.get_by_role_and_label(role, name).click();
         harness.run();
@@ -153,7 +153,7 @@ fn the_locale_of_the_system_language_stays_on() {
     let harness = fixture.harness();
 
     harness
-        .get_by_role_and_label(Role::Button, "Disable American English (United States)")
+        .get_by_role_and_label(Role::CheckBox, "American English (United States)")
         .click();
     harness.run();
 
@@ -170,7 +170,7 @@ fn a_search_without_a_match_says_so() {
     let mut fixture = languages();
     let harness = fixture.harness();
 
-    crate::common::type_into(harness, "Search locales and packs", "Klingon");
+    crate::common::type_into(harness, "Search languages", "Klingon");
     crate::system::step_until(harness, "the empty search", |harness| {
         harness.query_by_label("No locale matches").is_some()
     });

@@ -1,10 +1,11 @@
 //! The popover's rows, each under the id of its change, so a row keeps
 //! its sizes and its remove button's focus when a row above it goes.
 
-use egui::{Id, Label, Response, Ui};
+use egui::{Id, Label, Rect, Response, Ui, vec2};
 use toolbox_core::domains::AurPackages;
 use toolbox_core::{ChangeView, Domain as _, Outcome};
-use toolbox_gui_kit::fonts::{BODY, Weight};
+use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
+use toolbox_gui_kit::tokens::Tokens;
 use toolbox_gui_kit::widgets::{
     Tone, first_click, focus_as_keyboard, focus_from_keyboard, icon_button, rich, split_row, tag,
 };
@@ -16,6 +17,8 @@ use crate::command::{AppCommand, CommandSender};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::i18n::changes::sentence;
+
+const REMOVAL_BAR: f32 = 3.0;
 
 /// Every row. A row the keyboard removed hands the focus to the remove
 /// button of the row that takes its place, or of the last row when it was
@@ -77,10 +80,14 @@ fn row(
             ui.horizontal_top(|ui| {
                 let cell = tokens.sizes.dot_cell;
                 let (dot, _) = ui.allocate_exact_size(cell, egui::Sense::hover());
-                ui.painter()
-                    .circle_filled(dot.center(), cell.x / 2.0, tokens.accent);
+                mark(ui, dot, change.removes(), &tokens);
                 ui.vertical(|ui| {
                     ui.add(Label::new(rich(ui, &words, Weight::Regular, BODY, tokens.text)).wrap());
+                    if let Some(package) = package_beside(change, &words) {
+                        let small = rich(ui, package, Weight::Plain, SMALL, tokens.secondary);
+                        ui.add(Label::new(small).wrap());
+                    }
+
                     if let Some(note) = note {
                         build::lines(ui, &change.key, note);
                     }
@@ -114,6 +121,26 @@ fn row(
     );
 
     button
+}
+
+/// A minus in the error's colour for a removal, so it is told from the dots
+/// of the other changes by its shape too.
+fn mark(ui: &Ui, cell: Rect, removes: bool, tokens: &Tokens) {
+    if removes {
+        let bar = Rect::from_center_size(cell.center(), vec2(cell.width(), REMOVAL_BAR));
+        ui.painter()
+            .rect_filled(bar, REMOVAL_BAR / 2.0, tokens.error);
+    } else {
+        ui.painter()
+            .circle_filled(cell.center(), cell.width() / 2.0, tokens.accent);
+    }
+}
+
+/// The package of a change whose sentence has only the catalog's title.
+fn package_beside<'change>(change: &'change ChangeView, words: &str) -> Option<&'change str> {
+    let told = words.to_lowercase().contains(&change.key);
+
+    (change.names_package() && !told).then_some(change.key.as_str())
 }
 
 /// The index of the row whose remove button takes the focus next: the one

@@ -92,7 +92,7 @@ pub fn header(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
 pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
     let aur_on = context.shows_aur();
     if !aur_on && page.filter == Filter::Aur {
-        page.filter = Filter::Installed;
+        page.filter = Filter::default();
     }
 
     match context.service::<Packages>().index() {
@@ -362,7 +362,7 @@ pub fn nothing(page: &mut PackagesPage, ui: &mut Ui) {
             Filter::Updates => ("packages-no-updates", "packages-no-updates-detail"),
             Filter::Orphans => ("packages-no-orphans", "packages-no-orphans-detail"),
             Filter::Optional => ("packages-no-optional", "packages-no-optional-detail"),
-            Filter::Installed | Filter::All | Filter::Aur => {
+            Filter::Explicit | Filter::Installed | Filter::All | Filter::Aur => {
                 ("packages-none", "packages-none-detail")
             }
         };

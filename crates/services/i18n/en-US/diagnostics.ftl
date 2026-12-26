@@ -26,7 +26,7 @@ diagnostics-pacman-description = What pacman logged since it last ran.
 diagnostics-dmesg = Kernel log
 diagnostics-dmesg-description = The kernel's messages from dmesg. Asks for your password if your account may not read them.
 diagnostics-all = Full report
-diagnostics-all-description = All of the above in one report. May ask for your password twice.
+diagnostics-all-description = All reports in one. May ask for your password twice.
 
 # Where the collection stands.
 diagnostics-idle-detail = The report stays on this computer unless you share it.

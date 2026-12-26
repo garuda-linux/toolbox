@@ -24,6 +24,16 @@ pub(super) struct Closing {
     after_run: bool,
     /// The next close asks no more.
     edit_dropped: bool,
+    then: Then,
+}
+
+/// What follows the closed window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Then {
+    #[default]
+    Nothing,
+    /// The installed app starts in its place.
+    Restart,
 }
 
 impl Closing {
@@ -31,6 +41,10 @@ impl Closing {
     /// there unchanged meanwhile, so the shell shows a note until then.
     pub(super) const fn stopping(&self) -> bool {
         self.after_run
+    }
+
+    pub(super) fn restarts(&self) -> bool {
+        self.then == Then::Restart
     }
 }
 
@@ -90,6 +104,11 @@ impl App {
         }
     }
 
+    pub(super) fn close_to_restart(&mut self, ctx: &Context) {
+        self.closing.then = Then::Restart;
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+
     pub(super) fn close_after_run(&mut self, ctx: &Context) {
         if core::mem::take(&mut self.closing.after_run) {
             ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -106,6 +125,7 @@ impl App {
         // edit to ask about instead.
         let Some(asking) = self.at_stake() else {
             self.closing.asking = false;
+            self.closing.then = Then::Nothing;
             return;
         };
 
@@ -153,6 +173,9 @@ impl App {
 
         if modal.inner.is_some() || modal.closed {
             self.closing.asking = false;
+            if modal.inner != Some(Confirmation::Confirmed) {
+                self.closing.then = Then::Nothing;
+            }
         }
     }
 

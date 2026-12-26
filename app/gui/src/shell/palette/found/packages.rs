@@ -10,7 +10,7 @@ use toolbox_core::features::search::ranked::top;
 use toolbox_plan::PackageName;
 use toolbox_state::parts::InstalledPackages;
 
-use super::{CAP, Look, Part, Pick, Row, Section};
+use super::{CAP, Look, Part, Pick, Row, Section, same};
 use crate::command::Reveal;
 use crate::i18n;
 use crate::packages::Packages;
@@ -38,14 +38,6 @@ pub fn lists(context: &PageContext<'_>) -> Lists {
 /// Whether `kept` still holds the lists `context` shows, compared without
 /// taking them.
 pub fn unchanged(kept: &Lists, context: &PageContext<'_>) -> bool {
-    fn same<T>(kept: Option<&Arc<T>>, now: Option<&Arc<T>>) -> bool {
-        match (kept, now) {
-            (Some(kept), Some(now)) => Arc::ptr_eq(kept, now),
-            (None, None) => true,
-            (Some(_), None) | (None, Some(_)) => false,
-        }
-    }
-
     let (index, aur) = current(context);
     same(kept.0.as_ref(), index) && same(kept.1.as_ref(), aur)
 }

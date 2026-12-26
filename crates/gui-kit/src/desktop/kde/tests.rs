@@ -152,17 +152,6 @@ fn an_animation_speed_of_zero_turns_animations_off() {
 }
 
 #[test]
-fn the_active_text_colour_is_the_views_foreground_active() {
-    // Breeze's active text is the orange frame of a Kirigami information
-    // message, the view's role and not the button's or the complementary set's.
-    assert_eq!(
-        parse(MOKKA).colors.active,
-        Some(Color32::from_rgb(250, 179, 135))
-    );
-    assert_eq!(parse(SKEL).colors.active, None);
-}
-
-#[test]
 fn the_complementary_set_names_the_notes_background_and_text() {
     // Kirigami's passive notes take the Complementary set, not the view's.
     let colors = parse(MOKKA).colors;

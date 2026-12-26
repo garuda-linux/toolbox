@@ -17,6 +17,7 @@ use toolbox_gui_kit::widgets::{
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, Toggle};
 use toolbox_state::probes::Read;
+use toolbox_state::settings::GarudaUpdateConfig;
 
 use self::glyphs::flag_glyph;
 pub(super) use self::text::matches;
@@ -88,6 +89,20 @@ impl Choice {
             Self::Hblock => "tweaks-hblock",
         }
     }
+}
+
+/// The text ids of the rows' titles. garuda-update's options come only with
+/// its configuration, as on the page.
+pub fn text_ids(context: &PageContext<'_>) -> impl Iterator<Item = &'static str> {
+    let flags = context
+        .snapshot
+        .part::<GarudaUpdateConfig>()
+        .map_or(&[][..], |_| GarudaUpdateFlag::VARIANTS);
+
+    Choice::VARIANTS
+        .iter()
+        .map(|choice| choice.text_id())
+        .chain(flags.iter().map(|flag| flag_id(*flag)))
 }
 
 /// As tall as the catalog rows on the same page.

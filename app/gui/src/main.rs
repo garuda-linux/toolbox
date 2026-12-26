@@ -148,7 +148,7 @@ fn main() -> ExitCode {
     };
 
     match run(&paths, opening, Toggle::from_on(cli.window.boot_repair)) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => toolbox_gui::restart::finish(),
         Err(error) => refuse(&error.to_string(), error.exit()),
     }
 }

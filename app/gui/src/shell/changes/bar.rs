@@ -11,7 +11,7 @@ use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{icon_button, icon_button_width, rich};
 use toolbox_gui_kit::{icons, tokens};
 
-use super::buttons::{Look, Toggle, apply_button, review_button, show_console_button};
+use super::buttons::{Look, Toggle, apply_or_place, review_button, show_console_button};
 use super::{ChangesState, Queued, count_words, overlays};
 use crate::command::{CommandSender, UiCommand};
 use crate::i18n;
@@ -54,7 +54,7 @@ pub fn footer(
 }
 
 /// The footer's row under a rule: the count at the left, Review and Apply
-/// at the right, with `KCMUtils` margins. Review is the popover's anchor.
+/// at the right, with `KCMUtils` margins. Both are the popover's anchor.
 fn bar(
     ui: &mut Ui,
     band: Rect,
@@ -80,8 +80,6 @@ fn bar(
     // keeps the band's size and no more.
     let mut row = ui.new_child(UiBuilder::new().max_rect(inner));
     row.horizontal_centered(|line| {
-        // Open, the list carries the one Apply.
-        let apply_shown = !state.open;
         let gap = line.spacing().item_spacing.x;
         let toggle = if queued.running && !queued.console_open {
             Toggle::Show
@@ -89,8 +87,8 @@ fn bar(
             Toggle::Review
         };
 
-        let look = Look::fitting(line, toggle, apply_shown);
-        let group = look.group_width(line, toggle, apply_shown);
+        let look = Look::fitting(line, toggle);
+        let group = look.group_width(line, toggle);
         let beside = line.available_width() - group - gap;
 
         // The Console opens from its shortcut and the menu too, so its icon
@@ -119,11 +117,7 @@ fn bar(
             Toggle::Review => review_button(line, state, look),
         };
 
-        anchor = drawn.rect;
-
-        if apply_shown {
-            apply_button(line, queued.held, commands);
-        }
+        anchor = drawn.rect | apply_or_place(line, state.open, queued.held, commands);
     });
 
     arrival::shield(ui, band, "footer");

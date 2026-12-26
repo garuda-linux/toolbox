@@ -8,6 +8,8 @@ packages-failed = Die Paketdatenbanken konnten nicht gelesen werden.
 # $names lists the repositories by name, joined by commas.
 packages-repositories-unread = Für diese Repositorys ist die Paketdatenbank beschädigt oder nicht vorhanden: { $names }. Ihre Pakete sind nicht aufgelistet. Mit „sudo pacman -Syyu“ im Terminal werden die Datenbanken neu heruntergeladen.
 
+# Packages installed on purpose, without the dependencies that came along.
+packages-filter-explicit = Ausdrücklich
 packages-filter-installed = Installiert
 packages-filter-updates = Updates
 packages-filter-orphans = Verwaist
@@ -15,6 +17,8 @@ packages-filter-orphans = Verwaist
 packages-filter-optional = Optional
 packages-filter-all = Alle
 
+# Closes the details beside the list.
+packages-close = Details schließen
 packages-none = Keine Pakete
 packages-none-detail = Die Repositorys bieten keine an und es ist keines installiert.
 packages-updates-loading = Updates werden gesucht…

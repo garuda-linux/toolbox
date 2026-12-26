@@ -18,6 +18,7 @@ use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
 use toolbox_plan::{EntryId, PackageName, WebUrl};
 
+use super::control::Setting;
 use super::{catalog_text, control, count_text, entry};
 use crate::catalogs::CatalogId;
 use crate::i18n;
@@ -69,6 +70,7 @@ pub struct EntryRow {
     /// A probe could not read what the entry checks.
     pub unknown: bool,
     pub control: Control,
+    pub setting: Setting,
     /// "Installed" or "Enabled" beside the title of an entry that is.
     pub status: Option<Cow<'static, str>>,
     pub on: bool,
@@ -218,6 +220,7 @@ impl EntryRow {
             note,
             unknown: context.probed && entry.unread(),
             control,
+            setting: control::setting(catalog),
             status,
             on: entry.state.shown_on(),
             changeable: entry.changeable(),
@@ -240,6 +243,11 @@ impl ListItem for EntryRow {
 
     fn name(&self) -> &str {
         &self.name
+    }
+
+    /// A switch flips by its whole row, a button only by itself.
+    fn acts(&self) -> bool {
+        self.setting == Setting::Switch
     }
 }
 

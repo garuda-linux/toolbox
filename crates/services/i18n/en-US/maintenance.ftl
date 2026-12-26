@@ -38,7 +38,7 @@ maintenance-op-aur-upgrade-detail = Update the packages built from the AUR with 
 maintenance-op-remove-database-lock-queue = Queue Unlock
 
 maintenance-tools = Tools
-maintenance-tools-detail = Each tool opens in its own window.
+maintenance-tools-detail = Programs for tasks that need more than one click.
 maintenance-open = Open
 maintenance-install-open = Install and Open…
 # The dot beside the title of a tool that is not installed.

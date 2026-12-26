@@ -8,9 +8,9 @@ console-title = Console
 console-idle = No changes are being applied
 
 # The command palette (Ctrl+K).
-palette-search = Search pages, commands, apps and packages
+palette-search = Search pages, settings, services, apps and packages
 palette-no-match = Nothing found
-palette-no-match-detail = The palette looks at pages, commands, Maintenance operations, apps and packages.
+palette-no-match-detail = The palette looks at pages, commands, settings, services, config files, Maintenance operations, apps and packages.
 # Labels over the palette's groups of rows. The Maintenance group takes
 # the page's name.
 palette-group-pages = Pages

@@ -107,8 +107,8 @@ impl PageView for LocalesPage {
                         _ = search(
                             ui,
                             &mut page.filter.search,
-                            "locales-search",
-                            "locales-search-hint",
+                            "locales-search-languages",
+                            "locales-search-languages",
                         );
                     });
                 },

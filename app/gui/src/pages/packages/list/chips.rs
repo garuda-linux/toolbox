@@ -33,6 +33,7 @@ pub(super) struct ChipCounts {
 /// The text id of a chip's title.
 pub(super) const fn title_id(filter: Filter) -> &'static str {
     match filter {
+        Filter::Explicit => "packages-filter-explicit",
         Filter::Installed => "packages-filter-installed",
         Filter::Updates => "packages-filter-updates",
         Filter::Orphans => "packages-filter-orphans",
@@ -68,6 +69,7 @@ pub(super) fn filters(page: &mut PackagesPage, ui: &mut Ui, counts: ChipCounts) 
     let repository = counts.repository;
     let count = |pick: fn(Counts) -> usize| repository.map(pick);
     let mut chips = vec![
+        (Filter::Explicit, count(|known| known.explicit)),
         (Filter::Installed, count(|known| known.installed)),
         (
             Filter::Updates,

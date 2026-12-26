@@ -183,6 +183,8 @@ pub enum ConsoleCommand {
     UpdateAndRetry,
     /// Empties the terminal once no plan runs.
     ClearOutput,
+    /// Closes the window and starts the installed app in its place.
+    RestartApp,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

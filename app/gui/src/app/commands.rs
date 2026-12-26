@@ -227,7 +227,7 @@ impl App {
             AppCommand::Maintenance(maintenance) => self.run_maintenance(ctx, &maintenance),
             AppCommand::Network(network) => self.run_network(&network),
             AppCommand::Packages(packages) => self.run_packages(&packages),
-            AppCommand::Console(console) => self.run_console(console),
+            AppCommand::Console(console) => self.run_console(ctx, console),
             AppCommand::Answer(answer) => self.answer(ctx, answer),
             // `run` takes these first, as they need the window.
             AppCommand::Activated(arrival) => {

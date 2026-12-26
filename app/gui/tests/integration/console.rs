@@ -4,6 +4,7 @@ mod header;
 mod hidden_queue;
 mod mirror;
 mod narrow;
+mod older_app;
 mod others;
 mod quit;
 mod removal;

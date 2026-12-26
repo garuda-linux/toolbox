@@ -28,8 +28,7 @@ pub(super) fn show(ui: &mut Ui, guide: &Guide, open: &str, reveal: bool) -> Opti
     for part in guide.parts() {
         if let Some(title) = &part.title {
             ui.add_space(tokens.sizes.card_gap);
-            let caps = title.to_uppercase();
-            let heading = ui.label(rich(ui, &caps, Weight::SemiBold, SMALL, tokens.secondary));
+            let heading = ui.label(rich(ui, title, Weight::SemiBold, SMALL, tokens.secondary));
             tops.push(heading.rect.top());
         }
 

@@ -3,6 +3,7 @@
 //! The page reads a [`PageFixture`] instead of the app's services, and
 //! what it sends waits in [`PageFixture::sent`] for the test.
 
+mod button;
 #[cfg(test)]
 pub mod captures;
 mod ink;
@@ -15,6 +16,7 @@ mod tests;
 
 use std::sync::Arc;
 
+pub use button::{button_kind, kind_at};
 use egui::accesskit::Role;
 use egui::{CentralPanel, Frame, Rect, Ui};
 use egui_kittest::Harness;
@@ -28,7 +30,7 @@ pub use rows::{
 use toolbox_config::Settings;
 use toolbox_core::ChangeSet;
 use toolbox_gui_kit::Loadable;
-use toolbox_gui_kit::widgets::{ButtonKind, PageParts, page_layout_shaped};
+use toolbox_gui_kit::widgets::{PageParts, page_layout_shaped};
 use toolbox_news::{News, NewsError};
 pub use toolbox_services::testing::{FixedClock, PATIENCE, poll, until};
 use toolbox_system::{Facts, Status};
@@ -372,31 +374,4 @@ pub fn assert_header<S>(
         subtitle.top() >= row_bottom,
         "the purpose {subtitle:?} is in the toolbar row"
     );
-}
-
-/// How strongly the button `label` calls for a click, read from the fill
-/// under its middle.
-///
-/// # Panics
-///
-/// When no single button is named `label` or nothing is drawn under it.
-pub fn button_kind<S>(harness: &Harness<'_, S>, label: &str) -> ButtonKind {
-    kind_at(harness, rect_of(harness, Role::Button, label).center())
-}
-
-/// How strongly the button drawn at `at` calls for a click, read from the
-/// fill there. Danger draws as Soft (KDE has no red button), so it reads
-/// as Soft here.
-pub fn kind_at<S>(harness: &Harness<'_, S>, at: egui::Pos2) -> ButtonKind {
-    let fill = toolbox_gui_kit::testing::fill_under(harness, at);
-    let tokens = toolbox_gui_kit::tokens::current(&harness.ctx);
-    if fill == Some(tokens.accent_tint) {
-        ButtonKind::Accent
-    } else if fill == Some(tokens.default_button) {
-        ButtonKind::Primary
-    } else if fill == Some(tokens.input) {
-        ButtonKind::Soft
-    } else {
-        ButtonKind::Ghost
-    }
 }

@@ -319,7 +319,7 @@ fn each_row_says_what_its_report_holds() {
     );
     assert!(
         harness
-            .query_by_label("All of the above in one report. May ask for your password twice.")
+            .query_by_label("All reports in one. May ask for your password twice.")
             .is_some()
     );
 }

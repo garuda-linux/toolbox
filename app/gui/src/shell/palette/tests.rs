@@ -1,6 +1,15 @@
+mod sources;
+
 use std::rc::Rc;
 
-use super::found::{Pick, Row, Section, cached};
+use egui::accesskit::Role;
+use egui_kittest::kittest::Queryable as _;
+use toolbox_gui_kit::testing::{harness, painted_text};
+
+use super::found::{Look, Pick, Row, Section, cached};
+use super::row;
+use crate::page::PageId;
+use crate::page_ui::PageLook as _;
 use crate::testing::PageFixture;
 
 #[test]
@@ -85,4 +94,31 @@ fn a_german_palette_names_the_keys_as_a_german_keyboard_does() {
     assert!(shortcuts.contains(&"Strg+1"), "{shortcuts:?}");
     assert!(shortcuts.contains(&"Strg+Eingabe"), "{shortcuts:?}");
     assert!(shortcuts.contains(&"F1"), "{shortcuts:?}");
+}
+
+/// A service's description is often wider than the palette.
+#[test]
+fn a_long_detail_gives_way_before_the_name() {
+    let name = "sshd-unix-export.socket";
+    let entry = Row {
+        name: name.to_owned(),
+        detail: "OpenSSH Server Socket of the systemd-ssh-generator, for AF_UNIX Export".to_owned(),
+        shortcut: None,
+        section: Section::Services,
+        look: Look::Glyph(PageId::Services.icon()),
+        pick: Pick::Expand(Section::Services),
+    };
+
+    let mut harness = harness(500.0, 200.0).build_ui(move |ui| {
+        let width = ui.available_width();
+        row::show(ui, None, &entry, false, width);
+    });
+
+    harness.run();
+
+    let button = harness.get_by_role(Role::Button).rect();
+    assert!(button.right() <= 500.0, "{button:?}");
+    assert!(button.height() < 40.0, "{button:?}");
+    let shown = painted_text(&harness, name).expect("the name");
+    assert!(!shown.galley.elided, "the name is cut");
 }

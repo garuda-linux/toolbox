@@ -1,7 +1,7 @@
 # Command palette and shortcuts
 
-The command palette finds pages, commands, maintenance tasks, pages of this
-guide, apps and packages.
+The command palette finds pages, commands, settings, services, configuration
+files, maintenance tasks, pages of this guide, apps and packages.
 
 ![The open command palette listing pages and commands](images/palette-open.png)
 
@@ -9,19 +9,22 @@ guide, apps and packages.
 
 1. Press `Ctrl+k`, or click **Search** at the top of the sidebar.
 2. Type a part of the name, or a word that describes it. For example, `sound`
-   finds **Reset audio**.
+   finds **Reset audio** and `password` finds the page **Users**.
 3. Choose an entry with the arrow keys and press `Enter`, or click it.
 
 Press `Esc` to close the palette.
 
-| Entry                                 | What happens                                                  |
-| ------------------------------------- | ------------------------------------------------------------- |
-| A page                                | The page opens.                                               |
-| A maintenance task                    | [Maintenance](maintenance.md) opens on the tab with the task. |
-| A page of this guide                  | The **User Guide** opens at the page.                         |
-| An app                                | [App Catalog](discover.md) opens with the app.                |
-| A package                             | [Packages](packages.md) opens with the package.               |
-| A command, such as **Toggle Console** | The command runs at once.                                     |
+| Entry                                 | What happens                                                          |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| A page                                | The page opens.                                                       |
+| A maintenance task                    | [Maintenance](maintenance.md) opens on the tab with the task.         |
+| A setting                             | Its page opens, with a search for the setting where the page has one. |
+| A service                             | [Services](services.md) opens with a search for the service.          |
+| A configuration file                  | [Config Files](config-files.md) opens with a search for the file.     |
+| A page of this guide                  | The **User Guide** opens at the page.                                 |
+| An app                                | [App Catalog](discover.md) opens with the app.                        |
+| A package                             | [Packages](packages.md) opens with the package.                       |
+| A command, such as **Toggle Console** | The command runs at once.                                             |
 
 Each group shows its best five entries. **Show All** shows the rest.
 

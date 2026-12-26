@@ -18,7 +18,7 @@ pub use caps::{
 use egui_kittest::HarnessBuilder;
 use egui_kittest::kittest::Queryable as _;
 pub use handles::{scroll_handles, sideways_handles};
-pub use keys::keys_in_one_frame;
+pub use keys::{keys_in_one_frame, press_until, tab_into};
 pub use pointer::{click_at, double_click_at, push_click, scroll, wheel_at};
 pub use repaints::{Cover, Repaints, cover, repaints_once_settled};
 pub use rings::rings_in;
@@ -26,9 +26,6 @@ pub use shimmer::{freeze_shimmer, shimmer_frozen};
 
 use crate::fonts::{FontFile, UiFaces, Weight};
 pub use crate::widgets::forget_rows;
-
-/// How many keys a test presses to reach a widget before it gives up.
-const REACH_LIMIT: usize = 60;
 
 /// A harness builder of `width` × `height` points in the fallback look.
 #[must_use = "a builder does nothing until a harness is built from it"]
@@ -331,50 +328,6 @@ pub(crate) fn rects<'frame, State>(
             None
         }
     })
-}
-
-/// Presses Tab until a widget of `role` holds the focus, and tells whether
-/// one did within the presses. A list takes one Tab stop, so this is how a
-/// keyboard user gets into one.
-pub fn tab_into<State>(
-    harness: &mut egui_kittest::Harness<'_, State>,
-    role: egui::accesskit::Role,
-) -> bool {
-    for _ in 0..REACH_LIMIT {
-        let held = harness
-            .query_all(egui_kittest::kittest::by().role(role))
-            .any(|node| node.is_focused());
-
-        if held {
-            return true;
-        }
-
-        harness.key_press(egui::Key::Tab);
-        harness.run();
-    }
-
-    false
-}
-
-/// Presses `key` until the widget `label` of `role` holds the focus, and
-/// tells whether it did within the presses. The arrow keys move a list's
-/// Tab stop to a row this way.
-pub fn press_until<State>(
-    harness: &mut egui_kittest::Harness<'_, State>,
-    key: egui::Key,
-    role: egui::accesskit::Role,
-    label: &str,
-) -> bool {
-    for _ in 0..REACH_LIMIT {
-        if harness.get_by_role_and_label(role, label).is_focused() {
-            return true;
-        }
-
-        harness.key_press(key);
-        harness.run();
-    }
-
-    false
 }
 
 /// What a screen reader says for `node`: its label, or the value egui

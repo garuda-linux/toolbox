@@ -49,6 +49,7 @@ where
 {
     // The body takes the item, the screen reader's name is set after it.
     let name = item.name().to_owned();
+    let acts = item.acts();
     let start = ui.cursor().top();
     divider(ui, card::Place::at(place.index));
     let backdrop = ui.painter().add(Shape::Noop);
@@ -85,7 +86,7 @@ where
         };
 
         let response = &state.response;
-        let lit = shows_hover(response);
+        let lit = acts && shows_hover(response);
         mark_raised(ui, lit);
 
         match place.fixed {
@@ -101,7 +102,9 @@ where
     }
 
     focus(ui, &response, place.selected);
-    paint_fill(ui, backdrop, &response, (place.selected, place.picks));
+    if acts {
+        paint_fill(ui, backdrop, &response, (place.selected, place.picks));
+    }
 
     // The divider above counts, so the rows below are placed past it.
     let height = response.rect.bottom() - start;

@@ -14,11 +14,9 @@ fn packs_tab() -> Shown {
 }
 
 fn search(harness: &mut Shown, text: &str) {
-    harness.get_by_label("Search locales and packs").click();
+    harness.get_by_label("Search languages").click();
     harness.run();
-    harness
-        .get_by_label("Search locales and packs")
-        .type_text(text);
+    harness.get_by_label("Search languages").type_text(text);
     harness.run();
 }
 
@@ -108,10 +106,10 @@ fn a_locale_names_its_character_set_once() {
 #[test]
 fn a_locale_search_without_a_match_offers_to_clear_it() {
     let mut harness = page(system());
-    harness.get_by_label("Search locales and packs").click();
+    harness.get_by_label("Search languages").click();
     harness.run();
     harness
-        .get_by_label("Search locales and packs")
+        .get_by_label("Search languages")
         .type_text("klingon");
     harness.run();
 

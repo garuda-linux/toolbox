@@ -7,7 +7,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::CallError;
 
-use super::{UnitList, UnitLister, UnitLists, UnitsFailure, UnitsHandle, spawn};
+use super::{UnitList, UnitLister, UnitLists, Units, UnitsFailure, UnitsHandle, spawn};
 use crate::page::PageId;
 use crate::page_service::PageService as _;
 use crate::testing::PATIENCE;
@@ -163,7 +163,7 @@ fn a_failed_list_keeps_the_last_units_beside_its_failure() {
 async fn the_units_await_only_lists_an_open_page_asked_for() {
     let (handle, _answered) = recorded(Duration::ZERO);
 
-    let mut units = super::Units::new(Some(handle));
+    let mut units = Units::new(Some(handle));
     assert!(!units.awaits(), "no page opened");
 
     units.take(PageId::Services, &Snapshot::default());
@@ -252,4 +252,18 @@ async fn a_change_while_another_page_shows_lists_its_scope_once_on_the_return() 
     handle.show(true);
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(answered.try_iter().count(), 0, "nothing changed meanwhile");
+}
+
+/// A frame is drawn before the task gets to the list the first one asked for.
+#[tokio::test]
+async fn an_open_palette_lists_the_units_over_several_frames() {
+    let (handle, answered) = recorded(Duration::ZERO);
+    let mut units = Units::new(Some(handle));
+    let snapshot = Snapshot::default();
+
+    units.search(true);
+    units.take(PageId::Home, &snapshot);
+    units.take(PageId::Home, &snapshot);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(answered.try_iter().count(), 2);
 }

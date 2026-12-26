@@ -8,6 +8,8 @@ packages-failed = The package databases could not be read.
 # $names lists the repositories by name, joined by commas.
 packages-repositories-unread = The package database is missing or broken for: { $names }. Their packages are not listed. “sudo pacman -Syyu” in a terminal downloads it again.
 
+# Packages installed on purpose, without the dependencies that came along.
+packages-filter-explicit = Explicit
 packages-filter-installed = Installed
 packages-filter-updates = Updates
 packages-filter-orphans = Orphans
@@ -15,6 +17,8 @@ packages-filter-orphans = Orphans
 packages-filter-optional = Optional
 packages-filter-all = All
 
+# Closes the details beside the list.
+packages-close = Close the Details
 packages-none = No packages to show
 packages-none-detail = The repositories offer none and none is installed.
 packages-updates-loading = Checking for updates…

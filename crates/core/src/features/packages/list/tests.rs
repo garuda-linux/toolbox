@@ -72,6 +72,14 @@ fn no_updates() -> BTreeSet<PackageName> {
 }
 
 #[test]
+fn the_first_filter_leaves_out_what_came_along() {
+    let view = catalog().view(Filter::default(), "", &no_updates());
+
+    assert!(view.counts.explicit < view.counts.installed);
+    assert_eq!(view.rows.len(), view.counts.explicit);
+}
+
+#[test]
 fn installed_lists_every_installed_package_foreign_ones_too() {
     let catalog = catalog();
 
@@ -130,6 +138,7 @@ fn the_counts_follow_the_search() {
             .view(Filter::Installed, "", &BTreeSet::from([package("gimp")]))
             .counts,
         Counts {
+            explicit: 2,
             installed: 4,
             updates: 1,
             orphans: 1,
@@ -140,6 +149,7 @@ fn the_counts_follow_the_search() {
     assert_eq!(
         catalog.view(Filter::Installed, "ge", &no_updates()).counts,
         Counts {
+            explicit: 0,
             installed: 1,
             updates: 0,
             orphans: 0,

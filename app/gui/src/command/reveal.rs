@@ -1,6 +1,7 @@
 use toolbox_plan::PackageName;
 
 use super::{AppCommand, Command};
+use crate::page::PageId;
 use crate::pages::packages::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,6 +13,12 @@ pub enum Reveal {
     Packages {
         search: String,
         side: Side,
+    },
+    /// The rows of `page` its search finds for `search`. The page is one
+    /// [`crate::pages::Pages::reveal`] searches.
+    Listed {
+        page: PageId,
+        search: String,
     },
     /// The switch on Settings that shows the packages of the AUR.
     AurSetting,

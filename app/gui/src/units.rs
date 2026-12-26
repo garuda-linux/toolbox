@@ -71,6 +71,8 @@ pub struct Units {
     /// The unit the last sent run starts, whose file is asked about once
     /// the run began.
     starting: Option<(UnitScope, UnitName)>,
+    /// The palette is open, which looks for services too.
+    searched: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,6 +130,11 @@ impl Units {
             handle,
             ..Self::default()
         }
+    }
+
+    /// Whether the palette is open, which lists the units on any page.
+    pub const fn search(&mut self, open: bool) {
+        self.searched = open;
     }
 
     /// The lists a test hands the page, without a task.

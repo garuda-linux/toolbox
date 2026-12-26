@@ -32,6 +32,12 @@ impl Needle {
         name_rank(self.as_str(), &folded(name))
     }
 
+    /// [`Self::rank`] of a row named `name`, which `text` finds too, under
+    /// every row whose name has the search.
+    pub fn rank_beside(&self, name: &str, text: &str) -> Option<Rank> {
+        self.rank_folded(&folded(name), &folded(text))
+    }
+
     /// [`Self::rank`] of an action named `name` and described by `text`. A
     /// whole word of the text ranks as the start of the name.
     pub fn rank_action(&self, name: &str, text: &str) -> Option<Rank> {

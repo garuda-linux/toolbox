@@ -195,13 +195,16 @@ fn a_banner_frames_its_type_colour_and_fills_with_a_fifth_of_it_over_the_card() 
 }
 
 #[test]
-fn an_information_banner_takes_the_active_text_colour_and_a_neutral_one_too() {
+fn an_information_banner_takes_the_information_colour_and_a_neutral_one_too() {
     let tokens = tokens_of(egui::Theme::Dark);
 
-    assert_eq!(Tone::Accent.banner_look(&tokens).frame, tokens.roles.active);
+    assert_eq!(
+        Tone::Accent.banner_look(&tokens).frame,
+        tokens.roles.information
+    );
     assert_eq!(
         Tone::Neutral.banner_look(&tokens).frame,
-        tokens.roles.active
+        tokens.roles.information
     );
 }
 

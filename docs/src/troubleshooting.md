@@ -76,6 +76,24 @@ Then click **Apply** again. Changes that have worked are not repeated.
 If you do not understand the message, [share the
 output](console.md#copy-or-share-the-output) and ask in the forum.
 
+## Garuda Toolbox was updated while it was open
+
+**Symptoms**
+
+- The [Console](console.md) says **Garuda Toolbox was updated while it was
+  open** and applies nothing.
+
+**Cause**
+
+An update replaced the part that makes the changes, and the open window is still
+the older version.
+
+**Solution**
+
+1. Click **Restart Garuda Toolbox** in the Console. Your queued changes are
+   kept.
+2. Click **Apply** again.
+
 ## Something could not be read
 
 **Symptoms**

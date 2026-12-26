@@ -6,7 +6,6 @@ users-tab-groups = Groups
 users-list-separator = { ", " }
 
 users-search = Search users
-users-search-hint = Search
 users-search-detail = The search looks at user names, user IDs, full names, home folders, shells and groups.
 users-add = Add User…
 users-regular-only = Regular Users Only
@@ -199,7 +198,6 @@ users-remove-delete-home = Also delete the home folder
 users-remove-confirm = Queue Removal
 
 groups-search = Search groups
-groups-search-hint = Search
 groups-search-detail = The search looks at group names, group IDs and members.
 groups-add = Add Group…
 groups-hide-system = Hide System Groups

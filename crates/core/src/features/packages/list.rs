@@ -4,7 +4,7 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{PackageName, Toggle};
-use toolbox_state::packages::{IndexEntry, LocalNode, PackageIndex};
+use toolbox_state::packages::{IndexEntry, InstallReason, LocalNode, PackageIndex};
 use toolbox_state::parts::{InstalledPackages, UnreadRepositories};
 
 use super::graph::{Graph, dependency_name};
@@ -15,7 +15,9 @@ use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Filter {
+    /// What someone asked for by name, without what came along with it.
     #[default]
+    Explicit,
     Installed,
     Updates,
     Orphans,
@@ -28,6 +30,7 @@ pub enum Filter {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    pub explicit: usize,
     pub installed: usize,
     pub updates: usize,
     pub orphans: usize,
@@ -158,17 +161,24 @@ impl Catalog {
             }
 
             let installed = entry.installed.is_some();
+            let explicit = entry
+                .installed
+                .as_ref()
+                .is_some_and(|local| local.reason == InstallReason::Explicit);
+
             let update = installed && updates.contains(&entry.name);
             let orphan = self.orphans.contains(&entry.name);
             let optional = self.optional.contains_key(&entry.name);
             let counts = &mut view.counts;
             counts.all += 1;
+            counts.explicit += usize::from(explicit);
             counts.installed += usize::from(installed);
             counts.updates += usize::from(update);
             counts.orphans += usize::from(orphan);
             counts.optional += usize::from(optional);
 
             let shown = match filter {
+                Filter::Explicit => explicit,
                 Filter::Installed => installed,
                 Filter::Updates => update,
                 Filter::Orphans => orphan,

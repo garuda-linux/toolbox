@@ -1,4 +1,4 @@
-//! The desktop roles that only some surfaces take: Kirigami's active text,
+//! The desktop roles that only some surfaces take: the information colour,
 //! which information banners take, and the Complementary set, which the
 //! passive notes take.
 
@@ -10,8 +10,9 @@ use crate::palette::Palette;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Roles {
-    /// The view's active text colour. The accent where the desktop names none.
-    pub active: Color32,
+    /// The scheme's link colour, blue in most as Breeze's information mark is.
+    /// The accent where the desktop names none.
+    pub information: Color32,
     /// The Complementary set's background, the window where the desktop names none.
     pub complementary: Color32,
     /// The Complementary set's text, the text where the desktop names none.
@@ -27,11 +28,7 @@ pub(super) fn derive(
 ) -> Roles {
     let note = palette.complementary.unwrap_or(surfaces.window);
     Roles {
-        active: fitted(
-            palette.active.unwrap_or(accent),
-            &surfaces.under_text(),
-            ends,
-        ),
+        information: fitted(palette.link.unwrap_or(accent), &surfaces.under_text(), ends),
         complementary: note,
         complementary_text: readable(
             palette.complementary_text.unwrap_or(ink),

@@ -25,7 +25,7 @@ diagnostics-pacman-description = Die Einträge des letzten pacman-Vorgangs.
 diagnostics-dmesg = Kernel-Log
 diagnostics-dmesg-description = Kernelmeldungen aus dmesg. Fragt nach dem Passwort, falls normale Benutzer sie nicht lesen dürfen.
 diagnostics-all = Vollständiger Bericht
-diagnostics-all-description = Alle oben genannten Angaben in einem Bericht. Dabei wird eventuell zweimal nach dem Passwort gefragt.
+diagnostics-all-description = Alle Berichte in einem. Dabei wird eventuell zweimal nach dem Passwort gefragt.
 
 diagnostics-idle-detail = Der Bericht bleibt auf diesem Computer, solange er nicht geteilt wird.
 diagnostics-collecting = „{ $name }“ wird erstellt…

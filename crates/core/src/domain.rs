@@ -15,6 +15,7 @@ use toolbox_plan::{EntryId, PlannedAction, Toggle};
 
 use crate::Snapshot;
 use crate::domains::sealed::Sealed;
+use crate::domains::{AurPackages, Packages};
 use crate::features::Guarded;
 use crate::outcome::Outcome;
 use crate::summary_code::SummaryCode;
@@ -160,6 +161,11 @@ impl ChangeView {
     /// See [`SummaryCode::destructive`].
     pub const fn removes(&self) -> bool {
         self.summary.code.destructive()
+    }
+
+    /// Whether [`Self::key`] is the package the change installs or removes.
+    pub fn names_package(&self) -> bool {
+        self.domain == Packages::ID || self.domain == AurPackages::ID
     }
 }
 

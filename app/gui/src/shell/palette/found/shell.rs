@@ -10,7 +10,7 @@ use toolbox_gui_kit::icons;
 use toolbox_plan::VariantArray as _;
 
 use super::{Look, Part, Pick, Row, Section, queue_shown};
-use crate::command::{MaintenanceCommand, Reveal, UiCommand};
+use crate::command::{Command, MaintenanceCommand, Reveal, UiCommand};
 use crate::i18n;
 use crate::page::PageId;
 use crate::page_ui::{PageLook as _, listed};
@@ -92,7 +92,19 @@ pub fn found(ctx: &Context, context: &PageContext<'_>, needle: &Needle) -> [Opti
         .into_iter()
         .partition(|row| row.section == Section::Pages);
 
-    [ranked(pages, needle), ranked(commands, needle)]
+    let pages = pages.into_iter().filter_map(|row| {
+        let Pick::Run(Command::Ui(UiCommand::Navigate(page))) = &row.pick else {
+            return None;
+        };
+
+        let keywords = i18n::text_or(ctx, &format!("{}-keywords", page.text_id()), "");
+        Some((needle.rank_action(&row.name, &keywords)?, row))
+    });
+
+    [
+        top(pages, usize::MAX).map(Part::here),
+        ranked(commands, needle),
+    ]
 }
 
 /// The guide's pages, but not one named as the page of the app it is about,

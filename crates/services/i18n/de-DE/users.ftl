@@ -5,7 +5,6 @@ users-tab-groups = Gruppen
 users-list-separator = {", "}
 
 users-search = Benutzer suchen
-users-search-hint = Suchen
 users-search-detail = Durchsucht Benutzernamen, UIDs, vollständige Namen, Home-Verzeichnisse, Shells und Gruppen.
 users-add = Benutzer hinzufügen…
 users-regular-only = Nur reguläre Benutzer
@@ -197,7 +196,6 @@ users-remove-delete-home = Auch das Home-Verzeichnis löschen
 users-remove-confirm = Entfernen vormerken
 
 groups-search = Gruppen suchen
-groups-search-hint = Suchen
 groups-search-detail = Durchsucht Gruppennamen, GIDs und Mitglieder.
 groups-add = Gruppe hinzufügen…
 groups-hide-system = Systemgruppen ausblenden

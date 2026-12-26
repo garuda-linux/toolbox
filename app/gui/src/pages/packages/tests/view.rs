@@ -6,14 +6,13 @@ use toolbox_aur::AurSource as _;
 use toolbox_core::features::packages::aur::AurCatalog;
 use toolbox_core::features::packages::list::Filter;
 
-use super::super::PackagesPage;
-use super::{fixture, listed};
+use super::{fixture, installed_page, listed};
 use crate::packages::{Packages, SampleAur};
 use crate::read::Read;
 
 #[test]
 fn a_frame_with_the_same_status_builds_no_package_view() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
     let built = harness.state().page.view.builds();
 
@@ -38,7 +37,7 @@ fn a_frame_without_the_index_and_with_the_aur_builds_no_package_view() {
     fixture.services.packages =
         Packages::showing(Read::Failed, None).with_aur(Read::Known(Arc::new(aur)));
 
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
     let built = harness.state().page.view.builds();
 
@@ -47,10 +46,10 @@ fn a_frame_without_the_index_and_with_the_aur_builds_no_package_view() {
     assert_eq!(harness.state().page.view.builds(), built);
 }
 
-/// Inkscape is offered and not installed, and the page opens on Installed.
+/// Inkscape is offered and not installed, so the Installed chip hides it.
 #[test]
 fn a_search_the_chip_hides_offers_every_match() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     "inkscape".clone_into(&mut harness.state_mut().page.search);
     harness.run();
 
@@ -71,7 +70,7 @@ fn a_search_the_chip_hides_offers_every_match() {
 
 #[test]
 fn a_search_without_a_match_anywhere_offers_to_clear_it() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     "nosuchpackage".clone_into(&mut harness.state_mut().page.search);
     harness.run();
 

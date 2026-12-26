@@ -330,7 +330,7 @@ fn text_reads_on_every_glass_surface_over_the_darkest_and_lightest_backdrop() {
                 ("error", tokens.error),
                 ("success", tokens.success),
                 ("accent text", tokens.accent_text),
-                ("active", tokens.roles.active),
+                ("information", tokens.roles.information),
             ];
 
             for (ink_name, ink) in inks {

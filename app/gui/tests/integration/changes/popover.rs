@@ -35,6 +35,16 @@ fn a_long_queue_in_a_short_window_keeps_off_the_top_edge() {
     );
 }
 
+/// A second click where Review was closes the list again.
+#[test]
+fn review_keeps_its_place_as_it_turns_to_hide() {
+    let mut harness = app_with(&["firefox"]);
+    let before = harness.get_by_label("Review").rect();
+    review(&mut harness);
+
+    assert_eq!(harness.get_by_label("Hide").rect(), before);
+}
+
 /// The page behind the list keeps its place.
 #[test]
 fn the_page_keys_scroll_a_long_list_from_a_remove_button() {
@@ -228,9 +238,9 @@ fn the_question_for_one_change_names_it_alone() {
     assert!(pane(&harness, "Changes to apply").is_some());
 }
 
-/// The question whether to remove every change, opened with the keyboard
+/// The question whether to clear the queue, opened with the keyboard
 /// from the popover, itself opened that way.
-fn asked_to_remove_all() -> Harness<'static, App> {
+fn asked_to_clear() -> Harness<'static, App> {
     let mut harness = app_with(&["firefox", "vlc"]);
     harness.get_by_label("Review").focus();
     harness.run();
@@ -251,8 +261,8 @@ fn asking(harness: &Harness<'static, App>) -> bool {
 }
 
 #[test]
-fn escape_closes_the_remove_all_question_and_leaves_the_popover_open() {
-    let mut harness = asked_to_remove_all();
+fn escape_closes_the_clear_question_and_leaves_the_popover_open() {
+    let mut harness = asked_to_clear();
     harness.key_press(Key::Escape);
     harness.run();
 
@@ -261,10 +271,10 @@ fn escape_closes_the_remove_all_question_and_leaves_the_popover_open() {
 }
 
 #[test]
-fn a_closed_remove_all_question_gives_the_focus_back_to_remove_all() {
+fn a_closed_clear_question_gives_the_focus_back_to_its_button() {
     // Enter answers Keep Them.
     for key in [Key::Escape, Key::Enter] {
-        let mut harness = asked_to_remove_all();
+        let mut harness = asked_to_clear();
         harness.key_press(key);
         harness.run();
 

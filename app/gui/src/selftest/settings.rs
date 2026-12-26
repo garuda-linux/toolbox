@@ -49,6 +49,14 @@ pub fn steps() -> Vec<Step> {
         Step::WaitContaining("This desktop does not offer blur behind windows"),
         Step::Shot("settings-blur-unavailable"),
         Step::click("As the desktop"),
+        // The palette opens a setting by its name.
+        Step::shortcut(Key::K),
+        Step::Text("aur packages"),
+        Step::WaitContaining("Show AUR packages Settings"),
+        Step::Shot("settings-palette"),
+        Step::press(Key::Enter),
+        Step::WaitGone("Command Palette"),
+        Step::Shot("settings-palette-opened"),
     ]
 }
 

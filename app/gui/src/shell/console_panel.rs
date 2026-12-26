@@ -27,12 +27,12 @@ use toolbox_gui_kit::terminal_view::TerminalView;
 use toolbox_gui_kit::theme::CARD_RADIUS;
 use toolbox_gui_kit::widgets::{Tone, banner, terminal_focus_line};
 use toolbox_gui_kit::{UiExt as _, tokens};
-use toolbox_plan::protocol::Mode;
+use toolbox_plan::protocol::{Mode, names_older_app};
 use toolbox_plan::{Editor, StepId};
 use toolbox_system::pkexec::Refusal;
 
 use crate::apply::Problem;
-use crate::command::{AppCommand, Command, CommandSender, UiCommand};
+use crate::command::{AppCommand, Command, CommandSender, ConsoleCommand, UiCommand};
 use crate::console::{Console, ConsoleRefusal, Status, StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -99,6 +99,7 @@ pub fn show(
         ui.name_pane(&i18n::text(ui.ctx(), "pane-console"));
         header::show(ui, console, sheet.mode, commands, queue);
         notices(ui, console, editing);
+        older_app(ui, console, commands);
         output::share(ui, console, commands);
         steps(ui, console.steps(), sheet.mode);
         mirror::offer(ui, console, commands);
@@ -190,7 +191,7 @@ fn notices(ui: &mut Ui, console: &Console, editing: Option<Editor>) {
         notice(Tone::Warning, &cut);
     }
 
-    if let Some(reason) = console.rejected() {
+    if let Some(reason) = console.rejected().filter(|reason| !names_older_app(reason)) {
         notice(
             Tone::Error,
             &i18n::text_with(&ctx, "console-rejected", &[("reason", Arg::from(reason))]),
@@ -213,6 +214,16 @@ fn notices(ui: &mut Ui, console: &Console, editing: Option<Editor>) {
             );
         }
         None => {}
+    }
+}
+
+/// An update replaced the helper under the open window, which only a restart
+/// brings up to it.
+fn older_app(ui: &mut Ui, console: &Console, commands: &CommandSender) {
+    if console.rejected().is_some_and(names_older_app)
+        && warning_with_answer(ui, "console-older-app", "console-restart-app")
+    {
+        commands.send(ConsoleCommand::RestartApp);
     }
 }
 

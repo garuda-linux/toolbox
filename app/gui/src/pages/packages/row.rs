@@ -179,7 +179,7 @@ fn controls_width(ui: &Ui, button: f32) -> f32 {
 const fn says_installed(filter: Filter) -> bool {
     matches!(
         filter,
-        Filter::Installed | Filter::Updates | Filter::Orphans | Filter::Optional
+        Filter::Explicit | Filter::Installed | Filter::Updates | Filter::Orphans | Filter::Optional
     )
 }
 

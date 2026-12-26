@@ -67,7 +67,7 @@ fn a_focused_push_button_is_filled_with_the_focus_colour() {
 }
 
 /// The tokens of the fallback palettes and of two desktops.
-fn every_tokens() -> [(Theme, Tokens); 4] {
+fn sample_tokens() -> [(Theme, Tokens); 4] {
     let desktop = |capture| parse(capture).colors.over(Palette::fallback(Theme::Dark));
 
     [
@@ -81,7 +81,7 @@ fn every_tokens() -> [(Theme, Tokens); 4] {
 
 #[test]
 fn the_text_of_an_accent_button_reads_at_4_5_in_every_state() {
-    for (theme, tokens) in every_tokens() {
+    for (theme, tokens) in sample_tokens() {
         for pointer in [Pointer::Rest, Pointer::Hovered, Pointer::Pressed] {
             let fill = accent_fill(tokens.accent_tint, pointer);
             let ratio = contrast(tokens.on_accent, fill);
@@ -111,7 +111,7 @@ fn a_focused_accent_button_keeps_its_fill_and_shows_a_ring() {
 
 #[test]
 fn the_text_on_a_focus_fill_reads_at_4_5_at_rest_and_under_the_pointer() {
-    for (theme, tokens) in every_tokens() {
+    for (theme, tokens) in sample_tokens() {
         for pointer in [Pointer::Rest, Pointer::Hovered] {
             let fill = push_fill(&tokens, tokens.field, pointer, true);
             let ratio = contrast(tokens.on_focus, fill);

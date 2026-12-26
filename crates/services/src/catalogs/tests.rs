@@ -5,13 +5,17 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 use toolbox_catalog::{COMPONENTS, CatalogError};
+use toolbox_core::domains::Packages;
 use toolbox_core::features::{Unchecked, toggles};
+use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, SavedChanges, domains};
 use toolbox_plan::{EntryId, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::probes::FailedProbes;
 
 use super::{AppCatalogs, Build, CatalogId, Catalogs, Toggles, catalog_dir_in};
+use crate::i18n::FALLBACK;
+use crate::i18n::changes::sentence_in;
 
 fn source_tree() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog")
@@ -47,6 +51,25 @@ fn a_release_never_reads_the_source_tree() {
     let dir = catalog_dir_in(|_| None, Build::Release);
 
     assert_eq!(dir, PathBuf::from(toolbox_catalog::INSTALLED_DIR));
+}
+
+#[test]
+fn a_queued_package_is_named_as_its_row_was() {
+    let mut changes = ChangeSet::default();
+    for package in ["jack-support", "adljack", "linux-zen"] {
+        changes.want::<Packages>(package.parse().unwrap(), Toggle::On, &Snapshot::default());
+    }
+
+    let words = Catalogs::load(&source_tree())
+        .name_packages(changes.views())
+        .iter()
+        .map(|view| sentence_in(&FALLBACK, &view.summary))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        words,
+        ["Install ADLMIDI", "Install JACK", "Install linux-zen"]
+    );
 }
 
 #[test]

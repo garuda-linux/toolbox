@@ -65,6 +65,9 @@ pub fn arch_steps() -> Vec<Step> {
             label: "pacman",
         },
         Step::Shot("packages-closed"),
+        Step::row("pacman"),
+        Step::button("Close the Details"),
+        Step::WaitGone("Close the Details"),
         // The click on the row took the focus from the search.
         Step::field("Search packages"),
         Step::shortcut(Key::A),

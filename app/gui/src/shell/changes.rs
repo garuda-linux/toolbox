@@ -33,7 +33,7 @@ pub use self::back::give_back;
 pub use self::bar::footer;
 use self::bar::{arrival, count_label, count_least};
 pub use self::build::BuildNote;
-use self::buttons::{Look, Toggle, apply_button, apply_pill, review_button};
+use self::buttons::{Look, Toggle, apply_or_place, apply_pill, review_button};
 use self::clear::ask_to_clear;
 pub use self::held::HoldReason;
 use self::held::unread;
@@ -100,13 +100,13 @@ fn count_words(ctx: &Context, count: usize, applying: bool) -> Cow<'static, str>
     i18n::text_with(ctx, id, &[("count", Arg::from(count))])
 }
 
-/// The least width [`inline`] takes: Review as its icon, and Apply while the
-/// list is closed. The count gives way.
-pub(super) fn inline_least(ui: &Ui, queued: Queued<'_>, state: &ChangesState) -> f32 {
+/// The least width [`inline`] takes: Review as its icon and Apply. The count
+/// gives way.
+pub(super) fn inline_least(ui: &Ui, queued: Queued<'_>) -> f32 {
     if queued.changes.is_empty() || queued.running {
         0.0
     } else {
-        Look::Icon.group_width(ui, Toggle::Review, !state.open)
+        Look::Icon.group_width(ui, Toggle::Review)
     }
 }
 
@@ -126,12 +126,11 @@ pub(super) fn inline(
     }
 
     let ctx = ui.ctx().clone();
-    let apply_shown = !state.open;
-    let look = Look::fitting(ui, Toggle::Review, apply_shown);
+    let look = Look::fitting(ui, Toggle::Review);
     let buttons = if queued.running {
         0.0
     } else {
-        ui.spacing().item_spacing.x + look.group_width(ui, Toggle::Review, apply_shown)
+        ui.spacing().item_spacing.x + look.group_width(ui, Toggle::Review)
     };
 
     let room = ui.available_width() - buttons;
@@ -145,10 +144,8 @@ pub(super) fn inline(
         return;
     }
 
-    let mut rect = review_button(ui, state, look).rect;
-    if apply_shown {
-        rect |= apply_button(ui, queued.held, commands).rect;
-    }
+    let review = review_button(ui, state, look).rect;
+    let rect = review | apply_or_place(ui, state.open, queued.held, commands);
 
     arrival::shield(ui, rect, "console");
     overlays(&ctx, (rect, ui.layer_id()), queued, state, commands);

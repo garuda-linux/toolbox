@@ -53,6 +53,10 @@ impl ListItem for Item {
     fn name(&self) -> &str {
         &self.name
     }
+
+    fn acts(&self) -> bool {
+        false
+    }
 }
 
 /// What the search and the filter keep of the accounts.

@@ -132,7 +132,7 @@ fn locales_packs(theme: Theme) -> RgbaImage {
     let mut fixture = crate::locales::languages_on(theme);
     let harness = fixture.harness();
     harness
-        .get_by_role_and_label(Role::Button, "Enable German (Germany)")
+        .get_by_role_and_label(Role::CheckBox, "German (Germany)")
         .click();
     harness.run();
     open_tab(harness, "Language Packs");

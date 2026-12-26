@@ -95,11 +95,11 @@ fn a_system_without_locale_gen_says_so() {
 }
 
 #[test]
-fn a_locale_button_queues_its_locale() {
+fn a_locale_switch_queues_its_locale() {
     let mut harness = page(system());
 
     harness
-        .get_by_role_and_label(Role::Button, "Enable de_DE.UTF-8")
+        .get_by_role_and_label(Role::CheckBox, "de_DE.UTF-8")
         .click();
     harness.run();
 
@@ -118,7 +118,7 @@ fn other_character_sets_show_once_utf8_only_is_off() {
 
     assert_eq!(
         harness
-            .query_all_by_role_and_label(Role::Button, "Enable de_DE")
+            .query_all_by_role_and_label(Role::CheckBox, "de_DE")
             .count(),
         0
     );
@@ -128,7 +128,7 @@ fn other_character_sets_show_once_utf8_only_is_off() {
 
     assert_eq!(
         harness
-            .query_all_by_role_and_label(Role::Button, "Enable de_DE")
+            .query_all_by_role_and_label(Role::CheckBox, "de_DE")
             .count(),
         1
     );
@@ -138,10 +138,10 @@ fn other_character_sets_show_once_utf8_only_is_off() {
 fn a_search_without_a_match_says_so() {
     let mut harness = page(system());
 
-    harness.get_by_label("Search locales and packs").click();
+    harness.get_by_label("Search languages").click();
     harness.run();
     harness
-        .get_by_label("Search locales and packs")
+        .get_by_label("Search languages")
         .type_text("klingon");
     harness.run();
 
@@ -261,7 +261,7 @@ fn the_header_stays_put_and_the_toolbar_holds_search_or_sort() {
     );
 
     let tab = rect_of(&harness, Role::RadioButton, "Locales");
-    let search = rect_of(&harness, Role::TextInput, "Search locales and packs");
+    let search = rect_of(&harness, Role::TextInput, "Search languages");
 
     assert_header(&harness, texts, Some(tab), Some(search));
 
@@ -273,7 +273,7 @@ fn the_header_stays_put_and_the_toolbar_holds_search_or_sort() {
     assert_eq!(rect_of(&harness, Role::RadioButton, "Locales"), tab);
     let refresh = rect_of(&harness, Role::Button, "Read Again");
     let sort = rect_of(&harness, Role::ComboBox, "Sort language packs");
-    let field = rect_of(&harness, Role::TextInput, "Search locales and packs");
+    let field = rect_of(&harness, Role::TextInput, "Search languages");
     assert!(
         field.right() <= sort.left(),
         "search {field:?} is not before the sort {sort:?}"

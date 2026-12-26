@@ -13,7 +13,7 @@ use toolbox_gui_kit::testing::{baseline, capitals_top, last_baseline_within};
 use toolbox_gui_kit::tokens;
 
 use super::super::PackagesPage;
-use super::{catalog, fixture};
+use super::{catalog, fixture, installed_page};
 use crate::packages::{Packages, SampleAur};
 use crate::read::Read;
 
@@ -48,7 +48,7 @@ fn assert_even<State>(harness: &Harness<'_, State>, package: &str) {
 
 #[test]
 fn a_package_rows_capitals_have_as_much_room_above_as_its_last_baseline_below() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     for package in ["gegl", "gimp"] {
@@ -77,7 +77,7 @@ fn an_aur_rows_capitals_have_as_much_room_above_as_its_last_baseline_below() {
 
 #[test]
 fn the_aur_off_hint_and_its_link_share_a_baseline() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     let hint = baseline(&harness, "AUR packages are hidden.").expect("the hint is painted");
@@ -91,7 +91,7 @@ fn the_aur_off_hint_and_its_link_share_a_baseline() {
 
 #[test]
 fn rows_that_stack_keep_clear_of_the_lines_between_them() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.set_size(egui::vec2(400.0, 900.0));
     harness.run();
 

@@ -14,7 +14,7 @@ use toolbox_gui::packages::SampleAur;
 use toolbox_state::aur::AurIndex;
 
 use crate::common::{TALL, WIDTH, queued_shown};
-use crate::packages::{app_with, app_with_aur, listed, narrow, open_package};
+use crate::packages::{app_with, app_with_aur, listed, narrow, open_package, show_installed};
 use crate::system::{settle, step_until};
 
 /// The sample AUR whose last refresh failed.
@@ -170,6 +170,7 @@ fn line_to_list(harness: &Harness<'static, App>, line: &str, first: &str) -> f32
 #[test]
 fn the_line_under_the_chips_keeps_one_gap_to_the_list_in_either_view() {
     let mut off = app_with(Theme::Dark, None, false);
+    show_installed(off.harness(), "Installed 5");
     let hidden = line_to_list(off.harness(), "AUR packages are hidden.", "babl");
 
     let mut on = app_with(Theme::Dark, None, true);

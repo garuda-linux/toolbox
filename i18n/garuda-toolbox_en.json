@@ -5280,6 +5280,13 @@
       "string": "{unit} failed. Its log says why.",
       "developer_comment": "$unit is the unit that failed."
     },
+    "console-older-app": {
+      "string": "Garuda Toolbox was updated while it was open. Restart it to apply your changes. They stay in the queue.",
+      "developer_comment": "The app was updated while its window was open."
+    },
+    "console-restart-app": {
+      "string": "Restart Garuda Toolbox"
+    },
     "console-rejected": {
       "string": "The helper refused the changes: {reason}",
       "developer_comment": "$reason is the helper's own words, shown as they are."
@@ -5452,7 +5459,7 @@
       "string": "Full report"
     },
     "diagnostics-all-description": {
-      "string": "All of the above in one report. May ask for your password twice."
+      "string": "All reports in one. May ask for your password twice."
     },
     "diagnostics-idle-detail": {
       "string": "The report stays on this computer unless you share it.",
@@ -6347,11 +6354,8 @@
     "locales-tab-packs": {
       "string": "Language Packs"
     },
-    "locales-search": {
-      "string": "Search locales and packs"
-    },
-    "locales-search-hint": {
-      "string": "Search"
+    "locales-search-languages": {
+      "string": "Search languages"
     },
     "locales-filter-utf8": {
       "string": "UTF-8 Only"
@@ -6399,12 +6403,6 @@
     },
     "locales-unread-detail": {
       "string": "{path} could not be read, so the locales of this system are not known."
-    },
-    "locales-enabled": {
-      "string": "Enabled"
-    },
-    "locales-disabled": {
-      "string": "Disabled"
     },
     "locales-title-territory": {
       "string": "{language} ({territory})"
@@ -6623,7 +6621,7 @@
       "string": "Tools"
     },
     "maintenance-tools-detail": {
-      "string": "Each tool opens in its own window."
+      "string": "Programs for tasks that need more than one click."
     },
     "maintenance-open": {
       "string": "Open"
@@ -7328,6 +7326,10 @@
       "string": "The package database is missing or broken for: {names}. Their packages are not listed. “sudo pacman -Syyu” in a terminal downloads it again.",
       "developer_comment": "$names lists the repositories by name, joined by commas."
     },
+    "packages-filter-explicit": {
+      "string": "Explicit",
+      "developer_comment": "Packages installed on purpose, without the dependencies that came along."
+    },
     "packages-filter-installed": {
       "string": "Installed"
     },
@@ -7343,6 +7345,10 @@
     },
     "packages-filter-all": {
       "string": "All"
+    },
+    "packages-close": {
+      "string": "Close the Details",
+      "developer_comment": "Closes the details beside the list."
     },
     "packages-none": {
       "string": "No packages to show"
@@ -7805,6 +7811,58 @@
     },
     "page-system-settings-subtitle": {
       "string": "Shell, network, performance and desktop settings for the whole system. Changes wait in the queue until you apply them."
+    },
+    "page-components-keywords": {
+      "string": "hardware drivers printer scanner bluetooth audio sound virtualisation docker fonts input",
+      "developer_comment": "Words the command palette finds a page by besides its name, never shown.\nA whole word ranks as the start of a page's name, so none is the name of a\ncommand or a maintenance task. A translation may use other words."
+    },
+    "page-gaming-keywords": {
+      "string": "games steam proton wine lutris heroic emulator controller"
+    },
+    "page-discover-keywords": {
+      "string": "software programs install applications"
+    },
+    "page-packages-keywords": {
+      "string": "pacman aur software repository"
+    },
+    "page-services-keywords": {
+      "string": "systemd daemon unit autostart start stop enable"
+    },
+    "page-system-settings-keywords": {
+      "string": "shell fish zsh dns wifi performance hblock ads tweaks"
+    },
+    "page-kernels-keywords": {
+      "string": "linux zen lts hardened dkms modules headers"
+    },
+    "page-locales-keywords": {
+      "string": "language locale translation keyboard region date format"
+    },
+    "page-users-keywords": {
+      "string": "password account login group administrator sudo wheel lock"
+    },
+    "page-configs-keywords": {
+      "string": "configuration edit etc pacman.conf fstab"
+    },
+    "page-network-keywords": {
+      "string": "internet wifi wi-fi wireless wlan ethernet lan bluetooth ip address dns driver connection"
+    },
+    "page-boot-keywords": {
+      "string": "grub systemd-boot loader kernel parameters plymouth splash timeout startup"
+    },
+    "page-boot-repair-keywords": {
+      "string": "grub chroot rescue loader"
+    },
+    "page-diagnostics-keywords": {
+      "string": "logs journal inxi report hardware information support"
+    },
+    "page-settings-keywords": {
+      "string": "preferences options theme dark light language"
+    },
+    "page-guide-keywords": {
+      "string": "help manual documentation handbook"
+    },
+    "page-about-keywords": {
+      "string": "version licence license credits"
     }
   },
   "services": {
@@ -8587,14 +8645,14 @@
       "string": "No changes are being applied"
     },
     "palette-search": {
-      "string": "Search pages, commands, apps and packages",
+      "string": "Search pages, settings, services, apps and packages",
       "developer_comment": "The command palette (Ctrl+K)."
     },
     "palette-no-match": {
       "string": "Nothing found"
     },
     "palette-no-match-detail": {
-      "string": "The palette looks at pages, commands, Maintenance operations, apps and packages."
+      "string": "The palette looks at pages, commands, settings, services, config files, Maintenance operations, apps and packages."
     },
     "palette-group-pages": {
       "string": "Pages",
@@ -9511,9 +9569,6 @@
     "users-search": {
       "string": "Search users"
     },
-    "users-search-hint": {
-      "string": "Search"
-    },
     "users-search-detail": {
       "string": "The search looks at user names, user IDs, full names, home folders, shells and groups."
     },
@@ -10021,9 +10076,6 @@
     },
     "groups-search": {
       "string": "Search groups"
-    },
-    "groups-search-hint": {
-      "string": "Search"
     },
     "groups-search-detail": {
       "string": "The search looks at group names, group IDs and members."

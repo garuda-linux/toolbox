@@ -24,6 +24,23 @@ const NARROW_CONTROL: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.setting_cont
 /// The minutes field with its unit inside: "1440 Min." needs about 92.
 const MINUTES_WIDTH: f32 = 96.0;
 
+pub const AUR: &str = "settings-aur";
+
+/// The titles of the settings, each with a `-description`, in the page's
+/// order.
+pub const TEXT_IDS: &[&str] = &[
+    "settings-language",
+    "settings-theme",
+    "settings-motion",
+    "settings-blur-desktop",
+    "settings-autostart",
+    "settings-refresh-auto",
+    "settings-user-units",
+    AUR,
+    "settings-copy-reports",
+    "settings-log-level",
+];
+
 #[derive(Debug, Default)]
 pub struct SettingsPage {
     minutes: MinutesField,
@@ -275,7 +292,7 @@ fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
 /// packages are community scripts.
 fn aur(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>, focus: bool) {
     let shown = view.settings.packages.show_aur;
-    let words = texts(ui.ctx(), "settings-aur");
+    let words = texts(ui.ctx(), AUR);
     let state = Switch {
         on: shown,
         enabled: true,

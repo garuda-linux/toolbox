@@ -1,8 +1,8 @@
-use egui::{Key, Response, Ui};
+use egui::{Key, Rect, Response, Sense, Ui, vec2};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
     ButtonKind, icon_button, icon_button_width, pill_button_with_icon,
-    pill_button_with_icon_at_least, pill_width_with_icon,
+    pill_button_with_icon_at_least, pill_width_with_icon, push_height,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -43,29 +43,43 @@ impl Toggle {
 }
 
 impl Look {
-    pub(super) fn fitting(ui: &Ui, toggle: Toggle, apply: bool) -> Self {
-        if Self::Words.group_width(ui, toggle, apply) <= ui.available_width() {
+    pub(super) fn fitting(ui: &Ui, toggle: Toggle) -> Self {
+        if Self::Words.group_width(ui, toggle) <= ui.available_width() {
             Self::Words
         } else {
             Self::Icon
         }
     }
 
-    /// The width of `toggle` and, with `apply`, of Apply and the gap
-    /// between them, so the footer's group can sit at its right edge.
-    pub(super) fn group_width(self, ui: &Ui, toggle: Toggle, apply: bool) -> f32 {
-        let apply_width = if apply {
-            let text = i18n::text(ui.ctx(), "changes-apply");
-            ui.spacing().item_spacing.x + pill_width_with_icon(ui, &text)
-        } else {
-            0.0
+    /// The width of `toggle`, Apply and the gap between them, so the
+    /// footer's group can sit at its right edge.
+    pub(super) fn group_width(self, ui: &Ui, toggle: Toggle) -> f32 {
+        let toggle_width = match self {
+            Self::Words => toggle.width(ui),
+            Self::Icon => icon_button_width(),
         };
 
-        apply_width
-            + match self {
-                Self::Words => toggle.width(ui),
-                Self::Icon => icon_button_width(),
-            }
+        toggle_width + ui.spacing().item_spacing.x + apply_width(ui)
+    }
+}
+
+fn apply_width(ui: &Ui) -> f32 {
+    pill_width_with_icon(ui, &i18n::text(ui.ctx(), "changes-apply"))
+}
+
+/// Apply, or its empty place while the open list carries the one Apply, so
+/// Review stays under the pointer as it turns to Hide.
+pub(super) fn apply_or_place(
+    ui: &mut Ui,
+    open: bool,
+    held: Option<&Hold>,
+    commands: &CommandSender,
+) -> Rect {
+    if open {
+        let size = vec2(apply_width(ui), push_height(ui));
+        ui.allocate_exact_size(size, Sense::hover()).0
+    } else {
+        apply_button(ui, held, commands).rect
     }
 }
 
@@ -124,7 +138,7 @@ pub(super) fn review_button(ui: &mut Ui, state: &mut ChangesState, look: Look) -
     review
 }
 
-pub(super) fn apply_button(ui: &mut Ui, held: Option<&Hold>, commands: &CommandSender) -> Response {
+fn apply_button(ui: &mut Ui, held: Option<&Hold>, commands: &CommandSender) -> Response {
     let text = i18n::text(ui.ctx(), "changes-apply");
     let apply = apply_pill(ui, &text, held);
     if apply.clicked() {

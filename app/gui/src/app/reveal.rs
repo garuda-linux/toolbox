@@ -22,6 +22,7 @@ impl App {
             Reveal::Package { name: _, side: _ } | Reveal::Packages { search: _, side: _ } => {
                 PageId::Packages
             }
+            Reveal::Listed { page, search: _ } => *page,
             Reveal::AurSetting => PageId::Settings,
             Reveal::FailedServices => PageId::Services,
             Reveal::Guide(_) => PageId::Guide,

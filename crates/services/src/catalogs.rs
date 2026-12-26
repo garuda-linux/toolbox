@@ -14,6 +14,7 @@ use toolbox_catalog::{
 };
 use toolbox_core::features::discover::{Apps, icon_name};
 use toolbox_core::features::toggles::offered;
+use toolbox_core::{ChangeView, Summary};
 pub use toolbox_exec::Build;
 use toolbox_state::parts::OfferedConfigs;
 
@@ -159,6 +160,40 @@ impl Catalogs {
 
     const fn toggles(&self) -> [&Toggles; 4] {
         [&self.components, &self.settings, &self.gaming, &self.setup]
+    }
+
+    /// `views` with the title a catalog gives a package in place of the
+    /// package's name, as its row on the page had it.
+    pub fn name_packages(&self, mut views: Vec<ChangeView>) -> Vec<ChangeView> {
+        for view in &mut views {
+            if view.names_package() {
+                self.name_package(&view.key, &mut view.summary);
+            }
+        }
+
+        views
+    }
+
+    fn name_package(&self, package: &str, summary: &mut Summary) {
+        let installs = |entry: &&ToggleEntry| match entry.check() {
+            Check::Package(name) => name.as_str() == package,
+            Check::Service(_) | Check::UserService(_) | Check::Group(_) | Check::UserConfig(_) => {
+                false
+            }
+        };
+
+        if let Some(entry) = self
+            .loaded()
+            .flat_map(ToggleCatalog::entries)
+            .find(installs)
+        {
+            summary.entry = Some(entry.id().clone());
+            return;
+        }
+
+        if let Some(app) = self.apps.apps.all().map(|hit| hit.entry).find(installs) {
+            summary.values = vec![app.title().to_owned()];
+        }
     }
 
     /// The toggle catalogs that loaded and Discover's, whose entries say

@@ -206,13 +206,18 @@ impl PackagesPage {
             && crate::shell::take_escape(ui)
     }
 
-    /// Back to the package the detail page came from, else to the list
-    /// with the row of the first package focused again.
+    /// Back to the package the detail page came from, else to the list.
     fn back(&mut self, context: &PageContext<'_>) {
         match self.trail.pop() {
             Some((previous, side)) => self.show(&previous, side, context),
-            None => self.back_to = self.open.take().map(|(package, _)| package),
+            None => self.close(),
         }
+    }
+
+    /// Back to the list, with the row of the last package focused again.
+    fn close(&mut self) {
+        self.trail.clear();
+        self.back_to = self.open.take().map(|(package, _)| package);
     }
 
     fn show(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {

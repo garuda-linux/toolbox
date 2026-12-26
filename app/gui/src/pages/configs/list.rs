@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use egui::{Key, Label, Response, Ui};
+use toolbox_catalog::ConfigEntry;
 use toolbox_core::features::configs::{Action, ConfigKey, EntryKind, EntryRow, Row, rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::RowCache;
@@ -376,6 +377,11 @@ fn hover(ctx: &egui::Context, row: &EntryRow, status: &str) -> String {
         .chain(description)
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The name of `entry` in the user's language.
+pub fn entry_name(ctx: &egui::Context, entry: &ConfigEntry) -> String {
+    catalog_text(ctx, entry.id().as_str(), entry.name())
 }
 
 fn catalog_text(ctx: &egui::Context, id: &str, english: &str) -> String {

@@ -29,7 +29,6 @@ pub fn palette_of(scheme: &ColourScheme) -> Palette {
         success: of(roles.success),
         link: Some(of(roles.link)),
         visited: Some(of(roles.visited)),
-        active: None,
         complementary: None,
         complementary_text: None,
         decoration_hover: None,

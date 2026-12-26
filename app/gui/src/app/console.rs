@@ -11,7 +11,7 @@ use crate::console::ConsoleRefusal;
 use crate::i18n;
 
 impl App {
-    pub(super) fn run_console(&mut self, command: ConsoleCommand) {
+    pub(super) fn run_console(&mut self, ctx: &egui::Context, command: ConsoleCommand) {
         match command {
             ConsoleCommand::Share(text) => {
                 if let Some(link) = &self.output_share {
@@ -21,6 +21,7 @@ impl App {
             ConsoleCommand::HideShare => self.console.share_mut().clear(),
             ConsoleCommand::ClearOutput => self.console.clear_output(),
             ConsoleCommand::UpdateAndRetry => self.update_and_retry(),
+            ConsoleCommand::RestartApp => self.close_to_restart(ctx),
         }
     }
 

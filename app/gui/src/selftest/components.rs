@@ -22,7 +22,7 @@ pub fn steps() -> Vec<Step> {
         Step::button("Install EasyEffects"),
         Step::WaitContaining("change queued"),
         Step::click("Review"),
-        Step::WaitContaining("easyeffects"),
+        Step::wait("Install EasyEffects"),
         Step::Shot("components-queued"),
         Step::click("Apply the Change"),
         Step::wait("Test mode: nothing was changed"),
@@ -36,12 +36,12 @@ pub fn steps() -> Vec<Step> {
         Step::button("Install Docker"),
         Step::button("Install Docker Compose"),
         Step::click("Review"),
-        Step::click("Remove “Install docker”"),
-        Step::wait("Taken back: Install docker, Install docker-compose"),
+        Step::click("Remove “Install Docker”"),
+        Step::wait("Taken back: Install Docker, Install Docker Compose"),
         Step::Shot("components-taken-back"),
         // The note waits for a focused window, which this one is not, and
         // would cover the next suites' shots.
-        Step::click("Taken back: Install docker, Install docker-compose"),
+        Step::click("Taken back: Install Docker, Install Docker Compose"),
         Step::press(Key::Escape),
         Step::click("Clear Search"),
     ]

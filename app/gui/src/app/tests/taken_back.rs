@@ -138,6 +138,6 @@ fn a_change_taken_back_in_the_list_takes_its_partner_and_says_so() {
     harness.run_steps(5);
 
     assert!(harness.state().queue.changes().is_empty());
-    let said = "Taken back: Remove pipewire-support, Install pulseaudio-support";
+    let said = "Taken back: Remove PipeWire, Install PulseAudio";
     assert!(harness.query_by_label(said).is_some());
 }

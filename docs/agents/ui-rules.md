@@ -98,10 +98,12 @@ Rules for pages, gui-kit widgets and the command line's output.
   most `LIST_MAX_WIDTH`, and cuts a longer entry.
 - A click anywhere on a row with a switch flips the switch. A click
   beside a row's button presses nothing, `Space` on the focused row does.
+  Only a row that a click acts on fills under the pointer
+  (`ListItem::acts`).
 - One row grammar by meaning (`pages/toggles/control.rs`). A page of
-  settings alone (System Tweaks, Services) has switches. A page that
-  mixes settings and packages (Components, Gaming, Setup Assistant, App
-  Catalog) has a button on every row: **Enable** or **Disable** for a
+  settings alone (System Tweaks, Services, the locales) has switches. A
+  page that mixes settings and packages (Components, Gaming, Setup
+  Assistant, App Catalog) has a button on every row: **Enable** or **Disable** for a
   setting or a service, **Install**, **Remove** or **Unqueue** and the
   word **Installed** for a package. Kernels has the same package
   buttons, as wide as theirs. Catalog and app rows end in
@@ -185,13 +187,13 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`press::Pointer::of_keyboard`, `focus::focus_from_keyboard`). A focused
   push button, tool button, tab, chip or removable cross fills with
   `decoration_focus`. Apply keeps its accent fill and shows a 2 px ring in
-  its text colour (`on_accent`), 2 px inside its edge, as the focus colour is the
-  accent in most colour schemes. An unselected list row shows a 1 px `accent_tint`
-  line along its bottom edge. A selected row, sidebar entry or guide
+  its text colour (`on_accent`), 2 px inside its edge, as the focus colour
+  is the accent in most colour schemes. An unselected list row shows a 1 px
+  `accent_tint` line along its bottom edge. A selected row, sidebar entry or guide
   contents entry, whose fill hides that line, shows a 2 px ring in its
   text colour, 2 px inside its fill's edge (`focus::selected_focus_ring`),
-  with and without the glass. At the edge the ring would run into the window. A box of
-  a page's own content that takes a click is a `ClickSurface`: a stat
+  with and without the glass. At the edge the ring would run into the
+  window. A box of a page's own content that takes a click is a `ClickSurface`: a stat
   tile, a guide search hit, a guide picture. It and a link tile keep
   their hover fill and add the `accent_tint` line along their bottom,
   inside their corners (`focus::tile_line`). Under the pointer
@@ -392,6 +394,17 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`dialog-ok-apply`, on the accent) at the right. Review opens its
   popover upward, which keeps the frost. A page with its own way to apply
   hides the footer (`PageView::queue_shown`).
+  While the list is open, **Hide** stands where **Review** stood and the
+  footer keeps the room of **Apply** (`shell/changes/buttons.rs`), so a
+  second click on the same spot closes the list again.
+- A destructive change of the queue (`SummaryCode::destructive`) has a minus in the error colour.
+  A change with a title of its own names its package as the detail
+  (`ChangeView::names_package`).
+- The palette finds what a page lists, not only the page. A row of a page
+  with a search opens it searched for the row (`Reveal::Listed`). A page's
+  `page-*-keywords` text holds the words it is found by besides its name. A
+  whole keyword ranks as the start of the name, so none may be the name of a
+  command or a maintenance task.
 - The Console is a resizable sheet over the page. The page is not dimmed
   and stays usable. Its scroll area ends at the sheet's top, so a control
   brought into view lands above the sheet. A click on the sheet never
@@ -419,8 +432,10 @@ Rules for pages, gui-kit widgets and the command line's output.
 - A banner is a Kirigami `InlineMessage`: a 1 px frame in its type
   colour, the card with that colour at 20 % over it (`banner::WASH`,
   Kirigami's `opacity: 0.20`), its status mark (`paint_status_tile`) and
-  its actions as push buttons at the right. Information takes the view's
-  active text colour (`tokens.active`), and a neutral note too.
+  its actions as push buttons at the right. Information takes the
+  link colour (`tokens.roles.information`), blue as its mark is, and a
+  neutral note too. Kirigami's active text colour is peach in some schemes,
+  which reads as a warning.
 - A quieter wash, the card with the status colour at 12 %
   (`tokens.banner_wash`, `BANNER_WASH`), fills lines that are no banner:
   added and removed lines in the configuration review, and the guide's

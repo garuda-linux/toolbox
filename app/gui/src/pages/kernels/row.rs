@@ -82,6 +82,10 @@ impl ListItem for Item<'_> {
     fn name(&self) -> &str {
         self.0.row.kernel.name.as_str()
     }
+
+    fn acts(&self) -> bool {
+        false
+    }
 }
 
 /// A row's height before it was laid out, in the fonts in use. Kernels

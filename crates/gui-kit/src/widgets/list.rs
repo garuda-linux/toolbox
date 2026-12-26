@@ -9,98 +9,19 @@ mod keys;
 pub mod memory;
 mod metrics;
 mod row;
+mod rows;
 pub(super) mod span;
 
 use egui::{AsIdSalt, Id, IdSalt, Rangef, Role, Ui, UiBuilder};
 pub(super) use metrics::text_line_height;
 pub use metrics::{row_height, split_row_height, text_block_height, text_block_height_with};
+pub use rows::{ListItem, Rows};
 use span::Offsets;
 
 use super::card;
 use super::layout::SETTLED;
 use super::roving::{Axes, Roving, Setup};
 use crate::theme::cover_top;
-
-pub trait ListItem {
-    /// Unique within the list and the same from frame to frame, such as
-    /// a package or unit name.
-    fn key(&self) -> &str;
-
-    /// What a screen reader says for the row: its title, and its state
-    /// where the row's controls do not say it.
-    fn name(&self) -> &str;
-}
-
-/// What a list shows, row by row. A slice is one, and a page with many
-/// rows builds only those asked for, so a frame costs the rows on screen.
-pub trait Rows {
-    type Item<'a>: ListItem
-    where
-        Self: 'a;
-
-    fn len(&self) -> usize;
-
-    fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    fn get(&self, index: usize) -> Option<Self::Item<'_>>;
-}
-
-impl<T: ListItem + ?Sized> ListItem for &T {
-    fn key(&self) -> &str {
-        (**self).key()
-    }
-
-    fn name(&self) -> &str {
-        (**self).name()
-    }
-}
-
-impl<T: ListItem> Rows for [T] {
-    type Item<'a>
-        = &'a T
-    where
-        T: 'a;
-
-    fn len(&self) -> usize {
-        <[T]>::len(self)
-    }
-
-    fn get(&self, index: usize) -> Option<&T> {
-        <[T]>::get(self, index)
-    }
-}
-
-impl<T: ListItem, const N: usize> Rows for [T; N] {
-    type Item<'a>
-        = &'a T
-    where
-        T: 'a;
-
-    fn len(&self) -> usize {
-        N
-    }
-
-    fn get(&self, index: usize) -> Option<&T> {
-        self.as_slice().get(index)
-    }
-}
-
-impl<T: ListItem> Rows for Vec<T> {
-    type Item<'a>
-        = &'a T
-    where
-        T: 'a;
-
-    fn len(&self) -> usize {
-        Self::len(self)
-    }
-
-    fn get(&self, index: usize) -> Option<&T> {
-        <[T]>::get(self, index)
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RowHeights {

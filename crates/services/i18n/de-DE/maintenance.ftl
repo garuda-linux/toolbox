@@ -35,7 +35,7 @@ maintenance-op-aur-upgrade-detail = Die aus dem AUR gebauten Pakete mit paru akt
 maintenance-op-remove-database-lock-queue = Entsperren vormerken
 
 maintenance-tools = Werkzeuge
-maintenance-tools-detail = Jedes Werkzeug öffnet sich in einem eigenen Fenster.
+maintenance-tools-detail = Werkzeuge für Aufgaben, die mehr als einen Klick brauchen.
 maintenance-open = Öffnen
 maintenance-install-open = Installieren und öffnen…
 # The dot beside the title of a tool that is not installed.

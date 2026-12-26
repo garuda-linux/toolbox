@@ -244,7 +244,7 @@ fn the_locales_toolbar_paints_its_groups_eight_px_apart_on_either_tab() {
     for width in [WIDE, MEDIUM, SMALLEST] {
         for packs in [false, true] {
             let harness = locales(width, packs);
-            let search = painted_node(&harness, Role::TextInput, "Search locales and packs");
+            let search = painted_node(&harness, Role::TextInput, "Search languages");
             let mut own = vec![("search", search)];
             if packs {
                 own.push(("sort", sort(&harness, "Sort language packs")));

@@ -30,7 +30,8 @@ impl PageService for Units {
     /// shows the system's services too.
     fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
         if let Some(handle) = &self.handle {
-            handle.show(matches!(page, PageId::Services | PageId::Network));
+            let on_page = matches!(page, PageId::Services | PageId::Network);
+            handle.show(on_page || self.searched);
         }
 
         if let Some(lists) = self.handle.as_mut().and_then(UnitsHandle::changed) {

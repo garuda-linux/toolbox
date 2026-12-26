@@ -50,3 +50,20 @@ pub enum RequestError {
     #[error("step {step} removes the protected package {package}")]
     Protected { step: StepId, package: PackageName },
 }
+
+/// Whether the helper's `reason` for a refusal is that the app is older than
+/// the helper, as after an update of a running app.
+///
+/// The reason comes from a newer helper, so the wording of
+/// [`RequestError::VersionMismatch`] stays as it is.
+pub fn names_older_app(reason: &str) -> bool {
+    let versions = || {
+        let (got, expected) = reason
+            .strip_prefix("protocol version ")?
+            .split_once(" does not match the helper's ")?;
+
+        Some((got.parse::<u32>().ok()?, expected.parse::<u32>().ok()?))
+    };
+
+    versions().is_some_and(|(got, expected)| got < expected)
+}

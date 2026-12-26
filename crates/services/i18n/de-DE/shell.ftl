@@ -7,9 +7,9 @@ console-title = Konsole
 console-idle = Es werden keine Änderungen übernommen
 
 # The command palette (Ctrl+K).
-palette-search = Seiten, Befehle, Apps und Pakete durchsuchen
+palette-search = Seiten, Einstellungen, Dienste, Apps und Pakete durchsuchen
 palette-no-match = Nichts gefunden
-palette-no-match-detail = Die Palette durchsucht Seiten, Befehle, Wartungsaufgaben, Apps und Pakete.
+palette-no-match-detail = Die Palette durchsucht Seiten, Befehle, Einstellungen, Dienste, Konfigurationsdateien, Wartungsaufgaben, Apps und Pakete.
 # Labels over the palette's groups of rows. The Maintenance group takes
 # the page's name.
 palette-group-pages = Seiten

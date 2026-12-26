@@ -48,6 +48,15 @@ pub enum Setting {
     Button,
 }
 
+/// System Tweaks lists only settings, the other pages packages too.
+pub(super) fn setting(catalog: CatalogId) -> Setting {
+    if catalog == CatalogId::Settings {
+        Setting::Switch
+    } else {
+        Setting::Button
+    }
+}
+
 /// The control of `entry` on `catalog`'s page. System Tweaks' entries are
 /// settings even where a package makes them, so they keep their switch.
 pub const fn of(catalog: CatalogId, entry: &Entry<'_>) -> Control {

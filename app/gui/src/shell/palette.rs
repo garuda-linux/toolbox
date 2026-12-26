@@ -54,6 +54,10 @@ impl Palette {
         self.to_top = true;
     }
 
+    pub const fn is_open(&self) -> bool {
+        self.open
+    }
+
     pub fn close(&mut self) {
         self.open = false;
 

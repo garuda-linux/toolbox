@@ -19,8 +19,8 @@ use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, PageHeader, empty_state, icon_button_width, loading_indicator, padded_card,
-    pill_width, rich, status_dot,
+    ButtonKind, PageHeader, empty_state, icon_button, icon_button_width, loading_indicator,
+    padded_card, pill_width, rich, status_dot,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::PackageName;
@@ -36,7 +36,14 @@ use crate::pages::rows::Look;
 use crate::pages::{PageContext, header};
 use crate::read::Read;
 
-/// The details' heading, with the back button when it leads somewhere.
+/// An icon button at the end of the details' heading.
+enum HeaderIcon {
+    Refresh,
+    Close,
+}
+
+/// The details' heading, with the back button when it leads somewhere and,
+/// beside the list, the button that closes them.
 fn header_of<R>(
     page: &mut PackagesPage,
     ui: &mut Ui,
@@ -53,13 +60,19 @@ fn header_of<R>(
         pill_width(ui, text) + ui.spacing().item_spacing.x + ui.tokens().sizes.card_gap
     });
 
-    let trailing = button_width + icon_button_width();
+    let close_width = if closes(page) {
+        ui.spacing().item_spacing.x + icon_button_width()
+    } else {
+        0.0
+    };
+
+    let trailing = button_width + icon_button_width() + close_width;
     let back = Back::new(page, ui, trailing);
     let back_shown = page.narrow || !page.trail.is_empty();
 
     let focus_back = core::mem::take(&mut page.focus_back);
-    let mut refresh = false;
-    let mut pressed = false;
+    let mut back_pressed = false;
+    let mut clicked = None;
     ui.horizontal_top(|line| {
         line.vertical(|column| {
             let gap = column.tokens().sizes.text_to_control;
@@ -72,7 +85,7 @@ fn header_of<R>(
                         leading.allocate_ui_with_layout(
                             vec2(back.width, row),
                             Layout::left_to_right(Align::Center),
-                            |back_ui| pressed = back.show(back_ui, focus_back),
+                            |back_ui| back_pressed = back.show(back_ui, focus_back),
                         );
 
                         leading.add_space(gap);
@@ -81,8 +94,7 @@ fn header_of<R>(
                     title_picture(leading, context, package);
                 })
                 .trailing(trailing, |actions| {
-                    if let (Some(shown), Some(button)) = (shown, &button) {
-                        let (text, act) = button;
+                    if let (Some(shown), Some((text, act))) = (shown, &button) {
                         if row::action(actions, context, &shown, text, strength(*act)) {
                             shown.act(page, context, *act);
                         }
@@ -90,8 +102,7 @@ fn header_of<R>(
                         actions.add_space(actions.tokens().sizes.card_gap);
                     }
 
-                    let reading = context.service::<Packages>().reading();
-                    refresh = header::read_again(actions, reading);
+                    clicked = icon_buttons(actions, context, closes(page));
                 })
                 .show(column);
 
@@ -101,13 +112,32 @@ fn header_of<R>(
         });
     });
 
-    if refresh {
-        context.commands.send(PackagesCommand::Refresh);
+    match clicked {
+        Some(HeaderIcon::Refresh) => context.commands.send(PackagesCommand::Refresh),
+        Some(HeaderIcon::Close) => page.close(),
+        None => {}
     }
 
-    if pressed {
+    if back_pressed {
         page.back(context);
     }
+}
+
+/// In one column Back leaves the details, so only those beside the list close.
+const fn closes(page: &PackagesPage) -> bool {
+    !page.narrow
+}
+
+fn icon_buttons(ui: &mut Ui, context: &PageContext<'_>, closes: bool) -> Option<HeaderIcon> {
+    let reading = context.service::<Packages>().reading();
+    let refresh = header::read_again(ui, reading).then_some(HeaderIcon::Refresh);
+    if !closes {
+        return refresh;
+    }
+
+    let name = i18n::text(ui.ctx(), "packages-close");
+    let close = icon_button(ui, icons::WINDOW_CLOSE, &name).clicked();
+    close.then_some(HeaderIcon::Close).or(refresh)
 }
 
 /// Installing is what a package's page leads to, so it is the page's one

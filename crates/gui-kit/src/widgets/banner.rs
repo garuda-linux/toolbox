@@ -34,12 +34,12 @@ impl Tone {
         }
     }
 
-    /// Information takes the view's active text colour, Kirigami's
-    /// `activeTextColor`. A neutral note takes it too, as KDE has no third
-    /// colour for one.
+    /// Information takes the link colour, as its mark is blue. Kirigami's
+    /// `activeTextColor` is peach in some schemes, which reads as a warning. A
+    /// neutral note takes it too, as KDE has no third colour for one.
     const fn banner_colour(self, tokens: &Tokens) -> Color32 {
         match self {
-            Self::Accent | Self::Neutral => tokens.roles.active,
+            Self::Accent | Self::Neutral => tokens.roles.information,
             Self::Warning => tokens.warning,
             Self::Success => tokens.success,
             Self::Error => tokens.error,

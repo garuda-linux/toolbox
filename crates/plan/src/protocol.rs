@@ -15,7 +15,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize};
 use zeroize::Zeroize as _;
 
-pub use self::error::RequestError;
+pub use self::error::{RequestError, names_older_app};
 pub use self::leftover::Leftover;
 pub use self::read::{ProgramAnswer, ReadKind};
 use crate::{Password, RootAction, Step, StepId};

@@ -18,7 +18,7 @@ use crate::command::LocaleCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
-use crate::pages::rows::Look;
+use crate::pages::rows::{Look, SWITCH_WIDTH};
 use crate::pages::toggles::control::{self, Setting};
 
 /// One locale as the list shows it, its texts made once.
@@ -28,7 +28,6 @@ pub struct LocaleItem {
     key: String,
     title: String,
     detail: Arc<LayoutJob>,
-    enabled: bool,
     on: bool,
     queued: bool,
     entry: LocaleEntry,
@@ -38,8 +37,9 @@ pub struct Line<'a> {
     pub title: &'a str,
     /// Cut to the rows' height, made with the rows.
     pub detail: &'a Arc<LayoutJob>,
-    pub status: (&'static str, Tone),
-    pub queued: bool,
+    /// The state in words, none for a switch, which shows it.
+    pub status: Option<(&'static str, Tone)>,
+    pub queued: Option<&'static str>,
 }
 
 /// What the search and the chips keep of the locales.
@@ -132,7 +132,6 @@ fn item(ui: &Ui, row: &LocaleRow) -> LocaleItem {
         key: row.text.clone(),
         title: title(ctx, row),
         detail: cut_detail(ui, &detail),
-        enabled: row.enabled,
         on: row.is_on(),
         queued: row.queued.is_some(),
         entry: row.entry.clone(),
@@ -162,26 +161,22 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, items: &[LocaleItem]) {
 }
 
 fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowState) {
-    let status = if item.enabled {
-        ("locales-enabled", Tone::Success)
-    } else {
-        ("locales-disabled", Tone::Neutral)
-    };
-
     let line = Line {
         title: &item.title,
         detail: &item.detail,
-        status,
-        queued: item.queued,
+        status: None,
+        queued: item.queued.then_some(if item.on {
+            "toggles-turns-on"
+        } else {
+            "toggles-turns-off"
+        }),
     };
 
-    // A locale is a setting, but this page also lists packages, so a
-    // setting has the Enable and Disable buttons of a mixed page.
     control_row(
         ui,
         context,
         (state, &line),
-        (Control::Switch, item.on),
+        (Control::Switch, Setting::Switch, item.on),
         || LocaleCommand::Toggle {
             entry: item.entry.clone(),
             on: toolbox_plan::Toggle::from_on(!item.on),
@@ -195,10 +190,11 @@ pub(super) fn control_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
     (state, line): (&RowState, &Line<'_>),
-    (control, on): (Control, bool),
+    (control, setting, on): (Control, Setting, bool),
     flip: impl FnOnce() -> LocaleCommand,
 ) {
-    let control = if line.queued {
+    let takes_back = line.queued.is_some() && setting == Setting::Button;
+    let control = if takes_back {
         Control::TakeBack
     } else {
         control
@@ -210,10 +206,14 @@ pub(super) fn control_row(
         title: line.title,
         enabled: true,
         unknown: false,
-        setting: Setting::Button,
+        setting,
     };
 
-    let width = control::button_width(ui);
+    let width = match setting {
+        Setting::Switch => SWITCH_WIDTH,
+        Setting::Button => control::button_width(ui),
+    };
+
     if line_row(ui, state.row, line, width, |ui| {
         control::show(ui, shown, state)
     }) {
@@ -242,14 +242,9 @@ fn line_row(
                     Label::new(rich(ui, line.title, Weight::SemiBold, BODY, tokens.text))
                         .truncate(),
                 );
-                let (word, tone) = line.status;
-                status_dot(ui, &i18n::text(&ctx, word), tone);
-                if line.queued {
-                    status_dot(
-                        ui,
-                        &i18n::text(&ctx, "common-changes-with-apply"),
-                        Tone::Accent,
-                    );
+                let queued = line.queued.map(|queued| (queued, Tone::Accent));
+                for (word, tone) in line.status.into_iter().chain(queued) {
+                    status_dot(ui, &i18n::text(&ctx, word), tone);
                 }
             });
 

@@ -113,7 +113,9 @@ impl App {
         }
 
         let left = self.services.boot.menu().name_defaults(left);
-        let changes = left
+        let changes = self
+            .catalogs
+            .name_packages(left)
             .iter()
             .map(|view| i18n::changes::sentence(ctx, &view.summary))
             .collect::<Vec<_>>()
@@ -132,6 +134,7 @@ impl App {
     pub(super) fn take_page_services(&mut self, ctx: &egui::Context) {
         let page = self.state.page;
         self.services.view(page);
+        self.services.units.search(self.palette.is_open());
         let snapshot = Arc::clone(&self.seen);
         self.ask_services(ctx, |service| service.take(page, &snapshot));
     }

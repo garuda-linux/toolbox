@@ -26,7 +26,7 @@ pub fn steps() -> Vec<Step> {
         Step::wait("Apps to install: 1"),
         Step::Shot("setup-summary"),
         Step::click("Review and Apply"),
-        Step::WaitContaining("strawberry"),
+        Step::wait("Install Strawberry Player"),
         Step::click("Apply the Change"),
         Step::wait("Test mode: nothing was changed"),
         // The dry run installs nothing, so the queue is emptied the way the

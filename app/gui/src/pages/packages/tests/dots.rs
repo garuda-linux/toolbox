@@ -15,7 +15,7 @@ use toolbox_state::packages::{InstallReason, Origin, PackageIndex};
 use toolbox_state::parts::{InstalledPackages, UnreadRepositories};
 
 use super::super::PackagesPage;
-use super::{entry, fixture, fixture_with, name, open_row};
+use super::{entry, fixture, fixture_with, installed_page, name, open_row};
 
 fn installed_dots(filter: Filter) -> usize {
     let page = PackagesPage {
@@ -50,7 +50,7 @@ fn a_selected_row_shows_its_words_in_the_selection_text() {
         .changes
         .want::<PackagesDomain>(name("gimp"), Toggle::Off, &snapshot);
 
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
     open_row(&mut harness, "gimp");
 

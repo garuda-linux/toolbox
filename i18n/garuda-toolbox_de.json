@@ -5183,6 +5183,12 @@
     "console-unit-log": {
       "string": "{unit} ist fehlgeschlagen. Das Protokoll nennt den Grund."
     },
+    "console-older-app": {
+      "string": "Garuda Toolbox wurde aktualisiert, während es geöffnet war. Änderungen lassen sich erst nach einem Neustart der App übernehmen und bleiben bis dahin vorgemerkt."
+    },
+    "console-restart-app": {
+      "string": "Garuda Toolbox neu starten"
+    },
     "console-rejected": {
       "string": "Das Hilfsprogramm hat die Änderungen abgelehnt: {reason}"
     },
@@ -5342,7 +5348,7 @@
       "string": "Vollständiger Bericht"
     },
     "diagnostics-all-description": {
-      "string": "Alle oben genannten Angaben in einem Bericht. Dabei wird eventuell zweimal nach dem Passwort gefragt."
+      "string": "Alle Berichte in einem. Dabei wird eventuell zweimal nach dem Passwort gefragt."
     },
     "diagnostics-idle-detail": {
       "string": "Der Bericht bleibt auf diesem Computer, solange er nicht geteilt wird."
@@ -6206,11 +6212,8 @@
     "locales-tab-packs": {
       "string": "Sprachpakete"
     },
-    "locales-search": {
-      "string": "Locales und Pakete durchsuchen"
-    },
-    "locales-search-hint": {
-      "string": "Suchen"
+    "locales-search-languages": {
+      "string": "Sprachen suchen"
     },
     "locales-filter-utf8": {
       "string": "Nur UTF-8"
@@ -6256,12 +6259,6 @@
     },
     "locales-unread-detail": {
       "string": "{path} konnte nicht gelesen werden, daher sind die Locales dieses Systems nicht bekannt."
-    },
-    "locales-enabled": {
-      "string": "Aktiviert"
-    },
-    "locales-disabled": {
-      "string": "Deaktiviert"
     },
     "locales-title-territory": {
       "string": "{language} ({territory})"
@@ -6476,7 +6473,7 @@
       "string": "Werkzeuge"
     },
     "maintenance-tools-detail": {
-      "string": "Jedes Werkzeug öffnet sich in einem eigenen Fenster."
+      "string": "Werkzeuge für Aufgaben, die mehr als einen Klick brauchen."
     },
     "maintenance-open": {
       "string": "Öffnen"
@@ -7163,6 +7160,9 @@
     "packages-repositories-unread": {
       "string": "Für diese Repositorys ist die Paketdatenbank beschädigt oder nicht vorhanden: {names}. Ihre Pakete sind nicht aufgelistet. Mit „sudo pacman -Syyu“ im Terminal werden die Datenbanken neu heruntergeladen."
     },
+    "packages-filter-explicit": {
+      "string": "Ausdrücklich"
+    },
     "packages-filter-installed": {
       "string": "Installiert"
     },
@@ -7177,6 +7177,9 @@
     },
     "packages-filter-all": {
       "string": "Alle"
+    },
+    "packages-close": {
+      "string": "Details schließen"
     },
     "packages-none": {
       "string": "Keine Pakete"
@@ -7617,6 +7620,57 @@
     },
     "page-system-settings-subtitle": {
       "string": "Systemweite Einstellungen für Shell, Netzwerk, Leistung und Desktop. Änderungen bleiben vorgemerkt, bis sie übernommen werden."
+    },
+    "page-components-keywords": {
+      "string": "Hardware Treiber Drucker Scanner Bluetooth Audio Ton Virtualisierung Docker Schriften Eingabe"
+    },
+    "page-gaming-keywords": {
+      "string": "Spiele Steam Proton Wine Lutris Heroic Emulator Controller"
+    },
+    "page-discover-keywords": {
+      "string": "Software Programme installieren Anwendungen"
+    },
+    "page-packages-keywords": {
+      "string": "pacman AUR Software Repository Paketquelle"
+    },
+    "page-services-keywords": {
+      "string": "systemd Daemon Unit Autostart starten stoppen aktivieren"
+    },
+    "page-system-settings-keywords": {
+      "string": "Shell Fish Zsh DNS WLAN Leistung hblock Werbung"
+    },
+    "page-kernels-keywords": {
+      "string": "Linux Zen LTS Hardened DKMS Module Header"
+    },
+    "page-locales-keywords": {
+      "string": "Sprache Locale Übersetzung Tastatur Region Datum Format"
+    },
+    "page-users-keywords": {
+      "string": "Passwort Kennwort Konto Anmeldung Gruppe Administrator sudo wheel sperren"
+    },
+    "page-configs-keywords": {
+      "string": "Konfiguration bearbeiten etc pacman.conf fstab"
+    },
+    "page-network-keywords": {
+      "string": "Internet WLAN WiFi Wi-Fi Funk Ethernet LAN Bluetooth IP Adresse DNS Treiber Verbindung"
+    },
+    "page-boot-keywords": {
+      "string": "GRUB systemd-boot Bootloader Kernel Parameter Plymouth Wartezeit Start"
+    },
+    "page-boot-repair-keywords": {
+      "string": "GRUB chroot Rettung Bootloader"
+    },
+    "page-diagnostics-keywords": {
+      "string": "Protokoll Log Journal inxi Bericht Hardware Informationen Hilfe"
+    },
+    "page-settings-keywords": {
+      "string": "Optionen Design dunkel hell Sprache"
+    },
+    "page-guide-keywords": {
+      "string": "Hilfe Anleitung Dokumentation"
+    },
+    "page-about-keywords": {
+      "string": "Version Lizenz Mitwirkende"
     }
   },
   "services": {
@@ -8378,13 +8432,13 @@
       "string": "Es werden keine Änderungen übernommen"
     },
     "palette-search": {
-      "string": "Seiten, Befehle, Apps und Pakete durchsuchen"
+      "string": "Seiten, Einstellungen, Dienste, Apps und Pakete durchsuchen"
     },
     "palette-no-match": {
       "string": "Nichts gefunden"
     },
     "palette-no-match-detail": {
-      "string": "Die Palette durchsucht Seiten, Befehle, Wartungsaufgaben, Apps und Pakete."
+      "string": "Die Palette durchsucht Seiten, Befehle, Einstellungen, Dienste, Konfigurationsdateien, Wartungsaufgaben, Apps und Pakete."
     },
     "palette-group-pages": {
       "string": "Seiten"
@@ -9261,9 +9315,6 @@
     "users-search": {
       "string": "Benutzer suchen"
     },
-    "users-search-hint": {
-      "string": "Suchen"
-    },
     "users-search-detail": {
       "string": "Durchsucht Benutzernamen, UIDs, vollständige Namen, Home-Verzeichnisse, Shells und Gruppen."
     },
@@ -9764,9 +9815,6 @@
     },
     "groups-search": {
       "string": "Gruppen suchen"
-    },
-    "groups-search-hint": {
-      "string": "Suchen"
     },
     "groups-search-detail": {
       "string": "Durchsucht Gruppennamen, GIDs und Mitglieder."

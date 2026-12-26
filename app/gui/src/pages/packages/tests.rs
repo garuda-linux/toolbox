@@ -113,6 +113,14 @@ pub(super) fn gimp_details() -> Details {
     }
 }
 
+/// The page on the chip that lists the dependencies too.
+fn installed_page() -> PackagesPage {
+    PackagesPage {
+        filter: Filter::Installed,
+        ..PackagesPage::default()
+    }
+}
+
 pub(super) fn fixture(details: Option<Details>) -> PageFixture {
     fixture_with(catalog(), details)
 }
@@ -134,8 +142,8 @@ pub(super) fn fixture_with(catalog: Arc<Catalog>, details: Option<Details>) -> P
 }
 
 #[test]
-fn the_start_view_lists_the_installed_packages_with_their_tags() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+fn the_installed_chip_lists_the_installed_packages_with_their_tags() {
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     for package in ["gegl", "gimp", "leftover", "paru"] {
@@ -192,7 +200,7 @@ fn install_queues_an_offered_package() {
 
 #[test]
 fn remove_asks_first_and_names_what_goes_along() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     open_row(&mut harness, "gimp");
@@ -228,7 +236,7 @@ fn a_queued_wish_is_taken_back_from_its_row() {
     fixture
         .changes
         .want::<PackagesDomain>(name("paru"), Toggle::Off, &snapshot);
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
 
     assert!(harness.query_by_label("Queued: remove").is_some());
@@ -250,7 +258,7 @@ fn a_queued_wish_is_taken_back_from_its_row() {
 
 #[test]
 fn space_on_a_row_opens_its_details_and_escape_goes_back() {
-    let mut harness = fixture(Some(gimp_details())).harness(PackagesPage::default());
+    let mut harness = fixture(Some(gimp_details())).harness(installed_page());
     harness.run();
 
     assert!(tab_into(&mut harness, Role::ListItem));
@@ -298,7 +306,7 @@ fn an_unreadable_index_offers_to_read_again() {
 
 #[test]
 fn before_the_index_is_read_placeholder_rows_wait_under_resting_chips() {
-    let mut harness = indexed(Read::Loading).harness(PackagesPage::default());
+    let mut harness = indexed(Read::Loading).harness(installed_page());
     harness.run();
 
     let name = "Reading the package lists…";
@@ -317,7 +325,7 @@ fn before_the_index_is_read_placeholder_rows_wait_under_resting_chips() {
 
 #[test]
 fn the_toolbar_sits_under_the_header() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     let search = rect_of(&harness, Role::TextInput, "Search packages");
@@ -331,7 +339,7 @@ fn the_toolbar_sits_under_the_header() {
 
 #[test]
 fn a_larger_desktop_font_makes_taller_rows_that_cut_no_text() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     body_font(&harness.ctx, 20.0);
     harness.run();
 
@@ -346,7 +354,7 @@ pub(super) fn listed<S>(harness: &Harness<'_, S>, package: &str) -> bool {
 
 #[test]
 fn a_rows_name_and_description_start_one_picture_gap_right_of_its_tile() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     let picture = picture_beside(&harness, "gimp");

@@ -12,7 +12,7 @@ use toolbox_state::parts::UnreadRepositories;
 use toolbox_system::{PendingUpdate, ProbeError, Status};
 
 use super::super::PackagesPage;
-use super::{entry, fixture, fixture_with, listed, node};
+use super::{entry, fixture, fixture_with, installed_page, listed, node};
 use crate::command::{Command, PackagesCommand};
 use crate::packages::Packages;
 use crate::read::Read;
@@ -148,7 +148,15 @@ fn the_chips_take_one_tab_stop_and_home_and_end_reach_their_ends() {
         stops.extend(focused(&harness));
     }
 
-    let chips = ["Installed", "Updates", "Orphans", "Optional", "All"];
+    let chips = [
+        "Explicit",
+        "Installed",
+        "Updates",
+        "Orphans",
+        "Optional",
+        "All",
+    ];
+
     let on_chips = |stop: &String| chips.iter().any(|chip| stop.starts_with(chip));
     let first = stops.iter().position(on_chips).expect("a chip takes Tab");
     let next = stops.get(first + 1);
@@ -158,7 +166,7 @@ fn the_chips_take_one_tab_stop_and_home_and_end_reach_their_ends() {
         .get_by_role_and_label(Role::Button, "Updates")
         .focus();
     harness.run();
-    for (key, chip) in [(Key::End, "All"), (Key::Home, "Installed")] {
+    for (key, chip) in [(Key::End, "All"), (Key::Home, "Explicit")] {
         harness.key_press(key);
         harness.run();
         let now = focused(&harness).unwrap_or_default();
@@ -177,7 +185,7 @@ fn an_unread_repository_is_named_above_the_list() {
     };
 
     let fixture = fixture_with(Arc::new(Catalog::new(index)), None);
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
 
     assert!(
@@ -201,7 +209,7 @@ fn before_the_system_is_read_an_installed_package_rests_on_remove() {
         ..fixture(None)
     };
 
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
 
     assert!(harness.query_by_label("Install gimp").is_none());
@@ -223,7 +231,7 @@ fn the_banner_of_an_unread_repository_leaves_the_focus_on_the_chip() {
 
     let mut fixture = fixture(None);
     fixture.services.packages = index(&["core"]);
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
     assert!(
         harness

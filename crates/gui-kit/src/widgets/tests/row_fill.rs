@@ -22,6 +22,22 @@ impl ListItem for Item {
     }
 }
 
+struct Still(&'static str);
+
+impl ListItem for Still {
+    fn key(&self) -> &str {
+        self.0
+    }
+
+    fn name(&self) -> &str {
+        self.0
+    }
+
+    fn acts(&self) -> bool {
+        false
+    }
+}
+
 #[test]
 fn a_short_row_in_a_fixed_list_is_centred_in_it() {
     let mut harness = harness(400.0, 300.0).build_ui_state(
@@ -136,4 +152,29 @@ fn a_check_row_on_a_card_row_shows_only_the_card_rows_fill() {
         fills, 1,
         "the check row painted a fill of its own, or none showed"
     );
+}
+
+/// How many hover fills the row of `item` paints under the pointer.
+fn hover_fills<T>(item: T) -> usize
+where
+    T: ListItem + 'static,
+{
+    let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
+        let items = [&item];
+        RowList::new("rows", "Rows", RowHeights::Fixed(60.0)).show(ui, &items, |ui, _, _| {
+            ui.label("Firefox");
+        });
+    });
+
+    harness.run();
+    harness.get_by_role(Role::ListItem).hover();
+    harness.run();
+
+    filled_rects(&harness, tokens::current(&harness.ctx).item_hover).len()
+}
+
+#[test]
+fn only_a_row_a_click_acts_on_fills_under_the_pointer() {
+    assert_eq!(hover_fills(Item("a")), 1);
+    assert_eq!(hover_fills(Still("a")), 0);
 }

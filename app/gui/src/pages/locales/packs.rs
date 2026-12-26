@@ -15,6 +15,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::Look;
+use crate::pages::toggles::control::Setting;
 
 /// One pack as the list shows it, its texts made once.
 #[derive(Debug)]
@@ -45,6 +46,10 @@ impl ListItem for PackItem {
 
     fn name(&self) -> &str {
         &self.title
+    }
+
+    fn acts(&self) -> bool {
+        false
     }
 }
 
@@ -120,8 +125,8 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState
     let line = Line {
         title: &item.title,
         detail: &item.detail,
-        status,
-        queued: item.queued,
+        status: Some(status),
+        queued: item.queued.then_some("common-changes-with-apply"),
     };
 
     // A pack is a package, so it has the package buttons, not a switch.
@@ -131,7 +136,8 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState
         Control::Install
     };
 
-    control_row(ui, context, (state, &line), (control, item.on), || {
+    let shown = (control, Setting::Button, item.on);
+    control_row(ui, context, (state, &line), shown, || {
         LocaleCommand::TogglePack {
             package: item.package.clone(),
             on: toolbox_plan::Toggle::from_on(!item.on),

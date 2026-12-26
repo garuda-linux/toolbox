@@ -11,8 +11,7 @@ use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::PILL_HEIGHT;
 use toolbox_gui_kit::widgets::{
     RowState, Tone, Wrap, line, live_status_dot, rich, row_menu, split_row_height, split_row_in,
-    status_dot, status_dot_width, tag_in_line, tag_width, text_block_height, title_beside,
-    title_line,
+    status_dot, status_dot_width, tag_in_line, text_block_height, title_beside, title_line,
 };
 use toolbox_plan::{Toggle, UnitScope};
 
@@ -25,7 +24,7 @@ use crate::pages::PageContext;
 use crate::pages::rows::{MENU_AND_SWITCH, SWITCH_WIDTH, actions, row_switch};
 use crate::pages::setting_row::Switch;
 
-/// The least of the file state's tag worth drawing beside a queued change.
+/// The least of the file state's tag worth drawing after the unit's name.
 const TAG_LEAST: f32 = 40.0;
 
 /// Every row's height in the fonts in use: the name and one line of
@@ -73,19 +72,13 @@ pub(super) fn column_caption(ui: &mut Ui, scope: UnitScope) {
     );
 }
 
-/// The width of what stands after the name: the state, the tag, then what
-/// waits for Apply. A tag the line has no room for is cut before the others.
-fn beside_name(ui: &Ui, row: &UnitRow) -> [f32; 3] {
+/// The width the name leaves to the state and to what waits for Apply. The
+/// tag takes what is left, as the switch says nearly the same.
+fn beside_name(ui: &Ui, row: &UnitRow) -> [f32; 2] {
     let gap = ui.spacing().item_spacing.x;
     let dot = |label: &str| gap + status_dot_width(ui, label);
-    let tag = row
-        .file
-        .as_ref()
-        .map_or(0.0, |(file, _)| gap + tag_width(ui, file));
-
     [
         dot(&row.state.0),
-        tag,
         row.queued.iter().map(|queued| dot(queued)).sum(),
     ]
 }
@@ -98,7 +91,7 @@ fn file_tag(ui: &mut Ui, row: &UnitRow, beside: f32, focused: bool) {
     };
 
     let room = ui.available_width() - beside;
-    if beside > 0.0 && room < TAG_LEAST {
+    if room < TAG_LEAST {
         return;
     }
 
@@ -115,7 +108,7 @@ fn file_tag(ui: &mut Ui, row: &UnitRow, beside: f32, focused: bool) {
 /// What waits for Apply ends the first line, or takes the second one where
 /// the name would leave it no room.
 fn words(ui: &mut Ui, row: &UnitRow, state: &RowState) {
-    let [state_width, tag_width, queued_width] = beside_name(ui, row);
+    let [state_width, queued_width] = beside_name(ui, row);
 
     // The name keeps a third of the line, see `title_beside`.
     let fits = state_width + queued_width <= ui.available_width() * 2.0 / 3.0;
@@ -127,7 +120,7 @@ fn words(ui: &mut Ui, row: &UnitRow, state: &RowState) {
 
     title_line(ui, Wrap::OneLine, |ui| {
         let after = if fits { queued_width } else { 0.0 };
-        title_beside(ui, Arc::clone(&row.title), state_width + tag_width + after);
+        title_beside(ui, Arc::clone(&row.title), state_width + after);
 
         if announced(state, row.state.1) {
             live_status_dot(ui, &row.state.0, row.state.1);

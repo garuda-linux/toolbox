@@ -151,6 +151,15 @@ impl ServicesPage {
         };
     }
 
+    /// Lists every unit of the system `text` finds.
+    pub fn search_for(&mut self, text: &str) {
+        self.scope = UnitScope::System;
+        self.filter = Filter {
+            search: text.to_owned(),
+            shown: Shown::All,
+        };
+    }
+
     /// The rows the filter lets through and the chips' counts, from the
     /// cache while nothing they come from changed.
     fn built(

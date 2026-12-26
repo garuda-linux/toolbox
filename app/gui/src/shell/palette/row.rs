@@ -4,16 +4,22 @@
 use std::sync::Arc;
 
 use egui::{
-    Atom, Atoms, Button, Color32, CornerRadius, Response, RichText, Stroke, StrokeKind, Ui, vec2,
+    Atom, AtomExt as _, Atoms, Button, Color32, CornerRadius, Response, Stroke, StrokeKind, Ui,
+    vec2,
 };
-use toolbox_gui_kit::fonts::{SMALL, Weight};
+use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::SMALL_TILE_RADIUS;
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{ICON_EDGE, line, paint_icon, paint_letter_tile, paint_marked_icon};
+use toolbox_gui_kit::widgets::{
+    ICON_EDGE, line, paint_icon, paint_letter_tile, paint_marked_icon, rich,
+};
 
 use super::found::{Look, Row};
 use crate::pages::rows::found_picture;
 use crate::pictures::Pictures;
+
+/// The part of a row a long name may take from its detail.
+const NAME_SHARE: f32 = 0.6;
 
 const CAP_PADDING: f32 = 5.0;
 const CAP_RADIUS: u8 = 4;
@@ -34,13 +40,20 @@ pub fn show(
     };
 
     let picture = tile(row, marked.then_some(selected), pictures);
-    let mut button =
-        Button::selectable(marked, (picture, row.name.as_str())).min_size(vec2(width, 0.0));
+    let mut name = Atom::from(row.name.as_str());
+    if !row.detail.is_empty() {
+        name = name.atom_max_width(width * NAME_SHARE);
+    }
+
+    let mut button = Button::selectable(marked, (picture, name))
+        .min_size(vec2(width, 0.0))
+        .truncate();
 
     // egui joins the name and an empty detail with a space, which a
     // screen reader then reads out.
     if !row.detail.is_empty() {
-        button = button.right_text(RichText::new(&row.detail).color(colour));
+        let detail = rich(ui, &row.detail, Weight::Plain, BODY, colour);
+        button = button.right_text(detail.atom_shrink(true));
     }
 
     if let Some(shortcut) = &row.shortcut {

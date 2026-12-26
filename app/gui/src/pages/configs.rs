@@ -15,6 +15,7 @@ mod view;
 use std::collections::BTreeSet;
 
 use egui::Ui;
+pub use list::entry_name;
 use toolbox_core::features::configs::session::Session;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
@@ -95,6 +96,10 @@ impl PageView for ConfigsPage {
 }
 
 impl ConfigsPage {
+    pub fn search_for(&mut self, text: &str) {
+        text.clone_into(&mut self.search);
+    }
+
     fn status(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let session = context.service::<Configs>().session();
         let Some(text) = texts::status(ui.ctx(), session) else {

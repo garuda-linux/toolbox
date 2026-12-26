@@ -81,6 +81,12 @@ impl TogglePage {
         self
     }
 
+    /// Searches every section for `text`.
+    pub fn search_for(&mut self, text: &str) {
+        text.clone_into(&mut self.search);
+        self.section = None;
+    }
+
     /// The search sits in the toolbar at the right, where KDE apps put it,
     /// and waits for the catalog's list, as the chips do.
     pub fn header(&mut self, ui: &mut Ui, listed: bool) {

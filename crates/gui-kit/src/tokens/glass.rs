@@ -60,7 +60,7 @@ impl Tokens {
         let ends = Ends::of(&self);
         let fit = |ink| fitted(ink, layers.as_flattened(), ends);
         let roles = Roles {
-            active: fit(self.roles.active),
+            information: fit(self.roles.information),
             ..self.roles
         };
 

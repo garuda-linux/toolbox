@@ -89,3 +89,21 @@ fn a_long_name_gives_way_to_what_waits_for_apply() {
         }
     }
 }
+
+/// The tag repeats what the switch says, so it goes first.
+#[test]
+fn the_file_state_gives_way_before_the_name_does() {
+    let units = vec![unit(
+        "systemd-timesyncd.service",
+        "Syncs time",
+        FileState::Static,
+    )];
+
+    let mut harness = loaded(units).harness(ServicesPage::default());
+    harness.state_mut().page.filter.shown = Shown::All;
+    harness.set_size(vec2(440.0, 800.0));
+    harness.run();
+
+    let name = painted_text(&harness, "systemd-timesyncd.service").expect("it is painted");
+    assert!(!name.galley.elided);
+}

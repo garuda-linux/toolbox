@@ -49,6 +49,10 @@ impl ListItem for Item {
     fn name(&self) -> &str {
         self.0.name.as_str()
     }
+
+    fn acts(&self) -> bool {
+        false
+    }
 }
 
 impl GroupAction {

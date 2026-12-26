@@ -14,12 +14,12 @@ use toolbox_state::packages::{InstallReason, Origin, PackageIndex};
 use toolbox_state::parts::UnreadRepositories;
 
 use super::super::{PackagesPage, Side};
-use super::{entry, fixture, fixture_with, gimp_details, name, open_row};
+use super::{entry, fixture, fixture_with, gimp_details, installed_page, name, open_row};
 use crate::testing::PageState;
 
-/// The list on the start view, with gimp's details offered on its row.
+/// The list of the installed packages, with gimp's details offered on its row.
 pub(super) fn list_with_gimp() -> Harness<'static, PageState<PackagesPage>> {
-    let mut harness = fixture(Some(gimp_details())).harness(PackagesPage::default());
+    let mut harness = fixture(Some(gimp_details())).harness(installed_page());
     harness.run();
     harness
 }
@@ -107,7 +107,7 @@ fn the_arrow_keys_move_the_selection_and_the_details_follow() {
     harness.key_press(Key::ArrowDown);
     harness.run();
 
-    // The start view lists gegl, gimp, leftover and paru, so Down from gimp
+    // The list has gegl, gimp, leftover and paru, so Down from gimp
     // lands on leftover, whose details replace gimp's.
     assert_eq!(
         harness.state().page.open,
@@ -151,7 +151,7 @@ fn scrolled() -> Harness<'static, PageState<PackagesPage>> {
         local: Vec::new(),
     });
 
-    let mut harness = fixture_with(Arc::new(catalog), None).harness(PackagesPage::default());
+    let mut harness = fixture_with(Arc::new(catalog), None).harness(installed_page());
     harness.run();
     assert!(first_top(&harness).is_some());
     let list = harness.ctx.content_rect().center();

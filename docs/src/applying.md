@@ -8,7 +8,8 @@ and enter your password once.
 ## Review the queue
 
 A bar at the bottom of the window counts the waiting changes, for example **2
-changes queued**. Click **Review** to list them.
+changes queued**. Click **Review** to list them. A red minus marks a change that
+removes, blocks or replaces something.
 
 - To drop one change, click the × at its end. What came along with the change,
   such as the headers of a kernel, is dropped as well.

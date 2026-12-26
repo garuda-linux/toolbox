@@ -67,7 +67,6 @@ fn color_slot<'colors>(
         ("Colors:View", "ForegroundPositive") => &mut colors.success,
         ("Colors:View", "ForegroundLink") => &mut colors.link,
         ("Colors:View", "ForegroundVisited") => &mut colors.visited,
-        ("Colors:View", "ForegroundActive") => &mut colors.active,
         ("Colors:Complementary", "BackgroundNormal") => &mut colors.complementary,
         ("Colors:Complementary", "ForegroundNormal") => &mut colors.complementary_text,
         ("Colors:Selection", "BackgroundNormal") => &mut colors.accent,

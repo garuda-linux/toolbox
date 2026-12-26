@@ -41,7 +41,6 @@ pub fn parse(text: &str) -> Colors {
         success: pick(&["success_color"]),
         link: None,
         visited: None,
-        active: None,
         complementary: None,
         complementary_text: None,
         decoration_hover: None,

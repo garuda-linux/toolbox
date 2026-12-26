@@ -29,9 +29,6 @@ pub struct Palette {
     /// desktops name. They give the letter tiles more of the scheme's hues.
     pub link: Option<Color32>,
     pub visited: Option<Color32>,
-    /// The view's active text colour, which Kirigami's information
-    /// messages take. Only KDE names it, `None` takes the accent.
-    pub active: Option<Color32>,
     /// The Complementary set, which the passive notes take. Only KDE names
     /// it, `None` takes the window and the text.
     pub complementary: Option<Color32>,
@@ -106,7 +103,6 @@ impl Palette {
             success: colour(rgb[7]),
             link: None,
             visited: None,
-            active: None,
             complementary: None,
             complementary_text: None,
             decoration_hover: None,

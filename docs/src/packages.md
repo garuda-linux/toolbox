@@ -7,10 +7,11 @@ easier to read.
 ## Find a package
 
 Type a name or a word of the description in **Search packages**. The buttons
-above the list choose which packages it shows:
+above the list choose which packages it shows. **Explicit** is chosen at first:
 
 | Button        | Packages                                                                                 |
 | ------------- | ---------------------------------------------------------------------------------------- |
+| **Explicit**  | Packages that were installed on purpose, not only because another one needs them         |
 | **Installed** | Everything that is installed                                                             |
 | **Updates**   | Installed packages with a newer version                                                  |
 | **Orphans**   | Packages that came with another one and are no longer needed                             |
@@ -23,7 +24,7 @@ has a match, a link below the empty list leads to it.
 
 Click a package to see its details, such as its size, its website, its files and
 what it depends on. Click another package in the details to go to it, and press
-`Esc` to go back.
+`Esc` to go back. The × at the top right closes the details.
 
 ![The Packages page with the details of gimp beside the list](images/packages-details.png)
 

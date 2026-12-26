@@ -2,7 +2,9 @@
 //! source shows its best rows, and the section with the best row comes first.
 
 mod apps;
+mod files;
 mod packages;
+mod settings;
 mod shell;
 
 use std::borrow::Cow;
@@ -16,6 +18,7 @@ use toolbox_core::features::search::ranked::{Rank, Ranked, by_best};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_plan::PackageName;
 use toolbox_state::Snapshot;
+use toolbox_state::services::UnitInfo;
 
 pub use self::packages::reading;
 use crate::appmenu::MenuState;
@@ -33,7 +36,10 @@ const CAP: usize = 5;
 pub enum Section {
     Pages,
     Commands,
+    Settings,
     Maintenance,
+    Services,
+    Configs,
     Guide,
     Apps,
     Packages,
@@ -92,6 +98,7 @@ pub struct Asked {
     boot_repair: bool,
     queue_shown: QueueShown,
     packages: packages::Lists,
+    units: Option<Arc<Vec<UnitInfo>>>,
     expanded: Vec<Section>,
 }
 
@@ -106,6 +113,7 @@ impl Asked {
             boot_repair: listed(ctx, PageId::BootRepair),
             queue_shown: queue_shown(ctx),
             packages: packages::lists(context),
+            units: files::units(context).cloned(),
         }
     }
 
@@ -125,6 +133,7 @@ impl Asked {
             && self.boot_repair == listed(ctx, PageId::BootRepair)
             && self.queue_shown == queue_shown(ctx)
             && packages::unchanged(&self.packages, context)
+            && same(self.units.as_ref(), files::units(context))
             && self.language == i18n::language(ctx)
     }
 }
@@ -134,6 +143,9 @@ impl Section {
         let id = match self {
             Self::Pages => "palette-group-pages",
             Self::Commands => "palette-group-commands",
+            Self::Settings => PageId::Settings.text_id(),
+            Self::Services => PageId::Services.text_id(),
+            Self::Configs => PageId::Configs.text_id(),
             Self::Maintenance => PageId::Maintenance.text_id(),
             Self::Guide => PageId::Guide.text_id(),
             Self::Apps => "palette-group-apps",
@@ -221,6 +233,15 @@ impl Part {
     }
 }
 
+/// Whether `kept` still is the list `now`, compared without reading them.
+fn same<T>(kept: Option<&Arc<T>>, now: Option<&Arc<T>>) -> bool {
+    match (kept, now) {
+        (Some(kept), Some(now)) => Arc::ptr_eq(kept, now),
+        (None, None) => true,
+        (Some(_), None) | (None, Some(_)) => false,
+    }
+}
+
 /// What the open page shows of the queue, as the menus read it.
 fn queue_shown(ctx: &Context) -> QueueShown {
     MenuState::kept(ctx).map_or(QueueShown::Always, |state| state.queue_shown)
@@ -268,7 +289,10 @@ fn matches(
     let mut parts: Vec<Part> = [
         pages,
         commands,
+        settings::found(ctx, context, &needle),
         shell::maintenance(ctx, &needle),
+        files::services(context, &needle, query),
+        files::config_files(ctx, context, &needle),
         shell::guide(ctx, &needle),
         apps::found(ctx, context, &needle, query),
         repositories,

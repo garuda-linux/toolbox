@@ -27,7 +27,7 @@ fn show_all(harness: &mut Shown, button: &str) {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Button, "Enable de_DE")
+            .query_by_role_and_label(Role::CheckBox, "de_DE")
             .is_some()
     );
     let filter = &harness.state().page.filter;

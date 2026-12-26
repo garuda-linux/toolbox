@@ -16,7 +16,7 @@ use toolbox_state::packages::{InstallReason, Origin, PackageIndex};
 use toolbox_state::parts::UnreadRepositories;
 
 use super::super::PackagesPage;
-use super::{entry, fixture, fixture_with, node};
+use super::{entry, fixture, fixture_with, installed_page, node};
 use crate::testing::PageState;
 use crate::testing::small_window::{
     assert_answers_in_sight, assert_page_keys_scroll, show_smallest_german, shows_above,
@@ -24,7 +24,7 @@ use crate::testing::small_window::{
 
 #[test]
 fn removing_a_package_others_need_names_them() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
     let gimps = harness.query_all_by_label("gimp").count();
 
@@ -65,7 +65,7 @@ fn a_user_queued_for_removal_is_not_named() {
         .changes
         .want::<PackagesDomain>(super::name("gimp"), Toggle::Off, &fixture.snapshot);
 
-    let mut harness = fixture.harness(PackagesPage::default());
+    let mut harness = fixture.harness(installed_page());
     harness.run();
 
     super::open_row(&mut harness, "gegl");
@@ -81,7 +81,7 @@ fn a_user_queued_for_removal_is_not_named() {
 
 #[test]
 fn removing_a_package_nothing_needs_names_no_user() {
-    let mut harness = fixture(None).harness(PackagesPage::default());
+    let mut harness = fixture(None).harness(installed_page());
     harness.run();
 
     super::open_row(&mut harness, "gimp");

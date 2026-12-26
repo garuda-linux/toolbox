@@ -2,6 +2,7 @@
 //! under one search and one row of chips.
 
 mod rows;
+pub use rows::text_ids;
 #[cfg(test)]
 mod tests;
 

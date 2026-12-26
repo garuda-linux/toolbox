@@ -159,18 +159,12 @@ impl PageView for UsersPage {
 
 impl UsersPage {
     fn search(&mut self, ui: &mut Ui) {
-        let (field, (name, hint)) = match self.tab {
-            Tab::Users => (
-                &mut self.shown.user_search,
-                ("users-search", "users-search-hint"),
-            ),
-            Tab::Groups => (
-                &mut self.shown.group_search,
-                ("groups-search", "groups-search-hint"),
-            ),
+        let (field, name) = match self.tab {
+            Tab::Users => (&mut self.shown.user_search, "users-search"),
+            Tab::Groups => (&mut self.shown.group_search, "groups-search"),
         };
 
-        search(ui, field, name, hint);
+        search(ui, field, name, name);
     }
 
     /// Opens the add-user dialog again once its run failed or was refused.

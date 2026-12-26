@@ -44,7 +44,9 @@ fn show_all_expands_the_section_and_keeps_the_palette_open() {
         .clone();
 
     harness
-        .get_by_role_and_label(Role::Button, &show_all)
+        .query_all_by_role_and_label(Role::Button, &show_all)
+        .next()
+        .expect("a section with more rows")
         .click_accesskit();
     harness.run();
 
@@ -56,7 +58,8 @@ fn show_all_expands_the_section_and_keeps_the_palette_open() {
             .is_some(),
         "the palette stays open"
     );
-    assert!(!after.contains(&show_all));
+    let offers = |labels: &[String]| labels.iter().filter(|label| **label == show_all).count();
+    assert_eq!(offers(&after) + 1, offers(&before));
     assert!(after.len() > before.len());
 }
 

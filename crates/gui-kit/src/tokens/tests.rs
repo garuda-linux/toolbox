@@ -223,16 +223,19 @@ fn status_and_secondary_text_stay_readable_on_every_fill_they_sit_on() {
 }
 
 #[test]
-fn the_active_text_is_the_desktops_active_colour_and_the_accent_without_one() {
+fn information_is_the_desktops_link_colour_and_the_accent_without_one() {
     let mut palette = Palette::fallback(Theme::Dark);
     assert_eq!(
-        Tokens::derive(&palette, Theme::Dark).roles.active,
+        Tokens::derive(&palette, Theme::Dark).roles.information,
         Tokens::derive(&palette, Theme::Dark).accent
     );
 
-    let peach = Color32::from_rgb(250, 179, 135);
-    palette.active = Some(peach);
-    assert_eq!(Tokens::derive(&palette, Theme::Dark).roles.active, peach);
+    let blue = Color32::from_rgb(137, 180, 250);
+    palette.link = Some(blue);
+    assert_eq!(
+        Tokens::derive(&palette, Theme::Dark).roles.information,
+        blue
+    );
 }
 
 #[test]

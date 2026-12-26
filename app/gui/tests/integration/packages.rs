@@ -1,3 +1,4 @@
+mod columns;
 mod source;
 
 use std::sync::Arc;
@@ -11,7 +12,6 @@ use toolbox_aur::AurSource;
 use toolbox_core::ChangeSet;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
 use toolbox_gui::{App, PreferencesSetup, Setup, snapshot};
-use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -66,6 +66,12 @@ pub fn app_with_aur(
     settle(&mut harness);
 
     Fixture::new(harness, runtime)
+}
+
+/// Shows every installed package, as the page starts with the explicit ones.
+pub fn show_installed(harness: &mut Harness<'static, App>, chip: &str) {
+    harness.get_by_role_and_label(Role::Button, chip).click();
+    settle(harness);
 }
 
 /// The app on the fake database after its first read, on its first page.
@@ -250,6 +256,24 @@ fn a_dependency_opens_its_own_page_and_back_returns_to_the_first() {
     assert!(listed(harness, "gimp"));
 }
 
+/// One click leaves however many packages the details came through.
+#[test]
+fn close_leaves_the_details_beside_the_list() {
+    let mut fixture = app(Theme::Dark, None);
+    let harness = fixture.harness();
+    open_package(harness, "gimp", "https://www.gimp.org/");
+    harness.get_by_role_and_label(Role::Button, "gegl").click();
+    step_until(harness, "gegl's details", |harness| {
+        harness.query_by_label("https://www.gegl.org/").is_some()
+    });
+
+    harness.get_by_label("Close the Details").click();
+    harness.run();
+
+    assert!(harness.query_by_label("Back to gimp").is_none());
+    assert!(listed(harness, "gimp"));
+}
+
 #[test]
 fn snapshots() {
     let mut results = SnapshotResults::new();
@@ -326,73 +350,4 @@ fn matches_the_chip_hides_are_offered_in_german() {
     settle(harness);
 
     harness.snapshot("packages/hidden_matches_german");
-}
-
-#[test]
-fn at_the_narrowest_two_columns_the_list_and_details_do_not_overlap() {
-    for language in [None, Some("de-DE")] {
-        let mut fixture = app(Theme::Dark, language);
-        let harness = fixture.harness();
-        open_package(harness, "gimp", "https://www.gimp.org/");
-
-        let width = narrowest_two_columns(harness);
-        let handles = sideways_handles(harness);
-        assert!(
-            handles.is_empty(),
-            "{language:?}: at {width} the details scroll sideways: {handles:?}"
-        );
-
-        let line = column_line(harness);
-        let rows: Vec<_> = harness
-            .query_all_by_role(Role::ListItem)
-            .map(|row| row.rect())
-            .collect();
-
-        assert!(
-            rows.len() >= INSTALLED.len(),
-            "{language:?}: at {width} the list shows {rows:?}"
-        );
-
-        for rect in rows {
-            assert!(
-                rect.right() <= line,
-                "{language:?}: at {width} the row {rect:?} crosses the line at {line} into the details"
-            );
-        }
-    }
-}
-
-/// The narrowest window that still lists the packages beside the open
-/// details, found by halving the widths between the smallest and the usual
-/// window.
-fn narrowest_two_columns(harness: &mut Harness<'static, App>) -> f32 {
-    let (mut narrow, mut wide) = (SMALLEST.0, WIDTH);
-    for _ in 0..10_u32 {
-        let middle = f32::midpoint(narrow, wide);
-        harness.set_size(egui::vec2(middle, TALL));
-        settle(harness);
-        if listed(harness, "leftover") {
-            wide = middle;
-        } else {
-            narrow = middle;
-        }
-    }
-
-    harness.set_size(egui::vec2(wide, TALL));
-    settle(harness);
-    wide
-}
-
-/// The x of the line the columns draw between the list and the details,
-/// the vertical line in the separator colour nearest left of the details'
-/// heading. The details column starts a gap right of it.
-fn column_line(harness: &Harness<'static, App>) -> f32 {
-    let heading = harness.get_by_role_and_label(Role::Heading, "gimp").rect();
-    let separator = toolbox_gui_kit::tokens::current(&harness.ctx).separator;
-    toolbox_gui_kit::testing::lines_in(harness, separator)
-        .iter()
-        .filter(|[from, to]| (from.x - to.x).abs() < 0.01 && from.x < heading.left())
-        .map(|[from, _]| from.x)
-        .max_by(f32::total_cmp)
-        .expect("the line between the columns")
 }

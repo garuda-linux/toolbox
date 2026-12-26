@@ -52,12 +52,7 @@ pub fn show(
     row: &EntryRow,
     state: &RowState,
 ) {
-    let setting = if place.catalog == CatalogId::Settings {
-        Setting::Switch
-    } else {
-        Setting::Button
-    };
-
+    let setting = row.setting;
     let width = control::width(ui, row.control, setting);
 
     let refused = context

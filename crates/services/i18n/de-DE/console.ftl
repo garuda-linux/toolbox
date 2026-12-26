@@ -87,6 +87,8 @@ console-editing-joe = Mit Strg+K X speichern und den Editor beenden.
 console-editing-mcedit = Mit F2 speichern und mit F10 den Editor beenden.
 # $unit is the unit that failed.
 console-unit-log = { $unit } ist fehlgeschlagen. Das Protokoll nennt den Grund.
+console-older-app = Garuda Toolbox wurde aktualisiert, während es geöffnet war. Änderungen lassen sich erst nach einem Neustart der App übernehmen und bleiben bis dahin vorgemerkt.
+console-restart-app = Garuda Toolbox neu starten
 # $reason is the helper's own words, shown as they are.
 console-rejected = Das Hilfsprogramm hat die Änderungen abgelehnt: { $reason }
 

@@ -87,6 +87,9 @@ console-editing-joe = Press Ctrl+K X to save and quit the editor.
 console-editing-mcedit = Press F2 to save and F10 to quit the editor.
 # $unit is the unit that failed.
 console-unit-log = { $unit } failed. Its log says why.
+# The app was updated while its window was open.
+console-older-app = Garuda Toolbox was updated while it was open. Restart it to apply your changes. They stay in the queue.
+console-restart-app = Restart Garuda Toolbox
 # $reason is the helper's own words, shown as they are.
 console-rejected = The helper refused the changes: { $reason }
 

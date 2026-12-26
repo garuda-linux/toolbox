@@ -15,13 +15,13 @@ Click **Collect** beside a report:
 
 | Report                 | Use it for                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| **Full report**        | All reports in one                                                                               |
 | **System information** | Every question in the forum. It lists your hardware and drivers.                                 |
 | **System health**      | Common problems that Garuda knows about                                                          |
 | **Boot time**          | A computer that starts slowly                                                                    |
 | **Journal**            | Programs and services that fail, see [Journal](https://wiki.archlinux.org/title/Systemd/Journal) |
 | **pacman log**         | An update or installation that went wrong                                                        |
 | **Kernel log**         | Hardware that does not work                                                                      |
-| **Full report**        | Everything above in one report                                                                   |
 
 **Journal** and **Kernel log** may ask for your password. Type in **Search the
 report** to only see the lines with a certain word.
