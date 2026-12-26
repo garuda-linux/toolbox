@@ -12,9 +12,9 @@ const UNAVAILABLE: &str = "The packages are not available on this system: the pa
 
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn steps() -> Vec<Step> {
-    // On Arch pacman stands far down the installed list, out of the window,
-    // until a search brings it up.
-    let [field, pacman] = Step::type_into("Search packages", "pacman");
+    // The page starts on what was installed by name. Weston is on every
+    // system that runs this suite, pacman came as a dependency on Arch.
+    let [field, weston] = Step::type_into("Search packages", "weston");
 
     vec![
         Step::WaitGone("Reading the system…"),
@@ -22,8 +22,8 @@ pub fn steps() -> Vec<Step> {
         Step::WaitContaining("The packages of the repositories"),
         Step::WaitGone("Reading the package lists…"),
         field,
-        pacman,
-        Step::WaitEither("pacman", UNAVAILABLE),
+        weston,
+        Step::WaitEither("weston", UNAVAILABLE),
         Step::Shot("packages"),
         Step::shortcut(Key::A),
         Step::Text("zz-no-such-package"),
@@ -44,6 +44,8 @@ pub fn arch_steps() -> Vec<Step> {
         Step::WaitGone("Reading the system…"),
         Step::shortcut(Key::Num6),
         Step::WaitGone("Reading the package lists…"),
+        // Arch installs pacman as a dependency, which the first chip hides.
+        Step::button("Installed"),
         field,
         name,
         Step::row("pacman"),
