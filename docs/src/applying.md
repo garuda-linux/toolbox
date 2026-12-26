@@ -27,7 +27,10 @@ You can also take back a change on its own page, with **Unqueue**.
 1. Click **Apply**, or press `Ctrl+Enter`.
 2. If something will be removed, the list opens first. Check it and click
    **Apply** again.
-3. Enter your password.
+3. If a change blocks a service that your session needs or turns it off, the app
+   lists it and asks once more. Click **Apply** to go on. **Cancel** changes
+   nothing and keeps the queue.
+4. Enter your password.
 
 The [Console](console.md) opens and shows every step. If everything worked, it
 says **All changes applied** and the queue is empty.
@@ -50,12 +53,18 @@ The list marks what happened to each change that is left:
 | ------------------ | ------------------------------------------ |
 | **Did not finish** | The change was started, but not completed. |
 | **Not run**        | The change was not started.                |
+| **Cut off**        | The app ended before the change was done.  |
+
+A change is **Cut off** when the app was killed or the computer lost power while
+changes were applied. Some of its steps may have run. Click **Apply** again to
+run all of them.
 
 If you close the password dialog, nothing is changed.
 
 > [!NOTE]
 > If a change is no longer possible, for example because the account was deleted
-> in the meantime, the app takes it out of the queue and tells you why.
+> in the meantime, the app takes it out of the queue and tells you why. A queued
+> system update stays when garuda-update was removed. pacman runs it then.
 
 ## If Apply is greyed out
 
@@ -64,8 +73,9 @@ Point at **Apply** to see what it waits for:
 - Another task runs in the Console. Wait until it has finished.
 - The app has just started and still checks the saved changes. This takes a
   moment.
-- The accounts of the system could not be read, and an account change is queued.
-  Click **Read Again**.
+- The accounts, the services or the list of installed packages could not be
+  read, and a change that needs them is queued: a change of an account, a mask of
+  a service or a system update. Click **Read Again**.
 - A queued AUR package has no build order yet. See [Apply waits for a build
   order](troubleshooting.md#apply-waits-for-a-build-order).
 - `garuda-toolbox queue apply` runs in a terminal. See [The queued changes are

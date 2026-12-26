@@ -120,7 +120,12 @@ The app refuses to start as root.
 - A stop sent while the password is asked lies in the helper's stdin before
   the helper starts. So the helper takes every answer that waits there
   before its first step (`answers` in `app/helper/src/main.rs`), and a right
-  password after a stop runs nothing. The command line's first signal also
+  password after a stop runs nothing. This holds for a request of every size.
+  One above the socket's buffer is still being sent when the helper starts to
+  read. The app heeds commands meanwhile and keeps the end of the request's
+  line back until the rest went. That end, the secrets and a stop go in one
+  write (`crates/services/src/apply/session/request.rs`), so the helper never
+  sees a whole request without the stop. The command line's first signal also
   kills pkexec while it asks, which works until pkexec turned root.
 - SIGTERM, SIGHUP and SIGQUIT are counted as the command line's Ctrl+C
   (`toolbox_exec::Stops`): the first lets the running step end and starts
@@ -192,14 +197,15 @@ deletion. A mount on the folder or inside it refuses it as well, since
 The window and the CLI compare names only, and a dry run
 runs no check.
 
-The helper repeats what only the wire shows: `DeleteUser`, locking, unlocking, `SetPassword`,
-`SetShell`, `SetHomeFolder` and `AddToGroup` of `wheel` or `sudo` refuse a user id,
-`DeleteGroup` a group id outside 1000 to 60000 or another one than its mark, `CreateUser` and `SetShell` a shell not in `/etc/shells`,
-`SetSystemLocale` a locale not enabled in `/etc/locale.gen`,
-`SetHomeFolder -m` a taken target, and `SetHomeFolder -m` and `CreateUser`
-with a chosen home one below any folder everyone may write (the sticky bit too), because another user could place a link
-there
-between the check and the move. A folder on the way that another user
+The helper repeats what only the wire shows: `DeleteUser`, locking,
+unlocking, `SetPassword`, `SetShell`, `SetHomeFolder` and `AddToGroup` of
+`wheel` or `sudo` refuse a user id, `DeleteGroup` a group id outside 1000
+to 60000 or another one than its mark, `CreateUser` and `SetShell` a shell
+not in `/etc/shells`, `SetSystemLocale` a locale not enabled in
+`/etc/locale.gen`, `SetHomeFolder -m` a taken target, and
+`SetHomeFolder -m` and `CreateUser` with a chosen home one below any folder
+everyone may write (the sticky bit too), because another user could place a
+link there between the check and the move. A folder on the way that another user
 owns, or that its group may write, is refused too. `SetHomeFolder -m`
 also allows the account's own folders, since its user id is known there.
 A new account (`CreateUser`) allows only root's folders.
@@ -211,6 +217,16 @@ missing old home and too little room, and `MoveHome` (`crates/exec/src/apply/hom
 runs shielded from a cancel. After a failure it sets the old path again, unless
 the copy has a file the old folder lacks: then usermod had begun to delete. It
 deletes neither folder.
+
+A run that ends behind that entry leaves an account that names the new home,
+so `SetHomeFolder -m` carries the old one in `HomeChange::from`.
+`CheckHomeMove` runs first and skips the step only when the account has the
+new home, that home exists and the old folder is gone. While the old folder is
+there the move stays an error that names both folders, and no file is touched.
+An account that lives in a third folder by now is refused too. `from` comes
+from the caller: it obeys the rules of `HomeDirectory`, and the helper calls
+`lstat` on it and nothing else. Without it (a queue saved before the field, or
+a home no `HomeDirectory` fits) a repeated move fails.
 
 ## Protected packages
 
@@ -240,6 +256,16 @@ missing file can empty it.
   action does not compile until it is named there, and
   `every_pacman_removal_runs_behind_a_check` fails for a `pacman -R` in an
   invocation without a check.
+- Two more facts are named per action the same way: `asks`, whether a step
+  waits for somebody to type (`--json` and a run without a terminal refuse
+  it), and `fetched`, whether it downloads packages by name (the Console
+  offers a system update when the mirror lacks one, `MirrorRetry`).
+- `asks`, `fetched`, `removed_packages` and the secret slot stay four full
+  lists on purpose, though one shared table would save about 350 lines. In a
+  table with a "nothing special" default a new action compiles once it stands
+  there, without anyone answering each question. A missed answer lets a
+  removal pass the protected list or a run hang on a prompt. Do not merge
+  them or add a `_` arm.
 - `RemoveOrphans` runs `-Rn` in rounds until `-Qtdq` lists nothing new.
   Without `-s` each round removes only names the helper checked, so a
   protected package an orphan alone needed stays and is named in the
@@ -455,11 +481,11 @@ plan: fetch all, show all, ask once.
   `garuda-toolbox` and `aur-built` that are missing are fine, as the
   user-side build creates them. Root never creates one. A link or no
   folder there is refused.
-- The user-side build runs the same check before it creates anything,
-  so a group-writable `~/.cache` fails the build step with its reason.
-- `~/.cache`, `garuda-toolbox` and `aur-built` that are missing are made
-  by the user-side build with mode 0755, so the helper's check of each folder passes
-  under the usual umasks (022, 002, 077). The run folder is made, then set
+- The user-side build runs it before it creates anything, so a
+  group-writable `~/.cache` fails the build step with its reason.
+- The user-side build makes the missing folders with mode 0755, so the
+  helper's check of each folder passes under the usual umasks (022, 002,
+  077). The run folder is made, then set
   to 0700 whatever the umask.
 - A run folder that already exists is reused. `-f` rebuilds over its
   package files.
@@ -572,6 +598,14 @@ symlinked `~/.cache` on a terminal, by the Lima `aur` suite.
 - Through `toolbox-exec`'s `secure` module only: folders opened with
   `openat2` and `RESOLVE_NO_SYMLINKS | RESOLVE_BENEATH`, atomic replace,
   mode 0644. No fallback for kernels without `openat2`.
+- An edit of a system file goes through the value `secure::read_text`
+  gives, which writes back into the file it read. `replace_unread` and
+  `remove_unread` are for whole files, whatever they hold.
+- A change whose folder cannot be synced fails its step, and the Console
+  says that the file is changed but may not survive a power loss
+  (`secure::SaveError`, `FileChange::Unsynced`). A backup that is a
+  copy and cannot be synced stops the write before it. A backup that is a
+  hard link shares the one sync after the rename.
 - `RemovePartialDownloads` deletes only real folders named `download-` plus
   six letters or digits right in `/var/cache/pacman/pkg`, reached without
   a symlink. It unlinks what lies directly in them, links included, and
@@ -732,6 +766,8 @@ keeps the mode. A missing file is never created.
 - The helper reads `%BACKUP%` of `/var/lib/pacman/local/*/files` itself
   and refuses a file no package lists.
 - No symlinks. Both `Fingerprint`s must match what the user compared.
+  A file that has the wanted text already, as after a run that was cut off
+  behind its write, only loses the copy, whose fingerprint must still match.
 - `.pacsave.N` can only go. A merged text needs the file in use
   (`MergeChoice::fits`, checked on decode).
 - Writes go through `write_real` (backup, owner and mode kept). A copy
@@ -760,7 +796,10 @@ the app, never through the helper.
 - The file is a `HomePath`: relative to the home, no `..`, `.` or empty
   part, no control character.
 - INI groups, keys, values and JSON keys are `ConfigWord`s: no `[`, `]`,
-  `=`, `#` or line break. Paths and words come from the catalog only.
+  `=`, `#` or line break. A click takes paths and words from the catalog.
+  A change from the saved file or the session bus is dropped unless a loaded
+  catalog offers it: the same file, content, restarts and reload under the
+  entry it names (`features/toggles/recheck.rs`).
 - The edit is computed in `toolbox-plan` and written atomically, the mode
   kept. A file the edit does not understand fails the step untouched.
 - The only follow-up is a restart of catalog user units or a `reload` from
@@ -888,12 +927,36 @@ and server answers are untrusted.
 - Hidden characters (controls, bidi overrides and marks, zero-width
   characters) go through `toolbox_text::is_hidden` and `plain`
   wherever outside text is kept or printed. New outside text does too.
-- URLs open only from the catalog or a fixed list (`app/gui/src/links.rs`)
-  and `file://` links of catalog home files. A package's website opens
-  only with `http://` or `https://`, checked again by `links::open`.
+- `links::open` takes only a `toolbox_plan::WebUrl`, and `links::open_file`
+  opens `file://` links of catalog home files. `WebUrl::new` and its
+  `Deserialize` take `http://` or `https://` with a host that starts with
+  a letter or digit or is an IPv6 address in brackets, no name before
+  an `@`, no `%` in the host, no port above 65535, no whitespace or
+  hidden character, 2048 bytes at most. Text that is none shows as plain
+  text. The app's own addresses are `WebUrl::from_static` in a `const`,
+  which does not compile for a wrong one. `Debug` shows the scheme and
+  host only, as the rest can hold a key. The catalog takes `https`
+  with an ASCII host only (`entry_url`).
 - `toolbox_pty::styled_lines` reads only SGR colour and bold of program
-  output and drops every other sequence. Copy, share and upload take
-  `toolbox_pty::strip_ansi`.
+  output and drops every other sequence. Copy (also of a selection in the
+  terminal), share and upload clean
+  as `OutsideText::of_output`, which a copied report meets after
+  `toolbox_pty::strip_ansi`. It makes a line break of a lone carriage
+  return, U+2028 and U+2029. It keeps a zero-width joiner only between
+  two characters that are neither ASCII nor a letter or digit, as inside
+  an emoji, and a variation selector (U+FE00 to U+FE0F) only after one,
+  or in a keycap emoji. Other views keep the selectors.
+- `redact` does that cleaning itself, whatever text it gets, so it gets the
+  plain text of a program. It marks each dropped character first
+  (`toolbox_text::with_seams`) and looks for every value twice: in the
+  marked text, and without the marks, where a value reads whole and a mark
+  still ends a word. A report comes through `toolbox_pty::cut_ansi`, so an
+  escape sequence leaves a mark too. An internet address is still missed
+  when one mark stands inside it and another is all that parts it from a
+  digit or letter.
+- All values are looked for in the same text and written over at once
+  (`both_ways`). Where two overlap, both go under the stand-in of the
+  longer one, so no part of a value stays.
 
 ### The session bus
 
@@ -906,7 +969,11 @@ user's, and an apply still asks for the password.
 - `org.garudalinux.toolbox.Queue`: `Edit` takes JSON of at most 256 KiB
   and decodes it as a `QueueEdit` (`crates/services/src/queue/edit.rs`).
   Anything that does not decode into its domain's value objects refuses
-  the whole edit. Each wish then meets every page guard, as a click.
+  the whole edit. Each wish then meets the guards its `Domain::GUARDS`
+  names, as one of the saved file does. A mask or an "At boot off" of a unit
+  the session lives on stays queued, and Apply asks about it, whichever way it
+  came in ([architecture.md](architecture.md)). A system update takes the
+  program that is installed.
   An AUR order never comes in through an edit: a `built` wish decodes as
   `waiting`.
   A wish may carry the outcome of a run, since `queue apply` records a
@@ -964,8 +1031,8 @@ wait the full interval after it instead of retrying. Both keep their
 copy and the attempt's meta file under the rules of `toolbox-cache`
 (`toolbox_cache::Throttled`), each file mode 600.
 
-- News: a post's link is kept only when it starts with its source's post
-  prefix.
+- News: a post's link is kept only when it is a `WebUrl` in ASCII that
+  starts with its source's post prefix.
 - Public address (`toolbox_state::network::ADDRESS_SERVICE`): only the
   `<Ip>` element is read, and only when it parses as an IP address.
   Nothing is stored or logged.
@@ -994,9 +1061,42 @@ One GET of `toolbox_aur::DUMP_URL`, the only AUR address. No RPC call.
 One POST to `toolbox_privatebin::SERVER`, only after **Upload** in a
 dialog that shows the exact text.
 
+- `Sharer` takes a `Redacted`, which only `redact` makes. The dialog's
+  `Question::Upload` holds it, and the answer hands back that very text,
+  so a report that comes in meanwhile changes nothing. `Question::Delete`
+  holds its paste the same way. No start from outside collects a report
+  while an upload question is open. `Debug` of a `Redacted` prints its
+  length.
+- `redact` replaces:
+  - the user name as written and the host name in any case, as words. An
+    underscore belongs to the word, its dashes may all be `\x2d`,
+  - the home folder up to the end of a word, the DMI serials anywhere,
+  - UUIDs, also with `\x2d`, and 32 hexadecimal digits (a machine ID, but
+    also an MD5 sum or an invocation ID),
+  - MAC addresses with colons, dashes or underscores, or as the 12 digits
+    behind `enx`, `wlx`, `wwx` and `ibx`. Not a date as
+    `2026-11-08-12-05-07-00`. The 14 pairs of a firewall's line
+    (`MAC=<target>:<sender>:08:00`) are two of them, a longer run of
+    pairs is one,
+  - public IPv4 and IPv6 addresses, also both ends of a range. Four
+    numbers with dots are one, a version too.
+- UUIDs, MACs and addresses may stand beside an underscore. One value keeps
+  one number in all its forms.
+- It leaves an IPv4 address with a word joined in front by `.` or `-`
+  (`client-8.8.4.4`) or behind by `.` or `-` (`8.8.4.4.ovpn`,
+  `3.3.41.1-1`), so also the reverse zone (`4.4.8.8.in-addr.arpa`).
+- It leaves the user name in another case, the user and the host name beside
+  an underscore, a letter or a digit, the user name behind an escape a
+  program printed (`\nada`), a home folder in percent encoding, the serials
+  of disks, disk IDs that are no UUID (`wwn-`, `nvme-eui` with 16 digits, a
+  FAT volume ID), longer hex runs such as a SHA-256 sum, and private
+  addresses.
+- `diagnostics --upload` prints the report as it is, so its output is not
+  fit to post, and uploads the redacted one.
 - Encrypted with a random paste key, which stays in the link's fragment
   and never reaches the server.
 - Only `status`, `id`, `deletetoken` and `message` of the answer are read.
   Links are built from the constant and an alphanumeric `id`.
 - The delete link deletes on opening. Neither link is logged, `Debug`
-  hides both.
+  hides both. While `xdg-open` runs, the link it opens stands in the
+  process list with its key, which other users of the computer can read.

@@ -42,7 +42,9 @@ other package first.
 
 If the installation fails with `failed retrieving file` or `404`, your package
 lists are older than the server. Click **Update the System and Try Again** in
-the Console.
+the Console. If the same run also removes packages, or if a build needs the
+missing file, the button is **Update Now** and only updates the system. Start
+the changes again afterwards. Changes in the queue are still there.
 
 ## Remove a package
 

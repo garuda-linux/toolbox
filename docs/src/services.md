@@ -57,7 +57,8 @@ stopped and no longer starts by itself.
 
 > [!WARNING]
 > Some services keep your session running, such as the login screen or the
-> network. The app asks before you stop one of them. Save your work first.
+> network. The app asks before you stop one of them or turn it off, and once
+> more when you apply. Save your work first.
 
 ## Block a service
 
@@ -67,6 +68,9 @@ this, choose **Mask** in the menu and [apply your changes](applying.md).
 
 **Mask** is greyed out for a service whose file was added by hand. Turn off its
 switch instead.
+
+If your session needs the service, the app asks first, and [once more when you
+apply](applying.md#apply-the-changes).
 
 ## If a switch is greyed out
 

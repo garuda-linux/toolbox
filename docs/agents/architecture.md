@@ -170,9 +170,11 @@ toolbox-gui (bin garuda-toolbox)
   ├─ toolbox-core ─ toolbox-catalog (with toolbox-fs) ─ toolbox-state ─ toolbox-plan ─ toolbox-text
   ├─ toolbox-system ─ toolbox-exec ─ toolbox-pty, toolbox-fs
   ├─ toolbox-gui-kit ─ toolbox-terminal ─ toolbox-pty
-  │                  ─ toolbox-plan (the INI reader), toolbox-fs (`read_capped`)
-  ├─ toolbox-privatebin ─ toolbox-https
+  │                  ─ toolbox-plan (the INI reader), toolbox-fs (`read_capped`),
+  │                    toolbox-text
+  ├─ toolbox-privatebin ─ toolbox-https, toolbox-plan (`RealRun`, `WebUrl`)
   ├─ toolbox-news, toolbox-aur ─ toolbox-cache ─ toolbox-https, toolbox-fs
+  ├─ toolbox-news, toolbox-guide ─ toolbox-plan (`WebUrl`)
   └─ toolbox-config, toolbox-log, toolbox-instance, toolbox-cli, toolbox-appmenu (with its `backdrop` module)
 toolbox-helper (bin, root) ─ toolbox-plan, toolbox-exec
 dev only: toolbox-lint, toolbox-xtask
@@ -203,7 +205,7 @@ Link rules (`cargo xtask manifests-check` checks them and the links of the
 | Crate                | Holds                                                                                                                                                                                                                                                                  | Must not                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `toolbox-plan`       | value objects, `RootAction`, `UserAction`, `Plan`, helper protocol, validation                                                                                                                                                                                         | do I/O                                                                         |
-| `toolbox-text`       | `OutsideText`, made only by `plain`, `plain_up_to` and `keep_lines`, `is_hidden`                                                                                                                                                                                       | link anything but serde and strum, do I/O                                      |
+| `toolbox-text`       | `OutsideText`, made only by `plain`, `plain_up_to`, `keep_lines` and `of_output`, `is_hidden`                                                                                                                                                                          | link anything but serde and strum, do I/O                                      |
 | `toolbox-state`      | snapshot parts, lsblk and dkms parsing, reports                                                                                                                                                                                                                        | do I/O, be linked by the helper                                                |
 | `toolbox-pty`        | programs in a PTY, process group cancel, `strip_ansi`, `styled_lines`                                                                                                                                                                                                  | know actions or egui                                                           |
 | `toolbox-terminal`   | the Console's emulator: bytes in, styled rows and cursor out, keys to bytes                                                                                                                                                                                            | know egui or the helper                                                        |
@@ -311,13 +313,13 @@ passed on or logged. The rules `lost-read-error`, `discarded-result` and
 
 ## Extending
 
-| To add                  | Implement                                                                                                                                                                                                                                                                                                                                                                                                                                            | Untouched                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| A kind of queued change | a `toolbox_core::Domain` (`Item`, `Wish`, `State`, `ID`, a `STAGE` no other domain uses, `CODES`, `is_satisfied`, `plan`, `key`, `summary`), a `SummaryCode` variant per sentence with its `change-<code>` text in `changes.ftl`, its `.with::<D>()` in `domains::all()` (toolbox-lint rule `domain-registered`), its CLI command and its line in `COMMANDS` of `crates/commands/src/parity.rs`, its saved file in `crates/core/src/saved/fixtures/` | `ChangeSet`, `Snapshot`, planner |
-| Its probe               | a function that `Snapshot::insert`s the domain's `State`, a `Probe` variant, `probe-<id>` in `status.ftl`                                                                                                                                                                                                                                                                                                                                            | the snapshot service             |
-| A root step             | a `RootAction` variant (see [security.md](security.md))                                                                                                                                                                                                                                                                                                                                                                                              | apply service, Console           |
-| A catalog entry         | TOML only                                                                                                                                                                                                                                                                                                                                                                                                                                            | everything                       |
-| A page                  | [A page](#a-page)                                                                                                                                                                                                                                                                                                                                                                                                                                    | shell, palette                   |
+| To add                  | Implement                                                                                                                                                                                                                                                                                                                                                                                                                                       | Untouched                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| A kind of queued change | a `toolbox_core::Domain` (`Item`, `Wish`, `State`, `ID`, a `STAGE` no other domain uses, `CODES`, `GUARDS`, `is_satisfied`, `plan`, `key`, `summary`), a `SummaryCode` variant per sentence with its `change-<code>` text in `changes.ftl`, its line in the `domains!` list of `crates/core/src/domains.rs`, its CLI command and its line in `COMMANDS` of `crates/commands/src/parity.rs`, its saved file in `crates/core/src/saved/fixtures/` | `ChangeSet`, `Snapshot`, planner |
+| Its probe               | a function that `Snapshot::insert`s the domain's `State`, a `Probe` variant, `probe-<id>` in `status.ftl`                                                                                                                                                                                                                                                                                                                                       | the snapshot service             |
+| A root step             | a `RootAction` variant (see [security.md](security.md))                                                                                                                                                                                                                                                                                                                                                                                         | apply service, Console           |
+| A catalog entry         | TOML only                                                                                                                                                                                                                                                                                                                                                                                                                                       | everything                       |
+| A page                  | [A page](#a-page)                                                                                                                                                                                                                                                                                                                                                                                                                               | shell, palette                   |
 
 ### A page
 
@@ -333,8 +335,8 @@ passed on or logged. The rules `lost-read-error`, `discarded-result` and
    for the page's clicks, and its dry-run stand-in in `app/gui/src/ports.rs` when the
    read changes or leaves the machine. It implements `PageService`
    (`app/gui/src/page_service.rs`) and answers with `AppCommand`s. Its
-   field in `Services`, its line in `Services::all_mut` and its line in
-   `provides!` are all `App` needs. The page reads it with
+   line in `services!` there and its field in `App::new` are all `App`
+   needs. The page reads it with
    `context.service::<Name>()`.
    - `PageService::handle` gets every command with the queue and the
      snapshot. It returns `Handled::Passed`, or `Handled::Taken { edit,
@@ -361,7 +363,7 @@ answers }` when the service ran the command, so `App` leaves it, also
      plan and answers with `Answer::Run(Run)`: the plan, its `Owner` and
      whether the Console opens. While another plan runs, `App` refuses it at
      once or the apply service refuses it later. Both reach the owner's
-     `plan_refused`, which sets the page's refusal. A plan may hold a
+     `PlanOwner::plan_refused`, which sets the page's refusal. A plan may hold a
      password, which its `Debug` never shows, as commands are logged.
      Maintenance's `RunRepair`, `RunOperation` and `InstallMissing` are the
      exception. `App` runs them without an `Owner`, as they open the
@@ -377,25 +379,43 @@ answers }` when the service ran the command, so `App` leaves it, also
      use a wildcard.
 6. Texts in `crates/services/i18n/en-US/<name>.ftl` and `de-DE/<name>.ftl`.
 7. CLI commands (`crates/cli/src/args/*`, `crates/commands/src/*`).
-   `crates/commands/src/parity.rs` fails for a queue domain without one.
+   `crates/commands/src/parity.rs` fails for a queue domain without one, and
+   its `at_once` names the commands of what the page's clicks run without the
+   queue, or why there are none.
    What a change says beside its plan is a note of
    `crates/commands/src/notes.rs`, which the command that runs it now and
-   `queue add` both print.
+   `queue add` both print. `notes::fresh` builds the change of a command onto
+   an empty queue and gives a `Queued`. Only `Notes` opens it, so
+   `act::run_change` is the way to its plan.
 8. Integration tests and snapshots (`app/gui/tests/integration/<name>.rs`)
    in dark and light.
-9. Self-test steps in `app/gui/src/selftest/<name>.rs`, listed in `SUITES`.
+9. Self-test steps in `app/gui/src/selftest/<name>.rs`, a `Suite` in
+   `selftest/suite.rs` and its page in `suite/tests.rs`.
 10. A page under `docs/src/` and its line in `SUMMARY.md`.
 
 ### Dry run
 
-`GARUDA_TOOLBOX_HELPER=dry-run` makes the helper only check plans. Every
-other effect is a port picked by the mode, in the window at start
+`GARUDA_TOOLBOX_HELPER=dry-run` makes the helper only check plans. Every other
+effect is a port picked by the mode, in the window at start
 (`app/gui/src/ports.rs`), on the command line by the command
 (`crates/commands/src/ports.rs`). The stand-ins both need live in
-`toolbox_services::dry_run` (`DryRunAddress`, `DryRunActions`,
-`SampleMirrors`) and `toolbox_services::diagnostics` (`DryRunTransport`),
-those of the window alone in `toolbox-gui` (`DryRunLauncher`, `DryRunPower`).
-Pages never see the mode. The apply service skips user steps.
+`toolbox_services::dry_run` (`DryRunAddress`, `DryRunActions`, `SampleMirrors`)
+and `toolbox_services::diagnostics` (`DryRunTransport`), those of the window
+alone in `toolbox-gui` (`DryRunLauncher`, `DryRunPower`). An adapter that acts
+or leaves the machine takes a `protocol::RealRun`, which only
+`Mode::real_run` gives, so none can act in a dry run. Pages never see
+the mode. The apply service skips user steps.
+
+These act without a `RealRun`:
+
+- `SystemRunner` runs what it is given. Its caller `SystemLauncher` has the
+  proof.
+- `XdgOpen`, `PortalChooser` and `DesktopNotifier` open the browser, the file
+  dialog and a notification of the desktop, which a dry run shows too.
+- `inhibit_shutdown` keeps the system from shutting down while a plan runs. Its
+  caller `Inhibitor::hold` takes the mode and skips it in a dry run.
+- `edit_in_place` (`crates/commands/src/configs.rs`) opens the editor on the
+  app's own copy. Writing it back is a plan, which the mode governs.
 
 Sample data never ships. `DryRunRepair`, `SampleAur` and `SampleNews`
 exist only under `cfg(any(test, feature = "selftest"))`
@@ -427,7 +447,9 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
 - `$XDG_STATE_HOME/garuda-toolbox/changes.json` is written atomically on
   every change and restored by `domains::all()`. Unknown domains and
   invalid entries are dropped with a log line. A changed shape bumps
-  `SAVED_VERSION`, and a file of another version is dropped whole.
+  `SAVED_VERSION`, and a file of another version is dropped whole. When the
+  shape only grew, `OLDEST_VERSION` stays, and the older files are read as
+  they are.
   `crates/core/src/saved/fixtures/` holds one saved file per domain. A
   changed shape fails their test until the version is bumped and the
   fixture written again.
@@ -440,8 +462,16 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   without a window, so a change never runs twice. It holds
   `changes.json.lock` (`queue::lock`) from its read to its settled write. A
   window that starts meanwhile keeps a queue in memory and says so on Home
-  (`HomeProblem::QueueHeld`), and its Apply refuses while the lock is held
-  (`queue::applied_elsewhere`).
+  (`HomeProblem::QueueHeld`). A close in that time joins it to the file
+  (`Queue::flush`). The window's Apply refuses while the lock is held
+  (`queue::applied_elsewhere`). A window that applies does not hold this
+  lock. Another program takes it for one that applies while `run.lock` is
+  held and the file has a change with `Outcome::Started`, so it takes no
+  change of a run that goes on for a cut one. The service keeps `run.lock`
+  until the window has settled the file (`Marked::settled`). A queue of only
+  home file edits holds no `run.lock`, so others may call it cut off while it
+  runs. The marks and the settled file wait up to 3 s for another writer of
+  the file (`Writer::flush_soon`).
 - A second window, or a command on another session bus, writes the same
   file. `queue/file/disk.rs` keeps the file as this window last saw it.
   Every write holds the lock, merges what changed since as a `QueueEdit`,
@@ -470,28 +500,51 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   another domain's adds its `follow` there.
 - A restored queue was queued before the system was known.
   `features::Unchecked` runs each `features::Guard` once over it, as soon
-  as the snapshot holds the part the guard needs. A page that queues
-  changes adds its `Guard` variant, the same function the page calls.
+  as the snapshot holds the part the guard needs. `Domain::GUARDS` has no
+  default: a domain names its guards, the same functions the page calls, or
+  why a change that did not come through the page needs none.
 - A guard returns what it drops as `features::Rejected`, with the text id of
   the page's refusal as `Why`. The window shows each as a note
   (`Dropped::Rejected`), `queue show` and `queue apply` print it, and
-  nothing leaves the queue with only a log line.
+  nothing leaves the queue with only a log line. `Upgrade` alone changes a
+  wish: pacman runs an update whose garuda-update is gone, which both tell too
+  (`fell_back_to_pacman`).
 - A guard that waits fails closed: `Queue::plan` refuses with
   `Refusal::GuardsWaiting` while `Unchecked::holding` names a guard with
-  a queued change of one of its `Guard::domains`. Apply stays disabled
+  a queued change whose `Domain::GUARDS` name it. Apply stays disabled
   and says why (`changes-wait-*`). `Queue::plan` also refuses with
   `Refusal::OrderWaits` while an AUR build waits for its order (the
   `changes-wait-orders` hold). Both come from `features::may_plan`, so
   `Queue::ready` and the CLI's `ready::checked` share one rule.
 - A guard waits for the first probe only. Once that is over and its part is
   missing it drops what it cannot check, with a reason
-  (`missing::part_or_why`). `AurPackages` waits for its read on demand, and
-  `Services` drops nothing without a listing. `Users`, `Memberships` and
-  `UserLocks` drop only where the system lacks the part. After a failed read
-  of the accounts or of the own account they wait again
-  (`Unchecked::recheck_deletable`), and the hold names it. An own account
-  nobody can name (LDAP, sssd) drops the removals, admin leaves, home folder
-  changes and locks.
+  (`missing::part_or_why`). Its answer is `Result<Vec<Rejected>, Wait>`, and
+  only `features/missing.rs` makes the wait for the first probe. `AurPackages`
+  waits for its read on demand, and `Services` drops nothing without a listing.
+  `Users`, `Memberships`, `NewGroups` and `UserLocks` drop only where the
+  system lacks the part. A failed read of the accounts or of the own account
+  holds them until their first check, `NewGroups` only one of the accounts, and
+  the hold names it. An own account nobody can name (LDAP, sssd) drops the removals, admin
+  leaves, home folder changes and locks. `SystemMasks` and `UserMasks` wait
+  the same way for a listing of the units that failed, `Upgrade` for the
+  installed packages (`missing::part_or_wait`). The two mask guards also drop a
+  mask of what the Services page never lists: an alias (`MaskLimits::aliases`)
+  and any type but services, sockets and timers, such as `default.target`. Only
+  `Users`, `Memberships` and `Services` run again with every read
+  (`Unchecked::recheck_deletable`). After a failed read of the accounts or of the
+  own account the first two wait again.
+- What a page asks before it queues, a guard cannot ask, so Apply asks once
+  more. `Unasked::asks` (`features/services/asks.rs`) names the queued changes
+  that `wish_asks_first` asks about: masks and "At boot off" of units the
+  session lives on, in both scopes. The page's own yes is not kept, as the
+  saved queue could forge it. `Queue::plan` gives an `Unasked`, whose steps
+  come out only with `Answer::Given` while such a change is queued. The window
+  asks in one dialog that lists them (`App::ask_before_apply`), and an edit
+  meanwhile ends the question (`ApplyWait::Question`). On the command line
+  `notes::to_run` reads the same list for `queue apply` and for a change that
+  runs now, such as `toggle off enabled-networkmanager`. Both want the names of
+  the units typed (`change::session_units`), `--yes` answers it. A no leaves the
+  queue as it is.
 - No probe reads `AccountLockFlags`, the AUR names or `CurrentLoader`.
   `toolbox_services::unprobed` joins them: `Needs::of` names what a queue
   waits for (a held guard's part, the loader while a loader change is
@@ -544,12 +597,25 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
    probed state (a `locale.gen` edit) can succeed while a later one
    (`locale-gen`) fails. `Domain::SHOWN_IS_DONE` drops it all the same,
    where a second try could only fail (packages, groups and users that
-   exist or are gone) or one step does its changes one by one (services). A step that found nothing to do ended well. A dry
+   exist or are gone, a merge whose copy is gone) or one step does its changes one by one (services). A step that found nothing to do ended well. A dry
    run records no outcome. The Changes popover tags a failed change
    (`change-unfinished`). It leaves after an apply that finished its steps
    and a snapshot that shows it, or when the user takes it back. A new wish
    for the item makes it untried again. The outcome is saved in
    `changes.json` and the CLI's `queue apply` keeps it the same way.
+5. The saved queue names the changes of a run before the run starts, as a
+   kill or a power loss leaves no time to write. `Queue::sent` writes them as
+   `Outcome::Started`, and the service waits for that write
+   (`Marked::written`) before it starts the helper or a user step.
+   `queue apply` writes them after the last question. A file that cannot be
+   written gets a warning, and the run goes on. The end of the run replaces
+   the mark. A run that no step of ran, such as after a declined password,
+   and a refused plan put the earlier outcome back. A dry run writes none.
+   `Outcome::Started` in a file without a run is a cut run. The change stays
+   queued like a failed one, the Changes popover tags it `change-cut-off` and
+   `queue show` says so. The window that runs the plan keeps the marks out of
+   its own queue (`Queue::kept`). A kill while the password dialog is open
+   leaves the marks too, though nothing ran.
 
 Operations that are no desired state (update, clean cache, refresh
 mirrors) run at once or join the queue, never both.

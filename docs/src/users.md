@@ -76,6 +76,10 @@ effect the next time the user logs in.
    folder must not exist yet.
 4. Click **Queue Changes** and [apply your changes](applying.md).
 
+If a power loss stops the move, apply the change again. A finished move is
+skipped. If both folders are still there, or only the old one, the step fails
+and its message in the Console says what to do. No file is touched then.
+
 > [!WARNING]
 > If you leave **Move the files to the new folder** off, the user starts with
 > the new folder and does not see the old files. The files stay in the old

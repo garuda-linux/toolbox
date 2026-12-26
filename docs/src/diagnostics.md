@@ -53,9 +53,32 @@ Report** does not replace anything.
 Details that identify you or your computer are replaced, for example by
 `<user>`:
 
-- Your user name, your home folder and the name of the computer
-- Serial numbers and disk IDs
-- Hardware addresses and public internet addresses
+- Your user name, your home folder and the name of the computer, the latter also
+  in capital letters
+- The serial numbers of the computer
+- UUIDs, such as those of partitions, and every ID of 32 hexadecimal digits, such
+  as the machine ID
+- Hardware (MAC) addresses with colons, dashes or underscores, and in the names
+  of network interfaces: `enx`, `wlx`, `wwx` or `ibx` with 12 digits
+- Public internet addresses
+
+Some harmless text is replaced with them:
+
+- Every word that equals your user name or the name of the computer. If your
+  computer is called `garuda`, `/usr/share/garuda` changes too
+- File checksums of 32 digits, and versions of four numbers such as `3.3.41.1`
+
+These stay in the report:
+
+- Your user name in another spelling, such as with a capital letter
+- Your user name and the name of the computer directly beside a letter, a digit
+  or an underscore
+- Your home folder with some of its characters written as `%20` or the like
+- The serial numbers of your disks, and disk IDs that are no UUID, such as
+  `wwn-…`, `nvme-eui…` with 16 digits or the `1A2B-3C4D` of a FAT partition
+- Longer checksums, and internet addresses of your home network
+- Public IPv4 addresses inside a longer name, such as `client-8.8.4.4.ovpn`, or
+  written backwards in a DNS name that ends in `.in-addr.arpa`
 
 > [!NOTE]
 > Other names are not recognized, such as the name of your Wi-Fi network or an

@@ -8,8 +8,8 @@ output in `out.log`. `SELFTEST_BINARY` runs a build of the `selftest`
 feature instead of building one, as `scripts/lima-profile.sh` and
 `scripts/garuda-selftest.sh` do.
 
-- Suites live in `app/gui/src/selftest/`, one file per page, listed in
-  `SUITES` in `app/gui/src/selftest.rs`.
+- Suites live in `app/gui/src/selftest/`, one file per page. The enum
+  `Suite` in `selftest/suite.rs` lists them.
 - The runner (`selftest/runner.rs`) is an egui plugin. After each frame it
   reads the AccessKit tree, before the next it feeds the step's events.
   Steps find controls by accessible name. It waits for animations to
@@ -29,15 +29,26 @@ feature instead of building one, as `scripts/lima-profile.sh` and
   - its own `settings.toml` with `show_aur = true`, so `packages-aur`
     runs offline against `SampleAur`
   - `--boot-repair` for the `bootrepair` and `all` suites
-- `ARCH_SUITES` (`packages-arch`, `packages-aur-orders`) need pacman's databases. `all` leaves
-  them out, `arch-selftest` runs each by name after `all`.
-- `SYSTEMD_SUITES` (`services-systemd`) need systemd on a system bus,
-  which the `arch-selftest` container lacks. `all` leaves them out,
-  `scripts/garuda-selftest.sh` runs each by name.
-- `HELD_SUITES` (`queue-held`) start while the suite holds the queue's
-  lock, as `queue apply` in a terminal does, until `Step::ReleaseQueue`.
-  `all` leaves them out, the `arch-selftest` job and
-  `scripts/garuda-selftest.sh` run each by name.
+- `Suite::needs` says what a suite needs. `all` holds the suites that need
+  nothing, the scripts run each other one by name:
+  - `Needs::Pacman` (`packages-arch`, `packages-aur-orders`): pacman's
+    databases
+  - `Needs::HeldQueue` (`queue-held`): starts while the suite holds the
+    queue's lock, as `queue apply` in a terminal does, until
+    `Step::ReleaseQueue`. It writes the queue file a killed `queue apply`
+    leaves. It refuses a queue file that exists already, and one outside the
+    `state` folder beside the shots
+  - `Needs::Systemd` (`services-systemd`): systemd on a system bus, which
+    the `arch-selftest` container lacks. Only `scripts/garuda-selftest.sh`
+    runs it
+  - `Needs::NetworkManager` (`services-session`): systemd with
+    NetworkManager enabled, which the `garuda-distrobox` image lacks. The
+    suite switches it off at boot, in the dry run, and answers the page's
+    question and the one at Apply. No script or CI job runs it. Run
+    `scripts/selftest.sh services-session` on a host that has it, after a
+    change to either question
+- `suite/tests.rs` holds the names in `.gitlab-ci.yml` and the scripts
+  against the enum, and gives every `PageId` its suite.
 - `scripts/coverage.sh` runs the suites of `COVERAGE_SELFTESTS` (default
   `all`) instrumented.
 - Real root actions are tested by `scripts/arch-it.sh` (see

@@ -34,7 +34,7 @@ and `toolbox-state` ([crates](docs/agents/architecture.md#crates)).
   `crates/plan/src/config_file/writable.rs`, a `read_only` one
   `cargo xtask catalog-readable`.
 - A kind of queued change: a `toolbox_core::Domain`, its probe, its
-  line in `domains::all()` and its CLI command
+  line in the `domains!` list and its CLI command
   ([Extending](docs/agents/architecture.md#extending)). Never edit
   `ChangeSet`, `Snapshot` or the planner for it.
 - A root action: a `RootAction` variant with value objects only, its
@@ -62,6 +62,7 @@ cargo xtask i18n-export --check && cargo xtask i18n-import --check
 cargo xtask cli-docs --check
 cargo xtask guide-links
 cargo xtask icons-check
+cargo xtask text-ids
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --all-features -p toolbox-appmenu \
   -p toolbox-fs -p toolbox-guide -p toolbox-https -p toolbox-pty -p toolbox-text
 scripts/selftest.sh [suite]   # headless weston, helper in dry-run mode

@@ -154,8 +154,20 @@ $ garuda-toolbox queue apply
 
 `queue remove` takes the name or the number `queue show` prints. `queue clear`
 empties the queue. Adding the opposite of a queued change takes that change
-back. A change that can no longer run is left out of `queue apply` with a
-warning that names the reason. See [Review and apply changes](applying.md).
+back.
+
+A change that can no longer run is left out. Each queue command but
+`queue clear` names it and the reason in a warning. It has no number and stays
+in the queue until you take it back by its name with `queue remove`, or until
+the next `queue apply`, which removes it even when you then answer no. A run
+with `--dry-run` keeps it.
+
+If the queue masks or disables services that your session needs, `queue apply`
+asks for their names, separated by a space. A plain `y` runs nothing.
+
+`queue show` marks a change whose run was cut off, for example by a power loss.
+`queue apply` runs all its steps again. See
+[Review and apply changes](applying.md).
 
 ### Services
 
