@@ -112,6 +112,48 @@ fn a_surface_drawn_before_the_content_under_it_still_blurs_it() {
     assert!(red > blue.saturating_add(40), "red {red} blue {blue}");
 }
 
+/// How bright the brightest pixel of the band is over a page that says
+/// `words` in white, which the blur itself leaves out.
+fn brightest(words: &'static str, translucent: bool, corners: CornerRadius) -> u8 {
+    let mut harness = harness(400.0, 200.0)
+        .with_theme(egui::Theme::Dark)
+        .build_ui(move |ui| {
+            let ctx = ui.ctx();
+            crate::theme::set_translucent(ctx, translucent);
+            ctx.layer_painter(LayerId::background()).text(
+                pos2(200.0, 40.0),
+                egui::Align2::CENTER_CENTER,
+                words,
+                egui::FontId::proportional(24.0),
+                Color32::WHITE,
+            );
+            backdrop(&ctx.layer_painter(surface()), band(), corners);
+        });
+
+    harness.run();
+    let image = harness.render().expect("the wgpu test renderer draws");
+    image
+        .enumerate_pixels()
+        .filter(|(_, y, _)| *y < 80)
+        .map(|(_, _, pixel)| pixel.0[1])
+        .max()
+        .expect("the band has pixels")
+}
+
+#[test]
+fn no_word_of_the_page_shows_through_a_surface() {
+    for translucent in [false, true] {
+        for corners in [CornerRadius::ZERO, CornerRadius::same(12)] {
+            let bare = brightest("", translucent, corners);
+            let covered = brightest("Words of the page", translucent, corners);
+            assert!(
+                covered <= bare.saturating_add(2),
+                "translucent {translucent}, {corners:?}: {covered} over {bare}"
+            );
+        }
+    }
+}
+
 #[test]
 fn without_the_live_blur_a_surface_keeps_no_place() {
     let harness = HarnessBuilder::default().build_ui(|ui| {

@@ -13,6 +13,7 @@ use egui::Ui;
 use notices::notices;
 use toolbox_catalog::SectionId;
 use toolbox_core::features::discover::{AppOrder, view};
+use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::columns::{self, Columns};
 use toolbox_gui_kit::widgets::{
@@ -71,8 +72,9 @@ type RowsKey = (AppOrder, Same<Snapshot>, u64, Look);
 /// look, never from the picked category or the order.
 type ChipsKey = (Same<Snapshot>, u64, Look);
 
-/// The details of an app come from the system, the queue and the look.
-type DetailKey = (Same<Snapshot>, u64, Look);
+/// The details of an app come from the system, the queue, the package index
+/// and the look.
+type DetailKey = (Same<Snapshot>, u64, Option<Same<Catalog>>, Look);
 
 impl PageView for DiscoverPage {
     /// The list and the details each scroll on their own, so the page body

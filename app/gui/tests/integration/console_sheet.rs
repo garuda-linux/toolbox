@@ -1,6 +1,7 @@
 //! The Console as a sheet over the page: three quarters of the window
 //! tall, the page full size and usable above it, the grip on its bar.
 
+mod glass;
 mod under;
 
 use egui::accesskit::Role;

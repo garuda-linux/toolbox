@@ -55,6 +55,7 @@ pub fn install(ctx: &Context) {
     tooltip::install(ctx);
     widgets::install_menus(ctx);
     widgets::install_focus(ctx);
+    widgets::install_held(ctx);
     ctx.set_fonts(fonts::definitions(&fonts::UiFaces::default(), None));
     fonts::apply_sizes(ctx, None, None);
     theme::apply(ctx, &Palettes::fallback());

@@ -34,7 +34,7 @@ impl PageService for Packages {
     /// An answer for a package the view left is dropped. A new copy of
     /// the AUR joins the snapshot the pages share.
     fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
-        if page == PageId::Packages {
+        if matches!(page, PageId::Packages | PageId::Discover) {
             self.open();
         }
 

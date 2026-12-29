@@ -219,6 +219,7 @@ fn facts(ui: &mut Ui) {
     let padding = ui.tokens().sizes.card_padding;
     egui::Frame::new().inner_margin(padding).show(ui, |ui| {
         property_list(ui, Some(texts), |list| {
+            list.ends_card();
             list.row(&licence, &licence_value);
             list.row(&made_by, &made_by_value);
             list.row_with(&bugs, Some(issues.as_str()), |row| {
@@ -244,8 +245,8 @@ fn address(ui: &mut Ui, text: &str, url: &WebUrl) {
 fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
     let ctx = ui.ctx().clone();
     let sizes = ui.tokens().sizes;
-    let edge = f32::from(sizes.card_padding.top) - sizes.control_gap / 2.0;
-    let rise = property_text_rise(ui);
+    let padding = f32::from(sizes.card_padding.top);
+    let edge = padding - sizes.control_gap / 2.0 - property_text_rise(ui);
     let rows = f32::from(u8::try_from(HELP.len() + 1).unwrap_or(u8::MAX));
     let least = edge.mul_add(-2.0, tallest) / rows;
     let margin = egui::Margin {
@@ -255,7 +256,7 @@ fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
     };
 
     egui::Frame::new().inner_margin(margin).show(ui, |ui| {
-        ui.add_space(edge - rise);
+        ui.add_space(edge);
         for (id, icon, url) in HELP {
             let text = i18n::text(&ctx, id);
             if link_row_at_least(ui, icon, &text, Role::Link, least).clicked() {
@@ -268,7 +269,7 @@ fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
             *called = true;
         }
 
-        ui.add_space(edge + rise);
+        ui.add_space(edge);
     });
 }
 

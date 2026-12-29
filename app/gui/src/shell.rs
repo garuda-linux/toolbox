@@ -189,11 +189,17 @@ fn shown_changes<'list>(
 }
 
 /// The fill of a bar over the page. Over the live blur it is the frost's
-/// tint. With the glass on it lays no tint over the translucent window.
+/// tint. With the glass on it lays no tint over the translucent window,
+/// unless no live blur runs under the bar: then the glass layer veils the
+/// page, so its words never show bare under the bar's.
 fn bar_fill(ctx: &Context) -> Color32 {
     let tokens = tokens::current(ctx);
     if theme::translucent(ctx) {
-        tokens.band
+        if frost::live(ctx) {
+            tokens.band
+        } else {
+            tokens.window_glass
+        }
     } else if frost::live(ctx) {
         tokens.frost
     } else {

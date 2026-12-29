@@ -93,6 +93,7 @@ pub use heading::{
     PageHeader, SEARCH_LEAST, SectionHeading, large_heading, minor_heading, page_header,
     page_toolbar, section_heading, section_intro, toolbar_end_inset,
 };
+pub(crate) use held::install as install_held;
 pub use held::wait_for_release;
 pub use highlight::{highlighted, matches};
 pub use icon_tile::{ICON_EDGE, paint_icon, paint_marked_icon};

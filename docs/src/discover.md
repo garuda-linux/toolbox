@@ -13,8 +13,8 @@ looking for a certain package instead, use [Packages](packages.md).
   no match, **Show All** searches the others.
 - Choose **Selected first** under **Sort by** to see installed apps at the top.
 
-Click an app to see its description, its packages and its website. Press `Esc`
-to close the details.
+Click an app to see its version, its description, its packages and its website.
+Press `Esc` or click **Close the Details** to close them.
 
 ## Install or remove an app
 

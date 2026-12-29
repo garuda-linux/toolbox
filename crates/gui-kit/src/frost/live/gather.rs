@@ -19,6 +19,7 @@ const PAINT_ORDER: [Order; 5] = [
     Order::Debug,
 ];
 
+/// Two slots in a row: the hole in the page, then the blur that fills it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
     pub layer: LayerId,
@@ -30,7 +31,7 @@ impl Place {
     pub fn stands(self, layers: &GraphicLayers) -> bool {
         layers
             .get(self.layer)
-            .is_some_and(|list| self.slot < list.next_idx().0)
+            .is_some_and(|list| self.slot + 1 < list.next_idx().0)
     }
 }
 
@@ -84,6 +85,8 @@ pub(super) fn gather(
                 // What a backdrop shows is gathered anyway, and its texture
                 // may change after this blur was kept.
                 .filter(|clipped| !scene.blurred.contains(&clipped.shape.texture_id()))
+                // Without its blur a hole would stay empty.
+                .filter(|clipped| !super::cut::is_hole(&clipped.shape))
                 .filter(|clipped| shadows || !is_shadow(&clipped.shape))
                 .filter(|clipped| {
                     (transform * clipped.clip_rect).intersects(cut)

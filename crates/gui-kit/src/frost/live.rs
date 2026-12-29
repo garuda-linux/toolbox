@@ -5,7 +5,11 @@
 //! are rendered small by eframe's own wgpu renderer, blurred, and the
 //! place is filled with the result. So a surface may draw before the
 //! content under it, as a menu does over the rest of its page.
+//!
+//! While the window is translucent the blur is too, so the sharp page under
+//! it is cut out first. Else its words would show through the surface's.
 
+mod cut;
 mod gather;
 mod gpu;
 
@@ -34,7 +38,7 @@ struct Live {
     glyphs: Option<Glyphs>,
 }
 
-/// Refused, the GPU keeps surfaces at their tint until a restart.
+/// Refused lasts until a restart.
 enum Pipeline {
     Untried,
     Ready(gpu::Pipeline),
@@ -55,6 +59,10 @@ impl Live {
         self.state = state;
         self.pipeline = Pipeline::Untried;
         self.glyphs = None;
+    }
+
+    const fn refused(&self) -> bool {
+        matches!(self.pipeline, Pipeline::Refused)
     }
 
     /// Plain fills sample the atlas's white texel, which moves when the atlas
@@ -120,7 +128,7 @@ impl Live {
             ctx,
             state: &self.state,
             pipeline,
-            background: tokens::current(ctx).band,
+            background: tokens::current(ctx).window_glass,
         };
 
         let mut used: Vec<(LayerId, usize)> = Vec::with_capacity(requests.len());
@@ -252,8 +260,11 @@ pub fn install(ctx: &Context, state: RenderState) {
     ctx.on_end_pass("toolbox-frost", Arc::new(|ui| run(ui.ctx())));
 }
 
+/// Without it, frosted surfaces keep their tint alone. A refused pipeline
+/// reads as absent, so surfaces fall back to their no-blur fills instead
+/// of keeping places the blur never fills.
 pub fn live(ctx: &Context) -> bool {
-    shared(ctx).is_some()
+    shared(ctx).is_some_and(|live| !live.lock().refused())
 }
 
 /// `None` without a live blur.
@@ -261,6 +272,7 @@ pub fn live(ctx: &Context) -> bool {
 pub fn reserve(painter: &Painter) -> Option<Backdrop> {
     shared(painter.ctx())?;
     let ShapeIdx(slot) = painter.add(Shape::Noop);
+    painter.add(Shape::Noop);
 
     Some(Backdrop {
         place: Place {
@@ -331,11 +343,15 @@ fn fill(
     let shape =
         RectShape::filled(request.rect, request.corners, Color32::WHITE).with_texture(texture, uv);
 
+    let hole = (!job.background.is_opaque())
+        .then(|| cut::hole(request.rect, request.corners, job.ctx.pixels_per_point()));
+
     job.ctx.graphics_mut(|layers| {
-        layers.entry(request.place.layer).set(
-            ShapeIdx(request.place.slot),
-            request.clip,
-            shape.into(),
-        );
+        let list = layers.entry(request.place.layer);
+        if let Some(hole) = hole {
+            list.set(ShapeIdx(request.place.slot), request.clip, hole);
+        }
+
+        list.set(ShapeIdx(request.place.slot + 1), request.clip, shape.into());
     });
 }

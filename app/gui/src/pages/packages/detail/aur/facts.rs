@@ -11,10 +11,11 @@ use toolbox_state::aur::AurPackage;
 use toolbox_state::packages::{OptionalDependency, PackageDetails};
 
 use super::super::super::Unfolded;
-use super::super::facts::{Fact, Value, description, grid, installed, joined, web};
+use super::super::facts::{installed, joined};
 use super::super::relations::{dependencies, gap, names, optional};
 use crate::dates::day;
 use crate::i18n;
+use crate::pages::details::{Fact, Value, description, grid, web};
 
 const AUR_HOST: &str = "aur.archlinux.org";
 

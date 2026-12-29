@@ -35,6 +35,7 @@ impl fmt::Debug for PropertyTexts<'_> {
 /// is measured first.
 pub struct PropertyList<'a> {
     rows: Vec<Property<'a>>,
+    ends_card: bool,
 }
 
 impl fmt::Debug for PropertyList<'_> {
@@ -58,10 +59,18 @@ enum Value<'a> {
 /// A row's laid out label and the width of the list's widest one.
 struct Column {
     width: f32,
+    /// The least height of the row.
+    height: f32,
     galley: Arc<Galley>,
 }
 
 impl<'a> PropertyList<'a> {
+    /// The list is the last of its card, so the last row ends with its text.
+    /// The copy button's height would add to the card's padding.
+    pub const fn ends_card(&mut self) {
+        self.ends_card = true;
+    }
+
     /// A row whose value is plain text, such as a name or a licence.
     pub fn row(&mut self, label: &'a str, value: &'a str) {
         self.rows.push(Property {
@@ -110,7 +119,11 @@ pub fn property_list<'a>(
     texts: Option<PropertyTexts<'_>>,
     body: impl FnOnce(&mut PropertyList<'a>),
 ) {
-    let mut list = PropertyList { rows: Vec::new() };
+    let mut list = PropertyList {
+        rows: Vec::new(),
+        ends_card: false,
+    };
+
     body(&mut list);
 
     let tokens = tokens::current(ui.ctx());
@@ -126,8 +139,21 @@ pub fn property_list<'a>(
         .fold(0.0_f32, f32::max);
 
     ui.spacing_mut().item_spacing.y = tokens.sizes.control_gap;
+    let end = list.rows.len().saturating_sub(1);
     for (index, (row, galley)) in list.rows.into_iter().zip(labels).enumerate() {
-        show_row(ui, index, Column { width, galley }, row, texts);
+        let height = if list.ends_card && index == end {
+            0.0
+        } else {
+            SMALL_BUTTON
+        };
+
+        let column = Column {
+            width,
+            height,
+            galley,
+        };
+
+        show_row(ui, index, column, row, texts);
     }
 }
 
@@ -215,7 +241,7 @@ fn show_row(
             ui.add_space(tokens.sizes.text_to_control);
             let alt = (words.copy)(label);
             let (slot, _) =
-                ui.allocate_exact_size(vec2(SMALL_BUTTON, SMALL_BUTTON), Sense::hover());
+                ui.allocate_exact_size(vec2(SMALL_BUTTON, column.height), Sense::hover());
 
             let rect = Rect::from_center_size(
                 pos2(slot.center().x, line_middle),
@@ -230,7 +256,7 @@ fn show_row(
         } else {
             // A row without the button keeps its height, so every row
             // of the list is as tall.
-            ui.allocate_exact_size(vec2(0.0, SMALL_BUTTON), Sense::hover());
+            ui.allocate_exact_size(vec2(0.0, column.height), Sense::hover());
         }
     });
 

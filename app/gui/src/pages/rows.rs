@@ -62,6 +62,12 @@ pub fn action_name(ctx: &egui::Context, action: &str, row: &str) -> String {
     i18n::text_with(ctx, "common-action-in-row", &args).into_owned()
 }
 
+/// [`action_name`] for a button that installs, removes or takes back.
+pub fn package_action_name(ctx: &egui::Context, action: &str, name: &str) -> String {
+    let args = [("action", Arg::from(action)), ("name", Arg::from(name))];
+    i18n::text_with(ctx, "packages-action-name", &args).into_owned()
+}
+
 pub fn sort_select<T>(ui: &mut Ui, label_id: &str, orders: &[(T, &str)], order: &mut T)
 where
     T: Copy + PartialEq,

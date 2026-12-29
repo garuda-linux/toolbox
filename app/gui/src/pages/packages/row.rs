@@ -4,8 +4,8 @@ use std::borrow::Cow;
 
 use egui::{Context, Key, Modifiers, Sense, Ui, Vec2, vec2};
 pub(super) use text::Mark;
-pub use text::repository;
 use text::{Width, optional_tag, origin_line, tags, text};
+pub use text::{repository, version_line};
 use toolbox_core::features::packages::list::{self, Catalog, Filter, row_state};
 use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, PillButton, RowState, Tone, Wrap, pill_width, push_height, row_height,
@@ -20,9 +20,10 @@ use super::{PackagesPage, remove};
 use crate::artwork::Artwork;
 use crate::command::PackagesCommand;
 use crate::i18n;
-use crate::i18n::Arg;
 use crate::pages::PageContext;
-use crate::pages::rows::{Initial, package_picture, picture_height, picture_slot};
+use crate::pages::rows::{
+    Initial, package_action_name, package_picture, picture_height, picture_slot,
+};
 
 /// The two small lines under the title of a full-width row: the description
 /// and the origin line.
@@ -138,8 +139,7 @@ impl PackageRow for Row<'_> {
     }
 
     fn header_line(&self, ctx: &Context) -> String {
-        let entry = self.entry;
-        format!("{} · {}", entry.version, repository(ctx, &entry.origin))
+        version_line(ctx, self.entry)
     }
 }
 
@@ -248,7 +248,7 @@ where
         width,
         |ui| text_and_picture(ui, context, row, word, Width::Full),
         |ui| {
-            if action(ui, context, row, &button.0, ButtonKind::Soft) {
+            if action(ui, context, row, &button.0) {
                 row.act(page, context, button.1);
             }
 
@@ -300,31 +300,25 @@ fn chevron(ui: &mut Ui) {
         .paint_at(ui, at);
 }
 
-/// The row's and the detail header's button. Its name carries the
-/// package, as several rows show the same button text. It rests until the
-/// system is read, as no wish can be judged before.
+/// Whether the buttons answer. They rest until the system is read, as no
+/// wish can be judged before.
+pub(super) const fn acts(context: &PageContext<'_>) -> bool {
+    context.probed && !context.busy
+}
+
+/// The row's button. Its name carries the package, as several rows show the
+/// same button text.
 #[must_use = "the caller holds the page, so it acts on the press"]
-pub fn action<R>(
-    ui: &mut Ui,
-    context: &PageContext<'_>,
-    row: &R,
-    text: &str,
-    kind: ButtonKind,
-) -> bool
+pub fn action<R>(ui: &mut Ui, context: &PageContext<'_>, row: &R, text: &str) -> bool
 where
     R: PackageRow,
 {
-    let name = i18n::text_with(
-        ui.ctx(),
-        "packages-action-name",
-        &[
-            ("action", Arg::from(text)),
-            ("name", Arg::from(row.package().as_str())),
-        ],
-    );
+    let name = package_action_name(ui.ctx(), text, row.package().as_str());
 
-    ui.enabled_ui(context.probed && !context.busy, |ui| {
-        PillButton::new(text, kind).named(&name).show(ui)
+    ui.enabled_ui(acts(context), |ui| {
+        PillButton::new(text, ButtonKind::Soft)
+            .named(&name)
+            .show(ui)
     })
     .inner
     .clicked()

@@ -1,3 +1,4 @@
+mod details;
 mod escape;
 mod palette_picture;
 
@@ -133,6 +134,18 @@ pub fn chip(harness: &mut Harness<'static, App>, title: &str) {
 
     // Pictures decode on other threads, which repaints a few more frames.
     harness.run_steps(8);
+}
+
+fn click_app(harness: &Harness<'static, App>, title: &str) {
+    harness
+        .get_all_by_role(Role::ListItem)
+        .find(|row| {
+            row.accesskit_node()
+                .label()
+                .is_some_and(|label| label.starts_with(title))
+        })
+        .unwrap()
+        .click();
 }
 
 /// The row's spoken name is its title, and what waits or "Installed"

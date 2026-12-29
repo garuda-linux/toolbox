@@ -4,21 +4,13 @@
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::App;
 
-use super::{chip, discover};
+use super::{chip, click_app, discover};
 
 fn open_details(harness: &mut Harness<'static, App>, title: &str) {
-    harness
-        .get_all_by_role(Role::ListItem)
-        .find(|row| {
-            row.accesskit_node()
-                .label()
-                .is_some_and(|label| label.starts_with(title))
-        })
-        .unwrap()
-        .click();
+    click_app(harness, title);
     harness.run();
 
     assert!(

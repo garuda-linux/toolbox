@@ -1,3 +1,5 @@
+mod heading;
+
 use std::sync::Arc;
 
 use egui::accesskit::Role;
@@ -238,7 +240,7 @@ fn the_list_and_the_details_hold_their_text_at_the_narrowest_two_column_width() 
                 "Packages",
                 "firefox",
                 "Website",
-                "Open Website",
+                "www.firefox.com/en-US ↗",
             ],
         ),
         (
@@ -250,7 +252,7 @@ fn the_list_and_the_details_hold_their_text_at_the_narrowest_two_column_width() 
                 "Pakete",
                 "firefox",
                 "Website",
-                "Website öffnen",
+                "www.firefox.com/en-US ↗",
             ],
         ),
     ];

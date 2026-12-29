@@ -82,16 +82,19 @@ pub fn show(
     state.response.clicked() || enter
 }
 
-/// The app's install or remove button, as the row and the details draw it.
-pub fn button<'row>(context: &PageContext<'_>, row: &'row AppRow) -> control::Shown<'row> {
+fn button<'row>(context: &PageContext<'_>, row: &'row AppRow) -> control::Shown<'row> {
     control::Shown {
         control: row.control,
         on: row.on,
         title: &row.title,
-        enabled: !context.busy && !row.kept,
+        enabled: acts(context, row),
         unknown: false,
         setting: Setting::Button,
     }
+}
+
+pub(super) const fn acts(context: &PageContext<'_>, row: &AppRow) -> bool {
+    !context.busy && !row.kept
 }
 
 pub(super) fn send_toggle(context: &PageContext<'_>, row: &AppRow) {

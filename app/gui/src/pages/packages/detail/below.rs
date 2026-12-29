@@ -222,6 +222,7 @@ pub fn history(
     ui.add_space(ui.tokens().sizes.tight_gap);
     padded_card(ui, |ui| {
         property_list(ui, None, |list| {
+            list.ends_card();
             for (when, what) in &built.lines {
                 list.row(when, what);
             }

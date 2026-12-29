@@ -312,3 +312,17 @@ fn each_help_row_lines_up_with_a_fact() {
         );
     }
 }
+
+#[test]
+fn the_facts_have_as_much_room_under_the_last_as_above_the_first() {
+    let (harness, _opened) = page();
+    let (facts, _help) = top_cards(&harness);
+    let painted = |label: &str| {
+        let text = toolbox_gui_kit::testing::painted_text(&harness, label).expect(label);
+        text.galley.rect.translate(text.pos.to_vec2())
+    };
+
+    let above = painted("License").top() - facts.top();
+    let below = facts.bottom() - painted("Website").bottom();
+    assert!((above - below).abs() < 1.0, "{above} above, {below} below");
+}

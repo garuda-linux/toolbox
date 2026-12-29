@@ -205,6 +205,11 @@ pub fn repository(ctx: &Context, origin: &Origin) -> String {
     }
 }
 
+/// The version and where it comes from, under the name in the details.
+pub fn version_line(ctx: &Context, entry: &IndexEntry) -> String {
+    format!("{} · {}", entry.version, repository(ctx, &entry.origin))
+}
+
 pub(super) fn optional_tag(ctx: &Context, by: &[PackageName]) -> Option<Mark> {
     let (first, others) = by.split_first()?;
     let id = if others.is_empty() {

@@ -10,6 +10,7 @@ pub mod boot;
 pub mod bootrepair;
 mod catalog;
 pub mod configs;
+mod details;
 pub mod diagnostics;
 pub mod discover;
 pub mod guide;

@@ -244,7 +244,10 @@ under a neutral scrim.
 
 - `frost::install` turns it on. Without it, or when the GPU refuses a
   pipeline, a surface shows its tint.
-- `frost::reserve` takes a slot, filled at `ctx.on_end_pass`.
+- `frost::reserve` takes two slots, filled at `ctx.on_end_pass`: a hole,
+  then the blur. With the glass the blur is as translucent as the window,
+  so `live/cut.rs` clears the sharp page under it first
+  (`Shape::Clear`), or its words show through the surface.
   `live/gather.rs` leaves text out, as atlas sampling is unstable at a
   quarter scale. A result is kept once the same shapes rendered twice.
 - Every tint and scrim is as thin as its texts keep 4.5:1 over the app's

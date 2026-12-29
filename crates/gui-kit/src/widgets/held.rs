@@ -5,12 +5,17 @@ use std::sync::Arc;
 
 use egui::{Context, Event, Id, Key};
 
+use super::focus::first_time;
+
 /// The keys that press a focused button.
 const PRESS_KEYS: [Key; 2] = [Key::Enter, Key::Space];
 
 /// Drops the repeats of the press keys that are down now, until each was
 /// released. For what opens, or takes the focus with egui's
 /// `request_focus`. The kit's own focus handoffs do it themselves.
+///
+/// Safe to call from an egui hook: it only leaves a note for the hook of
+/// [`install`].
 pub fn wait_for_release(ctx: &Context) {
     let down: Vec<Key> = ctx.input(|input| {
         PRESS_KEYS
@@ -23,13 +28,14 @@ pub fn wait_for_release(ctx: &Context) {
         return;
     }
 
-    let installed = ctx.data_mut(|data| {
-        data.insert_temp(waiting_id(), down);
+    ctx.data_mut(|data| data.insert_temp(waiting_id(), down));
+}
 
-        core::mem::replace(data.get_temp_mut_or_default::<bool>(installed_id()), true)
-    });
-
-    if !installed {
+/// Adds the hook that drops the repeats. It has to be there before the
+/// first pass: a dialog that closes hands the focus back inside egui's own
+/// hook, which holds the lock that adding another one waits for.
+pub fn install(ctx: &Context) {
+    if first_time(ctx, "toolbox_gui_kit::held::installed") {
         ctx.on_begin_pass("toolbox-held-keys", Arc::new(|ui| drop_repeats(ui.ctx())));
     }
 }
@@ -78,8 +84,4 @@ fn drop_repeats(ctx: &Context) {
 
 fn waiting_id() -> Id {
     Id::unique("toolbox_gui_kit::held::waiting")
-}
-
-fn installed_id() -> Id {
-    Id::unique("toolbox_gui_kit::held::installed")
 }

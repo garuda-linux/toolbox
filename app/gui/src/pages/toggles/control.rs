@@ -5,8 +5,10 @@
 //! Unqueue for a package. System Tweaks holds settings alone and keeps its
 //! switches. Discover's and Kernels' rows use it too.
 
-use egui::Ui;
+use std::borrow::Cow;
+
 use egui::text::{LayoutJob, TextWrapping};
+use egui::{Context, Ui};
 use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
@@ -16,8 +18,7 @@ use toolbox_plan::Toggle;
 
 use crate::catalogs::CatalogId;
 use crate::i18n;
-use crate::i18n::Arg;
-use crate::pages::rows::SWITCH_WIDTH;
+use crate::pages::rows::{SWITCH_WIDTH, package_action_name};
 
 /// How many lines of its description a row shows before it cuts.
 pub const DESCRIPTION_LINES: u8 = 2;
@@ -111,12 +112,6 @@ pub fn width(ui: &Ui, control: Control, setting: Setting) -> f32 {
     }
 }
 
-/// Whether the button of the details pane was pressed. It is the row's
-/// button, so both take the same press.
-pub fn press(ui: &mut Ui, shown: Shown<'_>) -> bool {
-    button(ui, shown).clicked()
-}
-
 /// Returns whether the row asks for its change: a click on it, or Space on
 /// its focused row. A pointer click on the empty part of a row flips a
 /// switch but presses no button.
@@ -152,25 +147,23 @@ pub fn show(ui: &mut Ui, shown: Shown<'_>, state: &RowState) -> bool {
     response.clicked() || (asked && shown.enabled && !shown.unknown)
 }
 
-fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {
-    let id = match shown.control {
+/// What the button of `control` says while the entry is `on`.
+pub fn button_text(ctx: &Context, control: Control, on: bool) -> Cow<'static, str> {
+    let id = match control {
         Control::Remove => "packages-remove",
         Control::TakeBack => "packages-take-back",
         Control::Install => "packages-install",
-        Control::Switch if shown.on => "toggles-disable",
+        Control::Switch if on => "toggles-disable",
         Control::Switch => "toggles-enable",
     };
 
+    i18n::text(ctx, id)
+}
+
+fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let text = i18n::text(&ctx, id);
-    let name = i18n::text_with(
-        &ctx,
-        "packages-action-name",
-        &[
-            ("action", Arg::from(&*text)),
-            ("name", Arg::from(shown.title)),
-        ],
-    );
+    let text = button_text(&ctx, shown.control, shown.on);
+    let name = package_action_name(&ctx, &text, shown.title);
 
     let width = button_width(ui);
     ui.enabled_ui(shown.enabled, |ui| {

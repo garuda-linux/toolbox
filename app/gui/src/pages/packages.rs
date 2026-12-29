@@ -10,7 +10,7 @@ mod detail;
 mod list;
 mod remove;
 mod row;
-pub use row::repository;
+pub use row::{repository, version_line};
 #[cfg(test)]
 mod tests;
 

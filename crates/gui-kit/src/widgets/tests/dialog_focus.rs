@@ -268,6 +268,21 @@ fn a_held_key_that_opened_a_dialog_presses_no_button_the_focus_moves_to() {
     assert_eq!(*harness.state(), (false, 1));
 }
 
+/// The dialog closes in one pass and hands the focus back inside egui's
+/// hook at the end of the next, with the key that answered it still down.
+#[test]
+fn a_dialog_the_first_held_key_answers_gives_the_focus_back() {
+    let mut harness = asks_to_run();
+    harness.get_by_label("Run…").click();
+    harness.run();
+    assert!(harness.state().0, "the click opened the dialog");
+
+    hold(&mut harness, egui::Key::Enter);
+
+    assert_eq!(*harness.state(), (false, 1));
+    assert_eq!(focused(&harness).as_deref(), Some("Run…"));
+}
+
 /// Space as the window sends it, with the letter it types.
 fn type_space<State>(harness: &mut Harness<'_, State>) {
     harness.key_down(egui::Key::Space);

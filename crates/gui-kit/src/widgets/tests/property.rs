@@ -1,9 +1,9 @@
 use egui::accesskit::Role;
-use egui::{OutputCommand, Theme};
+use egui::{OutputCommand, Rect, Theme};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
-use super::super::{NumberField, PropertyTexts, property_list};
+use super::super::{NumberField, PropertyTexts, padded_card, property_list};
 use crate::testing::harness;
 use crate::toasts::{self, Toasts};
 
@@ -210,4 +210,40 @@ fn the_copy_button_centres_on_the_line_of_its_value() {
         (value.center().y - button.center().y).abs() < 1.0,
         "the value at {value:?}, its button at {button:?}"
     );
+}
+
+#[test]
+fn a_list_that_ends_a_card_keeps_the_cards_padding_under_its_text() {
+    let long = "one two three four five six seven eight nine ten ".repeat(4);
+    for (value, copied) in [("6.14", true), ("6.14", false), (long.trim(), true)] {
+        let mut harness = harness(300.0, 300.0).build_ui_state(
+            |ui, card: &mut Rect| {
+                *card = padded_card(ui, |ui| {
+                    property_list(ui, Some(texts()), |list| {
+                        list.ends_card();
+                        list.row("Running since", "3 days");
+                        if copied {
+                            list.row_copied("Kernel", value);
+                        } else {
+                            list.row("Kernel", value);
+                        }
+                    });
+                })
+                .response
+                .rect;
+            },
+            Rect::NOTHING,
+        );
+
+        harness.run();
+
+        let card = *harness.state();
+        let first = harness.get_by_label("3 days").rect();
+        let last = harness.get_by_label(value).rect();
+        let (above, below) = (first.top() - card.top(), card.bottom() - last.bottom());
+        assert!(
+            (above - below).abs() < 1.0,
+            "{above} above and {below} below {value}, copied {copied}"
+        );
+    }
 }

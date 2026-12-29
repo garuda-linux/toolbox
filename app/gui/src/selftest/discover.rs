@@ -17,12 +17,12 @@ pub fn steps() -> Vec<Step> {
         // The self-test window is wide, so the details open beside the list
         // and no Back button shows.
         Step::click("Firefox"),
-        Step::wait("Open Website"),
+        Step::wait("Close the Details"),
         Step::Shot("discover-details"),
         Step::press(Key::Escape),
-        Step::WaitGone("Open Website"),
+        Step::WaitGone("Close the Details"),
         Step::press(Key::Enter),
-        Step::wait("Open Website"),
+        Step::wait("Close the Details"),
         Step::button("Install Firefox"),
         Step::wait("Queued: install"),
         Step::Shot("discover-queued"),

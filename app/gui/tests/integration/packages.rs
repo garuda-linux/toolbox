@@ -20,6 +20,7 @@ use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use self::source::{Database, Log};
 use crate::common::{Fixture, SMALLEST, TALL, WIDTH, packages, queued_shown, type_into};
+use crate::discover::source_catalogs;
 use crate::look::look_for;
 use crate::system::{first_read, settle, step_until};
 
@@ -95,6 +96,7 @@ pub fn launch(
                 cc,
                 Setup {
                     queue: Queue::in_memory(ChangeSet::default()),
+                    catalogs: source_catalogs(),
                     system_language,
                     preferences: preferences(aur),
                     desktop: DesktopPorts {

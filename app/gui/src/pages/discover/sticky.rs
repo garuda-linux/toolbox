@@ -52,14 +52,14 @@ pub fn paint(ui: &mut Ui, groups: &[AppGroup], marks: &[Mark], start: f32) {
     ui.interact(band, ui.scope_id().with("sticky heading"), Sense::CLICK);
 
     // The rows under the heading blur through the header's scrim, as the
-    // page header does. Without the blur the band stays solid, so no row
-    // shows through the heading.
+    // page header does. Without the blur the band veils the rows with the
+    // glass layer, or stays solid, so no row shows bare through the heading.
     let tokens = tokens::current(ui.ctx());
     let cover = if frost::live(ui.ctx()) {
         frost::backdrop_within(ui.painter(), band, CornerRadius::ZERO);
         tokens.header_scrim
     } else if theme::translucent(ui.ctx()) {
-        tokens.header_scrim
+        tokens.window_glass
     } else {
         tokens.window
     };

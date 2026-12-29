@@ -94,6 +94,7 @@ fn interface_card(ui: &mut Ui, interface: &InterfaceCard) {
     card(ui, |ui| {
         egui::Frame::new().inner_margin(padding).show(ui, |ui| {
             property_list(ui, Some(texts), |list| {
+                list.ends_card();
                 list.row_copied(&labels.interface, &interface.interface);
                 for address in &ipv4 {
                     list.row_copied(&labels.ipv4, address);

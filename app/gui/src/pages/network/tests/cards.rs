@@ -121,3 +121,30 @@ fn the_cards_look_as_designed() {
     harness.run();
     harness.snapshot("network/cards_wired_dark");
 }
+
+#[test]
+fn a_card_has_as_much_room_under_its_last_fact_as_above_its_first() {
+    let harness = with_cards(vec![samples::ethernet()]);
+    let painted = |label: &str| {
+        let text = toolbox_gui_kit::testing::painted_text(&harness, label).expect(label);
+        text.galley.rect.translate(text.pos.to_vec2())
+    };
+
+    let last = painted("Speed");
+    let fill = toolbox_gui_kit::tokens::current(&harness.ctx).card_glass;
+    let card = toolbox_gui_kit::testing::filled_rects(&harness, fill)
+        .into_iter()
+        .find(|card| card.contains(last.center()))
+        .expect("the card of the facts");
+
+    let above = harness
+        .query_all_by_label("Interface")
+        .map(|label| label.rect())
+        .find(|label| card.contains(label.center()))
+        .expect("the card's first fact")
+        .top()
+        - card.top();
+
+    let below = card.bottom() - last.bottom();
+    assert!((above - below).abs() < 1.0, "{above} above, {below} below");
+}

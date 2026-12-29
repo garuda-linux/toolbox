@@ -42,6 +42,9 @@ Rules for pages, gui-kit widgets and the command line's output.
 - The list and the details of a page each start at their top when they show
   something else, such as another search, chip or row (`Columns::subjects`).
   Closing the details keeps the place of the list.
+- Details beside a list start with the shared heading (`pages/details.rs`):
+  the picture and the name, the action and Close at the right, version and
+  state under the name. The description and the facts follow in one card.
 - Row actions sit at the right, on the middle of the whole row, however
   tall it is. When the text would get less than
   `MIN_TEXT_WIDTH` they drop under it (`ActionRow`, `split_row`).
@@ -140,6 +143,9 @@ Rules for pages, gui-kit widgets and the command line's output.
   `pass_focus`, which drop the repeats. What opens by itself, or takes the
   focus with `request_focus`, calls `widgets::wait_for_release`. `Modal`
   does.
+- Never call `on_begin_pass` or `on_end_pass` from inside such a hook.
+  egui holds its lock while the hooks run, so the window freezes for good.
+  A hook is added in `toolbox_gui_kit::install` or while the UI draws.
 - A push button and a remove cross take the first click of a double click
   alone (`widgets::first_click`), as that click may have changed what the
   button does or moved the next row under the pointer.
